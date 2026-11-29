@@ -35,15 +35,20 @@ export function variableGlyph(font: Uint8Array, char: number): ((values: Readonl
       if (avar?.[k]) n = mapAvar(avar[k]!, n);
       return Math.round(n * ONE);
     });
-    const xs = glyph.points.map((p) => p.x), ys = glyph.points.map((p) => p.y);
-    for (const tuple of tuples) {
-      const s = scalar(tuple, coords);
-      if (s === 0) continue;
-      const [dx, dy] = deltasFor(tuple, glyph);
-      for (let i = 0; i < xs.length; i++) { xs[i]! += s * dx[i]!; ys[i]! += s * dy[i]!; }
-    }
-    return { points: glyph.points.map((p, i) => ({ x: xs[i]!, y: ys[i]!, on: p.on })), ends: glyph.ends };
+    return outlineAt(glyph, tuples, coords);
   };
+}
+
+/** A simple glyph's outline at normalized coordinates (F2Dot14, after avar), as a renderer draws it. */
+export function outlineAt(glyph: Glyph, tuples: readonly Tuple[], coords: readonly number[]): Glyph {
+  const xs = glyph.points.map((p) => p.x), ys = glyph.points.map((p) => p.y);
+  for (const tuple of tuples) {
+    const s = scalar(tuple, coords);
+    if (s === 0) continue;
+    const [dx, dy] = deltasFor(tuple, glyph);
+    for (let i = 0; i < xs.length; i++) { xs[i]! += s * dx[i]!; ys[i]! += s * dy[i]!; }
+  }
+  return { points: glyph.points.map((p, i) => ({ x: xs[i]!, y: ys[i]!, on: p.on })), ends: glyph.ends };
 }
 
 function readFvar(fvar: Uint8Array): FvarAxis[] {
@@ -128,7 +133,7 @@ function readPoints(data: Uint8Array, at: number): [number[] | null, number] {
 }
 
 /** How much of a tuple applies at these normalized coordinates (F2Dot14 units). */
-function scalar(t: Tuple, coords: number[]): number {
+export function scalar(t: Tuple, coords: readonly number[]): number {
   let s = 1;
   for (let k = 0; k < t.peak.length; k++) {
     const p = t.peak[k]!, c = coords[k] ?? 0;

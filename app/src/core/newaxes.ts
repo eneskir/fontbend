@@ -5,6 +5,7 @@
  */
 import { glyphData } from "./glyf";
 import { view } from "./sfnt";
+import type { Span } from "./varstore";
 
 /** A new axis, in its own units. */
 export type NewAxis = { readonly tag: string; readonly min: number; readonly default: number; readonly max: number };
@@ -16,6 +17,9 @@ export const ONE = 16384; // 1.0 in F2Dot14
 
 /** The map that leaves an axis's coordinates as they are. */
 export const STRAIGHT: AvarMap = [[-ONE, -ONE], [0, 0], [ONE, ONE]];
+
+/** The span of a new axis on one side, as a region's: from the default to the end. */
+export const sideSpan = (sign: 1 | -1): Span => (sign > 0 ? [0, ONE, ONE] : [-ONE, -ONE, 0]);
 
 function fail(why: string): never {
   throw new Error(`addAxes: ${why}`);

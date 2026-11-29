@@ -3,7 +3,7 @@
  * record (named instances keep the default on it), an avar map, and glyf, loca and hmtx when
  * some glyphs are rewritten. The axis's own outlines and layout values are the caller's.
  */
-import { glyphData } from "./glyf";
+import { glyphData, outline } from "./glyf";
 import { view } from "./sfnt";
 import type { Span } from "./varstore";
 
@@ -90,7 +90,7 @@ export function lsbOffset(hhea: Uint8Array, g: number): number {
   return g < metrics ? g * 4 + 2 : metrics * 4 + (g - metrics) * 2;
 }
 
-/** glyf and loca with some glyphs replaced, their side bearings, and maxp's point counts. */
+/** glyf and loca with some glyphs replaced, their side bearings, and maxp's point counts (composites' with their parts'). */
 export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Uint8Array>, replaced: ReadonlyMap<number, { data: Uint8Array; lsb: number }>) {
   const maxp = tables.get("maxp")!, count = view(maxp).getUint16(4), hhea = tables.get("hhea")!;
   const datas = Array.from({ length: count }, (_, g) => replaced.get(g)?.data ?? glyphData(tables, g) ?? new Uint8Array(0));
@@ -109,6 +109,11 @@ export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Ui
       const contours = view(f.data).getInt16(0), points = view(f.data).getUint16(10 + (contours - 1) * 2) + 1;
       v.setUint16(6, Math.max(v.getUint16(6), points)); v.setUint16(8, Math.max(v.getUint16(8), contours));
     }
+    const drawn = new Map(tables).set("glyf", glyf).set("loca", loca).set("head", head);
+    datas.forEach((d, g) => {
+      const o = d.length >= 10 && view(d).getInt16(0) < 0 ? outline(drawn, g) : null;
+      if (o) { v.setUint16(10, Math.max(v.getUint16(10), o.points.length)); v.setUint16(12, Math.max(v.getUint16(12), o.ends.length)); }
+    });
     out.set("maxp", m);
   }
 }

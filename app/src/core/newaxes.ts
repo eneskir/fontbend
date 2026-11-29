@@ -1,0 +1,110 @@
+/**
+ * The tables every axis Fontbend adds to a variable font needs, whatever the axis draws: an fvar
+ * record (named instances keep the default on it), an avar map, and glyf, loca and hmtx when
+ * some glyphs are rewritten. The axis's own outlines and layout values are the caller's.
+ */
+import { glyphData } from "./glyf";
+import { view } from "./sfnt";
+
+/** A new axis, in its own units. */
+export type NewAxis = { readonly tag: string; readonly min: number; readonly default: number; readonly max: number };
+
+/** An avar segment map in F2Dot14: normalized value in, coordinate the variations see out. */
+export type AvarMap = readonly (readonly [number, number])[];
+
+export const ONE = 16384; // 1.0 in F2Dot14
+
+/** The map that leaves an axis's coordinates as they are. */
+export const STRAIGHT: AvarMap = [[-ONE, -ONE], [0, 0], [ONE, ONE]];
+
+function fail(why: string): never {
+  throw new Error(`addAxes: ${why}`);
+}
+
+export function fvarTags(fvar: Uint8Array): string[] {
+  const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
+  return Array.from({ length: v.getUint16(8) }, (_, k) => String.fromCharCode(...fvar.subarray(at + k * size, at + k * size + 4)));
+}
+
+export function writeFvar(fvar: Uint8Array, axes: readonly NewAxis[]): Uint8Array {
+  const v = view(fvar);
+  const axesAt = v.getUint16(4), count = v.getUint16(8), axisSize = v.getUint16(10);
+  const instances = v.getUint16(12), instanceSize = v.getUint16(14);
+  const total = count + axes.length;
+  const psName = instanceSize >= 4 + count * 4 + 2;
+  const newSize = 4 + total * 4 + (psName ? 2 : 0);
+  const out = new Uint8Array(16 + total * 20 + instances * newSize), w = view(out);
+  w.setUint32(0, 0x00010000); w.setUint16(4, 16); w.setUint16(6, 2);
+  w.setUint16(8, total); w.setUint16(10, 20); w.setUint16(12, instances); w.setUint16(14, newSize);
+  for (let k = 0; k < count; k++) out.set(fvar.subarray(axesAt + k * axisSize, axesAt + k * axisSize + 20), 16 + k * 20);
+  // The new axes borrow the first axis's name record; only the browser reads this font.
+  const nameId = v.getUint16(axesAt + 18);
+  axes.forEach((a, j) => {
+    const r = 16 + (count + j) * 20;
+    for (let c = 0; c < 4; c++) out[r + c] = a.tag.charCodeAt(c);
+    w.setInt32(r + 4, Math.round(a.min * 65536)); w.setInt32(r + 8, Math.round(a.default * 65536)); w.setInt32(r + 12, Math.round(a.max * 65536));
+    w.setUint16(r + 16, 0); w.setUint16(r + 18, nameId);
+  });
+  const oldAt = axesAt + count * axisSize, newAt = 16 + total * 20;
+  for (let i = 0; i < instances; i++) {
+    const from = oldAt + i * instanceSize, to = newAt + i * newSize;
+    out.set(fvar.subarray(from, from + 4 + count * 4), to);
+    axes.forEach((a, j) => w.setInt32(to + 4 + (count + j) * 4, Math.round(a.default * 65536)));
+    if (psName) w.setUint16(to + 4 + total * 4, v.getUint16(from + 4 + count * 4));
+  }
+  return out;
+}
+
+/** avar with the old axes' maps (straight ones if the font had none) and one map per new axis. */
+export function writeAvar(avar: Uint8Array | null, old: number, added: readonly AvarMap[]): Uint8Array {
+  const maps: AvarMap[] = [];
+  if (avar) {
+    const v = view(avar);
+    if (v.getUint16(0) !== 1) fail("only avar version 1 is supported");
+    let at = 8;
+    for (let k = 0; k < v.getUint16(6); k++) {
+      const n = v.getUint16(at); at += 2;
+      maps.push(Array.from({ length: n }, (_, i) => [v.getInt16(at + i * 4), v.getInt16(at + i * 4 + 2)] as const));
+      at += n * 4;
+    }
+    if (maps.length !== old) fail("avar and fvar disagree on the number of axes");
+  } else for (let k = 0; k < old; k++) maps.push(STRAIGHT);
+  maps.push(...added);
+  const out = new Uint8Array(8 + maps.reduce((n, m) => n + 2 + m.length * 4, 0)), w = view(out);
+  w.setUint16(0, 1); w.setUint16(2, 0); w.setUint16(4, 0); w.setUint16(6, maps.length);
+  let at = 8;
+  for (const m of maps) {
+    w.setUint16(at, m.length); at += 2;
+    for (const [from, to] of m) { w.setInt16(at, from); w.setInt16(at + 2, to); at += 4; }
+  }
+  return out;
+}
+
+/** Where hmtx keeps a glyph's left side bearing. */
+export function lsbOffset(hhea: Uint8Array, g: number): number {
+  const metrics = view(hhea).getUint16(34);
+  return g < metrics ? g * 4 + 2 : metrics * 4 + (g - metrics) * 2;
+}
+
+/** glyf and loca with some glyphs replaced, their side bearings, and maxp's point counts. */
+export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Uint8Array>, replaced: ReadonlyMap<number, { data: Uint8Array; lsb: number }>) {
+  const maxp = tables.get("maxp")!, count = view(maxp).getUint16(4), hhea = tables.get("hhea")!;
+  const datas = Array.from({ length: count }, (_, g) => replaced.get(g)?.data ?? glyphData(tables, g) ?? new Uint8Array(0));
+  const loca = new Uint8Array((count + 1) * 4), glyf = new Uint8Array(datas.reduce((n, d) => n + d.length + (d.length & 1), 0));
+  let at = 0;
+  datas.forEach((d, g) => { view(loca).setUint32(g * 4, at); glyf.set(d, at); at += d.length + (d.length & 1); });
+  view(loca).setUint32(count * 4, at);
+  const head = tables.get("head")!.slice();
+  view(head).setInt16(50, 1); // long loca
+  const hmtx = tables.get("hmtx")!.slice();
+  for (const [g, f] of replaced) view(hmtx).setInt16(lsbOffset(hhea, g), f.lsb);
+  out.set("glyf", glyf); out.set("loca", loca); out.set("head", head); out.set("hmtx", hmtx);
+  if (view(maxp).getUint32(0) === 0x00010000) {
+    const m = maxp.slice(), v = view(m);
+    for (const f of replaced.values()) {
+      const contours = view(f.data).getInt16(0), points = view(f.data).getUint16(10 + (contours - 1) * 2) + 1;
+      v.setUint16(6, Math.max(v.getUint16(6), points)); v.setUint16(8, Math.max(v.getUint16(8), contours));
+    }
+    out.set("maxp", m);
+  }
+}

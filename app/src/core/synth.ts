@@ -20,7 +20,7 @@
 import { glyphData } from "./glyf";
 import { X_ADV, X_ADV_DEV, X_PLA, X_PLA_DEV, Y_ADV, Y_PLA, rewriteLayout, type LayoutMap } from "./layout";
 import { readTables, view, writeFont } from "./sfnt";
-import { ONE, STRAIGHT, fvarTags, lsbOffset, writeAvar, writeFvar, writeGlyphs, type AvarMap, type NewAxis } from "./newaxes";
+import { ONE, STRAIGHT, fvarTags, lsbOffset, sideSpan, writeAvar, writeFvar, writeGlyphs, type AvarMap, type NewAxis } from "./newaxes";
 import { flatten } from "./flatten";
 import { encodeSimple, fullDeltas, plainOffset, pointCount, readSource, slant, type Part, type Source } from "./transform";
 import { sharedPeaks, sparseOrFull, writeGvar, type Written } from "./gvar";
@@ -97,9 +97,6 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
 
 /** Whether a part's matrix is left as it is by every map of x (a uniform scale: no mirror, squash or turn). */
 const commutes = ([a, b, c, d]: readonly number[]) => b === 0 && c === 0 && a === d;
-
-/** The span of a new axis on one side, as a region's: from the default to the end. */
-const sideSpan = (sign: 1 | -1): Span => (sign > 0 ? [0, ONE, ONE] : [-ONE, -ONE, 0]);
 
 function glyphTuples(source: Source, n: number, phantoms: readonly number[], tuples: readonly Tuple[], sides: readonly Side[], total: number): Written[] {
   const grow = (xs: readonly number[] | null) => (xs ? [...xs, ...new Array<number>(total - xs.length).fill(0)] : null);

@@ -2,6 +2,10 @@ name: Deploy
 
 # Every push to main goes to fontbend.com. The secret scan runs again here because
 # a commit that reached main without a pull request must not reach the site.
+#
+# Two jobs on two machines: build runs the packages' code and never sees the token;
+# deploy holds the token (production environment, main only) and runs only Wrangler, so
+# no package code can tamper with the machine the token is used on.
 
 on:
   push:
@@ -16,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,11 +34,42 @@ jobs:
         with:
           node-version: "24"
 
-      # Wrangler, the upload tool, is in the lockfile too, so no package's install script runs.
+      # No package's install script runs.
       - name: Build the app
         run: |
           npm ci --ignore-scripts
           npm run build
+
+      # The app is the home page; site/ adds About, the 404 page, the icons and their fonts.
+      - name: Put the app and site/ together
+        run: |
+          python3 tools/check_site_cache.py dist site
+          python3 tools/assemble_site.py "$RUNNER_TEMP/site"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      # Only the lockfile: Wrangler, the upload tool, comes from it, and no install script runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            package-lock.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
 
       # wrangler-action installs Wrangler itself, install scripts on and the token in its
       # environment, unless the version it is given is already installed. It is given the
@@ -42,15 +77,15 @@ jobs:
       - name: Wrangler from the lockfile
         id: wrangler
         run: |
+          npm ci --ignore-scripts
           version=$(node -p "require('./package.json').devDependencies.wrangler")
           test "$(npx --no-install wrangler --version)" = "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # The app is the home page; site/ adds About, the 404 page, the icons and their fonts.
-      - name: Put the app and site/ together
-        run: |
-          python3 tools/check_site_cache.py dist site
-          python3 tools/assemble_site.py "$RUNNER_TEMP/site"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
 
       - name: Deploy to Cloudflare Pages
         id: deploy
@@ -76,5 +111,6 @@ jobs:
             grep -qi '^strict-transport-security: max-age=31536000' live.txt
             if grep -qi '^x-robots-tag:' live.txt; then echo "fontbend.com$page has X-Robots-Tag"; exit 1; fi
           done
-          font=$(grep -o '/fonts/recursive-text\.[0-9a-f]*\.woff2' site/about/index.html | head -1)
+          font=$(grep -o '/fonts/recursive-text\.[0-9a-f]*\.woff2' "$RUNNER_TEMP/site/about/index.html" | head -1)
+          test -n "$font"
           curl -sfI --retry 5 --retry-all-errors "$URL$font" | grep -qi '^cache-control:.*immutable'

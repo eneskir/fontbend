@@ -20,6 +20,7 @@
 import { glyphData } from "./glyf";
 import { X_ADV, X_ADV_DEV, X_PLA, X_PLA_DEV, Y_ADV, Y_PLA, rewriteLayout, type LayoutMap } from "./layout";
 import { readTables, view, writeFont } from "./sfnt";
+import { ONE, STRAIGHT, fvarTags, lsbOffset, writeAvar, writeFvar, writeGlyphs, type AvarMap, type NewAxis } from "./newaxes";
 import { flatten } from "./flatten";
 import { encodeSimple, fullDeltas, plainOffset, pointCount, readSource, slant, type Part, type Source } from "./transform";
 import { sharedPeaks, sparseOrFull, writeGvar, type Written } from "./gvar";
@@ -27,9 +28,8 @@ import { readTuples, type Tuple } from "./variation";
 import type { Span, VarRef, VarStore } from "./varstore";
 
 /** A new axis: its tag and range, in its own units (wdth in percent, slnt in degrees). */
-export type SyntheticAxis = { readonly tag: "wdth" | "slnt"; readonly min: number; readonly default: number; readonly max: number };
+export type SyntheticAxis = NewAxis & { readonly tag: "wdth" | "slnt" };
 
-const ONE = 16384; // 1.0 in F2Dot14
 const XY_VALUES = 2, SCALED_OFFSET = 0x800;
 // Points of slnt's avar map per side; the bend's worst miss at 18° is then under 0.01°.
 const BEND_STEPS = 8;
@@ -61,12 +61,11 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
 
   const out = new Map(tables);
   out.set("fvar", writeFvar(fvar, axes));
-  out.set("avar", writeAvar(tables.get("avar") ?? null, old, axes));
+  out.set("avar", writeAvar(tables.get("avar") ?? null, old, axes.map(avarMap)));
 
   const glyphCount = view(maxp).getUint16(4), metrics = view(hhea).getUint16(34);
   const hv = view(hmtx);
   const shared = sharedPeaks(gvar).map((p) => [...p, ...axes.map(() => 0)]);
-  const lsbAt = (g: number) => (g < metrics ? g * 4 + 2 : metrics * 4 + (g - metrics) * 2);
   const flattened = new Map<number, { data: Uint8Array; lsb: number }>();
   const glyphs = Array.from({ length: glyphCount }, (_, g) => {
     const data = glyphData(tables, g);
@@ -74,7 +73,7 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
     let tuples = readTuples(gvar, g, pointCount(source) + 4);
     const advance = hv.getUint16(Math.min(g, metrics - 1) * 4);
     const xMin = data && data.length >= 10 ? view(data).getInt16(2) : 0;
-    const origin = source.kind === "empty" ? 0 : xMin - hv.getInt16(lsbAt(g));
+    const origin = source.kind === "empty" ? 0 : xMin - hv.getInt16(lsbOffset(hhea, g));
     if (source.kind === "composite" && source.parts.some((p) => !commutes(p.m))) {
       const f = flatten(tables, gvar, g);
       if (f) {
@@ -89,7 +88,7 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
     return glyphTuples(source, pointCount(source), phantoms, tuples, sides, old + axes.length);
   });
   out.set("gvar", writeGvar(old + axes.length, shared, glyphs));
-  if (flattened.size) writeFlattened(tables, out, flattened, lsbAt);
+  if (flattened.size) writeGlyphs(tables, out, flattened);
 
   for (const [tag, data] of rewriteLayout(tables, (store) => synthLayout(store, sides, old + axes.length), axes.length)) out.set(tag, data);
   for (const tag of ["HVAR", "VVAR", "MVAR"]) out.delete(tag);
@@ -98,34 +97,6 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
 
 /** Whether a part's matrix is left as it is by every map of x (a uniform scale: no mirror, squash or turn). */
 const commutes = ([a, b, c, d]: readonly number[]) => b === 0 && c === 0 && a === d;
-
-/** glyf and loca with the flattened glyphs in place, their side bearings, and maxp's point counts. */
-function writeFlattened(tables: Map<string, Uint8Array>, out: Map<string, Uint8Array>, flattened: ReadonlyMap<number, { data: Uint8Array; lsb: number }>, lsbAt: (g: number) => number) {
-  const maxp = tables.get("maxp")!, count = view(maxp).getUint16(4);
-  const datas = Array.from({ length: count }, (_, g) => flattened.get(g)?.data ?? glyphData(tables, g) ?? new Uint8Array(0));
-  const loca = new Uint8Array((count + 1) * 4), glyf = new Uint8Array(datas.reduce((n, d) => n + d.length + (d.length & 1), 0));
-  let at = 0;
-  datas.forEach((d, g) => { view(loca).setUint32(g * 4, at); glyf.set(d, at); at += d.length + (d.length & 1); });
-  view(loca).setUint32(count * 4, at);
-  const head = tables.get("head")!.slice();
-  view(head).setInt16(50, 1); // long loca
-  const hmtx = tables.get("hmtx")!.slice();
-  for (const [g, f] of flattened) view(hmtx).setInt16(lsbAt(g), f.lsb);
-  out.set("glyf", glyf); out.set("loca", loca); out.set("head", head); out.set("hmtx", hmtx);
-  if (view(maxp).getUint32(0) === 0x00010000) {
-    const m = maxp.slice(), v = view(m);
-    for (const f of flattened.values()) {
-      const contours = view(f.data).getInt16(0), points = view(f.data).getUint16(10 + (contours - 1) * 2) + 1;
-      v.setUint16(6, Math.max(v.getUint16(6), points)); v.setUint16(8, Math.max(v.getUint16(8), contours));
-    }
-    out.set("maxp", m);
-  }
-}
-
-function fvarTags(fvar: Uint8Array): string[] {
-  const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
-  return Array.from({ length: v.getUint16(8) }, (_, k) => String.fromCharCode(...fvar.subarray(at + k * size, at + k * size + 4)));
-}
 
 /** The span of a new axis on one side, as a region's: from the default to the end. */
 const sideSpan = (sign: 1 | -1): Span => (sign > 0 ? [0, ONE, ONE] : [-ONE, -ONE, 0]);
@@ -217,68 +188,17 @@ function synthLayout(store: VarStore | null, sides: readonly Side[], total: numb
   };
 }
 
-function writeFvar(fvar: Uint8Array, axes: readonly SyntheticAxis[]): Uint8Array {
-  const v = view(fvar);
-  const axesAt = v.getUint16(4), count = v.getUint16(8), axisSize = v.getUint16(10);
-  const instances = v.getUint16(12), instanceSize = v.getUint16(14);
-  const total = count + axes.length;
-  const psName = instanceSize >= 4 + count * 4 + 2;
-  const newSize = 4 + total * 4 + (psName ? 2 : 0);
-  const out = new Uint8Array(16 + total * 20 + instances * newSize), w = view(out);
-  w.setUint32(0, 0x00010000); w.setUint16(4, 16); w.setUint16(6, 2);
-  w.setUint16(8, total); w.setUint16(10, 20); w.setUint16(12, instances); w.setUint16(14, newSize);
-  for (let k = 0; k < count; k++) out.set(fvar.subarray(axesAt + k * axisSize, axesAt + k * axisSize + 20), 16 + k * 20);
-  // The new axes borrow the first axis's name record; only the browser reads this font.
-  const nameId = v.getUint16(axesAt + 18);
-  axes.forEach((a, j) => {
-    const r = 16 + (count + j) * 20;
-    for (let c = 0; c < 4; c++) out[r + c] = a.tag.charCodeAt(c);
-    w.setInt32(r + 4, Math.round(a.min * 65536)); w.setInt32(r + 8, Math.round(a.default * 65536)); w.setInt32(r + 12, Math.round(a.max * 65536));
-    w.setUint16(r + 16, 0); w.setUint16(r + 18, nameId);
+/** wdth's avar map is straight; slnt's keeps its degrees exact (see top). */
+function avarMap(a: SyntheticAxis): AvarMap {
+  if (a.tag === "wdth") return STRAIGHT;
+  // A value v of slnt is normalized to v / (end − default); the shear at it is tan(−v), so the
+  // coordinate the tuples see must be tan(−v) / tan(−end).
+  const side = (end: number) => Array.from({ length: BEND_STEPS }, (_, i) => {
+    const f = (i + 1) / BEND_STEPS, deg = a.default + f * (end - a.default);
+    const to = Math.tan((-deg * Math.PI) / 180) / Math.tan((-end * Math.PI) / 180);
+    return [Math.round(Math.sign(end - a.default) * f * ONE), Math.round(Math.sign(end - a.default) * to * ONE)] as const;
   });
-  const oldAt = axesAt + count * axisSize, newAt = 16 + total * 20;
-  for (let i = 0; i < instances; i++) {
-    const from = oldAt + i * instanceSize, to = newAt + i * newSize;
-    out.set(fvar.subarray(from, from + 4 + count * 4), to);
-    axes.forEach((a, j) => w.setInt32(to + 4 + (count + j) * 4, Math.round(a.default * 65536)));
-    if (psName) w.setUint16(to + 4 + total * 4, v.getUint16(from + 4 + count * 4));
-  }
-  return out;
-}
-
-/** avar with a straight map for wdth and one that keeps slnt's degrees exact (see top). */
-function writeAvar(avar: Uint8Array | null, old: number, axes: readonly SyntheticAxis[]): Uint8Array {
-  const maps: (readonly [number, number])[][] = [];
-  if (avar) {
-    const v = view(avar);
-    if (v.getUint16(0) !== 1) fail("only avar version 1 is supported");
-    let at = 8;
-    for (let k = 0; k < v.getUint16(6); k++) {
-      const n = v.getUint16(at); at += 2;
-      maps.push(Array.from({ length: n }, (_, i) => [v.getInt16(at + i * 4), v.getInt16(at + i * 4 + 2)] as const));
-      at += n * 4;
-    }
-    if (maps.length !== old) fail("avar and fvar disagree on the number of axes");
-  } else for (let k = 0; k < old; k++) maps.push([[-ONE, -ONE], [0, 0], [ONE, ONE]]);
-  for (const a of axes) {
-    if (a.tag === "wdth") { maps.push([[-ONE, -ONE], [0, 0], [ONE, ONE]]); continue; }
-    // A value v of slnt is normalized to v / (end − default); the shear at it is tan(−v), so the
-    // coordinate the tuples see must be tan(−v) / tan(−end).
-    const side = (end: number) => Array.from({ length: BEND_STEPS }, (_, i) => {
-      const f = (i + 1) / BEND_STEPS, deg = a.default + f * (end - a.default);
-      const to = Math.tan((-deg * Math.PI) / 180) / Math.tan((-end * Math.PI) / 180);
-      return [Math.round(Math.sign(end - a.default) * f * ONE), Math.round(Math.sign(end - a.default) * to * ONE)] as const;
-    });
-    const lo = a.min < a.default ? side(a.min).reverse() : [[-ONE, -ONE] as const];
-    const hi = a.max > a.default ? side(a.max) : [[ONE, ONE] as const];
-    maps.push([...lo, [0, 0], ...hi]);
-  }
-  const out = new Uint8Array(8 + maps.reduce((n, m) => n + 2 + m.length * 4, 0)), w = view(out);
-  w.setUint16(0, 1); w.setUint16(2, 0); w.setUint16(4, 0); w.setUint16(6, maps.length);
-  let at = 8;
-  for (const m of maps) {
-    w.setUint16(at, m.length); at += 2;
-    for (const [from, to] of m) { w.setInt16(at, from); w.setInt16(at + 2, to); at += 4; }
-  }
-  return out;
+  const lo = a.min < a.default ? side(a.min).reverse() : [[-ONE, -ONE] as const];
+  const hi = a.max > a.default ? side(a.max) : [[ONE, ONE] as const];
+  return [...lo, [0, 0], ...hi];
 }

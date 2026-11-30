@@ -1,0 +1,216 @@
+/**
+ * My fonts in the drawer: the fonts the user changed in this browser (core/recent), each "Ag" drawn
+ * in its own settings. A font joins the list the first time it changes; clicking one brings it back,
+ * and the latest opens again when Fontbend does. New font below the list starts another, from the
+ * font list or from a file.
+ */
+import type { Catalog } from "../core/catalog";
+import { axisValue, variationSettings, type EditorState } from "../core/editor";
+import { linkText } from "../core/link";
+import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
+import { decodeSettings } from "../core/settings";
+import { OPEN_MAX } from "../core/open";
+import type { Store } from "../store";
+import { h } from "./dom";
+import { loadPreview, previewFamily } from "./faces";
+import { menuButton } from "./menu";
+import { MB } from "./open";
+import { allFonts } from "./opened";
+import { currentLang, t } from "../i18n";
+
+const KEY = "fontbend.recent";
+// A slider sends dozens of values a second; the list is written once it rests.
+const SAVE_AFTER = 400;
+
+type Kept = { read(): string | null; write(text: string): void };
+
+/** This browser's storage, or null when it keeps nothing (a private window, blocked site data). */
+function kept(): Kept | null {
+  try {
+    localStorage.setItem(`${KEY}.probe`, "1");
+    localStorage.removeItem(`${KEY}.probe`);
+    return { read: () => localStorage.getItem(KEY), write: (text) => localStorage.setItem(KEY, text) };
+  } catch {
+    return null;
+  }
+}
+
+export type MyFonts = {
+  readonly view: HTMLElement;
+  /** Draws the list; called when the tab opens, so fonts load only for a user who looks. */
+  render(): void;
+  /** Opens the latest font; false when the list is empty. */
+  openLatest(): boolean;
+  /** Opens the latest entry of an opened font file, chosen again; false when it has none. */
+  openFor(sha256: string): boolean;
+  /** The next change starts a new entry instead of updating the one being edited. */
+  detach(): void;
+  /** The entry being edited, if any, and opening one by id; for the page to come back as it was after a reload. */
+  currentId(): string | null;
+  openId(id: string): boolean;
+  /** How many entries the list shows. */
+  count(): number;
+};
+
+/**
+ * `browse` shows the font list; `choose` asks for a font file. `status` is the box that follows a
+ * font file being opened (ui/open), shown under New font.
+ */
+export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, status: HTMLElement): MyFonts {
+  let storage = kept();
+  const stored = parseRecent(storage?.read() ?? null);
+  // A later version's list stays as it is: this one neither shows nor writes it.
+  if (stored === null) storage = null;
+  let list: RecentList = stored ?? NO_FONTS;
+  // `asking`: the entry whose Delete waits for a yes.
+  let current: string | null = null, asking: string | null = null, opening = false, saving = 0;
+
+  const stateOf = (e: RecentEntry) => entryState(allFonts(catalog), e);
+  // A font file's entry whose file isn't open: the file was never kept, so the user chooses it again.
+  const fileOf = (e: RecentEntry) => { const d = decodeSettings(e.link); return d.ok && d.settings.source.kind === "local" ? d.settings.source.sha256 : null; };
+  const listed = () => list.entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
+
+  const open = (e: RecentEntry) => {
+    const s = stateOf(e);
+    if (!s) return;
+    opening = true;
+    current = e.id;
+    // The sample text and size stay as the user left them.
+    store.update((now) => ({ ...now, font: s.font, settings: s.settings, name: s.name }));
+    opening = false;
+    render();
+  };
+
+  const save = () => {
+    clearTimeout(saving);
+    if (!storage) return;
+    try {
+      const theirs = parseRecent(storage.read());
+      if (theirs === null) { storage = null; render(); return; }
+      list = mergeRecent(list, theirs);
+      storage.write(serializeRecent(list));
+    } catch { /* full or blocked: the list still holds until the page closes */ }
+    render();
+  };
+
+  store.subscribe((now, before) => {
+    if (opening) return;
+    if (now.font !== before.font) current = null;
+    if (now.settings === before.settings && now.name === before.name) return;
+    // Fonts as designed aren't listed; Reset all keeps the entry as it was.
+    if (Object.keys(now.settings.axes).length === 0) return;
+    current ??= crypto.randomUUID();
+    const file = now.font.local?.fileName;
+    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file ? { file } : {}) }], deleted: [] });
+    clearTimeout(saving);
+    saving = window.setTimeout(save, SAVE_AFTER);
+  });
+  window.addEventListener("pagehide", save);
+  // Another tab wrote its list.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY || !storage) return;
+    const theirs = parseRecent(e.newValue);
+    if (theirs) { list = mergeRecent(list, theirs); render(); }
+  });
+
+  const time = new Intl.DateTimeFormat(currentLang(), { hour: "2-digit", minute: "2-digit" });
+  const date = new Intl.DateTimeFormat(currentLang(), { day: "numeric", month: "short" });
+
+  const item = (e: RecentEntry, s: EditorState) => {
+    const sample = h("span", { class: "mine-sample", "aria-hidden": "true" }, "Ag");
+    sample.style.fontFamily = `"${previewFamily(s.font)}"`;
+    sample.style.fontVariationSettings = variationSettings(s);
+    // Width and Slant Fontbend adds scale and slant the outlines; the shipped font draws them the same way.
+    const synthetic = (tag: string) => s.font.axes.some((a) => a.tag === tag && a.synthetic);
+    const scale = synthetic("wdth") ? axisValue(s, "wdth") / 100 : 1, slant = synthetic("slnt") ? axisValue(s, "slnt") : 0;
+    if (scale !== 1 || slant !== 0) sample.style.transform = `scaleX(${scale}) skewX(${slant}deg)`;
+    // Hidden until its font arrives, so a fallback is never shown as the user's font.
+    loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
+    return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
+      sample,
+      h("span", { class: "mine-meta" }, h("span", {}, nameOf(e, s)), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
+  };
+
+  const fileName = (e: RecentEntry) => e.file ?? t("mine.theFile");
+  const nameOf = (e: RecentEntry, s: EditorState | null) => e.name ?? s?.font.family ?? fileName(e).replace(/\.[^.]+$/, "");
+
+  const missing = (e: RecentEntry) => {
+    const file = fileName(e);
+    return h("div", { class: "mine-missing" },
+      h("p", { class: "label" }, nameOf(e, null)),
+      h("p", { class: "mine-meta" }, h("span", {}, t("mine.missing")), h("span", { class: "mine-time" }, time.format(e.at))),
+      h("p", { class: "meta" }, t("mine.chooseAgain", { file })),
+      h("button", { class: "text-button", type: "button", onclick: choose }, t("mine.chooseFile")));
+  };
+
+  // New font: a menu of the two ways to start one; the file way says which files open.
+  const pick = (go: () => void) => (e: Event) => { (e.currentTarget as HTMLElement).closest<HTMLElement>("[popover]")?.hidePopover(); go(); };
+  const newFont = menuButton("new-font-menu", t("mine.new"), [h("span", { class: "icon icon-plus", "aria-hidden": "true" }), t("mine.new")], [
+    h("button", { class: "menu-action", type: "button", onclick: pick(browse) }, h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), t("mine.fromList")),
+    h("button", { class: "menu-action", type: "button", onclick: pick(choose) }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("mine.fromFile")),
+    h("hr", { class: "menu-rule" }),
+    h("p", { class: "meta menu-note" }, `${t("open.formats", { size: MB(OPEN_MAX) })} ${t("open.orDrop")}`),
+    h("p", { class: "meta menu-note" }, t("open.allowedOnly")),
+  ], "text-button new-font");
+
+  const rowsBox = h("div", { class: "mine-list" });
+  const note = h("p", { class: "meta mine-note", hidden: true }, t("mine.note"));
+  const view = h("div", { class: "drawer mine", id: "drawer-mine", role: "tabpanel", "aria-label": t("drawer.mine"), hidden: true }, rowsBox, newFont, status, note);
+
+  // Row i's first button, else New font: where the keyboard goes once a row changes.
+  const focusRow = (i: number) => (rowsBox.querySelectorAll(".mine-row")[i]?.querySelector("button") ?? newFont.querySelector("button"))?.focus();
+  const ask = (id: string | null, i: number) => { asking = id; render(); focusRow(i); };
+  const remove = (e: RecentEntry, i: number) => {
+    asking = null;
+    if (e.id === current) current = null;
+    list = deleteRecent(list, e.id, Date.now());
+    save();
+    focusRow(i);
+  };
+  // Delete asks first, in the row itself: the settings can't be brought back.
+  const row = (e: RecentEntry, s: EditorState | null, i: number) => {
+    const name = nameOf(e, s);
+    if (asking === e.id) {
+      const keep = h("button", { class: "text-button", type: "button", onclick: () => ask(null, i) }, t("mine.keep"));
+      return h("div", { class: "mine-row mine-confirm", role: "group", "aria-label": t("mine.delete", { name }), onkeydown: (k) => { if ((k as KeyboardEvent).key === "Escape") ask(null, i); } },
+        h("p", { class: "label" }, t("mine.deleteQuestion", { name })),
+        h("p", { class: "meta" }, t("mine.deleteBody")),
+        h("div", { class: "notice-actions" }, keep, h("button", { class: "text-button", type: "button", onclick: () => remove(e, i) }, t("mine.deleteYes"))));
+    }
+    return h("div", { class: "mine-row" }, s ? item(e, s) : missing(e),
+      h("button", { class: "icon-button mine-delete", type: "button", "aria-label": t("mine.delete", { name }), onclick: () => ask(e.id, i) }, h("span", { class: "icon icon-close", "aria-hidden": "true" })));
+  };
+
+  // Drawn only while the tab shows, so fonts load only for a user who looks.
+  function render() {
+    if (view.hidden) return;
+    note.hidden = true;
+    if (!storage) {
+      rowsBox.replaceChildren(h("div", { class: "notice" }, h("p", { class: "label" }, t("mine.off")),
+        h("p", { class: "banner-body" }, t("mine.offBody"))));
+      return;
+    }
+    const rows = listed();
+    if (rows.length === 0) {
+      rowsBox.replaceChildren(h("div", { class: "mine-empty" }, h("p", { class: "label" }, t("mine.empty")),
+        h("p", { class: "banner-body" }, t("mine.emptyBody"))));
+      return;
+    }
+    const states = new Map(rows.map(({ e, s }) => [e.id, s]));
+    let i = 0;
+    rowsBox.replaceChildren(...byDay(rows.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
+      h("section", { class: "mine-day" }, h("h3", { class: "meta" }, g.label), ...g.entries.map((e) => row(e, states.get(e.id) ?? null, i++)))));
+    note.hidden = false;
+  }
+
+  return {
+    view,
+    render,
+    openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
+    openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
+    detach() { current = null; },
+    currentId: () => current,
+    openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
+    count: () => (storage ? listed().length : 0),
+  };
+}

@@ -8,9 +8,9 @@ import { LANG_SAMPLE, SAMPLE_IDS, SIZES, type SampleId } from "../core/samples";
 import { currentLang, LANGS, saveLang, SOON, t, type Lang } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
-import { footMenu } from "./menu";
+import { menuButton } from "./menu";
 import { allFonts } from "./opened";
-import type { Recent } from "./recent";
+import type { MyFonts } from "./myFonts";
 
 const CARRY = "fontbend.carry";
 /** The repository, written once; the Help menu links to its bug form. */
@@ -21,11 +21,11 @@ const TRANSLATE = `${REPOSITORY}/issues/new?template=2-translation.yml`;
 type Carry = { readonly link: string; readonly entry: string | null; readonly sample: SampleId; readonly size: number; readonly text: string | null };
 
 /** The language button and its menu. */
-export function languageMenu(store: Store, recent: Pick<Recent, "currentId">): HTMLElement {
+export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">): HTMLElement {
   const choose = (next: Lang) => {
     if (next === currentLang()) return;
     const s = store.get();
-    try { sessionStorage.setItem(CARRY, JSON.stringify({ link: linkText(s), entry: recent.currentId(), sample: s.sample, size: s.size, text: s.text } satisfies Carry)); } catch { /* the page opens as on a first visit */ }
+    try { sessionStorage.setItem(CARRY, JSON.stringify({ link: linkText(s), entry: mine.currentId(), sample: s.sample, size: s.size, text: s.text } satisfies Carry)); } catch { /* the page opens as on a first visit */ }
     const url = new URL(location.href);
     // Where the browser keeps nothing, the address carries the choice.
     if (saveLang(next)) url.searchParams.delete("lang"); else url.searchParams.set("lang", next);
@@ -43,7 +43,7 @@ export function languageMenu(store: Store, recent: Pick<Recent, "currentId">): H
       h("span", { class: "menu-name", lang: code, ...(dir ? { dir } : {}) }, name), h("span", { class: "menu-tag" }, t("language.soon"))));
   const group = (legend: string, langs: typeof LANGS) =>
     h("fieldset", { class: "menu-options" }, h("legend", { class: "meta" }, legend), ...langs.map(option));
-  const item = footMenu("language-menu", t("language.title"), [h("span", { class: "foot-code", "aria-hidden": "true" }, currentLang().toUpperCase()), h("span", { class: "visually-hidden" }, t("language.title"))], [
+  const item = menuButton("language-menu", t("language.title"), [h("span", { class: "foot-code", "aria-hidden": "true" }, currentLang().toUpperCase()), h("span", { class: "visually-hidden" }, t("language.title"))], [
     group(t("language.checked"), LANGS.filter((l) => l.checked)),
     group(t("language.unchecked"), LANGS.filter((l) => !l.checked)),
     ...soon,
@@ -69,7 +69,7 @@ export function languageMenu(store: Store, recent: Pick<Recent, "currentId">): H
  * Brings the page back as it was before a language change, once; false when there is nothing to
  * bring back or its font isn't here (an opened file is gone after a reload).
  */
-export function carryOver(store: Store, catalog: Catalog, recent: Pick<Recent, "openId">): boolean {
+export function carryOver(store: Store, catalog: Catalog, mine: Pick<MyFonts, "openId">): boolean {
   let carry: Carry;
   try {
     const raw = sessionStorage.getItem(CARRY);
@@ -78,7 +78,7 @@ export function carryOver(store: Store, catalog: Catalog, recent: Pick<Recent, "
     carry = JSON.parse(raw) as Carry;
   } catch { return false; }
   if (typeof carry?.link !== "string") return false;
-  if (!(carry.entry && recent.openId(carry.entry))) {
+  if (!(carry.entry && mine.openId(carry.entry))) {
     const { state, opened } = openLink(allFonts(catalog), carry.link);
     if (opened.kind === "damaged") return false;
     store.update((s) => ({ ...s, font: state.font, settings: state.settings }));

@@ -1,11 +1,15 @@
 /**
- * Recent: the fonts the user changed, kept in this browser only. Each entry holds its settings as
- * share-link text (core/link), so one reader checks both, and a font file is never stored.
+ * The fonts the user changed, newest first, kept in this browser only and shown as My fonts. Each
+ * entry holds its settings as share-link text (core/link), so one reader checks both, and a font
+ * file is never stored.
  */
+import type { CatalogFont } from "./catalog";
+import type { EditorState } from "./editor";
+import { openLink } from "./link";
 import { t } from "../i18n";
 
-/** Enough for a few days' work; the list stays short enough to scan. */
-export const RECENT_LIMIT = 20;
+/** Past this many, the font changed longest ago drops off; the user deletes the rest. */
+export const RECENT_LIMIT = 100;
 
 export type RecentEntry = {
   readonly id: string;
@@ -19,38 +23,74 @@ export type RecentEntry = {
   readonly file?: string;
 };
 
-const isEntry = (x: unknown): x is RecentEntry => {
+/** An entry the user deleted, and when: another tab still showing it doesn't write it back. */
+export type Deleted = { readonly id: string; readonly at: number };
+
+export type RecentList = { readonly entries: readonly RecentEntry[]; readonly deleted: readonly Deleted[] };
+
+export const NO_FONTS: RecentList = { entries: [], deleted: [] };
+
+const isDeleted = (x: unknown): x is Deleted => {
   if (typeof x !== "object" || x === null) return false;
+  const d = x as Record<string, unknown>;
+  return typeof d.id === "string" && d.id !== "" && typeof d.at === "number" && Number.isFinite(d.at);
+};
+
+const isEntry = (x: unknown): x is RecentEntry => {
+  if (!isDeleted(x)) return false;
   const e = x as Record<string, unknown>;
-  return typeof e.id === "string" && e.id !== "" && typeof e.at === "number" && Number.isFinite(e.at)
-    && typeof e.link === "string" && (e.name === null || typeof e.name === "string") && (e.file === undefined || typeof e.file === "string");
+  return typeof e.link === "string" && (e.name === null || typeof e.name === "string") && (e.file === undefined || typeof e.file === "string");
 };
 
 /**
- * Reads stored text. Missing or unreadable text is an empty list; text a later version wrote is
- * null, so this version leaves it alone instead of writing over it.
+ * The font an entry brings back, under its name. Null for a font file that isn't open on this page,
+ * which the user chooses again, and for a link this version can't read; neither opens a stand-in font.
  */
-export function parseRecent(text: string | null): readonly RecentEntry[] | null {
-  if (text === null) return [];
-  let data: unknown;
-  try { data = JSON.parse(text); } catch { return []; }
-  if (typeof data !== "object" || data === null) return [];
-  const { v, entries } = data as { v?: unknown; entries?: unknown };
-  if (typeof v === "number" && v > 1) return null;
-  return v === 1 && Array.isArray(entries) ? entries.filter(isEntry) : [];
+export function entryState(fonts: readonly CatalogFont[], e: RecentEntry): EditorState | null {
+  const { state, opened } = openLink(fonts, e.link);
+  return opened.kind === "shared" || opened.kind === "older" ? { ...state, name: e.name } : null;
 }
 
-export const serializeRecent = (entries: readonly RecentEntry[]): string => JSON.stringify({ v: 1, entries });
+/**
+ * Reads stored text. Missing or unreadable text is an empty list; text a later version wrote is
+ * null, so this version leaves it alone instead of writing over it. Lists written before deleting
+ * existed have no `deleted`.
+ */
+export function parseRecent(text: string | null): RecentList | null {
+  if (text === null) return NO_FONTS;
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { return NO_FONTS; }
+  if (typeof data !== "object" || data === null) return NO_FONTS;
+  const { v, entries, deleted } = data as { v?: unknown; entries?: unknown; deleted?: unknown };
+  if (typeof v === "number" && v > 1) return null;
+  if (v !== 1 || !Array.isArray(entries)) return NO_FONTS;
+  return { entries: entries.filter(isEntry), deleted: Array.isArray(deleted) ? deleted.filter(isDeleted) : [] };
+}
 
-/** One list from two, as another tab may have written meanwhile: each id once at its latest, newest first, at most RECENT_LIMIT. */
-export function mergeRecent(a: readonly RecentEntry[], b: readonly RecentEntry[]): RecentEntry[] {
-  const byId = new Map<string, RecentEntry>();
-  for (const e of [...a, ...b]) {
-    const known = byId.get(e.id);
-    if (!known || e.at >= known.at) byId.set(e.id, e);
+export const serializeRecent = (list: RecentList): string => JSON.stringify({ v: 1, entries: list.entries, deleted: list.deleted });
+
+/** Each id once, at its latest, newest first, at most RECENT_LIMIT. */
+function latest<T extends { readonly id: string; readonly at: number }>(items: readonly T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const x of items) {
+    const known = byId.get(x.id);
+    if (!known || x.at >= known.at) byId.set(x.id, x);
   }
   return [...byId.values()].sort((x, y) => y.at - x.at).slice(0, RECENT_LIMIT);
 }
+
+/**
+ * One list from two, as another tab may have written meanwhile. An entry deleted in either stays
+ * deleted, unless it changed after it was deleted.
+ */
+export function mergeRecent(a: RecentList, b: RecentList): RecentList {
+  const deleted = latest([...a.deleted, ...b.deleted]);
+  const gone = new Map(deleted.map((d) => [d.id, d.at]));
+  return { entries: latest([...a.entries, ...b.entries].filter((e) => (gone.get(e.id) ?? -Infinity) < e.at)), deleted };
+}
+
+/** The list without entry `id`, deleted at `at`. */
+export const deleteRecent = (list: RecentList, id: string, at: number): RecentList => mergeRecent(list, { entries: [], deleted: [{ id, at }] });
 
 /** Entries under Today, Yesterday or `date(day)` for older days, newest first; days in the computer's time zone. */
 export function byDay(entries: readonly RecentEntry[], now: Date, date: (day: Date) => string): { readonly label: string; readonly entries: readonly RecentEntry[] }[] {
@@ -61,7 +101,7 @@ export function byDay(entries: readonly RecentEntry[], now: Date, date: (day: Da
     const day = dayOf(new Date(e.at));
     let group = groups.at(-1);
     if (group?.day !== day) {
-      group = { label: day === today ? t("recent.today") : day === yesterday ? t("recent.yesterday") : date(new Date(day)), day, entries: [] };
+      group = { label: day === today ? t("mine.today") : day === yesterday ? t("mine.yesterday") : date(new Date(day)), day, entries: [] };
       groups.push(group);
     }
     group.entries.push(e);

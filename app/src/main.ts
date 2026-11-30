@@ -9,9 +9,9 @@ import { h } from "./ui/dom";
 import { download } from "./ui/download";
 import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
-import { dropFiles, openView } from "./ui/open";
+import { myFonts } from "./ui/myFonts";
+import { dropFiles, fileOpener } from "./ui/open";
 import { preview } from "./ui/preview";
-import { recent } from "./ui/recent";
 import { copyLinkButton, sharedLinks } from "./ui/share";
 import { carryOver, languageMenu } from "./ui/language";
 import { themeMenu } from "./ui/theme";
@@ -21,16 +21,17 @@ import { currentLang, t } from "./i18n";
 
 const catalog = parseCatalog(data);
 const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLang()]));
-const recentFonts = recent(store, catalog, () => tabs.select("fonts"), () => opener.choose());
-// An opened file goes on where its latest Recent entry left off, else it starts fresh.
-const opener = openView(catalog, (font) => {
-  tabs.select("fonts");
-  if (!recentFonts.openFor(font.local!.sha256)) store.update((s) => selectFont(s, font));
-}, () => tabs.select("open"));
-const links = sharedLinks(store, catalog, recentFonts);
-// A shared link wins, then the page as it was before a language change, else the latest Recent
-// font comes back; all before anything is drawn, so no font is fetched for nothing.
-if (!links.open() && !carryOver(store, catalog, recentFonts)) recentFonts.openLatest();
+// An opened file goes on where its latest entry in My fonts left off, shown there; else it starts
+// fresh, shown in the font list.
+const opener = fileOpener(catalog, (font) => {
+  if (mine.openFor(font.local!.sha256)) tabs.select("mine");
+  else { store.update((s) => selectFont(s, font)); tabs.select("fonts"); }
+}, () => tabs.select("mine"));
+const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), opener.status);
+const links = sharedLinks(store, catalog, mine);
+// A shared link wins, then the page as it was before a language change, else the latest font in My
+// fonts comes back; all before anything is drawn, so no font is fetched for nothing.
+if (!links.open() && !carryOver(store, catalog, mine)) mine.openLatest();
 
 const docName = h("h1", { class: "doc-name" });
 // The same name the Download panel writes into the font.
@@ -40,17 +41,17 @@ store.subscribe((now, before) => { if (now.font !== before.font || now.name !== 
 const dl = download(store);
 
 const fonts = fontList(store, catalog, () => opener.choose());
+// A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
 const tabs = drawerTabs([
+  { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
-  { id: "recent", label: t("drawer.recent"), icon: h("span", { class: "icon icon-recent", "aria-hidden": "true" }), panel: recentFonts.view, shown: recentFonts.render },
-  { id: "open", label: t("drawer.open"), icon: h("span", { class: "icon icon-open", "aria-hidden": "true" }), panel: opener.view },
-]);
+], mine.count() > 0 ? "mine" : "fonts");
 
 const canvas = preview(store, links.banner);
 dropFiles(canvas, (file) => void opener.openFile(file));
 
 document.getElementById("app")!.replaceChildren(
   h("header", { class: "app-bar" }, docName, h("span", { class: "bar-end" }, copyLinkButton(store), dl.button)),
-  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, tabs.bar, fonts, recentFonts.view, opener.view, h("div", { class: "drawer-foot" }, helpMenu(), themeMenu(), languageMenu(store, recentFonts))), canvas, adjustPanel(store)),
+  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, tabs.bar, mine.view, fonts, h("div", { class: "drawer-foot" }, helpMenu(), themeMenu(), languageMenu(store, mine))), canvas, adjustPanel(store)),
   dl.panel,
 );

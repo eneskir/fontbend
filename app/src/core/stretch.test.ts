@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
+import { STRETCH } from "./axis";
 import { checksumOk, fraunces } from "./fixtures";
 import { readTables, view } from "./sfnt";
 import { axisPieces, decodeDeltas, encodeDeltas, planAxis, pointsLength, stretchFont, type AxisPlan, type Piece } from "./stretch";
+import { variableGlyph } from "./variation";
 
 const ONE = 16384;
 
@@ -105,5 +107,19 @@ describe("a real font", () => {
   it("is a well-formed file: checksums add up and the same input gives the same bytes", () => {
     expect(checksumOk(bytes)).toBe(true);
     expect(stretchFont(input).bytes).toEqual(bytes);
+  });
+
+  it("leaves an axis it is told to keep at its ends, drawn as before", () => {
+    const kept = stretchFont(input, STRETCH, ["opsz"]);
+    expect(kept.axes.find((a) => a.tag === "opsz")).toMatchObject({ reachMin: 9, reachMax: 144 });
+    expect(kept.axes.find((a) => a.tag === "wght")).toMatchObject({ reachMin: -300, reachMax: 1300 });
+    // Stretched deltas are rounded, so a point may move by less than a unit.
+    const before = variableGlyph(input, 0x61)!, after = variableGlyph(kept.bytes, 0x61)!;
+    for (const opsz of [9, 72, 144]) {
+      for (const wght of [100, 500, 900]) {
+        const old = before({ opsz, wght }).points, now = after({ opsz, wght }).points;
+        expect(Math.max(...now.map((p, i) => Math.hypot(p.x - old[i]!.x, p.y - old[i]!.y))), `opsz ${opsz}, wght ${wght}`).toBeLessThan(1);
+      }
+    }
   });
 });

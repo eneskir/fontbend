@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogFiles, shaper } from "./fixtures";
-import { readGsub, writeGsub } from "./gsub";
+import { glyphMap } from "./cmap";
+import { readGsub, substitutes, writeGsub } from "./gsub";
 import { readTables, writeFont } from "./sfnt";
 
 // Text that reaches most lookups: both cases, digits, punctuation, Turkish and other accented letters.
@@ -24,5 +25,16 @@ describe("GSUB written again unchanged", () => {
       const on = f ? [f] : [];
       expect(after(line, lang, on), `${lang} ${f ?? "default"}`).toBe(before(line, lang, on));
     }
+  });
+});
+
+describe("substitutes", () => {
+  const FIGURES = ["tnum", "pnum", "onum", "lnum", "sups", "subs", "sinf", "numr", "dnom", "smcp", "c2sc", "case", "salt", "ss01"];
+  it.each(catalogFiles.filter(([name]) => /^(literata|playfair|montagu-slab)[.]/.test(name)))("%s: every glyph a feature shapes a one into is among the one's", async (_, font) => {
+    const tables = readTables(font), one = glyphMap(tables.get("cmap")!).get(0x31)!;
+    const reach = substitutes(readGsub(tables.get("GSUB")!), [one]), shape = await shaper(font);
+    const shaped = new Set(FIGURES.map((f) => Number(shape("1", "en", [f]).split("@")[0])));
+    expect(shaped.size).toBeGreaterThan(1);
+    for (const gid of shaped) expect(reach.has(gid), `glyph ${gid}`).toBe(true);
   });
 });

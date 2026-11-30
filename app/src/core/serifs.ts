@@ -1,6 +1,7 @@
 /**
- * Serifs folded into their strokes: what the minus end of the Serifs axis draws (masters.ts solves
- * it at every master). Found on a glyph's default outline.
+ * The Serifs axis: slab serifs added at its plus end (slabs.ts), and serifs folded into their
+ * strokes at its minus end, in a serif or slab font (masters.ts solves each at every master).
+ * Both are found on a glyph's default outline, in letters and digits.
  *
  * A stroke edge is a straight line, nearly vertical (a stem) or nearly horizontal (an arm, a bar),
  * pieced together across contours on one line (some fonts draw a serif as a contour of its own
@@ -20,10 +21,15 @@
  */
 import type { Category } from "./catalog";
 import { glyphMap } from "./cmap";
+import { copyPoints } from "./copies";
 import { rings, type Glyph, type Point } from "./glyf";
 import { readGsub, substitutes, type Gsub } from "./gsub";
-import type { Drawing, Plan } from "./masters";
-import { view } from "./sfnt";
+import { drawAxis, type Drawing, type Plan } from "./masters";
+import { fvarTags, type NewAxis } from "./newaxes";
+import { readTables, view } from "./sfnt";
+import { findSlabs, ownOutline, slabCopies, slabDrawing, type Slab } from "./slabs";
+
+export const SERF: NewAxis = { tag: "SERF", min: -100, default: 0, max: 100 };
 
 /** What the search measures against: the em, the x-height and the cap height, in font units. */
 export type Metrics = { readonly upm: number; readonly xHeight: number; readonly capHeight: number };
@@ -61,6 +67,39 @@ function metrics(tables: ReadonlyMap<string, Uint8Array>): Metrics | null {
   return xHeight > 0 && capHeight > 0 ? { upm: view(head).getUint16(18), xHeight, capHeight } : null;
 }
 
+/**
+ * The font with the Serifs axis, or as it is when it has one of its own. A font whose stems lean
+ * (an italic) or whose OS/2 gives no x-height gets no slabs.
+ */
+export function serifs(font: Uint8Array, category: Category | null): Uint8Array {
+  const tables = readTables(font), fvar = tables.get("fvar");
+  if (fvar && fvarTags(fvar).includes(SERF.tag)) return font;
+  const m = metrics(tables), fold = removal(tables, category);
+  const letters = m && Math.abs(slope(tables)) <= STEEP.x ? drawing(tables)(letter) : new Set<number>();
+  const added = new Map<number, Slab[]>();
+  const copied = copyPoints(font, (gid, glyph) => {
+    if (!m || !letters.has(gid)) return null;
+    const found = findSlabs(glyph, m.xHeight, [0, m.xHeight, m.capHeight], REACH * m.upm);
+    if (!found.length) return null;
+    added.set(gid, found);
+    return slabCopies(glyph, found);
+  });
+  return drawAxis(copied, SERF, (gid, glyph, sign) => {
+    const slabs = added.get(gid) ?? [];
+    if (sign > 0) return slabs.length ? slabDrawing(slabs, m!.upm) : null;
+    // The glyph's own contours fold; a slab's points stay on the points they copy.
+    const draw = fold?.(gid, ownOutline(glyph, slabs), -1);
+    if (!draw) return null;
+    return (outline, frame) => {
+      const to = [...draw(ownOutline(outline, slabs), frame)];
+      for (const s of slabs) to.push(...s.from.map((i) => to[i]!));
+      return to;
+    };
+  });
+}
+
+const letter = (code: number) => /[\p{L}\p{N}]/u.test(String.fromCodePoint(code));
+
 /** The catalog's kinds of font whose serifs fold; a font the user opened has no kind. */
 const SERIFED: ReadonlySet<Category | null> = new Set(["serif", "slab"]);
 /** The code points drawn as a one, whose flag is the figure's own stroke (a sans one keeps it). */
@@ -74,7 +113,7 @@ const ONES = new Set([0x31, 0xb9, 0x2081, 0xff11]);
 export function removal(tables: ReadonlyMap<string, Uint8Array>, category: Category | null): Plan | null {
   const m = metrics(tables);
   if (!m || !SERIFED.has(category) || Math.abs(slope(tables)) > STEEP.x) return null;
-  const glyphs = drawing(tables), letter = (code: number) => /[\p{L}\p{N}]/u.test(String.fromCodePoint(code));
+  const glyphs = drawing(tables);
   // A bracket's arms are not serifs.
   const letters = glyphs(letter), skip = new Set([...glyphs((code) => !letter(code))].filter((g) => !letters.has(g)));
   const ones = glyphs((code) => ONES.has(code));

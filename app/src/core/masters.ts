@@ -14,13 +14,16 @@
 import { glyphData, type Glyph } from "./glyf";
 import { sharedPeaks, writeGvar, type Written } from "./gvar";
 import { widenGdef } from "./layout";
-import { STRAIGHT, grown, sideSpan, withNewAxes, type NewAxis } from "./newaxes";
+import { STRAIGHT, advanceOffset, grown, lsbOffset, sideSpan, withNewAxes, type NewAxis } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { pointCount, readSource } from "./transform";
 import { deltasFor, readTuples, scalar, type Tuple } from "./variation";
 
-/** What the axis end draws: a new place for each point of an outline. */
-export type Drawing = (outline: Glyph) => readonly { readonly x: number; readonly y: number }[];
+/** Where a glyph's origin and advance lie along x, at a master. */
+export type Frame = { readonly left: number; readonly right: number };
+
+/** What the axis end draws: a new place for each point of an outline, in its frame. */
+export type Drawing = (outline: Glyph, frame: Frame) => readonly { readonly x: number; readonly y: number }[];
 
 /** One end of a new axis: its index among the font's axes with it, their count, and the side. */
 export type AxisEnd = { readonly axis: number; readonly total: number; readonly sign: 1 | -1 };
@@ -36,19 +39,22 @@ function fail(why: string): never {
 export function drawAxis(input: Uint8Array, axis: NewAxis, plan: Plan): Uint8Array {
   const tables = readTables(input);
   const need = (tag: string) => tables.get(tag) ?? fail(`no ${tag} table`);
-  const fvar = need("fvar"), gvar = need("gvar"), maxp = need("maxp");
+  const fvar = need("fvar"), gvar = need("gvar"), maxp = need("maxp"), hhea = need("hhea"), hmtx = view(need("hmtx"));
   const out = withNewAxes(tables, [axis], [STRAIGHT]);
   const old = view(fvar).getUint16(8), total = old + 1;
   const signs = ([[1, axis.max], [-1, axis.min]] as const).filter(([, end]) => end !== axis.default).map(([sign]) => sign);
 
   const glyphs = Array.from({ length: view(maxp).getUint16(4) }, (_, g): Written[] => {
-    const source = readSource(glyphData(tables, g));
+    const data = glyphData(tables, g), source = readSource(data);
     const tuples = readTuples(gvar, g, pointCount(source) + 4);
     const kept = tuples.map((t) => ({ ...t, peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total) }));
     if (source.kind !== "simple") return kept;
     return [...kept, ...signs.flatMap((sign) => {
       const draw = plan(g, source.glyph, sign);
-      return draw ? endTuples(source.glyph, tuples, draw, { axis: old, total, sign }) : [];
+      if (!draw) return [];
+      // The origin: the left side bearing back from the glyph's leftmost point.
+      const left = view(data!).getInt16(2) - hmtx.getInt16(lsbOffset(hhea, g)), advance = hmtx.getUint16(advanceOffset(hhea, g));
+      return endTuples(source.glyph, tuples, draw, { axis: old, total, sign }, { left, right: left + advance });
     })];
   });
 
@@ -58,20 +64,31 @@ export function drawAxis(input: Uint8Array, axis: NewAxis, plan: Plan): Uint8Arr
   return writeFont(input, out);
 }
 
-/** The tuples of a simple glyph that draw `draw` at an axis end, on every point and phantom (phantoms stay). */
-export function endTuples(glyph: Glyph, tuples: readonly Tuple[], draw: Drawing, end: AxisEnd): Tuple[] {
+/**
+ * The tuples of a simple glyph that draw `draw` at an axis end, on every point and phantom (phantoms
+ * stay). `frame` is the glyph's at the default.
+ */
+export function endTuples(glyph: Glyph, tuples: readonly Tuple[], draw: Drawing, end: AxisEnd, frame: Frame): Tuple[] {
   const n = glyph.points.length;
   const deltas = tuples.map((t) => deltasFor(t, glyph));
+  // How each tuple moves the origin and advance phantoms along x (a phantom a tuple does not list stays).
+  const moves = tuples.map((t) => [n, n + 1].map((p) => {
+    const k = t.points ? t.points.indexOf(p) : p;
+    return k < 0 ? 0 : t.dx[k] ?? 0;
+  }));
   // weight[t][u]: how much tuple u applies at tuple t's peak (1 for t itself).
   const weight = tuples.map((t) => tuples.map((u) => scalar(u, t.peak)));
   const missing = (w: readonly number[] | null): [number[], number[]] => {
     const xs = glyph.points.map((p) => p.x), ys = glyph.points.map((p) => p.y);
+    let { left, right } = frame;
     w?.forEach((s, u) => {
       if (s === 0) return;
       const [dx, dy] = deltas[u]!;
       for (let i = 0; i < n; i++) { xs[i]! += s * dx[i]!; ys[i]! += s * dy[i]!; }
+      left += s * moves[u]![0]!;
+      right += s * moves[u]![1]!;
     });
-    const to = draw({ points: glyph.points.map((p, i) => ({ x: xs[i]!, y: ys[i]!, on: p.on })), ends: glyph.ends });
+    const to = draw({ points: glyph.points.map((p, i) => ({ x: xs[i]!, y: ys[i]!, on: p.on })), ends: glyph.ends }, { left, right });
     if (to.length !== n) fail(`the drawing has ${to.length} points, the outline ${n}`);
     return [to.map((p, i) => p.x - xs[i]!), to.map((p, i) => p.y - ys[i]!)];
   };
@@ -90,10 +107,10 @@ export function endTuples(glyph: Glyph, tuples: readonly Tuple[], draw: Drawing,
   }
 
   const [lo, pk, hi] = sideSpan(end.sign);
-  const phantoms = [0, 0, 0, 0];
+  const still = [0, 0, 0, 0];
   const out: Tuple[] = [];
   const add = (peak: number[], start: number[] | null, stop: number[] | null, [dx, dy]: [number[], number[]]) => {
-    if (dx.some((x) => x !== 0) || dy.some((y) => y !== 0)) out.push({ peak, start, end: stop, points: null, dx: [...dx, ...phantoms], dy: [...dy, ...phantoms] });
+    if (dx.some((x) => x !== 0) || dy.some((y) => y !== 0)) out.push({ peak, start, end: stop, points: null, dx: [...dx, ...still], dy: [...dy, ...still] });
   };
   add(grown([], end.total, end.axis, pk), null, null, [bx, by]);
   tuples.forEach((t, u) => add(grown(t.peak, end.total, end.axis, pk), grown(t.start, end.total, end.axis, lo), grown(t.end, end.total, end.axis, hi), solved[u]!));

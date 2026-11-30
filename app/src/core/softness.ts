@@ -17,9 +17,10 @@
  * left as it is.
  */
 import { copyPoints, type Copy } from "./copies";
-import { rings, segments, type Glyph } from "./glyf";
+import { rings, type Glyph } from "./glyf";
 import { drawAxis, type Drawing } from "./masters";
 import { fvarTags, type NewAxis } from "./newaxes";
+import { inkSide, onOutline, polygons, ray, type XY } from "./polygons";
 import { readTables, view } from "./sfnt";
 
 export const SOFT: NewAxis = { tag: "SOFT", min: 0, default: 0, max: 100 };
@@ -28,9 +29,6 @@ const RADIUS = 0.25; // of the em, at most
 const SHARE = 0.45; // of an edge at most, so the two corners of an edge never meet
 const SHARP = 0.9; // a corner turns farther than this cosine (about 25 degrees)
 const NEAR = 1; // a corner this close to another contour, in font units, lies on it
-
-type XY = { readonly x: number; readonly y: number };
-type Poly = readonly XY[];
 
 /** The font with the Softness axis, or as it is when it has one of its own. */
 export function softness(font: Uint8Array): Uint8Array {
@@ -72,12 +70,12 @@ export function softness(font: Uint8Array): Uint8Array {
  */
 function round(starts: readonly number[], ink: 1 | -1, radius: number): Drawing {
   return (outline) => {
-    const pts = outline.points, to = pts.map((p) => ({ x: p.x, y: p.y })), ringOf = rings(outline), polys = segments(outline).map(flatten);
+    const pts = outline.points, to = pts.map((p) => ({ x: p.x, y: p.y })), ringOf = rings(outline), polys = polygons(outline);
     const inward = (e: XY): XY => (ink > 0 ? { x: -e.y, y: e.x } : { x: e.y, y: -e.x });
     for (const k of starts) {
       const contour = ringOf.findIndex((r) => r.includes(k)), ring = ringOf[contour]!, at = ring.indexOf(k);
       const c = pts[k]!, a = pts[ring[(at + ring.length - 1) % ring.length]!]!, b = pts[ring[(at + 3) % ring.length]!]!;
-      if (!onOutline(polys, contour, c)) continue;
+      if (!onOutline(polys, contour, c, NEAR)) continue;
       const din = Math.hypot(c.x - a.x, c.y - a.y), dout = Math.hypot(b.x - c.x, b.y - c.y);
       let r = Math.min(radius, SHARE * din, SHARE * dout);
       if (!(r > 0)) continue;
@@ -96,10 +94,9 @@ function round(starts: readonly number[], ink: 1 | -1, radius: number): Drawing 
  * ink lies on; null when there is none.
  */
 function corners(glyph: Glyph): { points: Set<number>; ink: 1 | -1 } | null {
-  const pts = glyph.points, all = rings(glyph), polys = segments(glyph).map(flatten), points = new Set<number>();
+  const pts = glyph.points, all = rings(glyph), polys = polygons(glyph), points = new Set<number>();
   if (polys.length !== all.length) return null;
-  // The largest contour is an outer one: its way shows which side ink lies on.
-  const ink = area(polys.reduce((p, q) => (Math.abs(area(q)) > Math.abs(area(p)) ? q : p))) > 0 ? 1 : -1;
+  const ink = inkSide(polys);
   for (const ring of all) {
     if (ring.length < 3) continue;
     ring.forEach((i, k) => {
@@ -112,67 +109,3 @@ function corners(glyph: Glyph): { points: Set<number>; ink: 1 | -1 } | null {
   return points.size ? { points, ink } : null;
 }
 
-/**
- * Whether a point of contour `c` lies on the letter's outline: not on another contour, and with
- * no ink from the others' winding on one side of this contour there.
- */
-function onOutline(polys: readonly Poly[], c: number, p: XY): boolean {
-  const others = polys.filter((_, d) => d !== c);
-  if (others.some((poly) => distance(poly, p) <= NEAR)) return false;
-  const w = others.reduce((sum, poly) => sum + winding(poly, p), 0);
-  return w === 0 || w + Math.sign(area(polys[c]!)) === 0;
-}
-
-/** A contour as a polygon, each curve in eight pieces. */
-function flatten(contour: ReturnType<typeof segments>[number]): Poly {
-  const out: XY[] = [];
-  for (const s of contour) {
-    if (s.cx === null || s.cy === null) out.push({ x: s.x1, y: s.y1 });
-    else for (let k = 1; k <= 8; k++) {
-      const t = k / 8, u = 1 - t;
-      out.push({ x: u * u * s.x0 + 2 * u * t * s.cx + t * t * s.x1, y: u * u * s.y0 + 2 * u * t * s.cy + t * t * s.y1 });
-    }
-  }
-  return out;
-}
-
-/** Twice the signed area: positive when the polygon runs counterclockwise. */
-function area(poly: Poly): number {
-  return poly.reduce((sum, b, k) => {
-    const a = poly[(k + poly.length - 1) % poly.length]!;
-    return sum + a.x * b.y - b.x * a.y;
-  }, 0);
-}
-
-/** How many times the polygon runs counterclockwise around `p`. */
-function winding(poly: Poly, p: XY): number {
-  let w = 0;
-  poly.forEach((b, k) => {
-    const a = poly[(k + poly.length - 1) % poly.length]!;
-    const side = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y);
-    if (a.y <= p.y && b.y > p.y && side > 0) w++;
-    else if (a.y > p.y && b.y <= p.y && side < 0) w--;
-  });
-  return w;
-}
-
-/** How far `p` lies from the polygon's edges. */
-function distance(poly: Poly, p: XY): number {
-  return Math.min(...poly.map((b, k) => {
-    const a = poly[(k + poly.length - 1) % poly.length]!, dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
-    const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
-    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
-  }));
-}
-
-/** How far a ray from `o` along `d` goes before it meets the outline (past half a unit); Infinity when it never does. */
-function ray(polys: readonly Poly[], o: XY, d: XY): number {
-  let best = Infinity;
-  for (const poly of polys) poly.forEach((b, k) => {
-    const a = poly[(k + poly.length - 1) % poly.length]!, ex = b.x - a.x, ey = b.y - a.y, den = d.x * ey - d.y * ex;
-    if (Math.abs(den) < 1e-9) return;
-    const s = ((a.x - o.x) * ey - (a.y - o.y) * ex) / den, u = ((a.x - o.x) * d.y - (a.y - o.y) * d.x) / den;
-    if (s > 0.5 && u >= 0 && u <= 1 && s < best) best = s;
-  });
-  return best;
-}

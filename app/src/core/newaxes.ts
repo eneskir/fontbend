@@ -110,6 +110,11 @@ export function writeAvar(avar: Uint8Array | null, old: number, added: readonly 
   return out;
 }
 
+/** Where hmtx keeps a glyph's advance width (the last long metric's, past them). */
+export function advanceOffset(hhea: Uint8Array, g: number): number {
+  return Math.min(g, view(hhea).getUint16(34) - 1) * 4;
+}
+
 /** Where hmtx keeps a glyph's left side bearing. */
 export function lsbOffset(hhea: Uint8Array, g: number): number {
   const metrics = view(hhea).getUint16(34);

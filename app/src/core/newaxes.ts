@@ -1,7 +1,9 @@
 /**
  * The tables every axis Fontbend adds to a variable font needs, whatever the axis draws: an fvar
  * record (named instances keep the default on it), an avar map, and glyf, loca and hmtx when
- * some glyphs are rewritten. The axis's own outlines and layout values are the caller's.
+ * some glyphs are rewritten. HVAR, VVAR and MVAR go, since their regions would lack the new
+ * axes (browsers then take advances from gvar's phantom points). The axis's own outlines and
+ * layout values are the caller's.
  */
 import { glyphData, outline } from "./glyf";
 import { view } from "./sfnt";
@@ -21,13 +23,37 @@ export const STRAIGHT: AvarMap = [[-ONE, -ONE], [0, 0], [ONE, ONE]];
 /** The span of a new axis on one side, as a region's: from the default to the end. */
 export const sideSpan = (sign: 1 | -1): Span => (sign > 0 ? [0, ONE, ONE] : [-ONE, -ONE, 0]);
 
+/** A region's peak, start or end with the font's new axes added (`total` axes in all): at 0, or at `x` on `axis`. */
+export function grown(xs: readonly number[], total: number, axis?: number, x?: number): number[];
+export function grown(xs: readonly number[] | null, total: number, axis?: number, x?: number): number[] | null;
+export function grown(xs: readonly number[] | null, total: number, axis = -1, x = 0): number[] | null {
+  if (!xs) return null;
+  const r = [...xs, ...new Array<number>(total - xs.length).fill(0)];
+  if (axis >= 0) r[axis] = x;
+  return r;
+}
+
 function fail(why: string): never {
-  throw new Error(`addAxes: ${why}`);
+  throw new Error(`new axes: ${why}`);
 }
 
 export function fvarTags(fvar: Uint8Array): string[] {
   const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
   return Array.from({ length: v.getUint16(8) }, (_, k) => String.fromCharCode(...fvar.subarray(at + k * size, at + k * size + 4)));
+}
+
+/** The font's tables with `axes` in fvar and their `maps` in avar, and the tables their regions would lack dropped. */
+export function withNewAxes(tables: ReadonlyMap<string, Uint8Array>, axes: readonly NewAxis[], maps: readonly AvarMap[]): Map<string, Uint8Array> {
+  const fvar = tables.get("fvar") ?? fail("no fvar table");
+  for (const a of axes) {
+    if (!(a.min <= a.default && a.default <= a.max) || a.min === a.max) fail(`${a.tag} has no range`);
+    if (fvarTags(fvar).includes(a.tag)) fail(`the font already has ${a.tag}`);
+  }
+  const out = new Map(tables);
+  out.set("fvar", writeFvar(fvar, axes));
+  out.set("avar", writeAvar(tables.get("avar") ?? null, view(fvar).getUint16(8), maps));
+  for (const tag of ["HVAR", "VVAR", "MVAR"]) out.delete(tag);
+  return out;
 }
 
 export function writeFvar(fvar: Uint8Array, axes: readonly NewAxis[]): Uint8Array {

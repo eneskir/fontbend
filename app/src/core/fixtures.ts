@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
-/** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, and the whole-file checksum check. */
-import { view } from "./sfnt";
+/** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, and places and characters to compare fonts at. */
+import { glyphMap } from "./cmap";
+import { glyphData, outline, type Glyph } from "./glyf";
+import { readTables, tagAt, view } from "./sfnt";
+import { readSource, type Source } from "./transform";
 
 const files = import.meta.glob<string>(["../../public/catalog/fraunces/fraunces.*.ttf", "../../public/catalog/inter/inter.*.ttf", "../../public/catalog/recursive/recursive.*.ttf"], { query: "?inline", import: "default", eager: true });
 const bytes = (id: string) => {
@@ -40,4 +43,26 @@ export async function shaper(font: Uint8Array): Promise<(text: string, lang: str
     const out = buf.getGlyphInfos().map((g, i) => { const p = buf.getGlyphPositions()[i]!; return `${g.codepoint}@${p.xAdvance},${p.xOffset},${p.yOffset}`; }).join(" ");
     return out;
   };
+}
+
+/** Latin-1 letters and digits and Turkish's own, as the phase 7a measurement checked. */
+export const CHARS = [...new TextDecoder("windows-1252").decode(Uint8Array.from({ length: 224 }, (_, i) => i + 32)), ..."ĞğİıŞş"].filter((c) => /[\p{L}\p{N}]/u.test(c));
+
+/** The default, every axis at its minimum, every axis at its maximum, and `between` places in between. */
+export function places(font: Uint8Array, between: number): Record<string, number>[] {
+  const fvar = readTables(font).get("fvar")!, v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
+  const list = Array.from({ length: v.getUint16(8) }, (_, k) => ({ tag: tagAt(fvar, at + k * size), min: v.getInt32(at + k * size + 4) / 65536, def: v.getInt32(at + k * size + 8) / 65536, max: v.getInt32(at + k * size + 12) / 65536 }));
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const pick = (f: (a: (typeof list)[number]) => number) => Object.fromEntries(list.map((a) => [a.tag, f(a)]));
+  return [pick((a) => a.def), pick((a) => a.min), pick((a) => a.max), ...Array.from({ length: between }, () => pick((a) => a.min + random() * (a.max - a.min)))];
+}
+
+/** Outlines of the characters, composites resolved, from a static font, with how each glyph is stored. */
+export function drawn(font: Uint8Array): { c: string; g: Glyph; source: Source }[] {
+  const t = readTables(font), map = glyphMap(t.get("cmap")!);
+  return CHARS.flatMap((c) => {
+    const gid = map.get(c.codePointAt(0)!), g = gid === undefined ? null : outline(t, gid);
+    return g ? [{ c, g, source: readSource(glyphData(t, gid!)) }] : [];
+  });
 }

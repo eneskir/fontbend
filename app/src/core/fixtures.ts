@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
-/** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, and places and characters to compare fonts at. */
+/** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, places and characters to compare fonts at, and where a line crosses an outline. */
 import { glyphMap } from "./cmap";
-import { glyphData, outline, type Glyph } from "./glyf";
+import { glyphData, outline, segments, type Glyph } from "./glyf";
 import { readTables, tagAt, view } from "./sfnt";
 import { readSource, type Source } from "./transform";
 
@@ -65,4 +65,30 @@ export function drawn(font: Uint8Array): { c: string; g: Glyph; source: Source }
     const gid = map.get(c.codePointAt(0)!), g = gid === undefined ? null : outline(t, gid);
     return g ? [{ c, g, source: readSource(glyphData(t, gid!)) }] : [];
   });
+}
+
+/** The lightest, middle and heaviest weight the font was drawn with. */
+export function weights(font: Uint8Array): number[] {
+  const fvar = readTables(font).get("fvar")!, v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
+  const k = Array.from({ length: v.getUint16(8) }, (_, i) => i).find((i) => tagAt(fvar, at + i * size) === "wght")!;
+  const min = v.getInt32(at + k * size + 4) / 65536, max = v.getInt32(at + k * size + 12) / 65536;
+  return [min, Math.round((min + max) / 2), max];
+}
+
+/** Where a horizontal line at `y` crosses the glyph's outline, left to right, with the way each crossing winds. */
+export function crossings(glyph: Glyph, y: number): [number, number][] {
+  const hits: [number, number][] = [];
+  for (const contour of segments(glyph)) {
+    for (const s of contour) {
+      const cy = s.cy ?? (s.y0 + s.y1) / 2, cx = s.cx ?? (s.x0 + s.x1) / 2;
+      const a = s.y0 - 2 * cy + s.y1, b = 2 * (cy - s.y0), c = s.y0 - y;
+      const roots = Math.abs(a) < 1e-9 ? [-c / b] : [-1, 1].map((sign) => (-b + sign * Math.sqrt(b * b - 4 * a * c)) / (2 * a));
+      for (const t of roots) {
+        if (!(t >= 0 && t < 1)) continue;
+        const dy = 2 * (1 - t) * (cy - s.y0) + 2 * t * (s.y1 - cy);
+        if (dy !== 0) hits.push([(1 - t) ** 2 * s.x0 + 2 * (1 - t) * t * cx + t * t * s.x1, Math.sign(dy)]);
+      }
+    }
+  }
+  return hits.sort((p, q) => p[0] - q[0]);
 }

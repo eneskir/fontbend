@@ -188,6 +188,11 @@
   "mine.new": "Новый шрифт",
   "mine.fromList": "Из списка",
   "mine.fromFile": "Из файла",
+  "mine.delete": "Удалить {name}",
+  "mine.deleteQuestion": "Удалить {name}?",
+  "mine.deleteBody": "Настройки удалятся из этого браузера, вернуть их будет нельзя.",
+  "mine.deleteYes": "Удалить",
+  "mine.keep": "Оставить",
 
   "open.formats": "TTF, OTF, WOFF или WOFF2, до {size}.",
   "open.orDrop": "Или перетащите файл на холст.",

@@ -188,6 +188,11 @@
   "mine.new": "Nouvelle police",
   "mine.fromList": "Depuis la liste",
   "mine.fromFile": "Depuis un fichier",
+  "mine.delete": "Supprimer {name}",
+  "mine.deleteQuestion": "Supprimer {name} ?",
+  "mine.deleteBody": "Les réglages sont effacés de ce navigateur et ne peuvent pas être récupérés.",
+  "mine.deleteYes": "Supprimer",
+  "mine.keep": "Garder",
 
   "open.formats": "TTF, OTF, WOFF ou WOFF2, jusqu’à {size}.",
   "open.orDrop": "Ou dépose le fichier sur le canevas.",

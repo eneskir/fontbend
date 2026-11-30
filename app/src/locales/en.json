@@ -188,6 +188,11 @@
   "mine.new": "New font",
   "mine.fromList": "From the list",
   "mine.fromFile": "From a file",
+  "mine.delete": "Delete {name}",
+  "mine.deleteQuestion": "Delete {name}?",
+  "mine.deleteBody": "Its settings are deleted from this browser and can't be brought back.",
+  "mine.deleteYes": "Delete",
+  "mine.keep": "Keep",
 
   "open.formats": "TTF, OTF, WOFF or WOFF2, up to {size}.",
   "open.orDrop": "Or drop the file on the canvas.",

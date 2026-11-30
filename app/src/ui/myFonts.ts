@@ -7,7 +7,7 @@
 import type { Catalog } from "../core/catalog";
 import { axisValue, variationSettings, type EditorState } from "../core/editor";
 import { linkText } from "../core/link";
-import { byDay, entryState, mergeRecent, parseRecent, serializeRecent, type RecentEntry } from "../core/recent";
+import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { OPEN_MAX } from "../core/open";
 import type { Store } from "../store";
@@ -61,13 +61,14 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const stored = parseRecent(storage?.read() ?? null);
   // A later version's list stays as it is: this one neither shows nor writes it.
   if (stored === null) storage = null;
-  let entries: readonly RecentEntry[] = stored ?? [];
-  let current: string | null = null, opening = false, saving = 0, shown = false;
+  let list: RecentList = stored ?? NO_FONTS;
+  // `asking`: the entry whose Delete waits for a yes.
+  let current: string | null = null, asking: string | null = null, opening = false, saving = 0;
 
   const stateOf = (e: RecentEntry) => entryState(allFonts(catalog), e);
   // A font file's entry whose file isn't open: the file was never kept, so the user chooses it again.
   const fileOf = (e: RecentEntry) => { const d = decodeSettings(e.link); return d.ok && d.settings.source.kind === "local" ? d.settings.source.sha256 : null; };
-  const listed = () => entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
+  const listed = () => list.entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
 
   const open = (e: RecentEntry) => {
     const s = stateOf(e);
@@ -86,8 +87,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     try {
       const theirs = parseRecent(storage.read());
       if (theirs === null) { storage = null; render(); return; }
-      entries = mergeRecent(entries, theirs);
-      storage.write(serializeRecent(entries));
+      list = mergeRecent(list, theirs);
+      storage.write(serializeRecent(list));
     } catch { /* full or blocked: the list still holds until the page closes */ }
     render();
   };
@@ -100,7 +101,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (Object.keys(now.settings.axes).length === 0) return;
     current ??= crypto.randomUUID();
     const file = now.font.local?.fileName;
-    entries = mergeRecent(entries, [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file ? { file } : {}) }]);
+    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file ? { file } : {}) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(save, SAVE_AFTER);
   });
@@ -109,7 +110,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   window.addEventListener("storage", (e) => {
     if (e.key !== KEY || !storage) return;
     const theirs = parseRecent(e.newValue);
-    if (theirs) { entries = mergeRecent(entries, theirs); render(); }
+    if (theirs) { list = mergeRecent(list, theirs); render(); }
   });
 
   const time = new Intl.DateTimeFormat(currentLang(), { hour: "2-digit", minute: "2-digit" });
@@ -127,13 +128,16 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
     return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
       sample,
-      h("span", { class: "mine-meta" }, h("span", {}, e.name ?? s.font.family), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
+      h("span", { class: "mine-meta" }, h("span", {}, nameOf(e, s)), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
   };
 
+  const fileName = (e: RecentEntry) => e.file ?? t("mine.theFile");
+  const nameOf = (e: RecentEntry, s: EditorState | null) => e.name ?? s?.font.family ?? fileName(e).replace(/\.[^.]+$/, "");
+
   const missing = (e: RecentEntry) => {
-    const file = e.file ?? t("mine.theFile");
+    const file = fileName(e);
     return h("div", { class: "mine-missing" },
-      h("p", { class: "label" }, e.name ?? file.replace(/\.[^.]+$/, "")),
+      h("p", { class: "label" }, nameOf(e, null)),
       h("p", { class: "mine-meta" }, h("span", {}, t("mine.missing")), h("span", { class: "mine-time" }, time.format(e.at))),
       h("p", { class: "meta" }, t("mine.chooseAgain", { file })),
       h("button", { class: "text-button", type: "button", onclick: choose }, t("mine.chooseFile")));
@@ -149,38 +153,64 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     h("p", { class: "meta menu-note" }, t("open.allowedOnly")),
   ], "text-button new-font");
 
-  const list = h("div", { class: "mine-list" });
+  const rowsBox = h("div", { class: "mine-list" });
   const note = h("p", { class: "meta mine-note", hidden: true }, t("mine.note"));
-  const view = h("div", { class: "drawer mine", id: "drawer-mine", role: "tabpanel", "aria-label": t("drawer.mine"), hidden: true }, list, newFont, status, note);
+  const view = h("div", { class: "drawer mine", id: "drawer-mine", role: "tabpanel", "aria-label": t("drawer.mine"), hidden: true }, rowsBox, newFont, status, note);
 
+  // Row i's first button, else New font: where the keyboard goes once a row changes.
+  const focusRow = (i: number) => (rowsBox.querySelectorAll(".mine-row")[i]?.querySelector("button") ?? newFont.querySelector("button"))?.focus();
+  const ask = (id: string | null, i: number) => { asking = id; render(); focusRow(i); };
+  const remove = (e: RecentEntry, i: number) => {
+    asking = null;
+    if (e.id === current) current = null;
+    list = deleteRecent(list, e.id, Date.now());
+    save();
+    focusRow(i);
+  };
+  // Delete asks first, in the row itself: the settings can't be brought back.
+  const row = (e: RecentEntry, s: EditorState | null, i: number) => {
+    const name = nameOf(e, s);
+    if (asking === e.id) {
+      const keep = h("button", { class: "text-button", type: "button", onclick: () => ask(null, i) }, t("mine.keep"));
+      return h("div", { class: "mine-row mine-confirm", role: "group", "aria-label": t("mine.delete", { name }), onkeydown: (k) => { if ((k as KeyboardEvent).key === "Escape") ask(null, i); } },
+        h("p", { class: "label" }, t("mine.deleteQuestion", { name })),
+        h("p", { class: "meta" }, t("mine.deleteBody")),
+        h("div", { class: "notice-actions" }, keep, h("button", { class: "text-button", type: "button", onclick: () => remove(e, i) }, t("mine.deleteYes"))));
+    }
+    return h("div", { class: "mine-row" }, s ? item(e, s) : missing(e),
+      h("button", { class: "icon-button mine-delete", type: "button", "aria-label": t("mine.delete", { name }), onclick: () => ask(e.id, i) }, h("span", { class: "icon icon-close", "aria-hidden": "true" })));
+  };
+
+  // Drawn only while the tab shows, so fonts load only for a user who looks.
   function render() {
-    if (!shown) return;
+    if (view.hidden) return;
     note.hidden = true;
     if (!storage) {
-      list.replaceChildren(h("div", { class: "notice" }, h("p", { class: "label" }, t("mine.off")),
+      rowsBox.replaceChildren(h("div", { class: "notice" }, h("p", { class: "label" }, t("mine.off")),
         h("p", { class: "banner-body" }, t("mine.offBody"))));
       return;
     }
     const rows = listed();
     if (rows.length === 0) {
-      list.replaceChildren(h("div", { class: "mine-empty" }, h("p", { class: "label" }, t("mine.empty")),
+      rowsBox.replaceChildren(h("div", { class: "mine-empty" }, h("p", { class: "label" }, t("mine.empty")),
         h("p", { class: "banner-body" }, t("mine.emptyBody"))));
       return;
     }
     const states = new Map(rows.map(({ e, s }) => [e.id, s]));
-    list.replaceChildren(...byDay(rows.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
-      h("section", { class: "mine-day" }, h("h3", { class: "meta" }, g.label), ...g.entries.map((e) => { const s = states.get(e.id); return s ? item(e, s) : missing(e); }))));
+    let i = 0;
+    rowsBox.replaceChildren(...byDay(rows.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
+      h("section", { class: "mine-day" }, h("h3", { class: "meta" }, g.label), ...g.entries.map((e) => row(e, states.get(e.id) ?? null, i++)))));
     note.hidden = false;
   }
 
   return {
     view,
-    render() { shown = true; render(); },
-    openLatest() { const e = entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
-    openFor(sha256) { const e = entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
+    render,
+    openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
+    openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
     detach() { current = null; },
     currentId: () => current,
-    openId(id) { const e = entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
+    openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
     count: () => (storage ? listed().length : 0),
   };
 }

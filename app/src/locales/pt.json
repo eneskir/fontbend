@@ -188,6 +188,11 @@
   "mine.new": "Nova fonte",
   "mine.fromList": "Da lista",
   "mine.fromFile": "De um arquivo",
+  "mine.delete": "Excluir {name}",
+  "mine.deleteQuestion": "Excluir {name}?",
+  "mine.deleteBody": "Os ajustes são apagados deste navegador e não podem ser recuperados.",
+  "mine.deleteYes": "Excluir",
+  "mine.keep": "Manter",
 
   "open.formats": "TTF, OTF, WOFF ou WOFF2, até {size}.",
   "open.orDrop": "Ou solte o arquivo na tela.",

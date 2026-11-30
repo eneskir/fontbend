@@ -188,6 +188,11 @@
   "mine.new": "Neue Schrift",
   "mine.fromList": "Aus der Liste",
   "mine.fromFile": "Aus einer Datei",
+  "mine.delete": "{name} löschen",
+  "mine.deleteQuestion": "{name} löschen?",
+  "mine.deleteBody": "Die Einstellungen werden aus diesem Browser gelöscht und lassen sich nicht wiederherstellen.",
+  "mine.deleteYes": "Löschen",
+  "mine.keep": "Behalten",
 
   "open.formats": "TTF, OTF, WOFF oder WOFF2, bis {size}.",
   "open.orDrop": "Oder zieh die Datei auf die Arbeitsfläche.",

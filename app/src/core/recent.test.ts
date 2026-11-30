@@ -2,21 +2,28 @@ import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
 import { inter } from "./fixtures";
 import { openedFont, readFontFile } from "./open";
-import { byDay, entryState, mergeRecent, parseRecent, RECENT_LIMIT, serializeRecent, type RecentEntry } from "./recent";
+import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, RECENT_LIMIT, serializeRecent, type Deleted, type RecentEntry, type RecentList } from "./recent";
 import data from "../catalog.json";
 
 const entry = (id: string, at: number, name: string | null = null): RecentEntry => ({ id, at, link: `v=1&f=inter&wght=${at % 900 + 100}&sub=all&out=ttf`, name });
 
 describe("recent fonts", () => {
+  const list = (entries: RecentEntry[], deleted: Deleted[] = []): RecentList => ({ entries, deleted });
+
   it("reads back what it wrote", () => {
-    const list = [entry("a", 3, "My Headline"), entry("b", 2)];
-    expect(parseRecent(serializeRecent(list))).toEqual(list);
+    const written = list([entry("a", 3, "My Headline"), entry("b", 2)], [{ id: "c", at: 4 }]);
+    expect(parseRecent(serializeRecent(written))).toEqual(written);
   });
 
   it("starts empty from nothing or from text it can't read, and drops entries of the wrong shape", () => {
-    for (const text of [null, "", "{", "[]", "42", '{"v":1}', '{"entries":[]}']) expect(parseRecent(text), String(text)).toEqual([]);
-    const mixed = JSON.stringify({ v: 1, entries: [entry("a", 1), { id: "", at: 1, link: "x", name: null }, { id: "c", at: "1", link: "x", name: null }, { id: "d", at: 1, link: "x" }] });
-    expect(parseRecent(mixed)).toEqual([entry("a", 1)]);
+    for (const text of [null, "", "{", "[]", "42", '{"v":1}', '{"entries":[]}']) expect(parseRecent(text), String(text)).toEqual(NO_FONTS);
+    const mixed = JSON.stringify({ v: 1, entries: [entry("a", 1), { id: "", at: 1, link: "x", name: null }, { id: "c", at: "1", link: "x", name: null }, { id: "d", at: 1, link: "x" }],
+      deleted: [{ id: "e", at: 2 }, { id: "f" }, "g"] });
+    expect(parseRecent(mixed)).toEqual(list([entry("a", 1)], [{ id: "e", at: 2 }]));
+  });
+
+  it("reads a list written before fonts could be deleted", () => {
+    expect(parseRecent(JSON.stringify({ v: 1, entries: [entry("a", 1)] }))).toEqual(list([entry("a", 1)]));
   });
 
   it("leaves a later version's list alone", () => {
@@ -24,12 +31,27 @@ describe("recent fonts", () => {
   });
 
   it("merges two tabs' lists: each font once at its latest, newest first, at most the limit", () => {
-    const mine = [entry("a", 10), entry("b", 5)], theirs = [entry("b", 7, "Renamed"), entry("c", 1)];
-    expect(mergeRecent(mine, theirs)).toEqual([entry("a", 10), entry("b", 7, "Renamed"), entry("c", 1)]);
-    const many = Array.from({ length: RECENT_LIMIT + 5 }, (_, i) => entry(`e${i}`, i));
-    const kept = mergeRecent(many, []);
-    expect(kept).toHaveLength(RECENT_LIMIT);
+    const mine = list([entry("a", 10), entry("b", 5)]), theirs = list([entry("b", 7, "Renamed"), entry("c", 1)]);
+    expect(mergeRecent(mine, theirs)).toEqual(list([entry("a", 10), entry("b", 7, "Renamed"), entry("c", 1)]));
+    const many = list(Array.from({ length: RECENT_LIMIT + 5 }, (_, i) => entry(`e${i}`, i)));
+    const kept = mergeRecent(many, NO_FONTS).entries;
+    expect(kept).toHaveLength(100);
     expect(kept[0]!.at).toBe(RECENT_LIMIT + 4);
+  });
+
+  it("deletes a font for good, even when another tab still has it", () => {
+    const before = list([entry("a", 10), entry("b", 5)]);
+    const after = deleteRecent(before, "b", 20);
+    expect(after.entries).toEqual([entry("a", 10)]);
+    // The other tab writes its older copy back: "b" stays deleted, in either order.
+    expect(mergeRecent(after, before).entries).toEqual([entry("a", 10)]);
+    expect(mergeRecent(before, after).entries).toEqual([entry("a", 10)]);
+    expect(parseRecent(serializeRecent(mergeRecent(after, before)))?.entries).toEqual([entry("a", 10)]);
+  });
+
+  it("brings a deleted font back when another tab changes it afterwards", () => {
+    const after = deleteRecent(list([entry("a", 10), entry("b", 5)]), "b", 20);
+    expect(mergeRecent(after, list([entry("b", 30)])).entries).toEqual([entry("b", 30), entry("a", 10)]);
   });
 
   it("groups by day in the computer's time zone", () => {

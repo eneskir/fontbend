@@ -188,6 +188,11 @@
   "mine.new": "Font baru",
   "mine.fromList": "Dari daftar",
   "mine.fromFile": "Dari file",
+  "mine.delete": "Hapus {name}",
+  "mine.deleteQuestion": "Hapus {name}?",
+  "mine.deleteBody": "Pengaturannya dihapus dari browser ini dan tidak bisa dikembalikan.",
+  "mine.deleteYes": "Hapus",
+  "mine.keep": "Batal",
 
   "open.formats": "TTF, OTF, WOFF, atau WOFF2, hingga {size}.",
   "open.orDrop": "Atau letakkan file di kanvas.",

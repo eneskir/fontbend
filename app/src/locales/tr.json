@@ -188,6 +188,11 @@
   "mine.new": "Yeni font",
   "mine.fromList": "Listeden",
   "mine.fromFile": "Dosyadan",
+  "mine.delete": "Sil: {name}",
+  "mine.deleteQuestion": "{name} silinsin mi?",
+  "mine.deleteBody": "Ayarları bu tarayıcıdan silinir, geri getirilemez.",
+  "mine.deleteYes": "Sil",
+  "mine.keep": "Kalsın",
 
   "open.formats": "TTF, OTF, WOFF ya da WOFF2, en çok {size}.",
   "open.orDrop": "Ya da dosyayı tuvale bırak.",

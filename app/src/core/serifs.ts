@@ -54,7 +54,7 @@ const BACK = 0.15; // a spur drawn as a wedge may start this far back over its s
 const REACH = 0.015, TURN = 0.005;
 
 /** The metrics of a font from head and OS/2; null when OS/2 has no x-height (versions 0 and 1). */
-export function metrics(tables: ReadonlyMap<string, Uint8Array>): Metrics | null {
+function metrics(tables: ReadonlyMap<string, Uint8Array>): Metrics | null {
   const head = tables.get("head"), os2 = tables.get("OS/2");
   if (!head || !os2 || os2.length < 90 || view(os2).getUint16(0) < 2) return null;
   const xHeight = view(os2).getInt16(86), capHeight = view(os2).getInt16(88);
@@ -134,7 +134,7 @@ function fold(folds: readonly Fold[]): Drawing {
 }
 
 /** The serifs of a glyph's default outline: on arms first, so a stem never takes an arm with a spur for a foot. */
-export function findSerifs(glyph: Glyph, m: Metrics): Fold[] {
+function findSerifs(glyph: Glyph, m: Metrics): Fold[] {
   const rings = glyph.ends.map((last, k) => Array.from({ length: last - (k ? glyph.ends[k - 1]! : -1) }, (_, i) => (k ? glyph.ends[k - 1]! + 1 : 0) + i));
   if (!rings.length) return [];
   const g: Outline = { pts: glyph.points, rings, m };

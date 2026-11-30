@@ -84,6 +84,14 @@ export function outline(tables: Map<string, Uint8Array>, gid: number, depth = 0)
   return { points, ends };
 }
 
+/** The point numbers of each contour. */
+export function rings(glyph: Glyph): number[][] {
+  return glyph.ends.map((last, k) => {
+    const first = k ? glyph.ends[k - 1]! + 1 : 0;
+    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  });
+}
+
 export type Segment = { x0: number; y0: number; cx: number | null; cy: number | null; x1: number; y1: number };
 
 /** Each contour as lines and quadratic curves, with the on-curve points TrueType implies between two off-curve ones. */

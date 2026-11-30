@@ -20,7 +20,7 @@
  */
 import type { Category } from "./catalog";
 import { glyphMap } from "./cmap";
-import type { Glyph, Point } from "./glyf";
+import { rings, type Glyph, type Point } from "./glyf";
 import { readGsub, substitutes, type Gsub } from "./gsub";
 import type { Drawing, Plan } from "./masters";
 import { view } from "./sfnt";
@@ -135,11 +135,11 @@ function fold(folds: readonly Fold[]): Drawing {
 
 /** The serifs of a glyph's default outline: on arms first, so a stem never takes an arm with a spur for a foot. */
 function findSerifs(glyph: Glyph, m: Metrics): Fold[] {
-  const rings = glyph.ends.map((last, k) => Array.from({ length: last - (k ? glyph.ends[k - 1]! : -1) }, (_, i) => (k ? glyph.ends[k - 1]! + 1 : 0) + i));
-  if (!rings.length) return [];
-  const g: Outline = { pts: glyph.points, rings, m };
+  const all = rings(glyph);
+  if (!all.length) return [];
+  const g: Outline = { pts: glyph.points, rings: all, m };
   // TrueType fills right of the way a contour runs; the largest contour shows which way that is.
-  const right = area(g.pts, rings.reduce((a, b) => (Math.abs(area(g.pts, b)) > Math.abs(area(g.pts, a)) ? b : a))) < 0;
+  const right = area(g.pts, all.reduce((a, b) => (Math.abs(area(g.pts, b)) > Math.abs(area(g.pts, a)) ? b : a))) < 0;
   const arms = edges(g, right, "y", ARM.long), stems = edges(g, right, "x", STEM.long);
   const taken = new Set<number>(), ys = g.pts.map((p) => p.y);
   return [

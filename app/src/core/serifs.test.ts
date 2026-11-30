@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { STRETCH } from "./axis";
 import type { Category } from "./catalog";
-import { catalogFiles, shaper } from "./fixtures";
+import { catalogFiles, crossings, shaper, weights } from "./fixtures";
 import { glyphMap } from "./cmap";
-import { glyphData, parseGlyph, segments, type Glyph } from "./glyf";
+import { glyphData, parseGlyph, type Glyph } from "./glyf";
 import { readGsub, substitutes } from "./gsub";
 import { drawAxis } from "./masters";
 import { removal } from "./serifs";
-import { readTables, tagAt, view } from "./sfnt";
+import { readTables, view } from "./sfnt";
 import { stretchFont } from "./stretch";
 import { variableGlyph } from "./variation";
 
@@ -19,32 +19,6 @@ const file = (id: string) => catalogFiles.find(([name]) => name.startsWith(`${id
 function withSerifs(id: string, category: Category): Uint8Array {
   const source = file(id);
   return stretchFont(drawAxis(source, SERF, removal(readTables(source), category)!), STRETCH, [SERF.tag]).bytes;
-}
-
-/** The lightest, middle and heaviest weight the font was drawn with. */
-function weights(font: Uint8Array): number[] {
-  const fvar = readTables(font).get("fvar")!, v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
-  const k = Array.from({ length: v.getUint16(8) }, (_, i) => i).find((i) => tagAt(fvar, at + i * size) === "wght")!;
-  const min = v.getInt32(at + k * size + 4) / 65536, max = v.getInt32(at + k * size + 12) / 65536;
-  return [min, Math.round((min + max) / 2), max];
-}
-
-/** Where a horizontal line at `y` crosses the glyph's outline, left to right, with the way each crossing winds. */
-function crossings(glyph: Glyph, y: number): [number, number][] {
-  const hits: [number, number][] = [];
-  for (const contour of segments(glyph)) {
-    for (const s of contour) {
-      const cy = s.cy ?? (s.y0 + s.y1) / 2, cx = s.cx ?? (s.x0 + s.x1) / 2;
-      const a = s.y0 - 2 * cy + s.y1, b = 2 * (cy - s.y0), c = s.y0 - y;
-      const roots = Math.abs(a) < 1e-9 ? [-c / b] : [-1, 1].map((sign) => (-b + sign * Math.sqrt(b * b - 4 * a * c)) / (2 * a));
-      for (const t of roots) {
-        if (!(t >= 0 && t < 1)) continue;
-        const dy = 2 * (1 - t) * (cy - s.y0) + 2 * t * (s.y1 - cy);
-        if (dy !== 0) hits.push([(1 - t) ** 2 * s.x0 + 2 * (1 - t) * t * cx + t * t * s.x1, Math.sign(dy)]);
-      }
-    }
-  }
-  return hits.sort((p, q) => p[0] - q[0]);
 }
 
 /** How much of a horizontal line at `y` the glyph fills (nonzero winding), in font units. */

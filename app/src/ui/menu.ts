@@ -1,9 +1,9 @@
-/** A button at the foot of the drawer and the menu it opens above itself (design: Theme, language). */
+/** A button and the menu it opens beside it: Help, Theme and language at the foot of the drawer, New font in My fonts. */
 import { h } from "./dom";
 
-export function footMenu(id: string, label: string, buttonContent: readonly (Node | string)[], content: readonly Node[]): HTMLElement {
+export function menuButton(id: string, label: string, buttonContent: readonly (Node | string)[], content: readonly Node[], buttonClass = "foot-button"): HTMLElement {
   const menu = h("div", { class: "menu", id, popover: "auto", role: "dialog", "aria-label": label }, ...content);
-  const button = h("button", { class: "foot-button", type: "button", popovertarget: id, "aria-haspopup": "dialog", "aria-expanded": "false" }, ...buttonContent);
+  const button = h("button", { class: buttonClass, type: "button", popovertarget: id, "aria-haspopup": "dialog", "aria-expanded": "false" }, ...buttonContent);
   // The menu opens above the button, its left edge on the button's. On a phone the foot sits mid-screen and
   // a long menu (eight languages) ran off the top, out of reach: it opens on the side with more room and
   // scrolls inside it.

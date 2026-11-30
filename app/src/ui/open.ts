@@ -1,15 +1,15 @@
 /**
- * The drawer's Open view (design E5): choose a font file, or drop one on the canvas. The file is
- * read on this computer (core/open); a font whose license Fontbend can't tell opens only after the
- * user says they may change it.
+ * Opening a font file, chosen from My fonts' New font menu or dropped on the canvas. The file is read
+ * on this computer (core/open); a font whose license Fontbend can't tell opens only after the user
+ * says they may change it.
  */
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { OPEN_MAX, type OpenProblem } from "../core/open";
-import { num, t } from "../i18n";
+import { t } from "../i18n";
 import { h } from "./dom";
 import { addFont, readFile, type ReadFile } from "./opened";
 
-const MB = (n: number) => t("unit.mb", { n: Math.round(n / 1024 / 1024) });
+export const MB = (n: number) => t("unit.mb", { n: Math.round(n / 1024 / 1024) });
 
 /** What the notice says for each file Fontbend can't open, and its code where it is an error. */
 function explain(problem: OpenProblem, name: string): { title: string; body: string; code: string | null } {
@@ -22,27 +22,31 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
 }
 
 /**
- * `opened` gets each font once it is open and allowed. `show` brings the Open view forward, for a
- * file dropped on the canvas while another view is showing.
+ * `opened` gets each font once it is open and allowed. `status` follows the file: read, can't open
+ * and why, or the license question; it is empty and hidden otherwise. `show` brings My fonts, where
+ * `status` sits, forward for a file dropped on the canvas while the font list is showing.
  */
-export function openView(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void) {
+export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void) {
   const input = h("input", { type: "file", accept: ".ttf,.otf,.woff,.woff2", hidden: true });
-  const view = h("div", { class: "drawer open-view", id: "drawer-open", role: "tabpanel", "aria-label": t("drawer.open"), hidden: true });
+  const status = h("div", { class: "open-status", hidden: true });
   const choose = () => { input.value = ""; input.click(); };
   const chooseButton = (label: string, primary: boolean) =>
     h("button", { class: primary ? "primary-button is-wide" : "text-button", type: "button", onclick: choose }, label);
-  const fileRow = (name: string, ...rest: Node[]) => h("p", { class: "open-file" }, h("span", { class: "file-name" }, name), ...rest);
 
-  const idle = () => view.replaceChildren(
-    h("p", {}, t("open.formats", { size: MB(OPEN_MAX) })),
-    chooseButton(t("open.choose"), true),
-    h("p", { class: "meta" }, t("open.orDrop")),
-    h("hr", { class: "rule" }),
-    h("p", { class: "meta" }, t("open.allowedOnly")));
+  let job = 0;
+  // A newer file, or Close, makes a file still being read stop counting.
+  const clear = () => { job++; status.hidden = true; status.replaceChildren(); };
+  const say = (name: string, closable: boolean, ...rest: Node[]) => {
+    const close = h("button", { class: "icon-button", type: "button", "aria-label": t("common.close"), onclick: clear }, h("span", { class: "icon icon-close", "aria-hidden": "true" }));
+    status.replaceChildren(h("div", { class: "open-file" }, h("span", { class: "file-name" }, name), ...(closable ? [close] : [])), ...rest);
+    status.hidden = false;
+    show();
+    if (closable) status.scrollIntoView({ block: "nearest" });
+  };
 
   const failed = (problem: OpenProblem, name: string) => {
     const { title, body, code } = explain(problem, name);
-    view.replaceChildren(fileRow(name),
+    say(name, true,
       h("div", { class: "notice", role: "alert" }, h("p", { class: code ? "label notice-title" : "label" }, title), h("p", { class: "meta" }, body),
         ...(code ? [h("p", { class: "meta notice-code" }, t("common.code", { code }))] : [])),
       chooseButton(t("open.chooseAnother"), true));
@@ -52,7 +56,7 @@ export function openView(catalog: Catalog, opened: (font: CatalogFont) => void, 
   const ask = (read: Extract<ReadFile, { ok: true }>) => {
     const allowed = h("input", { type: "checkbox", class: "check", onchange: () => { open.disabled = !allowed.checked; } });
     const open = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => finish(read) }, t("open.open"));
-    view.replaceChildren(fileRow(read.fileName),
+    say(read.fileName, true,
       h("div", { class: "open-question" }, h("p", { class: "label" }, t("open.question")),
         h("p", { class: "meta" }, t("open.questionBody", { file: read.fileName }))),
       h("label", { class: "open-allowed" }, allowed, t("open.allowed")),
@@ -60,15 +64,13 @@ export function openView(catalog: Catalog, opened: (font: CatalogFont) => void, 
   };
 
   const finish = (read: Extract<ReadFile, { ok: true }>) => {
-    idle();
+    clear();
     opened(addFont(read, catalog));
   };
 
-  let job = 0;
   const openFile = async (file: File) => {
     const id = ++job;
-    show();
-    view.replaceChildren(fileRow(file.name), h("p", { class: "meta", role: "status" }, t("open.reading")));
+    say(file.name, false, h("p", { class: "meta", role: "status" }, t("open.reading")));
     const read = await readFile(file);
     if (id !== job) return;
     if (!read.ok) failed(read.problem, read.fileName);
@@ -77,10 +79,9 @@ export function openView(catalog: Catalog, opened: (font: CatalogFont) => void, 
   };
   input.addEventListener("change", () => { const f = input.files?.[0]; if (f) void openFile(f); });
 
-  idle();
   // Some browsers open the file picker only for an input in the page.
   document.body.append(input);
-  return { view, choose, openFile };
+  return { status, choose, openFile };
 }
 
 /** Lets a font file be dropped on `target`, which shows "Drop to open" while one is over it. */

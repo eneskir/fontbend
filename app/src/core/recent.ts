@@ -1,7 +1,11 @@
 /**
- * Recent: the fonts the user changed, kept in this browser only. Each entry holds its settings as
- * share-link text (core/link), so one reader checks both, and a font file is never stored.
+ * The fonts the user changed, newest first, kept in this browser only and shown as My fonts. Each
+ * entry holds its settings as share-link text (core/link), so one reader checks both, and a font
+ * file is never stored.
  */
+import type { CatalogFont } from "./catalog";
+import type { EditorState } from "./editor";
+import { openLink } from "./link";
 import { t } from "../i18n";
 
 /** Enough for a few days' work; the list stays short enough to scan. */
@@ -25,6 +29,15 @@ const isEntry = (x: unknown): x is RecentEntry => {
   return typeof e.id === "string" && e.id !== "" && typeof e.at === "number" && Number.isFinite(e.at)
     && typeof e.link === "string" && (e.name === null || typeof e.name === "string") && (e.file === undefined || typeof e.file === "string");
 };
+
+/**
+ * The font an entry brings back, under its name. Null for a font file that isn't open on this page,
+ * which the user chooses again, and for a link this version can't read; neither opens a stand-in font.
+ */
+export function entryState(fonts: readonly CatalogFont[], e: RecentEntry): EditorState | null {
+  const { state, opened } = openLink(fonts, e.link);
+  return opened.kind === "shared" || opened.kind === "older" ? { ...state, name: e.name } : null;
+}
 
 /**
  * Reads stored text. Missing or unreadable text is an empty list; text a later version wrote is
@@ -61,7 +74,7 @@ export function byDay(entries: readonly RecentEntry[], now: Date, date: (day: Da
     const day = dayOf(new Date(e.at));
     let group = groups.at(-1);
     if (group?.day !== day) {
-      group = { label: day === today ? t("recent.today") : day === yesterday ? t("recent.yesterday") : date(new Date(day)), day, entries: [] };
+      group = { label: day === today ? t("mine.today") : day === yesterday ? t("mine.yesterday") : date(new Date(day)), day, entries: [] };
       groups.push(group);
     }
     group.entries.push(e);

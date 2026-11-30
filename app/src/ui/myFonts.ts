@@ -1,15 +1,20 @@
 /**
- * Recent in the drawer: the fonts the user changed in this browser, each "Ag" drawn in its own
- * settings. Clicking one brings it back; the latest opens again when Fontbend does.
+ * My fonts in the drawer: the fonts the user changed in this browser (core/recent), each "Ag" drawn
+ * in its own settings. A font joins the list the first time it changes; clicking one brings it back,
+ * and the latest opens again when Fontbend does. New font below the list starts another, from the
+ * font list or from a file.
  */
 import type { Catalog } from "../core/catalog";
 import { axisValue, variationSettings, type EditorState } from "../core/editor";
-import { linkText, openLink } from "../core/link";
-import { byDay, mergeRecent, parseRecent, serializeRecent, type RecentEntry } from "../core/recent";
+import { linkText } from "../core/link";
+import { byDay, entryState, mergeRecent, parseRecent, serializeRecent, type RecentEntry } from "../core/recent";
 import { decodeSettings } from "../core/settings";
+import { OPEN_MAX } from "../core/open";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { loadPreview, previewFamily } from "./faces";
+import { menuButton } from "./menu";
+import { MB } from "./open";
 import { allFonts } from "./opened";
 import { currentLang, t } from "../i18n";
 
@@ -30,11 +35,11 @@ function kept(): Kept | null {
   }
 }
 
-export type Recent = {
+export type MyFonts = {
   readonly view: HTMLElement;
-  /** Draws the list; called when the Recent tab opens, so fonts load only for a user who looks. */
+  /** Draws the list; called when the tab opens, so fonts load only for a user who looks. */
   render(): void;
-  /** Opens the latest font; false when Recent is empty. */
+  /** Opens the latest font; false when the list is empty. */
   openLatest(): boolean;
   /** Opens the latest entry of an opened font file, chosen again; false when it has none. */
   openFor(sha256: string): boolean;
@@ -43,11 +48,15 @@ export type Recent = {
   /** The entry being edited, if any, and opening one by id; for the page to come back as it was after a reload. */
   currentId(): string | null;
   openId(id: string): boolean;
+  /** How many entries the list shows. */
   count(): number;
 };
 
-/** `browse` shows the catalog; `choose` asks for a font file, for an entry whose file isn't open. */
-export function recent(store: Store, catalog: Catalog, browse: () => void, choose: () => void): Recent {
+/**
+ * `browse` shows the font list; `choose` asks for a font file. `status` is the box that follows a
+ * font file being opened (ui/open), shown under New font.
+ */
+export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, status: HTMLElement): MyFonts {
   let storage = kept();
   const stored = parseRecent(storage?.read() ?? null);
   // A later version's list stays as it is: this one neither shows nor writes it.
@@ -55,12 +64,10 @@ export function recent(store: Store, catalog: Catalog, browse: () => void, choos
   let entries: readonly RecentEntry[] = stored ?? [];
   let current: string | null = null, opening = false, saving = 0, shown = false;
 
-  const view = h("div", { class: "drawer recent", id: "drawer-recent", role: "tabpanel", "aria-label": t("drawer.recent"), hidden: true });
-
-  const stateOf = (e: RecentEntry): EditorState | null => {
-    const { state, opened } = openLink(allFonts(catalog), e.link);
-    return opened.kind === "damaged" ? null : { ...state, name: e.name };
-  };
+  const stateOf = (e: RecentEntry) => entryState(allFonts(catalog), e);
+  // A font file's entry whose file isn't open: the file was never kept, so the user chooses it again.
+  const fileOf = (e: RecentEntry) => { const d = decodeSettings(e.link); return d.ok && d.settings.source.kind === "local" ? d.settings.source.sha256 : null; };
+  const listed = () => entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
 
   const open = (e: RecentEntry) => {
     const s = stateOf(e);
@@ -109,7 +116,7 @@ export function recent(store: Store, catalog: Catalog, browse: () => void, choos
   const date = new Intl.DateTimeFormat(currentLang(), { day: "numeric", month: "short" });
 
   const item = (e: RecentEntry, s: EditorState) => {
-    const sample = h("span", { class: "recent-sample", "aria-hidden": "true" }, "Ag");
+    const sample = h("span", { class: "mine-sample", "aria-hidden": "true" }, "Ag");
     sample.style.fontFamily = `"${previewFamily(s.font)}"`;
     sample.style.fontVariationSettings = variationSettings(s);
     // Width and Slant Fontbend adds scale and slant the outlines; the shipped font draws them the same way.
@@ -118,41 +125,52 @@ export function recent(store: Store, catalog: Catalog, browse: () => void, choos
     if (scale !== 1 || slant !== 0) sample.style.transform = `scaleX(${scale}) skewX(${slant}deg)`;
     // Hidden until its font arrives, so a fallback is never shown as the user's font.
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
-    return h("button", { class: "recent-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
+    return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
       sample,
-      h("span", { class: "recent-meta" }, h("span", {}, e.name ?? s.font.family), h("span", { class: "recent-time" }, e.id === current ? t("recent.now") : time.format(e.at))));
+      h("span", { class: "mine-meta" }, h("span", {}, e.name ?? s.font.family), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
   };
 
-  // A font file's entry whose file isn't open: the file was never kept, so the user chooses it again.
-  const fileOf = (e: RecentEntry) => { const d = decodeSettings(e.link); return d.ok && d.settings.source.kind === "local" ? d.settings.source.sha256 : null; };
   const missing = (e: RecentEntry) => {
-    const file = e.file ?? t("recent.theFile");
-    return h("div", { class: "recent-missing" },
+    const file = e.file ?? t("mine.theFile");
+    return h("div", { class: "mine-missing" },
       h("p", { class: "label" }, e.name ?? file.replace(/\.[^.]+$/, "")),
-      h("p", { class: "recent-meta" }, h("span", {}, t("recent.missing")), h("span", { class: "recent-time" }, time.format(e.at))),
-      h("p", { class: "meta" }, t("recent.chooseAgain", { file })),
-      h("button", { class: "text-button", type: "button", onclick: choose }, t("recent.chooseFile")));
+      h("p", { class: "mine-meta" }, h("span", {}, t("mine.missing")), h("span", { class: "mine-time" }, time.format(e.at))),
+      h("p", { class: "meta" }, t("mine.chooseAgain", { file })),
+      h("button", { class: "text-button", type: "button", onclick: choose }, t("mine.chooseFile")));
   };
+
+  // New font: a menu of the two ways to start one; the file way says which files open.
+  const pick = (go: () => void) => (e: Event) => { (e.currentTarget as HTMLElement).closest<HTMLElement>("[popover]")?.hidePopover(); go(); };
+  const newFont = menuButton("new-font-menu", t("mine.new"), [h("span", { class: "icon icon-plus", "aria-hidden": "true" }), t("mine.new")], [
+    h("button", { class: "menu-action", type: "button", onclick: pick(browse) }, h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), t("mine.fromList")),
+    h("button", { class: "menu-action", type: "button", onclick: pick(choose) }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("mine.fromFile")),
+    h("hr", { class: "menu-rule" }),
+    h("p", { class: "meta menu-note" }, `${t("open.formats", { size: MB(OPEN_MAX) })} ${t("open.orDrop")}`),
+    h("p", { class: "meta menu-note" }, t("open.allowedOnly")),
+  ], "text-button new-font");
+
+  const list = h("div", { class: "mine-list" });
+  const note = h("p", { class: "meta mine-note", hidden: true }, t("mine.note"));
+  const view = h("div", { class: "drawer mine", id: "drawer-mine", role: "tabpanel", "aria-label": t("drawer.mine"), hidden: true }, list, newFont, status, note);
 
   function render() {
     if (!shown) return;
+    note.hidden = true;
     if (!storage) {
-      view.replaceChildren(h("div", { class: "notice" }, h("p", { class: "label" }, t("recent.off")),
-        h("p", { class: "banner-body" }, t("recent.offBody"))));
+      list.replaceChildren(h("div", { class: "notice" }, h("p", { class: "label" }, t("mine.off")),
+        h("p", { class: "banner-body" }, t("mine.offBody"))));
       return;
     }
-    const listed = entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
-    if (listed.length === 0) {
-      view.replaceChildren(h("div", { class: "recent-empty" }, h("p", { class: "label" }, t("recent.empty")),
-        h("p", { class: "banner-body" }, t("recent.emptyBody")),
-        h("button", { class: "text-button", type: "button", onclick: browse }, t("recent.browse"))));
+    const rows = listed();
+    if (rows.length === 0) {
+      list.replaceChildren(h("div", { class: "mine-empty" }, h("p", { class: "label" }, t("mine.empty")),
+        h("p", { class: "banner-body" }, t("mine.emptyBody"))));
       return;
     }
-    const states = new Map(listed.map(({ e, s }) => [e.id, s]));
-    view.replaceChildren(
-      ...byDay(listed.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
-        h("section", { class: "recent-day" }, h("h3", { class: "meta" }, g.label), ...g.entries.map((e) => { const s = states.get(e.id); return s ? item(e, s) : missing(e); }))),
-      h("p", { class: "meta recent-note" }, t("recent.note")));
+    const states = new Map(rows.map(({ e, s }) => [e.id, s]));
+    list.replaceChildren(...byDay(rows.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
+      h("section", { class: "mine-day" }, h("h3", { class: "meta" }, g.label), ...g.entries.map((e) => { const s = states.get(e.id); return s ? item(e, s) : missing(e); }))));
+    note.hidden = false;
   }
 
   return {
@@ -163,6 +181,6 @@ export function recent(store: Store, catalog: Catalog, browse: () => void, choos
     detach() { current = null; },
     currentId: () => current,
     openId(id) { const e = entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
-    count: () => entries.length,
+    count: () => (storage ? listed().length : 0),
   };
 }

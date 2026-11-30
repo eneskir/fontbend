@@ -5,7 +5,7 @@
  */
 import { t, type Key } from "../i18n";
 import { h } from "./dom";
-import { footMenu } from "./menu";
+import { menuButton } from "./menu";
 
 export type Theme = "dark" | "light" | "system";
 export type CanvasTheme = "same" | "light" | "dark";
@@ -72,6 +72,6 @@ export function themeMenu(): HTMLElement {
     applyCanvasTheme(next);
     remember(CANVAS_KEY, next);
   });
-  return footMenu("theme-menu", t("theme.title"), [h("span", { class: "icon icon-theme", "aria-hidden": "true" }), t("theme.title")],
+  return menuButton("theme-menu", t("theme.title"), [h("span", { class: "icon icon-theme", "aria-hidden": "true" }), t("theme.title")],
     [interfaceGroup, h("hr", { class: "rule menu-rule" }), canvasGroup]);
 }

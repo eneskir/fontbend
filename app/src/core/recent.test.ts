@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { byDay, mergeRecent, parseRecent, RECENT_LIMIT, serializeRecent, type RecentEntry } from "./recent";
+import { parseCatalog } from "./catalog";
+import { inter } from "./fixtures";
+import { openedFont, readFontFile } from "./open";
+import { byDay, entryState, mergeRecent, parseRecent, RECENT_LIMIT, serializeRecent, type RecentEntry } from "./recent";
+import data from "../catalog.json";
 
 const entry = (id: string, at: number, name: string | null = null): RecentEntry => ({ id, at, link: `v=1&f=inter&wght=${at % 900 + 100}&sub=all&out=ttf`, name });
 
@@ -33,5 +37,21 @@ describe("recent fonts", () => {
     const at = (d: number, h: number) => new Date(2026, 10, d, h).getTime();
     const groups = byDay([entry("y", at(22, 23)), entry("t1", at(23, 0)), entry("old", at(20, 12)), entry("t2", at(23, 9))], now, (d) => `day ${d.getDate()}`);
     expect(groups.map((g) => [g.label, g.entries.map((e) => e.id)])).toEqual([["Today", ["t2", "t1"]], ["Yesterday", ["y"]], ["day 20", ["old"]]]);
+  });
+
+  it("brings back a catalog font or an open font file, and nothing in place of a file that isn't open", async () => {
+    const fonts = parseCatalog(data).fonts;
+    const at = (link: string): RecentEntry => ({ id: "x", at: 1, link, name: "Mine" });
+    const fraunces = entryState(fonts, at("v=1&f=fraunces&wght=800&sub=all&out=ttf"));
+    expect([fraunces?.font.id, fraunces?.settings.axes, fraunces?.name]).toEqual(["fraunces", { wght: 800 }, "Mine"]);
+
+    const r = await readFontFile(inter, async () => { throw new Error("no WOFF2 here"); });
+    if (!r.ok) throw new Error(JSON.stringify(r.problem));
+    const own = openedFont(r.file, { sha256: "cd".repeat(32), fileName: "Inter.ttf", url: "blob:x", oflTemplate: "OFL.txt" });
+    const file = at(`v=1&f=local:${"cd".repeat(32)}&wght=700&sub=all&out=ttf`);
+    expect(entryState([...fonts, own], file)?.font).toBe(own);
+    expect(entryState(fonts, file)).toBeNull();
+    expect(entryState(fonts, at("v=9&f=fraunces"))).toBeNull();
+    expect(entryState(fonts, at("not a link"))).toBeNull();
   });
 });

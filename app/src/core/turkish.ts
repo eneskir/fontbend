@@ -6,7 +6,7 @@
  */
 import { glyphMap } from "./cmap";
 import { outline, segments, type Glyph } from "./glyf";
-import { readGsub, writeGsub, type Feature, type Gsub, type LangSys, type Lookup, type Script } from "./gsub";
+import { coverage, readGsub, writeGsub, type Feature, type Gsub, type LangSys, type Lookup, type Script } from "./gsub";
 import { view } from "./sfnt";
 
 /** The languages that write a dotted and a dotless i (OpenType tags). */
@@ -22,16 +22,6 @@ export type TurkishFix = {
   /** Every ligature with i that forms in Turkish, and whether it keeps the dot. */
   readonly ligatures: readonly TurkishLigature[];
 };
-
-function coverage(v: DataView, at: number): number[] {
-  const format = v.getUint16(at), n = v.getUint16(at + 2), out: number[] = [];
-  if (format === 1) for (let i = 0; i < n; i++) out.push(v.getUint16(at + 4 + i * 2));
-  else if (format === 2) for (let i = 0; i < n; i++) {
-    const r = at + 4 + i * 6;
-    for (let g = v.getUint16(r); g <= v.getUint16(r + 2); g++) out.push(g);
-  }
-  return out;
-}
 
 /** What a single substitution lookup turns the glyph into. */
 function single(v: DataView, lookup: Lookup, gid: number): number {

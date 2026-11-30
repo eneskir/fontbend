@@ -13,7 +13,7 @@ export type Feature = { readonly tag: string; readonly lookups: readonly number[
 export type Lookup = { readonly type: number; readonly flag: number; readonly markSet: number | null } & ({ readonly at: readonly number[] } | { readonly data: readonly Uint8Array[] });
 export type Gsub = { readonly bytes: Uint8Array; readonly minor: number; readonly variations: number; readonly scripts: readonly Script[]; readonly features: readonly Feature[]; readonly lookups: readonly Lookup[] };
 
-const NONE = 0xffff, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
+const NONE = 0xffff, SINGLE = 1, ALTERNATE = 3, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
 
 /** Size of a feature's parameters, which only some features have; null when the format is unknown. */
 function paramsSize(tag: string, v: DataView, at: number): number | null {
@@ -59,6 +59,44 @@ export function readGsub(bytes: Uint8Array): Gsub {
     return { type, flag, markSet, at: subs };
   });
   return { bytes, minor, variations, scripts, features, lookups };
+}
+
+/** The glyphs of the Coverage table at `at`, in its order. */
+export function coverage(v: DataView, at: number): number[] {
+  const format = v.getUint16(at), n = v.getUint16(at + 2), out: number[] = [];
+  if (format === 1) for (let i = 0; i < n; i++) out.push(v.getUint16(at + 4 + i * 2));
+  else if (format === 2) for (let i = 0; i < n; i++) {
+    const r = at + 4 + i * 6;
+    for (let g = v.getUint16(r); g <= v.getUint16(r + 2); g++) out.push(g);
+  }
+  return out;
+}
+
+/** `from` and the glyphs single and alternate substitutions turn them into, in any feature or context. */
+export function substitutes(g: Gsub, from: Iterable<number>): Set<number> {
+  const v = view(g.bytes), out = new Set(from), pairs: [number, number][] = [];
+  for (const l of g.lookups) {
+    if (!("at" in l) || (l.type !== SINGLE && l.type !== ALTERNATE)) continue;
+    for (const at of l.at) {
+      const format = v.getUint16(at);
+      coverage(v, at + v.getUint16(at + 2)).forEach((gid, k) => {
+        if (l.type === ALTERNATE) {
+          const set = at + v.getUint16(at + 6 + k * 2);
+          for (let j = 0; j < v.getUint16(set); j++) pairs.push([gid, v.getUint16(set + 2 + j * 2)]);
+        } else pairs.push([gid, format === 1 ? (gid + v.getInt16(at + 4)) & 0xffff : v.getUint16(at + 6 + k * 2)]);
+      });
+    }
+  }
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [a, b] of pairs) {
+      if (out.has(a) && !out.has(b)) {
+        out.add(b);
+        grew = true;
+      }
+    }
+  }
+  return out;
 }
 
 class Writer {

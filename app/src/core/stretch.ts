@@ -17,6 +17,9 @@
  * VVAR are dropped: browsers then take advances from gvar's phantom points, which follow
  * the same line. GDEF regions are only moved by ne, so variable kerning keeps its values
  * inside the old range and fades back toward the default past it.
+ *
+ * Axes named in `keep` stay at their ends: an axis drawn by hand (Serifs) keeps the shape it
+ * was drawn with at each master, which a straight line past its end would not.
  */
 
 import { STRETCH, reach } from "./axis";
@@ -40,10 +43,10 @@ const SHARED_POINTS = 0x8000, TUPLE_COUNT = 0x0fff;
 type Side = { ne: number | null };
 export type AxisPlan = { tag: string; lo: number; def: number; hi: number; newLo: number; newHi: number; pos: Side; neg: Side };
 
-export function stretchFont(input: Uint8Array, extra = STRETCH): { bytes: Uint8Array; axes: StretchedAxis[] } {
+export function stretchFont(input: Uint8Array, extra = STRETCH, keep: readonly string[] = []): { bytes: Uint8Array; axes: StretchedAxis[] } {
   const tables = readTables(input);
   const need = (tag: string) => tables.get(tag) ?? fail(`no ${tag} table`);
-  const plan = planAxes(need("fvar"), extra);
+  const plan = planAxes(need("fvar"), extra, keep);
 
   const out = new Map(tables);
   out.set("fvar", writeFvar(need("fvar"), plan));
@@ -64,13 +67,14 @@ function fail(why: string): never {
   throw new Error(`stretchFont: ${why}`);
 }
 
-function planAxes(fvar: Uint8Array, extra: number): AxisPlan[] {
+function planAxes(fvar: Uint8Array, extra: number, keep: readonly string[]): AxisPlan[] {
   const v = view(fvar);
   const first = v.getUint16(4), count = v.getUint16(8), size = v.getUint16(10);
   const plan: AxisPlan[] = [];
   for (let i = 0; i < count; i++) {
     const at = first + i * size;
-    plan.push(planAxis(tagAt(fvar, at), v.getInt32(at + 4) / 65536, v.getInt32(at + 8) / 65536, v.getInt32(at + 12) / 65536, extra));
+    const tag = tagAt(fvar, at);
+    plan.push(planAxis(tag, v.getInt32(at + 4) / 65536, v.getInt32(at + 8) / 65536, v.getInt32(at + 12) / 65536, keep.includes(tag) ? 0 : extra));
   }
   return plan;
 }

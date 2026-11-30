@@ -17,10 +17,10 @@
  * left as it is.
  */
 import { copyPoints, type Copy } from "./copies";
-import { segments, type Glyph } from "./glyf";
+import { rings, segments, type Glyph } from "./glyf";
 import { drawAxis, type Drawing } from "./masters";
-import type { NewAxis } from "./newaxes";
-import { readTables, tagAt, view } from "./sfnt";
+import { fvarTags, type NewAxis } from "./newaxes";
+import { readTables, view } from "./sfnt";
 
 export const SOFT: NewAxis = { tag: "SOFT", min: 0, default: 0, max: 100 };
 
@@ -35,7 +35,8 @@ type Poly = readonly XY[];
 /** The font with the Softness axis, or as it is when it has one of its own. */
 export function softness(font: Uint8Array): Uint8Array {
   const tables = readTables(font);
-  if (axisTags(tables.get("fvar")).includes(SOFT.tag)) return font;
+  const fvar = tables.get("fvar");
+  if (fvar && fvarTags(fvar).includes(SOFT.tag)) return font;
   const radius = RADIUS * view(tables.get("head")!).getUint16(18);
   // Each glyph's corners: where they start among its new points, and the side its ink lies on.
   const split = new Map<number, { starts: number[]; ink: 1 | -1 }>();
@@ -65,12 +66,6 @@ export function softness(font: Uint8Array): Uint8Array {
   });
 }
 
-function axisTags(fvar: Uint8Array | undefined): string[] {
-  if (!fvar) return [];
-  const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
-  return Array.from({ length: v.getUint16(8) }, (_, i) => tagAt(fvar, at + i * size));
-}
-
 /**
  * Each corner, split in three from `starts` on, rounded: its on-curve points back along their
  * edges by `radius` at most. `ink` is the side of a contour's way the ink lies on (+1 left).
@@ -94,14 +89,6 @@ function round(starts: readonly number[], ink: 1 | -1, radius: number): Drawing 
     }
     return to;
   };
-}
-
-/** The point numbers of each contour. */
-function rings(glyph: Glyph): number[][] {
-  return glyph.ends.map((last, k) => {
-    const first = k ? glyph.ends[k - 1]! + 1 : 0;
-    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  });
 }
 
 /**

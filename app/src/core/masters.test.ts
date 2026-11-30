@@ -6,7 +6,7 @@ import { CHARS, catalogFiles, checksumOk, drawn, places, shaper } from "./fixtur
 import { glyphData, parseGlyph, type Glyph } from "./glyf";
 import { sharedPeaks } from "./gvar";
 import { loadInstancer } from "./harfbuzz";
-import { drawAxis, endTuples, type Drawing } from "./masters";
+import { drawAxis, endTuples, type Drawing, type Frame } from "./masters";
 import { readTables, view } from "./sfnt";
 import { stretchFont } from "./stretch";
 import { outlineAt, readTuples, type Tuple } from "./variation";
@@ -75,6 +75,7 @@ const along = (dx: number, dy: number): Drawing => (o) => {
   });
 };
 const pull = along(1, 0), drop = along(0, -1);
+const FRAME: Frame = { left: 0, right: 600 };
 
 describe("an axis end solved at the masters", () => {
   // Inter: two axes. Roboto Flex: thirteen, a few regions intermediate. Montagu Slab: most of them.
@@ -83,9 +84,9 @@ describe("an axis end solved at the masters", () => {
       const font = file(prefix), old = axisCount(font);
       for (const { glyph, tuples } of letters(font, "HOaegnosğş")) {
         for (const sign of [1, -1] as const) {
-          const added = endTuples(glyph, tuples, pull, { axis: old, total: old + 1, sign });
+          const added = endTuples(glyph, tuples, pull, { axis: old, total: old + 1, sign }, FRAME);
           for (const at of masters(old, tuples)) {
-            const want = pull(outlineAt(glyph, tuples, at)), got = outlineAt(glyph, [...tuples, ...added], [...at, sign * ONE]);
+            const want = pull(outlineAt(glyph, tuples, at), FRAME), got = outlineAt(glyph, [...tuples, ...added], [...at, sign * ONE]);
             expect(gap(got, want), `${JSON.stringify(at)} ${sign}`).toBeLessThanOrEqual(0.5 + 1e-9);
           }
         }
@@ -98,9 +99,9 @@ describe("an axis end solved at the masters", () => {
     const font = file("montagu-slab."), old = axisCount(font);
     for (const { glyph, tuples } of letters(font, "Hgş")) {
       const listed = [...tuples].reverse();
-      const added = endTuples(glyph, listed, pull, { axis: old, total: old + 1, sign: 1 });
+      const added = endTuples(glyph, listed, pull, { axis: old, total: old + 1, sign: 1 }, FRAME);
       for (const at of masters(old, listed)) {
-        expect(gap(outlineAt(glyph, [...listed, ...added], [...at, ONE]), pull(outlineAt(glyph, listed, at))), JSON.stringify(at)).toBeLessThanOrEqual(0.5 + 1e-9);
+        expect(gap(outlineAt(glyph, [...listed, ...added], [...at, ONE]), pull(outlineAt(glyph, listed, at), FRAME)), JSON.stringify(at)).toBeLessThanOrEqual(0.5 + 1e-9);
       }
     }
   });
@@ -140,7 +141,7 @@ describe("a drawn axis written into a font", () => {
         for (const at of masters(old, was)) {
           expect(outlineAt(glyph, now, [...at, 0]), `${c} at ${at}`).toEqual(outlineAt(glyph, was, at));
           for (const [sign, draw] of [[1, pull], [-1, drop]] as const) {
-            expect(gap(outlineAt(glyph, now, [...at, sign * ONE]), draw(outlineAt(glyph, was, at))), `${c} at ${at}, ${sign}`).toBeLessThanOrEqual(0.5 + 1e-9);
+            expect(gap(outlineAt(glyph, now, [...at, sign * ONE]), draw(outlineAt(glyph, was, at), FRAME)), `${c} at ${at}, ${sign}`).toBeLessThanOrEqual(0.5 + 1e-9);
           }
         }
       }
@@ -156,7 +157,7 @@ describe("a drawn axis written into a font", () => {
       for (const [value, draw] of [[100, pull], [-100, drop]] as const) {
         const got = drawn(hb.instance(font, { TEST: value }));
         expect(got.map((x) => x.c)).toEqual(start.map((x) => x.c));
-        got.forEach((x, i) => { if (moved(start[i]!)) expect(gap(x.g, draw(start[i]!.g)), `${x.c} at ${value}`).toBeLessThanOrEqual(1); });
+        got.forEach((x, i) => { if (moved(start[i]!)) expect(gap(x.g, draw(start[i]!.g, FRAME)), `${x.c} at ${value}`).toBeLessThanOrEqual(1); });
       }
       // Kerning and marks, variable ones too: GDEF's store took the axis, and the axis moves none of them.
       for (const loc of places(plain, 2)) {

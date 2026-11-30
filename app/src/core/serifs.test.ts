@@ -5,21 +5,19 @@ import { catalogFiles, crossings, shaper, weights } from "./fixtures";
 import { glyphMap } from "./cmap";
 import { glyphData, parseGlyph, type Glyph } from "./glyf";
 import { readGsub, substitutes } from "./gsub";
-import { drawAxis } from "./masters";
-import { removal } from "./serifs";
+import type { Frame } from "./masters";
+import { removal, SERF, serifs } from "./serifs";
 import { readTables, view } from "./sfnt";
 import { stretchFont } from "./stretch";
 import { variableGlyph } from "./variation";
 
-const SERF = { tag: "SERF", min: -100, default: 0, max: 0 };
+// Folding needs no frame.
+const FRAME: Frame = { left: 0, right: 0 };
 const SERIF_FONTS: readonly [string, Category][] = [["literata", "serif"], ["fraunces", "serif"], ["playfair", "serif"], ["newsreader", "serif"], ["montagu-slab", "slab"]];
 const file = (id: string) => catalogFiles.find(([name]) => name.startsWith(`${id}.`))![1];
 
-/** The font as the preview opens it: the Serifs axis drawn by `removal`, then every other axis stretched. */
-function withSerifs(id: string, category: Category): Uint8Array {
-  const source = file(id);
-  return stretchFont(drawAxis(source, SERF, removal(readTables(source), category)!), STRETCH, [SERF.tag]).bytes;
-}
+/** The font as the preview opens it: the Serifs axis drawn, then every other axis stretched. */
+const withSerifs = (id: string, category: Category) => stretchFont(serifs(file(id), category), STRETCH, [SERF.tag]).bytes;
 
 /** How much of a horizontal line at `y` the glyph fills (nonzero winding), in font units. */
 function ink(glyph: Glyph, y: number): number {
@@ -92,7 +90,7 @@ describe("removal", () => {
         const data = glyphData(source, gid), g = data && parseGlyph(data);
         if (!g || !g.ends.length) continue;
         const middle = (Math.min(...g.points.map((p) => p.y)) + Math.max(...g.points.map((p) => p.y))) / 2;
-        const drawn = plan(gid, g, -1)?.(g) ?? g.points, above = (ps: readonly { x: number; y: number }[]) => ps.flatMap((p, i) => (g.points[i]!.y > middle ? [[p.x, p.y]] : []));
+        const drawn = plan(gid, g, -1)?.(g, FRAME) ?? g.points, above = (ps: readonly { x: number; y: number }[]) => ps.flatMap((p, i) => (g.points[i]!.y > middle ? [[p.x, p.y]] : []));
         expect(above(drawn), `glyph ${gid}`).toEqual(above(g.points));
       }
     });
@@ -175,7 +173,7 @@ describe("removal", () => {
     const xs = bar(g.points).map(([x]) => x), ys = bar(g.points).map(([, y]) => y);
     expect(xs).toHaveLength(4);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(2 * (Math.max(...ys) - Math.min(...ys)));
-    const drawn = removal(source, "serif")!(gid, g, -1)?.(g) ?? g.points;
+    const drawn = removal(source, "serif")!(gid, g, -1)?.(g, FRAME) ?? g.points;
     expect(bar(drawn)).toEqual(bar(g.points));
   });
 

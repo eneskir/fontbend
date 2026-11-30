@@ -16,8 +16,8 @@ const load = (family: string, source: () => Promise<string | ArrayBuffer>, descr
   once(faces, family, () => source().then((s) => new FontFace(family, s, descriptors).load()).then((f) => void document.fonts.add(f)));
 
 /**
- * The weights a variable font covers, so font-weight moves its wght axis: the interface wears the
- * font at its own weight levels (core/wear) instead of the browser thickening it.
+ * The weights a variable font covers, so font-weight moves its wght axis instead of the browser
+ * thickening the letters.
  */
 const weights = (font: CatalogFont): FontFaceDescriptors => {
   const w = font.axes.find((a) => a.tag === "wght");

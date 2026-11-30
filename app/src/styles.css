@@ -38,10 +38,8 @@ body {
 }
 button, input, select { font: inherit; color: inherit; }
 
-/* The interface wears the font being made (ui/wear.ts), in a readable band; until it arrives, its own font. */
-#app { font-family: var(--wear, "Recursive Text"), "Recursive Text", system-ui, sans-serif; font-variation-settings: var(--wear-axes, normal); font-synthesis: none; }
-/* The font's name shows the exact settings, like the sample. */
-#app .doc-name { font-variation-settings: var(--name-axes, normal); }
+/* Recursive Mono has one weight: a heavier label keeps its letters as drawn, not thickened by the browser. */
+#app { font-synthesis: none; }
 button { background: none; border: 0; cursor: pointer; }
 ul { list-style: none; }
 /* The transparent outline shows only in forced colours, where shadows are dropped. */
@@ -116,9 +114,9 @@ ul { list-style: none; }
 .foot-item { display: contents; }
 .foot-code { flex: none; width: 16px; font-family: var(--mono); font-size: 11px; line-height: 16px; text-align: center; font-weight: 600; }
 .menu-name { flex: 1; }
-.menu-code { font-family: var(--mono); font-size: 12px; color: var(--ink-muted); font-variation-settings: normal; }
+.menu-code { font-family: var(--mono); font-size: 12px; color: var(--ink-muted); }
 /* "beta" on a language the interface font can't draw, "soon" on one named but not offered yet. */
-.menu-tag { font-family: var(--mono); font-size: 11px; line-height: 16px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--ink-muted); font-weight: 500; font-variation-settings: normal; }
+.menu-tag { font-family: var(--mono); font-size: 11px; line-height: 16px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--ink-muted); font-weight: 500; }
 .menu-option.is-soon { color: var(--ink-muted); cursor: default; }
 .menu-option.is-soon:hover { background: none; }
 /* Arabic reads right to left but lines up with the other names. */
@@ -355,12 +353,6 @@ label.file:has(:disabled) { cursor: default; }
 .notice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-left: 12px; border-left: 2px solid var(--ink); }
 .notice-title { color: var(--red); }
 .notice-code { font-family: var(--mono); }
-/* Numbers stay in the interface's mono font, upright and as wide as drawn, whatever the font being made. */
-:is(.button-meta, .size, .count, .slider-tag, .slider-delta, .slider-value, .slider-number, .slider-range, .check-count, .file, .notice-code, .recent-time, .foot-code) { font-variation-settings: normal; }
-/* Small notes, errors and icon letters keep the interface's own font too, so they read the same whatever
-   the font being made; names, buttons and headings still wear it. :where() lets the mono
-   classes above keep their family. */
-:where(.meta, .slider-zone, .owner, .icon-text, .notice, .banner.is-damaged .banner-texts) { font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; }
 .notice-actions { display: flex; gap: 8px; padding-top: 8px; }
 
 @media (max-width: 1100px) {

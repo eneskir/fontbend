@@ -6,7 +6,7 @@
  */
 import { glyphMap } from "./cmap";
 import { outline, segments, type Glyph } from "./glyf";
-import { coverage, readGsub, writeGsub, type Feature, type Gsub, type LangSys, type Lookup, type Script } from "./gsub";
+import { coverage, readGsub, singleTarget, writeGsub, type Feature, type Gsub, type LangSys, type Lookup, type Script } from "./gsub";
 import { view } from "./sfnt";
 
 /** The languages that write a dotted and a dotless i (OpenType tags). */
@@ -28,8 +28,7 @@ function single(v: DataView, lookup: Lookup, gid: number): number {
   if (!("at" in lookup)) return gid;
   for (const at of lookup.at) {
     const k = coverage(v, at + v.getUint16(at + 2)).indexOf(gid);
-    if (k < 0) continue;
-    return v.getUint16(at) === 1 ? (gid + v.getInt16(at + 4)) & 0xffff : v.getUint16(at + 6 + k * 2);
+    if (k >= 0) return singleTarget(v, at, gid, k);
   }
   return gid;
 }

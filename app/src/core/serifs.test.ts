@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STRETCH } from "./axis";
 import type { Category } from "./catalog";
-import { catalogFiles } from "./fixtures";
+import { catalogFiles, shaper } from "./fixtures";
 import { glyphMap } from "./cmap";
 import { glyphData, parseGlyph, segments, type Glyph } from "./glyf";
 import { readGsub, substitutes } from "./gsub";
@@ -192,11 +192,16 @@ describe("removal", () => {
     }
   });
 
-  // Playfair's small-cap f (glyph 883) draws its bar as a contour of its own (its second), meeting
-  // the stem on a line inside the letter: that line is no arm, and the bar's top is no spur.
-  it("leaves a bar drawn apart from its stem as it is (Playfair small-cap f)", () => {
-    const source = readTables(file("playfair")), g = parseGlyph(glyphData(source, 883)!)!;
-    const drawn = removal(source, "serif")!(883, g, -1)?.(g) ?? g.points, bar = (ps: readonly { x: number; y: number }[]) => ps.slice(g.ends[0]! + 1, g.ends[1]! + 1).map((p) => [p.x, p.y]);
+  // Playfair's small-cap f draws its bar as a contour of its own (its second), meeting the stem on
+  // a line inside the letter: that line is no arm, and the bar's top is no spur.
+  it("leaves a bar drawn apart from its stem as it is (Playfair small-cap f)", async () => {
+    const font = file("playfair"), source = readTables(font), gid = Number((await shaper(font))("f", "en", ["smcp"]).split("@")[0]);
+    const g = parseGlyph(glyphData(source, gid)!)!;
+    const bar = (ps: readonly { x: number; y: number }[]) => ps.slice(g.ends[0]! + 1, g.ends[1]! + 1).map((p) => [p.x, p.y] as const);
+    const xs = bar(g.points).map(([x]) => x), ys = bar(g.points).map(([, y]) => y);
+    expect(xs).toHaveLength(4);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(2 * (Math.max(...ys) - Math.min(...ys)));
+    const drawn = removal(source, "serif")!(gid, g, -1)?.(g) ?? g.points;
     expect(bar(drawn)).toEqual(bar(g.points));
   });
 

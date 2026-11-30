@@ -72,18 +72,22 @@ export function coverage(v: DataView, at: number): number[] {
   return out;
 }
 
+/** What the single substitution subtable at `at` turns `gid`, the `k`th glyph of its coverage, into. */
+export function singleTarget(v: DataView, at: number, gid: number, k: number): number {
+  return v.getUint16(at) === 1 ? (gid + v.getInt16(at + 4)) & 0xffff : v.getUint16(at + 6 + k * 2);
+}
+
 /** `from` and the glyphs single and alternate substitutions turn them into, in any feature or context. */
 export function substitutes(g: Gsub, from: Iterable<number>): Set<number> {
   const v = view(g.bytes), out = new Set(from), pairs: [number, number][] = [];
   for (const l of g.lookups) {
     if (!("at" in l) || (l.type !== SINGLE && l.type !== ALTERNATE)) continue;
     for (const at of l.at) {
-      const format = v.getUint16(at);
       coverage(v, at + v.getUint16(at + 2)).forEach((gid, k) => {
         if (l.type === ALTERNATE) {
           const set = at + v.getUint16(at + 6 + k * 2);
           for (let j = 0; j < v.getUint16(set); j++) pairs.push([gid, v.getUint16(set + 2 + j * 2)]);
-        } else pairs.push([gid, format === 1 ? (gid + v.getInt16(at + 4)) & 0xffff : v.getUint16(at + 6 + k * 2)]);
+        } else pairs.push([gid, singleTarget(v, at, gid, k)]);
       });
     }
   }

@@ -3,11 +3,10 @@
  * master). Found on a glyph's default outline.
  *
  * A stem side is a straight, nearly vertical edge (its curve handles, if any, on it), at least
- * STEM x-heights long on one side of the stem (a beak or spur is shorter), and a stem ends on the baseline, the x-height,
- * the cap height or the glyph's top or bottom (a beak, as in a serif Z, ends between them). Where
- * the contour leaves one side's end and,
- * within reach, comes back along the other side of the same stem, the stem ends there: cut flat
- * across, or round (Nunito). The slab sits on the end's farthest point, a round end's horizontal
+ * STEM x-heights long on one side of the stem (a beak or spur is shorter). A stem ends on the
+ * baseline, the x-height, the cap height or the glyph's top or bottom (a beak, as in a serif Z,
+ * ends between them). Where the contour leaves one side's end and, within reach, comes back along
+ * the other side of the same stem, the stem ends there: cut flat across, or round (Nunito). The slab sits on the end's farthest point, a round end's horizontal
  * tangent, and reaches out on both sides. Where the contour leaves a side's end flat across the
  * stem and goes on (the top of an n, the foot of an E), the slab reaches out on the side's outer
  * side only.
@@ -151,13 +150,19 @@ export function slabCopies(glyph: Glyph, slabs: readonly Slab[]): { from: number
   return [...rings(glyph).map((ring) => ring.map((i) => ({ from: i, on: glyph.points[i]!.on }))), ...slabs.map((s) => s.from.map((from) => ({ from, on: true })))];
 }
 
+/** The glyph's own contours of an outline `slabCopies` laid out: the slabs' come after them. */
+export function ownOutline(outline: Glyph, slabs: readonly Slab[]): Glyph {
+  if (!slabs.length) return outline;
+  return { points: outline.points.slice(0, slabs[0]!.at), ends: outline.ends.slice(0, outline.ends.length - slabs.length) };
+}
+
 /** Each slab drawn at whatever master the outline is; the glyph's own points stay. */
 export function slabDrawing(slabs: readonly Slab[], upm: number): Drawing {
   return (outline, frame) => {
     const pts = outline.points, to = pts.map((p) => ({ x: p.x, y: p.y }));
     // Room from x to the glyph's side the way `dir`.
     const room = (x: number, dir: 1 | -1) => (dir > 0 ? frame.right - x : x - frame.left);
-    const own = polygons({ points: pts.slice(0, slabs[0]!.at), ends: outline.ends.slice(0, outline.ends.length - slabs.length) });
+    const own = polygons(ownOutline(outline, slabs));
     // How far the slab reaches out from a stem side at x, along `dir`, at height y.
     const reach = (x: number, y: number, dir: 1 | -1, lean: number) => {
       const free = lean + ray(own, { x: x + dir * lean, y }, { x: dir, y: 0 });

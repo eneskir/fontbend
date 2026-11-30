@@ -6,7 +6,7 @@ import { glyphMap } from "./cmap";
 import { catalogFiles, crossings, weights } from "./fixtures";
 import { glyphData, parseGlyph, type Glyph } from "./glyf";
 import { loadInstancer } from "./harfbuzz";
-import { lsbOffset } from "./newaxes";
+import { advanceOffset, lsbOffset } from "./newaxes";
 import { SERF, serifs } from "./serifs";
 import { findSlabs, slabCopies, slabDrawing } from "./slabs";
 import { readTables, view } from "./sfnt";
@@ -104,7 +104,7 @@ describe("slabs", () => {
           const t = readTables(hb.instance(font, { wght, SERF: serif })), cmap = glyphMap(t.get("cmap")!), hmtx = view(t.get("hmtx")!), hhea = t.get("hhea")!;
           return [..."HIınmhl"].map((c) => {
             const g = cmap.get(c.codePointAt(0)!)!, data = glyphData(t, g)!, xs = parseGlyph(data)!.points.map((p) => p.x);
-            const origin = view(data).getInt16(2) - hmtx.getInt16(lsbOffset(hhea, g)), advance = hmtx.getUint16(Math.min(g, view(hhea).getUint16(34) - 1) * 4);
+            const origin = view(data).getInt16(2) - hmtx.getInt16(lsbOffset(hhea, g)), advance = hmtx.getUint16(advanceOffset(hhea, g));
             return { c, left: Math.min(...xs) - origin, right: origin + advance - Math.max(...xs) };
           });
         };

@@ -20,6 +20,7 @@
  */
 import { glyphData, outline, parseGlyph, type Glyph } from "./glyf";
 import { mapLayout } from "./layout";
+import { advanceOffset } from "./newaxes";
 import { readTables, tagAt, view, writeFont } from "./sfnt";
 import { sharedPeaks, sparseOrFull, writeGvar as encodeGvar, type Written } from "./gvar";
 import { deltasFor, readTuples, type Tuple } from "./variation";
@@ -74,7 +75,7 @@ export function transformFont(input: Uint8Array, t: Shear): Uint8Array {
   need("glyf"); need("loca");
   const glyphCount = view(maxp).getUint16(4), metricCount = view(hhea).getUint16(34);
   if (metricCount === 0 || metricCount > glyphCount || hmtx.length < metricCount * 4 + (glyphCount - metricCount) * 2) fail("hmtx is shorter than its glyphs");
-  const advances = Array.from({ length: glyphCount }, (_, g) => view(hmtx).getUint16(Math.min(g, metricCount - 1) * 4));
+  const advances = Array.from({ length: glyphCount }, (_, g) => view(hmtx).getUint16(advanceOffset(hhea, g)));
 
   const sources = Array.from({ length: glyphCount }, (_, g) => readSource(glyphData(tables, g)));
   const gvar = tables.get("gvar");

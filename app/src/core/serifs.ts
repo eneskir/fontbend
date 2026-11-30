@@ -27,7 +27,7 @@ import { readGsub, substitutes, type Gsub } from "./gsub";
 import { drawAxis, type Drawing, type Plan } from "./masters";
 import { fvarTags, type NewAxis } from "./newaxes";
 import { readTables, view } from "./sfnt";
-import { findSlabs, slabCopies, slabDrawing, type Slab } from "./slabs";
+import { findSlabs, ownOutline, slabCopies, slabDrawing, type Slab } from "./slabs";
 
 export const SERF: NewAxis = { tag: "SERF", min: -100, default: 0, max: 100 };
 
@@ -88,11 +88,10 @@ export function serifs(font: Uint8Array, category: Category | null): Uint8Array 
     const slabs = added.get(gid) ?? [];
     if (sign > 0) return slabs.length ? slabDrawing(slabs, m!.upm) : null;
     // The glyph's own contours fold; a slab's points stay on the points they copy.
-    const n = slabs[0]?.at ?? glyph.points.length, ends = glyph.ends.slice(0, glyph.ends.length - slabs.length);
-    const draw = fold?.(gid, { points: glyph.points.slice(0, n), ends }, -1);
+    const draw = fold?.(gid, ownOutline(glyph, slabs), -1);
     if (!draw) return null;
     return (outline, frame) => {
-      const to = [...draw({ points: outline.points.slice(0, n), ends }, frame)];
+      const to = [...draw(ownOutline(outline, slabs), frame)];
       for (const s of slabs) to.push(...s.from.map((i) => to[i]!));
       return to;
     };

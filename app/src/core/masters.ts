@@ -14,7 +14,7 @@
 import { glyphData, type Glyph } from "./glyf";
 import { sharedPeaks, writeGvar, type Written } from "./gvar";
 import { widenGdef } from "./layout";
-import { STRAIGHT, grown, lsbOffset, sideSpan, withNewAxes, type NewAxis } from "./newaxes";
+import { STRAIGHT, advanceOffset, grown, lsbOffset, sideSpan, withNewAxes, type NewAxis } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { pointCount, readSource } from "./transform";
 import { deltasFor, readTuples, scalar, type Tuple } from "./variation";
@@ -53,7 +53,7 @@ export function drawAxis(input: Uint8Array, axis: NewAxis, plan: Plan): Uint8Arr
       const draw = plan(g, source.glyph, sign);
       if (!draw) return [];
       // The origin: the left side bearing back from the glyph's leftmost point.
-      const left = view(data!).getInt16(2) - hmtx.getInt16(lsbOffset(hhea, g)), advance = hmtx.getUint16(Math.min(g, view(hhea).getUint16(34) - 1) * 4);
+      const left = view(data!).getInt16(2) - hmtx.getInt16(lsbOffset(hhea, g)), advance = hmtx.getUint16(advanceOffset(hhea, g));
       return endTuples(source.glyph, tuples, draw, { axis: old, total, sign }, { left, right: left + advance });
     })];
   });

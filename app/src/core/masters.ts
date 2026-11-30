@@ -1,8 +1,9 @@
 /**
- * The end of a new axis that draws what a function does to a glyph, for functions that are not
- * linear (rounding corners, adding or folding serifs): at every master of the font, the default
- * and each tuple's peak, the axis end is the function's outline of that master. Between masters
- * the font interpolates, as it does on its own axes.
+ * A new axis that draws what a function does to a glyph, for functions that are not linear
+ * (rounding corners, adding or folding serifs): at every master of the font, the default and each
+ * tuple's peak, the axis end is the function's outline of that master. Between masters the font
+ * interpolates, as it does on its own axes. Only simple glyphs are drawn; composites follow their
+ * parts, and advances, anchors and kerning stay as they are.
  *
  * There, the axis end adds the new axis's tuples to the old outline: one on the default, which
  * applies everywhere, and one on each old tuple's region times the new axis. They are solved the
@@ -10,9 +11,13 @@
  * holds its peak is known, taking what is still missing at its peak. Each is rounded before the
  * next one counts it, so no master misses by more than half a unit.
  */
-import type { Glyph } from "./glyf";
-import { ONE, sideSpan } from "./newaxes";
-import { deltasFor, scalar, type Tuple } from "./variation";
+import { glyphData, type Glyph } from "./glyf";
+import { sharedPeaks, writeGvar, type Written } from "./gvar";
+import { widenGdef } from "./layout";
+import { STRAIGHT, grown, sideSpan, withNewAxes, type NewAxis } from "./newaxes";
+import { readTables, view, writeFont } from "./sfnt";
+import { pointCount, readSource } from "./transform";
+import { deltasFor, readTuples, scalar, type Tuple } from "./variation";
 
 /** What the axis end draws: a new place for each point of an outline. */
 export type Drawing = (outline: Glyph) => readonly { readonly x: number; readonly y: number }[];
@@ -20,8 +25,37 @@ export type Drawing = (outline: Glyph) => readonly { readonly x: number; readonl
 /** One end of a new axis: its index among the font's axes with it, their count, and the side. */
 export type AxisEnd = { readonly axis: number; readonly total: number; readonly sign: 1 | -1 };
 
+/** What one end of the axis draws in a simple glyph, chosen from its default outline; null leaves it as it is. */
+export type Plan = (gid: number, glyph: Glyph, sign: 1 | -1) => Drawing | null;
+
 function fail(why: string): never {
   throw new Error(`masters: ${why}`);
+}
+
+/** The font with `axis` added, each end drawing what `plan` gives. */
+export function drawAxis(input: Uint8Array, axis: NewAxis, plan: Plan): Uint8Array {
+  const tables = readTables(input);
+  const need = (tag: string) => tables.get(tag) ?? fail(`no ${tag} table`);
+  const fvar = need("fvar"), gvar = need("gvar"), maxp = need("maxp");
+  const out = withNewAxes(tables, [axis], [STRAIGHT]);
+  const old = view(fvar).getUint16(8), total = old + 1;
+  const signs = ([[1, axis.max], [-1, axis.min]] as const).filter(([, end]) => end !== axis.default).map(([sign]) => sign);
+
+  const glyphs = Array.from({ length: view(maxp).getUint16(4) }, (_, g): Written[] => {
+    const source = readSource(glyphData(tables, g));
+    const tuples = readTuples(gvar, g, pointCount(source) + 4);
+    const kept = tuples.map((t) => ({ ...t, peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total) }));
+    if (source.kind !== "simple") return kept;
+    return [...kept, ...signs.flatMap((sign) => {
+      const draw = plan(g, source.glyph, sign);
+      return draw ? endTuples(source.glyph, tuples, draw, { axis: old, total, sign }) : [];
+    })];
+  });
+
+  out.set("gvar", writeGvar(total, sharedPeaks(gvar).map((p) => grown(p, total)), glyphs));
+  const gdef = tables.get("GDEF");
+  if (gdef) out.set("GDEF", widenGdef(gdef, 1));
+  return writeFont(input, out);
 }
 
 /** The tuples of a simple glyph that draw `draw` at an axis end, on every point and phantom (phantoms stay). */
@@ -56,19 +90,13 @@ export function endTuples(glyph: Glyph, tuples: readonly Tuple[], draw: Drawing,
   }
 
   const [lo, pk, hi] = sideSpan(end.sign);
-  const on = (xs: readonly number[] | null, x: number) => {
-    if (!xs) return null;
-    const r = [...xs, ...new Array<number>(end.total - xs.length).fill(0)];
-    r[end.axis] = x;
-    return r;
-  };
   const phantoms = [0, 0, 0, 0];
   const out: Tuple[] = [];
   const add = (peak: number[], start: number[] | null, stop: number[] | null, [dx, dy]: [number[], number[]]) => {
     if (dx.some((x) => x !== 0) || dy.some((y) => y !== 0)) out.push({ peak, start, end: stop, points: null, dx: [...dx, ...phantoms], dy: [...dy, ...phantoms] });
   };
-  add(on(new Array<number>(end.total).fill(0), pk)!, null, null, [bx, by]);
-  tuples.forEach((t, u) => add(on(t.peak, pk)!, on(t.start, lo), on(t.end, hi), solved[u]!));
+  add(grown([], end.total, end.axis, pk), null, null, [bx, by]);
+  tuples.forEach((t, u) => add(grown(t.peak, end.total, end.axis, pk), grown(t.start, end.total, end.axis, lo), grown(t.end, end.total, end.axis, hi), solved[u]!));
   return out;
 }
 

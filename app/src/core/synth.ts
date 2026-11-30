@@ -20,7 +20,7 @@
 import { glyphData } from "./glyf";
 import { X_ADV, X_ADV_DEV, X_PLA, X_PLA_DEV, Y_ADV, Y_PLA, rewriteLayout, type LayoutMap } from "./layout";
 import { readTables, view, writeFont } from "./sfnt";
-import { ONE, STRAIGHT, fvarTags, lsbOffset, sideSpan, writeAvar, writeFvar, writeGlyphs, type AvarMap, type NewAxis } from "./newaxes";
+import { ONE, STRAIGHT, grown, lsbOffset, sideSpan, withNewAxes, writeGlyphs, type AvarMap, type NewAxis } from "./newaxes";
 import { flatten } from "./flatten";
 import { encodeSimple, fullDeltas, plainOffset, pointCount, readSource, slant, type Part, type Source } from "./transform";
 import { sharedPeaks, sparseOrFull, writeGvar, type Written } from "./gvar";
@@ -47,10 +47,7 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
   const need = (tag: string) => tables.get(tag) ?? fail(`no ${tag} table`);
   const fvar = need("fvar"), gvar = need("gvar"), hmtx = need("hmtx"), hhea = need("hhea"), maxp = need("maxp");
   const old = view(fvar).getUint16(8);
-  for (const a of axes) {
-    if (!(a.min <= a.default && a.default <= a.max) || a.min === a.max) fail(`${a.tag} has no range`);
-    if (fvarTags(fvar).includes(a.tag)) fail(`the font already has ${a.tag}`);
-  }
+  const out = withNewAxes(tables, axes, axes.map(avarMap));
   const sides = axes.flatMap((a, j) => ([[1, a.max], [-1, a.min]] as const)
     .filter(([, end]) => end !== a.default)
     .map(([sign, end]): Side => {
@@ -59,13 +56,10 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
       return { axis: old + j, sign, A: 0, b: s.b, c: s.c };
     }));
 
-  const out = new Map(tables);
-  out.set("fvar", writeFvar(fvar, axes));
-  out.set("avar", writeAvar(tables.get("avar") ?? null, old, axes.map(avarMap)));
 
   const glyphCount = view(maxp).getUint16(4), metrics = view(hhea).getUint16(34);
   const hv = view(hmtx);
-  const shared = sharedPeaks(gvar).map((p) => [...p, ...axes.map(() => 0)]);
+  const shared = sharedPeaks(gvar).map((p) => grown(p, old + axes.length));
   const flattened = new Map<number, { data: Uint8Array; lsb: number }>();
   const glyphs = Array.from({ length: glyphCount }, (_, g) => {
     const data = glyphData(tables, g);
@@ -91,7 +85,6 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
   if (flattened.size) writeGlyphs(tables, out, flattened);
 
   for (const [tag, data] of rewriteLayout(tables, (store) => synthLayout(store, sides, old + axes.length), axes.length)) out.set(tag, data);
-  for (const tag of ["HVAR", "VVAR", "MVAR"]) out.delete(tag);
   return writeFont(input, out);
 }
 
@@ -99,25 +92,19 @@ export function addAxes(input: Uint8Array, axes: readonly SyntheticAxis[]): Uint
 const commutes = ([a, b, c, d]: readonly number[]) => b === 0 && c === 0 && a === d;
 
 function glyphTuples(source: Source, n: number, phantoms: readonly number[], tuples: readonly Tuple[], sides: readonly Side[], total: number): Written[] {
-  const grow = (xs: readonly number[] | null) => (xs ? [...xs, ...new Array<number>(total - xs.length).fill(0)] : null);
-  const out: Written[] = tuples.map((t) => ({ peak: grow(t.peak)!, start: grow(t.start), end: grow(t.end), points: t.points, dx: t.dx, dy: t.dy }));
+  const out: Written[] = tuples.map((t) => ({ peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total), points: t.points, dx: t.dx, dy: t.dy }));
   const glyph = source.kind === "simple" ? source.glyph : null;
   for (const s of sides) {
     const [lo, pk, hi] = sideSpan(s.sign);
-    const on = (xs: readonly number[] | null, x: number) => {
-      const r = grow(xs);
-      if (r) r[s.axis] = x;
-      return r;
-    };
     // The default outline, carried to the axis end.
     const [bx, by] = baseDeltas(source, n, phantoms, s);
-    if (bx.some((x) => x !== 0) || by.some((y) => y !== 0)) out.push({ peak: on(new Array<number>(total).fill(0), pk)!, start: null, end: null, points: null, dx: bx, dy: by });
+    if (bx.some((x) => x !== 0) || by.some((y) => y !== 0)) out.push({ peak: grown([], total, s.axis, pk), start: null, end: null, points: null, dx: bx, dy: by });
     // Each old tuple's deltas, carried along on its own region times this side.
     for (const t of tuples) {
       const [fx, fy] = fullDeltas(t, source);
       const nx = fx.map((x, i) => (i < n ? moveX(source, i, x, fy[i]!, s) : Math.round(s.A * x)));
       if (nx.every((x) => x === 0)) continue;
-      out.push(sparseOrFull({ peak: on(t.peak, pk)!, start: on(t.start, lo), end: on(t.end, hi) }, t.points, nx, nx.map(() => 0), n, glyph));
+      out.push(sparseOrFull({ peak: grown(t.peak, total, s.axis, pk), start: grown(t.start, total, s.axis, lo), end: grown(t.end, total, s.axis, hi) }, t.points, nx, nx.map(() => 0), n, glyph));
     }
   }
   return out;

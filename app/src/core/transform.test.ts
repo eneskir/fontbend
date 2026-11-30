@@ -2,16 +2,13 @@
 import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { glyphMap } from "./cmap";
-import { catalogFiles, checksumOk, shaper } from "./fixtures";
+import { CHARS, catalogFiles, checksumOk, shaper } from "./fixtures";
 import { outline, type Glyph } from "./glyf";
 import { loadInstancer } from "./harfbuzz";
 import { readTables, tagAt, view } from "./sfnt";
 import { slant, transformFont, widen, type Shear } from "./transform";
 
 const hb = await loadInstancer(await initWasm({}));
-
-/** Latin-1 letters and digits and Turkish's own, as the phase 7a measurement checked. */
-const CHARS = [...new TextDecoder("windows-1252").decode(Uint8Array.from({ length: 224 }, (_, i) => i + 32)), ..."ĞğİıŞş"].filter((c) => /[\p{L}\p{N}]/u.test(c));
 
 function axes(font: Uint8Array): { tag: string; min: number; def: number; max: number }[] {
   const fvar = readTables(font).get("fvar");

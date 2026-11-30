@@ -3,42 +3,22 @@ import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { glyphMap } from "./cmap";
 import { copyPoints, type Copies } from "./copies";
-import { catalogFiles, checksumOk } from "./fixtures";
+import { CHARS, catalogFiles, checksumOk, drawn, places } from "./fixtures";
 import { glyphData, outline, parseGlyph, type Glyph } from "./glyf";
 import { loadInstancer } from "./harfbuzz";
-import { readTables, tagAt, view } from "./sfnt";
+import { readTables, view } from "./sfnt";
 import { stretchFont } from "./stretch";
 import { readSource } from "./transform";
 import { outlineAt, readTuples, scalar, variableGlyph } from "./variation";
 
 const hb = await loadInstancer(await initWasm({}));
 const ONE = 16384;
-const CHARS = [...new TextDecoder("windows-1252").decode(Uint8Array.from({ length: 224 }, (_, i) => i + 32)), ..."ĞğİıŞş"].filter((c) => /[\p{L}\p{N}]/u.test(c));
 
 const file = (prefix: string) => stretchFont(catalogFiles.find(([n]) => n.startsWith(prefix))![1]).bytes;
 const rings = (g: Glyph) => g.ends.map((last, k) => Array.from({ length: last - (k ? g.ends[k - 1]! : -1) }, (_, i) => (k ? g.ends[k - 1]! + 1 : 0) + i));
 const doubled = (_: number, g: Glyph): Copies => rings(g).map((r) => r.flatMap((i) => [0, 1].map(() => ({ from: i, on: g.points[i]!.on }))));
 // The old contours, and one more on the first three points of the first.
 const added = (_: number, g: Glyph): Copies => [...rings(g).map((r) => r.map((i) => ({ from: i, on: g.points[i]!.on }))), [0, 1, 2].map((i) => ({ from: i, on: true }))];
-
-/** The default, every axis at its minimum, every axis at its maximum, and places in between. */
-function places(font: Uint8Array, between: number): Record<string, number>[] {
-  const fvar = readTables(font).get("fvar")!, v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
-  const list = Array.from({ length: v.getUint16(8) }, (_, k) => ({ tag: tagAt(fvar, at + k * size), min: v.getInt32(at + k * size + 4) / 65536, def: v.getInt32(at + k * size + 8) / 65536, max: v.getInt32(at + k * size + 12) / 65536 }));
-  let seed = 7;
-  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  const pick = (f: (a: (typeof list)[number]) => number) => Object.fromEntries(list.map((a) => [a.tag, f(a)]));
-  return [pick((a) => a.def), pick((a) => a.min), pick((a) => a.max), ...Array.from({ length: between }, () => pick((a) => a.min + random() * (a.max - a.min)))];
-}
-
-/** Outlines of the characters, composites resolved, from a static font. */
-function drawn(font: Uint8Array) {
-  const t = readTables(font), map = glyphMap(t.get("cmap")!);
-  return CHARS.flatMap((c) => {
-    const gid = map.get(c.codePointAt(0)!), g = gid === undefined ? null : outline(t, gid);
-    return g ? [{ c, g, composite: readSource(glyphData(t, gid!)).kind === "composite" }] : [];
-  });
-}
 
 /** Largest distance from a point of `old` to either of its two copies in `twice`. */
 function doubledGap(old: Glyph, twice: Glyph): number {
@@ -81,7 +61,7 @@ describe("copied points", () => {
       const want = drawn(hb.instance(plain, loc)), got = drawn(hb.instance(copied, loc));
       for (const c of "ĞİşÖ") {
         const i = got.findIndex((x) => x.c === c);
-        expect(got[i]!.composite, c).toBe(true);
+        expect(got[i]!.source.kind, c).toBe("composite");
         expect(doubledGap(want[i]!.g, got[i]!.g), `${c} at ${JSON.stringify(loc)}`).toBeLessThanOrEqual(1);
       }
     }

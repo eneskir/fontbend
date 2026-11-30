@@ -137,23 +137,36 @@ export function mapLayout(tables: ReadonlyMap<string, Uint8Array>, t: Shear): Ma
 export function rewriteLayout(tables: ReadonlyMap<string, Uint8Array>, make: (store: VarStore | null) => LayoutMap, addedAxes = 0): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>();
   const gdef = tables.get("GDEF"), gpos = tables.get("GPOS");
-  const g = gdef ? view(gdef) : null;
-  const storeAt = g && gdef!.length >= 18 && g.getUint16(0) === 1 && g.getUint16(2) >= 3 ? g.getUint32(14) : 0;
-  const store = storeAt ? new VarStore(gdef!.subarray(storeAt), addedAxes) : null;
+  const store = gdef ? gdefStore(gdef, addedAxes) : null;
   const m = make(store);
 
   if (gpos) out.set("GPOS", mapGpos(gpos, m));
   if (gdef) {
     const carets = m.caret ? mapCarets(gdef, m.caret) : gdef.slice();
-    if (store && (store.changed || addedAxes > 0)) {
-      const s = store.write(), at = carets.length + (carets.length & 1);
-      const next = new Uint8Array(at + s.length);
-      next.set(carets); next.set(s, at);
-      view(next).setUint32(14, at);
-      out.set("GDEF", next);
-    } else out.set("GDEF", carets);
+    out.set("GDEF", store && (store.changed || addedAxes > 0) ? withStore(carets, store) : carets);
   }
   return out;
+}
+
+/** GDEF with `addedAxes` new axes in its variation store's regions, unused; GPOS's items keep their indices. */
+export function widenGdef(gdef: Uint8Array, addedAxes: number): Uint8Array {
+  const store = gdefStore(gdef, addedAxes);
+  return store ? withStore(gdef, store) : gdef;
+}
+
+function gdefStore(gdef: Uint8Array, addedAxes: number): VarStore | null {
+  const g = view(gdef);
+  const at = gdef.length >= 18 && g.getUint16(0) === 1 && g.getUint16(2) >= 3 ? g.getUint32(14) : 0;
+  return at ? new VarStore(gdef.subarray(at), addedAxes) : null;
+}
+
+/** GDEF pointing at `store`, written after its other data; the old store's bytes stay, unreachable. */
+function withStore(gdef: Uint8Array, store: VarStore): Uint8Array {
+  const s = store.write(), at = gdef.length + (gdef.length & 1);
+  const next = new Uint8Array(at + s.length);
+  next.set(gdef); next.set(s, at);
+  view(next).setUint32(14, at);
+  return next;
 }
 
 /** Ligature carets, in place: a caret is where its line meets the baseline, so it maps as the point (x, 0). */

@@ -363,7 +363,7 @@ label.file:has(:disabled) { cursor: default; }
 .progress-bar { position: relative; height: 2px; background: var(--line); overflow: hidden; }
 .progress-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--ink); animation: progress 1.6s ease-in-out infinite alternate; }
 @keyframes progress { to { transform: translateX(150%); } }
-.notice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-left: 12px; border-left: 2px solid var(--ink); }
+.notice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .notice-title { color: var(--red); }
 .notice-code { font-family: var(--mono); }
 .notice-actions { display: flex; gap: 8px; padding-top: 8px; }

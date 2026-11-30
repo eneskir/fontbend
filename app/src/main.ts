@@ -18,7 +18,6 @@ import { themeMenu } from "./ui/theme";
 import { helpMenu } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { currentLang, t } from "./i18n";
-import { wear } from "./ui/wear";
 
 const catalog = parseCatalog(data);
 const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLang()]));
@@ -50,9 +49,7 @@ const tabs = drawerTabs([
 const canvas = preview(store, links.banner);
 dropFiles(canvas, (file) => void opener.openFile(file));
 
-const app = document.getElementById("app")!;
-wear(store, app, docName);
-app.replaceChildren(
+document.getElementById("app")!.replaceChildren(
   h("header", { class: "app-bar" }, docName, h("span", { class: "bar-end" }, copyLinkButton(store), dl.button)),
   h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, tabs.bar, fonts, recentFonts.view, opener.view, h("div", { class: "drawer-foot" }, helpMenu(), themeMenu(), languageMenu(store, recentFonts))), canvas, adjustPanel(store)),
   dl.panel,

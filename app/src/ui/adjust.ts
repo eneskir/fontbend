@@ -28,7 +28,7 @@ export function adjustPanel(store: Store): HTMLElement {
       const s = slider({ label: axisLabel(b.tag), axis: b.flip ? flipped(b.axis) : b.axis, unit: b.unit, big: true, showRange: true,
         onInput: (v) => store.update((st) => setAxis(st, b.tag, sign * v)) });
       sliders.push({ tag: b.tag, sign, s });
-      big.append(h("div", { class: "card" }, s.el));
+      big.append(s.el);
     }
     expert.replaceChildren();
     const own = fontAxes(state.font);
@@ -48,6 +48,18 @@ export function adjustPanel(store: Store): HTMLElement {
   };
 
   build();
+  // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
+  // while nothing else takes them, and give it the focus so its ruler shows where they go.
+  let last: string | null = null;
+  panel.addEventListener("focusin", (e) => {
+    const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
+    if (hit) last = hit.tag;
+  });
+  document.addEventListener("keydown", (e) => {
+    const hit = sliders.find(({ tag }) => tag === last);
+    if (!hit || e.defaultPrevented || !freeForArrows(document.activeElement, panel)) return;
+    if (hit.s.nudge(e)) hit.s.focus();
+  });
   // Where the big sliders sit fixed at the foot of the screen (a phone), the page keeps their height free.
   new ResizeObserver(() => {
     const fixed = getComputedStyle(big).position === "fixed";
@@ -59,4 +71,10 @@ export function adjustPanel(store: Store): HTMLElement {
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   return panel;
+}
+
+/** Whether the arrow keys are free for a slider: nothing has the focus, or a part of the panel that does not use them. */
+function freeForArrows(el: Element | null, panel: HTMLElement): boolean {
+  if (!el || el === document.body || el === document.documentElement) return true;
+  return panel.contains(el) && !el.matches("input:not([type=range]), select, textarea, [contenteditable]");
 }

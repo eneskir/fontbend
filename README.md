@@ -2,7 +2,7 @@
 
 English | [Türkçe](README.tr.md)
 
-A free, open-source font maker that runs in your browser. Pick a font from the catalog, shape it with sliders, see which languages it covers and download it with its license.
+A free, open-source font maker that runs in your browser. Pick a font from the catalog, shape it with sliders, see which languages it covers and download it with its license. The sliders move the font's weight, width and slant, add slab serifs or fold a serif font's serifs into its strokes, and round its corners.
 
 The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
 
@@ -28,7 +28,7 @@ fontbend.com serves two files at its root: `/llms.txt` and `/catalog.json`. Ever
 | `fonts[].source` | the font file's GitHub page at that commit (`https://github.com/google/fonts/blob/<commit>/<path>`) |
 | `fonts[].axes[].tag`, `name` | the axis tag (`wght`) and its English name (`Weight`) |
 | `fonts[].axes[].min`, `default`, `max` | the font's range for the axis, or Fontbend's range for an axis it adds |
-| `fonts[].axes[].reach` | `{ "min", "max" }` numbers: how far Fontbend moves the axis, on every axis half its span past each end |
+| `fonts[].axes[].reach` | `{ "min", "max" }` numbers: how far Fontbend moves the axis, half its span past each end, or only to its ends on Serifs and Softness |
 | `fonts[].axes[].addedByFontbend` | `true` on Width, Slant, Serifs (`SERF`) or Softness (`SOFT`) when the font lacks it and Fontbend adds it, absent otherwise |
 
 A settings link is the app's address followed by `#v=1&f=<id>`, one `&<tag>=<value>` for each axis moved from its default, then two required parts:

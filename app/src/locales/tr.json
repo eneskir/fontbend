@@ -84,6 +84,7 @@
   "slider.experiment": "Deneysel",
   "slider.changed": "{value}, asıl fonttan {delta}",
   "slider.original": "{value}, asıl değer",
+  "slider.breaks": "{where}, bazı harfler bozuluyor",
   "slider.pastBreaks": "{where}, fontun kendi aralığının dışında, bazı harfler bozuluyor",
   "slider.past": "{where}, fontun kendi aralığının dışında",
   "axis.wght": "Kalınlık",

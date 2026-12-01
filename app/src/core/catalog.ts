@@ -40,9 +40,10 @@ const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null &
  * Turns catalog.json, as scripts/build-catalog.py writes it, into the catalog the app uses.
  * This is the one place that decides what may enter the catalog: a font with a Reserved
  * Font Name, a license other than OFL 1.1, or missing Turkish letters is refused, and every
- * problem is listed at once.
+ * problem is listed at once. `drawnBreaks` is drawnBreaks.json: where Serifs and Softness break
+ * each font's letters (core/drawnBreaks.test).
  */
-export function parseCatalog(data: unknown): Catalog {
+export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog {
   const problems: string[] = [];
   if (!isObject(data) || data.schemaVersion !== 1 || !isObject(data.source) || !Array.isArray(data.fonts)) {
     throw new Error("catalog.json: expected schemaVersion 1, source and fonts");
@@ -87,12 +88,28 @@ export function parseCatalog(data: unknown): Catalog {
     if (isObject(files) && files.italic !== undefined && !italic) fail("bad italic file");
     if (typeof licenseFile !== "string") fail("no license file");
     if (typeof nameFile !== "string") fail("no name preview file");
+    const breaks = isObject(drawnBreaks) && isObject(drawnBreaks[at]) ? drawnBreaks[at] : {};
+    const all = withSynthetic(parsedAxes, SERIFED.has(category as Category));
+    const unknown = Object.keys(breaks).filter((tag) => !all.some((a) => a.tag === tag && a.synthetic === "drawn"));
+    if (unknown.length > 0) fail(`break points for axes it doesn't draw: ${unknown.join(", ")}`);
+    const marked = all.map((axis): Axis => {
+      const b = breaks[axis.tag];
+      if (b === undefined) return axis;
+      const below = isObject(b) ? b.breaksBelow : undefined, above = isObject(b) ? b.breaksAbove : undefined;
+      // A drawn axis breaks inside its own range: past its ends nothing is drawn.
+      const belowOk = below === undefined || (typeof below === "number" && below >= axis.min && below < axis.default);
+      const aboveOk = above === undefined || (typeof above === "number" && above > axis.default && above <= axis.max);
+      if (!isObject(b) || !belowOk || !aboveOk) return fail(`bad break points ${axis.tag} ${JSON.stringify(b)}`), axis;
+      return { ...axis, ...(below !== undefined ? { breaksBelow: below as number } : {}), ...(above !== undefined ? { breaksAbove: above as number } : {}) };
+    });
     if (problems.length > before) return [];
     return [{
       id: id as string, category: category as Category, family: family as string, version: String(version), copyright: copyright as string,
-      glyphs: glyphs as number, axes: withSynthetic(parsedAxes, SERIFED.has(category as Category)), files: italic ? { upright: upright!, italic } : { upright: upright! }, licenseFile: licenseFile as string, nameFile: nameFile as string,
+      glyphs: glyphs as number, axes: marked, files: italic ? { upright: upright!, italic } : { upright: upright! }, licenseFile: licenseFile as string, nameFile: nameFile as string,
     }];
   });
+  if (!isObject(drawnBreaks)) problems.push("drawnBreaks.json: not an object");
+  else for (const id of Object.keys(drawnBreaks)) if (!seen.has(id)) problems.push(`drawnBreaks.json: no catalog font ${id}`);
   if (problems.length > 0) throw new Error(`catalog.json has ${problems.length} problem(s):\n${problems.join("\n")}`);
   const source = data.source;
   return { source: { repository: String(source.repository), commit: String(source.commit) }, fonts };

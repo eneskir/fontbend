@@ -1,11 +1,12 @@
 import { defineConfig, type Plugin } from "vite";
 import data from "./app/src/catalog.json" with { type: "json" };
+import drawnBreaks from "./app/src/drawnBreaks.json" with { type: "json" };
 import { parseCatalog } from "./app/src/core/catalog";
 import { llmsText, publicCatalog } from "./app/src/core/publish";
 
 /** catalog.json and llms.txt at the app's root, made from the catalog on every build and served by the dev server. */
 function publishCatalog(): Plugin {
-  const catalog = parseCatalog(data);
+  const catalog = parseCatalog(data, drawnBreaks);
   const files: Record<string, { type: string; body: string }> = {
     "catalog.json": { type: "application/json", body: `${JSON.stringify(publicCatalog(catalog), null, 2)}\n` },
     "llms.txt": { type: "text/plain; charset=utf-8", body: llmsText(catalog) },

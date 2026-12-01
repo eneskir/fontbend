@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
 import data from "../catalog.json";
+import drawnBreaks from "../drawnBreaks.json";
 
 const first = data.fonts[0]!;
 const withFont = (change: Record<string, unknown>) => ({ ...data, fonts: [{ ...first, ...change }] });
@@ -29,5 +30,16 @@ describe("catalog.json", () => {
     expect(() => parseCatalog(wght({ breaksBelow: 300 }))).toThrow(/axis/);
     expect(() => parseCatalog(wght({ breaksAbove: 1400 }))).toThrow(/axis/);
     expect(() => parseCatalog(wght({ breaksAbove: "1200" }))).toThrow(/axis/);
+  });
+
+  it("puts Serifs and Softness break points on their axes, inside their range, and refuses others", () => {
+    const serifs = (breaks: unknown) => parseCatalog(data, breaks).fonts.find((f) => f.id === "literata")!.axes.find((a) => a.tag === "SERF")!;
+    expect(serifs(drawnBreaks).breaksBelow).toBe(-85.29);
+    expect(serifs({ literata: { SERF: { breaksBelow: -40, breaksAbove: 70 } } })).toMatchObject({ breaksBelow: -40, breaksAbove: 70 });
+    expect(() => serifs({ literata: { SERF: { breaksBelow: -120 } } })).toThrow(/break points SERF/);
+    expect(() => serifs({ literata: { SERF: { breaksAbove: -10 } } })).toThrow(/break points SERF/);
+    // Literata has Weight of its own: Fontbend doesn't draw it.
+    expect(() => serifs({ literata: { wght: { breaksBelow: 300 } } })).toThrow(/doesn't draw: wght/);
+    expect(() => serifs({ "no-such-font": { SERF: { breaksBelow: -50 } } })).toThrow(/no catalog font no-such-font/);
   });
 });

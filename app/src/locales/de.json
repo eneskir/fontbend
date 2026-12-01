@@ -84,6 +84,7 @@
   "slider.experiment": "Experiment",
   "slider.changed": "{value}, {delta} gegenüber dem Original",
   "slider.original": "{value}, das Original",
+  "slider.breaks": "{where}, einige Buchstaben brechen",
   "slider.pastBreaks": "{where}, außerhalb des Bereichs der Schrift, einige Buchstaben brechen",
   "slider.past": "{where}, außerhalb des Bereichs der Schrift",
   "axis.wght": "Stärke",

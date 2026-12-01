@@ -37,6 +37,17 @@ describe("share link", () => {
     }
   });
 
+  it("opens a link made before Serifs and Softness as it was, and carries them in a new one", () => {
+    const old = openLink(fonts, "v=1&f=inter&wdth=80&wght=700&sub=all&out=ttf%2Cwoff2");
+    expect(old.state.settings.axes).toEqual({ wdth: 80, wght: 700 });
+    expect(old.opened).toEqual({ kind: "shared", changes: 2 });
+    const s = setAxis(setAxis(startEditing(font("literata")), "SERF", -40), "SOFT", 60);
+    expect(linkText(s)).toBe("v=1&f=literata&SERF=-40&SOFT=60&sub=all&out=ttf%2Cwoff2");
+    expect(openLink(fonts, linkText(s)).state.settings).toEqual(s.settings);
+    // A sans font only adds serifs, so a fold asked of it stops at the original.
+    expect(openLink(fonts, "v=1&f=inter&SERF=-40&sub=all&out=ttf").state.settings.axes).toEqual({});
+  });
+
   it("opens a font file's settings while that file is open, else says it's missing", async () => {
     const r = await readFontFile(inter, async () => { throw new Error("no WOFF2 here"); });
     if (!r.ok) throw new Error(JSON.stringify(r.problem));

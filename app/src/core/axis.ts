@@ -7,22 +7,38 @@ export type Axis = {
   /** Past these values some letters break: a contour turns inside out. Measured for catalog fonts by scripts/build-catalog.py. */
   readonly breaksBelow?: number;
   readonly breaksAbove?: number;
-  /** Not in the font file: Fontbend adds it to the font it draws with (core/synth) and maps the download (core/transform). */
-  readonly synthetic?: true;
+  /**
+   * Not in the font file: Fontbend adds it to the font it draws with. "map" moves the outlines by
+   * a linear map (core/synth, core/transform) and goes on past its ends like the font's own axes;
+   * "drawn" is a shape drawn at each of the font's masters (core/softness, core/serifs) and stops at its ends.
+   */
+  readonly synthetic?: "map" | "drawn";
 };
 
+/** Softness: sharp outer corners round toward 100 (core/softness). */
+export const SOFT: Axis = { tag: "SOFT", min: 0, default: 0, max: 100, synthetic: "drawn" };
+/** Serifs: slabs grow toward 100, serifs fold into their strokes toward -100 (core/serifs). */
+export const SERF: Axis = { tag: "SERF", min: -100, default: 0, max: 100, synthetic: "drawn" };
+
 /**
- * Width and Slant for a font drawn without them. Their own range is narrower or
+ * The axes Fontbend adds to a font drawn without them. Width and Slant's own range is narrower or
  * wider by a quarter and a usual italic lean; past it the slider's line is dashed, as for any axis.
  */
 export const SYNTHETIC_AXES: readonly Axis[] = [
-  { tag: "wdth", min: 75, default: 100, max: 125, synthetic: true },
-  { tag: "slnt", min: -12, default: 0, max: 0, synthetic: true },
+  { tag: "wdth", min: 75, default: 100, max: 125, synthetic: "map" },
+  { tag: "slnt", min: -12, default: 0, max: 0, synthetic: "map" },
+  SOFT,
+  SERF,
 ];
 
-/** The font's axes and the synthetic ones it lacks, which come last. */
-export function withSynthetic(axes: readonly Axis[]): Axis[] {
-  return [...axes, ...SYNTHETIC_AXES.filter((s) => !axes.some((a) => a.tag === s.tag))];
+/**
+ * The font's axes and the synthetic ones it lacks, which come last. Serifs fold only in a serif
+ * font (`serifed`, core/catalog SERIFED); any other font's Serifs only adds them.
+ */
+export function withSynthetic(axes: readonly Axis[], serifed: boolean): Axis[] {
+  return [...axes, ...SYNTHETIC_AXES
+    .filter((s) => !axes.some((a) => a.tag === s.tag))
+    .map((s) => (s === SERF && !serifed ? { ...s, min: 0 } : s))];
 }
 
 /** How far past its own range Fontbend lets an axis go: this share of each side's span. */
@@ -30,10 +46,12 @@ export const STRETCH = 0.5;
 
 /**
  * The range a slider covers: each side grows by half its span, and a side with no range of
- * its own (default at an end) borrows the other side's span, so every axis can go both ways.
+ * its own (default at an end) borrows the other side's span, so every axis can go both ways. A
+ * drawn axis (Softness, Serifs) stops at its own ends: past them nothing was drawn.
  */
 export function reach(axis: Axis, extra = STRETCH): { readonly min: number; readonly max: number } {
   const { min, default: def, max } = axis;
+  if (axis.synthetic === "drawn") return { min, max };
   return {
     min: min < def ? min - extra * (def - min) : def - extra * (max - def),
     max: max > def ? max + extra * (max - def) : def + extra * (def - min),

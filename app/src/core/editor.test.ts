@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
-import { axisValue, resetAxes, selectFont, setAxis, setFormat, startEditing, variationSettings } from "./editor";
+import { axisValue, movesDrawn, resetAxes, selectFont, setAxis, setFormat, startEditing, variationSettings } from "./editor";
 import { decodeSettings, encodeSettings } from "./settings";
 import data from "../catalog.json";
 
@@ -33,7 +33,7 @@ describe("editor state", () => {
 
   it("ignores an axis the font does not have", () => {
     const s = startEditing(inter);
-    expect(setAxis(s, "SOFT", 50)).toBe(s);
+    expect(setAxis(s, "WONK", 1)).toBe(s);
   });
 
   it("does not change the state it was given", () => {
@@ -66,9 +66,19 @@ describe("editor state", () => {
     expect(resetAxes(s).settings.axes).toEqual({});
   });
 
-  it("names every axis in font-variation-settings, the added Width and Slant too", () => {
+  it("names every axis in font-variation-settings, the added ones too", () => {
     const s = setAxis(startEditing(fraunces), "SOFT", 50);
-    expect(variationSettings(s)).toBe('"opsz" 9, "wght" 900, "SOFT" 50, "WONK" 1, "wdth" 100, "slnt" 0');
+    expect(variationSettings(s)).toBe('"opsz" 9, "wght" 900, "SOFT" 50, "WONK" 1, "wdth" 100, "slnt" 0, "SERF" 0');
+  });
+
+  it("needs Serifs and Softness drawn only once an added one moves", () => {
+    expect(movesDrawn(startEditing(inter))).toBe(false);
+    expect(movesDrawn(setAxis(startEditing(inter), "wght", 700))).toBe(false);
+    expect(movesDrawn(setAxis(startEditing(inter), "SOFT", 1))).toBe(true);
+    expect(movesDrawn(setAxis(startEditing(inter), "SERF", 40))).toBe(true);
+    expect(movesDrawn(setAxis(setAxis(startEditing(inter), "SOFT", 60), "SOFT", 0))).toBe(false);
+    // Fraunces draws its own Softness.
+    expect(movesDrawn(setAxis(startEditing(fraunces), "SOFT", 50))).toBe(false);
   });
 
   it("writes settings a link can carry back", () => {

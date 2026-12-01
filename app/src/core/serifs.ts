@@ -19,17 +19,16 @@
  * spur fold into the stroke, and where the contour leaves a serif it stays off the line's outer
  * side (another master may draw the serif reaching farther, or a diagonal starting over it).
  */
-import type { Category } from "./catalog";
+import { SERF } from "./axis";
+import { SERIFED, type Category } from "./catalog";
 import { glyphMap } from "./cmap";
 import { copyPoints } from "./copies";
 import { rings, type Glyph, type Point } from "./glyf";
 import { readGsub, substitutes, type Gsub } from "./gsub";
 import { drawAxis, type Drawing, type Plan } from "./masters";
-import { fvarTags, type NewAxis } from "./newaxes";
+import { fvarTags } from "./newaxes";
 import { readTables, view } from "./sfnt";
 import { findSlabs, ownOutline, slabCopies, slabDrawing, type Slab } from "./slabs";
-
-export const SERF: NewAxis = { tag: "SERF", min: -100, default: 0, max: 100 };
 
 /** What the search measures against: the em, the x-height and the cap height, in font units. */
 export type Metrics = { readonly upm: number; readonly xHeight: number; readonly capHeight: number };
@@ -100,8 +99,6 @@ export function serifs(font: Uint8Array, category: Category | null): Uint8Array 
 
 const letter = (code: number) => /[\p{L}\p{N}]/u.test(String.fromCodePoint(code));
 
-/** The catalog's kinds of font whose serifs fold; a font the user opened has no kind. */
-const SERIFED: ReadonlySet<Category | null> = new Set(["serif", "slab"]);
 /** The code points drawn as a one, whose flag is the figure's own stroke (a sans one keeps it). */
 const ONES = new Set([0x31, 0xb9, 0x2081, 0xff11]);
 

@@ -8,8 +8,16 @@ const fonts = parseCatalog(data).fonts;
 const font = (id: string) => fonts.find((f) => f.id === id)!;
 
 describe("big sliders", () => {
-  it("are Weight, Width and Slant on every catalog font", () => {
-    for (const f of fonts) expect(bigSliders(f).map((s) => axisLabel(s.tag)), f.id).toEqual(["Weight", "Width", "Slant"]);
+  it("are Weight, Width, Slant, Serifs and Softness on every catalog font", () => {
+    for (const f of fonts) expect(bigSliders(f).map((s) => s.tag), f.id).toEqual(["wght", "wdth", "slnt", "SERF", "SOFT"]);
+  });
+
+  it("use Fraunces's own Softness, and fold serifs only in serif fonts", () => {
+    expect(bigSliders(font("fraunces")).find((s) => s.tag === "SOFT")!.axis.synthetic).toBeUndefined();
+    const serifs = (id: string) => bigSliders(font(id)).find((s) => s.tag === "SERF")!.axis;
+    expect([serifs("literata").min, serifs("montagu-slab").min, serifs("inter").min, serifs("caveat").min]).toEqual([-100, -100, 0, 0]);
+    // Past their own ends nothing was drawn, so the slider stops there.
+    expect(reach(serifs("literata"))).toEqual({ min: -100, max: 100 });
   });
 
   it("use the font's own Width and Slant where it has them, and added ones elsewhere", () => {
@@ -39,12 +47,12 @@ describe("big sliders", () => {
 
 describe("font axes", () => {
   it("list the font's own axes the big sliders don't show", () => {
-    expect(fontAxes(font("fraunces")).map((a) => a.tag)).toEqual(["opsz", "SOFT", "WONK"]);
+    expect(fontAxes(font("fraunces")).map((a) => a.tag)).toEqual(["opsz", "WONK"]);
     expect(fontAxes(font("caveat"))).toEqual([]);
   });
 
   it("name the axes people know and leave Roboto Flex's parametric ones to their tags", () => {
-    expect(fontAxes(font("fraunces")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Softness", "Wonky"]);
+    expect(fontAxes(font("fraunces")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Wonky"]);
     expect(axisLabel("XOPQ")).toBe("XOPQ");
   });
 });

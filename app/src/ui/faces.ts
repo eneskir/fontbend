@@ -28,11 +28,15 @@ const weights = (font: CatalogFont): FontFaceDescriptors => {
 export class StretchError extends Error {}
 
 type StretchReply = { id: number; bytes: Uint8Array } | { id: number; error: string };
-const stretchJob = jobWorker<StretchReply, ArrayBuffer>(
+const stretchWorker = () => jobWorker<StretchReply, ArrayBuffer>(
   () => new Worker(new URL("./stretch.worker.ts", import.meta.url), { type: "module" }),
   (r) => ("bytes" in r ? (r.bytes.buffer as ArrayBuffer) : new StretchError(r.error)),
   () => new StretchError("the stretching worker stopped"),
 );
+// Two workers, so drawing Serifs and Softness for one font never holds up stretching the next.
+const stretchJob = stretchWorker(), drawJob = stretchWorker();
+const job = (font: CatalogFont, draw: boolean) => fetchBytes(font.files.upright.path)
+  .then((b) => (draw ? drawJob : stretchJob)({ bytes: b, axes: font.axes, category: font.category, draw }, [b.buffer]));
 
 /** The whole variable font as it ships, for the preview while the stretched one is made. */
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;
@@ -41,13 +45,15 @@ export const loadPreview = (font: CatalogFont) => load(previewFamily(font), asyn
 const stretchedBytes = new Map<string, Promise<ArrayBuffer>>();
 
 /** The stretched font's bytes, made once per font, for the preview. */
-export const stretchedFont = (font: CatalogFont) =>
-  once(stretchedBytes, font.id, () => fetchBytes(font.files.upright.path)
-    .then((b) => stretchJob({ bytes: b, synthetic: font.axes.filter((a) => a.synthetic) }, [b.buffer])));
+export const stretchedFont = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, false));
 
-/** The same font rewritten so its axes reach past their own ends (core/stretch), with Width and Slant added where it lacks them (core/synth). */
+/** The same font rewritten so its axes reach past their own ends, with Width and Slant added where it lacks them (core/previewFont). */
 export const stretchedFamily = (font: CatalogFont) => `fb-x-${font.id}`;
 export const loadStretched = (font: CatalogFont) => load(stretchedFamily(font), () => stretchedFont(font), weights(font));
+
+/** The stretched font with Serifs and Softness drawn too, made once one of them moves. */
+export const drawnFamily = (font: CatalogFont) => `fb-xd-${font.id}`;
+export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => job(font, true), weights(font));
 
 const charSets = new Map<string, Promise<Set<number>>>();
 

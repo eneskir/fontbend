@@ -1,5 +1,6 @@
 import { breakPast } from "../core/axis";
-import { axisValue } from "../core/editor";
+import type { CatalogFont } from "../core/catalog";
+import { axisValue, movesDrawn } from "../core/editor";
 import { formatValue, stepFor } from "../core/sliders";
 import { resultSentence, stemWidth } from "../core/summary";
 import { missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
@@ -7,7 +8,7 @@ import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
-import { fontChars, loadPreview, loadStretched, previewFamily, stretchedFamily } from "./faces";
+import { drawnFamily, fontChars, loadDrawn, loadPreview, loadStretched, previewFamily, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 export function preview(store: Store, banner: HTMLElement): HTMLElement {
@@ -139,17 +140,35 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     }
   };
 
+  // Each font on the way to the one that draws everything: the shipped file, the stretched one,
+  // then the one with Serifs and Softness drawn. A later one never gives way to an earlier one.
+  let shown = 0;
+  const showFamily = (font: CatalogFont, rank: number, family: string) => {
+    if (store.get().font !== font || rank <= shown) return false;
+    shown = rank;
+    sample.style.setProperty("--family", `"${family}"`);
+    return true;
+  };
+  // Asked for once Serifs or Softness moves, as drawing them takes seconds (core/previewFont).
+  let drawing: CatalogFont | null = null;
+  const draw = () => {
+    const font = store.get().font;
+    if (drawing === font || !movesDrawn(store.get())) return;
+    drawing = font;
+    loadDrawn(font).then(() => { if (showFamily(font, 3, drawnFamily(font))) fillAxes(true); }, () => { if (drawing === font) drawing = null; });
+  };
+
   // The sample stays hidden until its font has arrived, so a fallback font is never shown as the user's font.
   function show() {
     const font = store.get().font;
+    shown = 0;
     chars = null;
     canvas.classList.add("is-loading");
     canvas.classList.remove("is-failed");
     setStatus(t("preview.loading", { family: font.family }));
     retry.hidden = true;
     loadPreview(font).then(() => {
-      if (store.get().font !== font) return;
-      sample.style.setProperty("--family", `"${previewFamily(font)}"`);
+      if (!showFamily(font, 1, previewFamily(font))) return;
       canvas.classList.remove("is-loading");
       setStatus("");
       fontChars(font).then((c) => {
@@ -162,7 +181,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       // for Fraunces, 4 s for Recursive, measured 23.11).
       Promise.all([loadStretched(font), loadStems(font)]).then(() => {
         if (store.get().font !== font) return;
-        sample.style.setProperty("--family", `"${stretchedFamily(font)}"`);
+        showFamily(font, 2, stretchedFamily(font));
         // Width the font lacks is balanced by weight once H can be read (ui/drawn.ts).
         fillAxes(true);
       }, () => {
@@ -176,8 +195,9 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     });
   }
 
-  fillText(); fillSize(); fillAxes(true); show();
+  fillText(); fillSize(); fillAxes(true); show(); draw();
   store.subscribe((now, before) => {
+    if (now.font !== before.font || now.settings !== before.settings) draw();
     if (now.font !== before.font) show();
     if (now.sample !== before.sample || now.text !== before.text) { fillText(); setStatus(); }
     if (now.sample !== before.sample) fitSample();

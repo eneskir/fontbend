@@ -3,15 +3,17 @@ import type { CatalogFont } from "./catalog";
 import { MESSAGES, num, t, type Key } from "../i18n";
 
 /**
- * The big sliders at the top of Adjust, stacked in this order: every font has all
- * three. Weight is the font's wght; Width and Slant are its wdth and slnt when it has them, else
- * axes Fontbend adds (SYNTHETIC_AXES). Slant shows degrees of lean, positive to the right, the
- * opposite sign of slnt.
+ * The big sliders at the top of Adjust, stacked in this order. Weight is the font's wght; Width,
+ * Slant, Serifs and Softness are its wdth, slnt, SERF and SOFT when it has them, else axes
+ * Fontbend adds (SYNTHETIC_AXES), so every font with a weight axis has all five. Slant shows
+ * degrees of lean, positive to the right, the opposite sign of slnt.
  */
 export const BIG_SLIDERS = [
   { key: "weight", tag: "wght", unit: "", flip: false },
   { key: "width", tag: "wdth", unit: "%", flip: false },
   { key: "slant", tag: "slnt", unit: "°", flip: true },
+  { key: "serifs", tag: "SERF", unit: "", flip: false },
+  { key: "softness", tag: "SOFT", unit: "", flip: false },
 ] as const;
 
 export type BigSlider = (typeof BIG_SLIDERS)[number] & { readonly axis: Axis };
@@ -75,6 +77,6 @@ export function flipped(axis: Axis): Axis {
     tag: axis.tag, min: turn(axis.max), default: turn(axis.default), max: turn(axis.min),
     ...(axis.breaksAbove !== undefined ? { breaksBelow: turn(axis.breaksAbove) } : {}),
     ...(axis.breaksBelow !== undefined ? { breaksAbove: turn(axis.breaksBelow) } : {}),
-    ...(axis.synthetic ? { synthetic: true as const } : {}),
+    ...(axis.synthetic ? { synthetic: axis.synthetic } : {}),
   };
 }

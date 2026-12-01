@@ -5,14 +5,15 @@
  * font list or from a file.
  */
 import type { Catalog } from "../core/catalog";
-import { axisValue, variationSettings, type EditorState } from "../core/editor";
+import { axisValue, movesDrawn, variationSettings, type EditorState } from "../core/editor";
 import { linkText } from "../core/link";
 import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { OPEN_MAX } from "../core/open";
 import type { Store } from "../store";
 import { h } from "./dom";
-import { loadPreview, previewFamily } from "./faces";
+import { drawnSettings } from "./drawn";
+import { drawnFamily, loadPreview, previewFamily, startedLoad } from "./faces";
 import { menuButton } from "./menu";
 import { MB } from "./open";
 import { allFonts } from "./opened";
@@ -121,9 +122,16 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     sample.style.fontFamily = `"${previewFamily(s.font)}"`;
     sample.style.fontVariationSettings = variationSettings(s);
     // Width and Slant Fontbend adds scale and slant the outlines; the shipped font draws them the same way.
-    const synthetic = (tag: string) => s.font.axes.some((a) => a.tag === tag && a.synthetic);
+    const synthetic = (tag: string) => s.font.axes.some((a) => a.tag === tag && a.synthetic === "map");
     const scale = synthetic("wdth") ? axisValue(s, "wdth") / 100 : 1, slant = synthetic("slnt") ? axisValue(s, "slnt") : 0;
     if (scale !== 1 || slant !== 0) sample.style.transform = `scaleX(${scale}) skewX(${slant}deg)`;
+    // Serifs and Softness show once the preview has drawn them, with every added axis in the font;
+    // a font is never drawn just for its thumbnail, as that takes seconds.
+    if (movesDrawn(s)) startedLoad(drawnFamily(s.font))?.then(() => {
+      sample.style.fontFamily = `"${drawnFamily(s.font)}"`;
+      sample.style.fontVariationSettings = drawnSettings(s);
+      sample.style.transform = "";
+    }, () => {});
     // Hidden until its font arrives, so a fallback is never shown as the user's font.
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
     return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },

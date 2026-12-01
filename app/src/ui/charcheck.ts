@@ -8,7 +8,7 @@ import type { Subset } from "../core/subsets";
 import type { Store } from "../store";
 import { t, type Key } from "../i18n";
 import { h } from "./dom";
-import { previewFamily, stretchedFamily } from "./faces";
+import { sampleFamilies } from "./faces";
 
 export const subsetLabel = (subset: Subset, glyphs: number) =>
   subset === "all" ? t("check.all", { n: glyphs }) : t(subset === "western" ? "check.western" : "check.basic");
@@ -81,7 +81,7 @@ export function characterCheck(store: Store, back: () => void) {
   /** Letters in the preview's face, missing ones as this font's box. */
   const draw = (into: HTMLElement, letters: readonly string[], r: Extract<Result, { chars: Set<number> }>) => {
     const s = store.get();
-    into.style.fontFamily = `"${stretchedFamily(s.font)}", "${previewFamily(s.font)}", sans-serif`;
+    into.style.fontFamily = sampleFamilies(s.font);
     into.style.fontVariationSettings = drawnSettings(s);
     into.replaceChildren(...letters.map((l) => (r.chars.has(l.codePointAt(0)!) ? l : box(r.notdef))));
     into.setAttribute("aria-label", letters.filter((l) => r.chars.has(l.codePointAt(0)!)).join(" ") || t("check.noLetters"));

@@ -21,7 +21,7 @@ describe("settingsCode", () => {
   it("leaves out axes at their default, so an unmoved font has no code", () => {
     expect(settingsCode(roboto, {})).toBe("");
     // Serifs and Softness Fontbend adds come last.
-    expect(settingsCode(withSynthetic(roboto, true), { SERF: -40, SOFT: 60, wght: 700 })).toBe("wght700 SOFT60 SERF-40");
+    expect(settingsCode(withSynthetic(roboto, true), { SERF: -40, SOFT: 60, wght: 700 })).toBe("wght700 SERF-40 SOFT60");
     expect(settingsCode(roboto, { wght: 400, wdth: 75 })).toBe("wdth75");
     expect(settingsCode([{ tag: "wght", min: 100, default: 900, max: 900 }], { wght: 900 })).toBe("");
   });

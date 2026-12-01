@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
-import { buildFont } from "./build";
+import { fontMaker } from "./build";
 import { catalogFiles, shaper } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { readTables, writeFont } from "./sfnt";
@@ -80,7 +80,7 @@ describe("Turkish ligatures", () => {
       ["fraunces.", { wght: 900, opsz: 144 }, false], ["fraunces.", { wght: 100, opsz: 9 }, false],
     ];
     for (const [start, settings, fixes] of cases) {
-      const made = buildFont(hb, { original: file(start), stretched: null, axes: [{ tag: "wght", min: 100, default: 400, max: 900 }] }, settings, { family: "Test Fontbend", style: "Regular" });
+      const made = fontMaker(hb, { original: file(start), category: null, axes: [{ tag: "wght", min: 100, default: 400, max: 900 }] })(settings, { family: "Test Fontbend", style: "Regular" });
       expect(made.turkishFix, `${start} ${JSON.stringify(settings)}`).toBe(fixes);
       const shape = await shaper(made.bytes);
       if (fixes) expect(shape("fi", "tr").split(" ")).toHaveLength(2);

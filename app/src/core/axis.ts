@@ -27,8 +27,8 @@ export const SERF: Axis = { tag: "SERF", min: -100, default: 0, max: 100, synthe
 export const SYNTHETIC_AXES: readonly Axis[] = [
   { tag: "wdth", min: 75, default: 100, max: 125, synthetic: "map" },
   { tag: "slnt", min: -12, default: 0, max: 0, synthetic: "map" },
-  SOFT,
   SERF,
+  SOFT,
 ];
 
 /**

@@ -9,7 +9,7 @@ import type { Store } from "../store";
 import { num, t } from "../i18n";
 import { h } from "./dom";
 import { characterCheck, subsetLabel } from "./charcheck";
-import { fetchBytes, previewFamily, stretchedFamily } from "./faces";
+import { fetchBytes, sampleFamilies } from "./faces";
 import { MakeError, makeFont, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -107,7 +107,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
-    preview.style.fontFamily = `"${stretchedFamily(s.font)}", "${previewFamily(s.font)}", sans-serif`;
+    preview.style.fontFamily = sampleFamilies(s.font);
     preview.style.fontVariationSettings = drawnSettings(s);
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;

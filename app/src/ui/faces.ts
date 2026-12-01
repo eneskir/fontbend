@@ -21,6 +21,9 @@ const load = (family: string, source: () => Promise<string | ArrayBuffer>, descr
     throw typeof s === "string" ? e : new StretchError(String(e));
   })).then((f) => void document.fonts.add(f)));
 
+/** The load of a family already under way or done, to wait on without starting one; null when none was asked for. */
+export const startedLoad = (family: string): Promise<void> | null => faces.get(family) ?? null;
+
 /**
  * The weights a variable font covers, so font-weight moves its wght axis instead of the browser
  * thickening the letters.
@@ -57,6 +60,12 @@ export const loadStretched = (font: CatalogFont) => load(stretchedFamily(font), 
 /** The stretched font with Serifs and Softness drawn too, made once one of them moves. */
 export const drawnFamily = (font: CatalogFont) => `fb-xd-${font.id}`;
 export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => job(font, true), weights(font));
+
+/**
+ * The families a small sample of the font asks for, best first; the browser draws with the first
+ * that has arrived, so Serifs and Softness show once the preview has drawn them.
+ */
+export const sampleFamilies = (font: CatalogFont) => `"${drawnFamily(font)}", "${stretchedFamily(font)}", "${previewFamily(font)}", sans-serif`;
 
 const charSets = new Map<string, Promise<Set<number>>>();
 

@@ -17,9 +17,13 @@ import { addAxes } from "./synth";
 
 export function previewFont(shipped: Uint8Array, axes: readonly Axis[], category: Category | null, draw: boolean): Uint8Array {
   const drawn = draw ? axes.filter((a) => a.synthetic === "drawn").map((a) => a.tag) : [];
-  let font = shipped;
-  if (drawn.includes(SERF.tag)) font = serifs(font, category);
-  if (drawn.includes(SOFT.tag)) font = softness(font);
   const mapped = axes.filter((a) => a.synthetic === "map").map((a) => ({ tag: a.tag as "wdth" | "slnt", default: a.default, ...reach(a) }));
-  return addAxes(stretchFont(font, STRETCH, drawn).bytes, mapped);
+  return addAxes(stretchFont(drawAxes(shipped, drawn, category), STRETCH, drawn).bytes, mapped);
+}
+
+/** The font with the Serifs and Softness axes among `tags` drawn on its own masters; the download draws the same way (core/build). */
+export function drawAxes(font: Uint8Array, tags: readonly string[], category: Category | null): Uint8Array {
+  if (tags.includes(SERF.tag)) font = serifs(font, category);
+  if (tags.includes(SOFT.tag)) font = softness(font);
+  return font;
 }

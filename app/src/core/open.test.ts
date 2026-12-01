@@ -88,7 +88,7 @@ describe("opening a font file", () => {
     const font = openedFont(r.file, { sha256: "ab".repeat(32), fileName: "Inter.ttf", url: "blob:x", oflTemplate: "catalog/inter/OFL.txt" });
     expect(font.id).toBe(`local-${"ab".repeat(8)}`);
     expect(font.category).toBeNull();
-    expect(font.axes.map((a) => a.tag)).toEqual(["opsz", "wght", "wdth", "slnt", "SOFT", "SERF"]);
+    expect(font.axes.map((a) => a.tag)).toEqual(["opsz", "wght", "wdth", "slnt", "SERF", "SOFT"]);
     // A font file has no kind, so its Serifs only adds them.
     expect(font.axes.find((a) => a.tag === "SERF")!.min).toBe(0);
     expect(font.local).toEqual({ sha256: "ab".repeat(32), fileName: "Inter.ttf", license: "ofl" });

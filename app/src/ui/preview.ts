@@ -1,6 +1,7 @@
 import { breakPast } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
-import { axisValue, movesDrawn } from "../core/editor";
+import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
+import { axisValue, drawnMoved, movesDrawn } from "../core/editor";
 import { formatValue, stepFor } from "../core/sliders";
 import { resultSentence, stemWidth } from "../core/summary";
 import { missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
@@ -8,7 +9,7 @@ import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
-import { drawnFamily, fontChars, loadDrawn, loadPreview, loadStretched, previewFamily, stretchedFamily } from "./faces";
+import { drawnFamily, fontChars, loadDrawn, loadPreview, loadStretched, previewFamily, StretchError, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 export function preview(store: Store, banner: HTMLElement): HTMLElement {
@@ -42,13 +43,17 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     return before && after && after > 0 ? after / before : null;
   };
 
-  // A loading message wins. Otherwise: what the changes did (or a hint while there are none), then
-  // where letters start to break if a value has passed that point.
+  // Loading the font wins, then drawing Serifs and Softness. Otherwise: what the changes did (or a
+  // hint while there are none), then where letters start to break if a value has passed that point.
   let loadMessage = "";
+  // Serifs and Softness of the font on show (core/drawing).
+  let drawing: Drawing = NOT_DRAWN;
   const setStatus = (message = loadMessage) => {
     loadMessage = message;
-    if (loadMessage) { status.textContent = loadMessage; return; }
     const s = store.get();
+    const note = drawingNote(drawing, movesDrawn(s));
+    const drawMessage = note ? t(note === "drawing" ? "preview.drawing" : "preview.noDraw", { family: s.font.family }) : "";
+    if (loadMessage || drawMessage) { status.textContent = loadMessage || drawMessage; return; }
     const broken = s.font.axes.map((a) => [a, breakPast(a, axisValue(s, a.tag))] as const).find(([, p]) => p !== null);
     if (Object.keys(s.settings.axes).length === 0) result.textContent = t("preview.asDesigned", { family: s.font.family });
     else {
@@ -150,18 +155,29 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     return true;
   };
   // Asked for once Serifs or Softness moves, as drawing them takes seconds (core/previewFont).
-  let drawing: CatalogFont | null = null;
-  const draw = () => {
-    const font = store.get().font;
-    if (drawing === font || !movesDrawn(store.get())) return;
-    drawing = font;
-    loadDrawn(font).then(() => { if (showFamily(font, 3, drawnFamily(font))) fillAxes(true); }, () => { if (drawing === font) drawing = null; });
+  const draw = (moved: boolean) => {
+    const s = store.get(), font = s.font;
+    const next = stepDrawing(drawing, { type: "settings", wanted: movesDrawn(s), drawnMoved: moved });
+    if (next === drawing) return;
+    const started = drawing = next;
+    setStatus();
+    loadDrawn(font).then(() => {
+      if (drawing !== started) return;
+      drawing = stepDrawing(drawing, { type: "done" });
+      if (showFamily(font, 3, drawnFamily(font))) fillAxes(true);
+      setStatus();
+    }, (e: unknown) => {
+      if (drawing !== started) return;
+      drawing = stepDrawing(drawing, { type: "failed", final: e instanceof StretchError });
+      setStatus();
+    });
   };
 
   // The sample stays hidden until its font has arrived, so a fallback font is never shown as the user's font.
   function show() {
     const font = store.get().font;
     shown = 0;
+    drawing = NOT_DRAWN;
     chars = null;
     canvas.classList.add("is-loading");
     canvas.classList.remove("is-failed");
@@ -193,17 +209,18 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       setStatus(t("preview.loadFailed", { family: font.family }));
       retry.hidden = false;
     });
+    draw(false);
   }
 
-  fillText(); fillSize(); fillAxes(true); show(); draw();
+  fillText(); fillSize(); fillAxes(true); show();
   store.subscribe((now, before) => {
-    if (now.font !== before.font || now.settings !== before.settings) draw();
     if (now.font !== before.font) show();
     if (now.sample !== before.sample || now.text !== before.text) { fillText(); setStatus(); }
     if (now.sample !== before.sample) fitSample();
     if (now.size !== before.size) fillSize();
     if (now.font !== before.font) fillAxes(true);
     else if (now.settings !== before.settings) fillAxes(false);
+    if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));
   });
   return canvas;
 }

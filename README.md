@@ -29,7 +29,7 @@ fontbend.com serves two files at its root: `/llms.txt` and `/catalog.json`. Ever
 | `fonts[].axes[].tag`, `name` | the axis tag (`wght`) and its English name (`Weight`) |
 | `fonts[].axes[].min`, `default`, `max` | the font's range for the axis, or Fontbend's range for an axis it adds |
 | `fonts[].axes[].reach` | `{ "min", "max" }` numbers: how far Fontbend moves the axis, on every axis half its span past each end |
-| `fonts[].axes[].addedByFontbend` | `true` on Width or Slant when the font lacks it and Fontbend adds it, absent otherwise |
+| `fonts[].axes[].addedByFontbend` | `true` on Width, Slant, Serifs (`SERF`) or Softness (`SOFT`) when the font lacks it and Fontbend adds it, absent otherwise |
 
 A settings link is the app's address followed by `#v=1&f=<id>`, one `&<tag>=<value>` for each axis moved from its default, then two required parts:
 

@@ -5,7 +5,7 @@ import type { Store } from "../store";
 import { h } from "./dom";
 import { slider, type Slider } from "./slider";
 
-/** The right panel: Weight, Width and Slant stacked, then the font's other axes. */
+/** The right panel: the big sliders (core/sliders), then the font's other axes. */
 export function adjustPanel(store: Store): HTMLElement {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
   const big = h("div", { class: "big-sliders" });

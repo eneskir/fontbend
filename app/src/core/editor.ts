@@ -72,6 +72,10 @@ export function axisValue(state: EditorState, tag: string): number {
 export const movesDrawn = (state: EditorState): boolean =>
   state.font.axes.some((a) => a.synthetic === "drawn" && state.settings.axes[a.tag] !== undefined);
 
+/** Whether a Serifs or Softness Fontbend adds was moved between two states of the same font. */
+export const drawnMoved = (before: EditorState, now: EditorState): boolean =>
+  now.font.axes.some((a) => a.synthetic === "drawn" && now.settings.axes[a.tag] !== before.settings.axes[a.tag]);
+
 /** Every axis's value as the sliders show it. */
 export function axisValues(state: EditorState): Record<string, number> {
   return Object.fromEntries(state.font.axes.map((a) => [a.tag, axisValue(state, a.tag)]));

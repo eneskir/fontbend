@@ -264,13 +264,14 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .panel-head.is-sub { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .count { margin-left: 8px; font-family: var(--mono); color: var(--ink-muted); font-weight: 400; }
 .owner { font-size: 12px; color: var(--ink-muted); }
-.big-sliders { display: flex; flex-direction: column; gap: 8px; }
+.big-sliders { display: grid; gap: 8px; }
 .card { padding: 8px 12px; background: var(--paper); border-radius: var(--radius); }
 .is-big .slider-label { font-size: 14px; line-height: 20px; font-weight: 600; }
 .axis-list { display: flex; flex-direction: column; gap: 16px; }
 
 .slider-head { display: flex; align-items: baseline; gap: 8px; }
-.slider-name { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; cursor: pointer; }
+/* A long name with its change and «Experiment» goes on to a second line instead of under the value. */
+.slider-name { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; cursor: pointer; }
 .slider-label { font-weight: 500; }
 .slider-tag { margin-left: 2px; font-family: var(--mono); font-size: 12px; color: var(--ink-muted); font-weight: 400; }
 .slider-delta { font-family: var(--mono); font-size: 12px; color: var(--changed); }
@@ -368,6 +369,12 @@ label.file:has(:disabled) { cursor: default; }
 .notice-code { font-family: var(--mono); }
 .notice-actions { display: flex; gap: 8px; padding-top: 8px; }
 
+/* Two columns fit only the 400 px panel, and only with each card down to its name, value and ruler; the
+   change shows on the ruler, past the font's range in its dashed part. */
+@media (width > 1100px) {
+  .big-sliders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .big-sliders :is(.slider-delta, .slider-zone, .slider-range) { display: none; }
+}
 @media (max-width: 1100px) {
   .workspace { grid-template-columns: 232px minmax(0, 1fr) 320px; }
 }
@@ -386,8 +393,10 @@ label.file:has(:disabled) { cursor: default; }
   .row { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
   /* A phone is narrower than one word at 96 px; the main line keeps whole words. */
   .line.is-main { font-size: min(var(--size), 14vw); }
+  /* Without the ends row the five sliders take less of the screen; the ruler still shows where the font ends. */
+  .big-sliders .slider-range { display: none; }
 }
-/* On a phone tall enough to spare the room, Weight, Width and Slant stay at the foot of the screen, so the
+/* On a phone tall enough to spare the room, the big sliders stay at the foot of the screen, so the
    sample shows while they move; the page ends above them and focus never hides under them. A short screen
    (a landscape phone, large zoom) keeps them in the page. */
 @media (max-width: 760px) and (min-height: 600px) {

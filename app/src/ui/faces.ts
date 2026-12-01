@@ -9,11 +9,17 @@ const url = (path: string) => new URL(path, document.baseURI).href;
 export const fetchBytes = (path: string) =>
   fetch(url(path)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${path}`)))).then((b) => new Uint8Array(b));
 
+/** The font arrived but could not be stretched; unlike a failed download, trying again won't help. */
+export class StretchError extends Error {}
+
 const faces = new Map<string, Promise<void>>();
 
 /** Loads a font once under a family name of its own; a failed load can be tried again. */
 const load = (family: string, source: () => Promise<string | ArrayBuffer>, descriptors?: FontFaceDescriptors) =>
-  once(faces, family, () => source().then((s) => new FontFace(family, s, descriptors).load()).then((f) => void document.fonts.add(f)));
+  once(faces, family, () => source().then((s) => new FontFace(family, s, descriptors).load().catch((e: unknown) => {
+    // Bytes Fontbend made that the browser turns down would be turned down again.
+    throw typeof s === "string" ? e : new StretchError(String(e));
+  })).then((f) => void document.fonts.add(f)));
 
 /**
  * The weights a variable font covers, so font-weight moves its wght axis instead of the browser
@@ -23,9 +29,6 @@ const weights = (font: CatalogFont): FontFaceDescriptors => {
   const w = font.axes.find((a) => a.tag === "wght");
   return w ? { weight: `${Math.max(1, w.min)} ${Math.min(1000, w.max)}` } : {};
 };
-
-/** The font arrived but could not be stretched; unlike a failed download, trying again won't help. */
-export class StretchError extends Error {}
 
 type StretchReply = { id: number; bytes: Uint8Array } | { id: number; error: string };
 const stretchWorker = () => jobWorker<StretchReply, ArrayBuffer>(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
-import { axisValue, movesDrawn, resetAxes, selectFont, setAxis, setFormat, startEditing, variationSettings } from "./editor";
+import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, startEditing, variationSettings } from "./editor";
 import { decodeSettings, encodeSettings } from "./settings";
 import data from "../catalog.json";
 
@@ -79,6 +79,17 @@ describe("editor state", () => {
     expect(movesDrawn(setAxis(setAxis(startEditing(inter), "SOFT", 60), "SOFT", 0))).toBe(false);
     // Fraunces draws its own Softness.
     expect(movesDrawn(setAxis(startEditing(fraunces), "SOFT", 50))).toBe(false);
+  });
+
+  it("tells a move of Serifs or Softness from a move of another axis", () => {
+    const s = setAxis(startEditing(inter), "SOFT", 20);
+    expect(drawnMoved(s, setAxis(s, "SERF", 40))).toBe(true);
+    expect(drawnMoved(s, setAxis(s, "SOFT", 30))).toBe(true);
+    expect(drawnMoved(s, resetAxes(s))).toBe(true);
+    expect(drawnMoved(s, setAxis(s, "wght", 700))).toBe(false);
+    // Fraunces draws its own Softness.
+    const f = startEditing(fraunces);
+    expect(drawnMoved(f, setAxis(f, "SOFT", 50))).toBe(false);
   });
 
   it("writes settings a link can carry back", () => {

@@ -67,7 +67,7 @@ export function llmsText(catalog: Catalog): string {
   return [
     "# Fontbend",
     "",
-    "> A free, open-source font maker in the browser. Pick an open-source variable font, move its weight, width and slant (also past the font's own range), check its Turkish and Latin letters, and download the result as a font of your own (TTF and WOFF2). Fonts stay on the user's device: no server, no accounts.",
+    "> A free, open-source font maker in the browser. Pick an open-source variable font, move its weight, width and slant (also past the font's own range), add or fold serifs and round its corners, check its Turkish and Latin letters, and download the result as a font of your own (TTF and WOFF2). Fonts stay on the user's device: no server, no accounts.",
     "",
     "## Settings links",
     "",

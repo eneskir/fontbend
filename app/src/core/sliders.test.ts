@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reach } from "./axis";
 import { parseCatalog } from "./catalog";
-import { BIG_SLIDERS, axisLabel, bigSliders, flipped, fontAxes, formatDelta, formatValue, stepFor, typedValue } from "./sliders";
+import { BIG_SLIDERS, axisLabel, bigSliders, fineStep, flipped, fontAxes, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "./sliders";
 import data from "../catalog.json";
 
 const fonts = parseCatalog(data).fonts;
@@ -71,6 +71,42 @@ describe("slider numbers", () => {
     expect(formatDelta(700, 400, 1)).toBe("+300");
     expect(formatDelta(75, 100, 1)).toBe("-25");
     expect(formatDelta(0.7, 0.4, 0.01)).toBe("+0.3");
+  });
+});
+
+describe("an arrow key press", () => {
+  const weight = { tag: "wght", min: 100, default: 400, max: 900 };
+  const slant = { tag: "slnt", min: -15, default: 0, max: 0 };
+  const mono = { tag: "MONO", min: 0, default: 0, max: 1 };
+  const press = (axis: typeof weight, value: number, dir: 1 | -1, nudge: Nudge, lo = axis.min, hi = axis.max) =>
+    nudged(value, dir * nudgeSize(axis, nudge), lo, hi, fineStep(axis));
+
+  it("moves one unit, ten with Shift and a tenth with Ctrl", () => {
+    expect(press(weight, 400, 1, "step")).toBe(401);
+    expect(press(weight, 400, -1, "coarse")).toBe(390);
+    expect(press(weight, 400, 1, "fine")).toBe(400.1);
+    expect(press(slant, -4.7, 1, "step")).toBe(-3.7);
+    expect(press(slant, -4.7, -1, "coarse")).toBe(-14.7);
+    expect(press(slant, -4.7, 1, "fine")).toBe(-4.6);
+  });
+  it("moves a tenth on short ranges, all of it with Shift and a hundredth with Ctrl", () => {
+    expect(press(mono, 0.5, 1, "step")).toBe(0.6);
+    expect(press(mono, 0.5, -1, "coarse")).toBe(0);
+    expect(press(mono, 0.5, 1, "fine")).toBe(0.51);
+  });
+  it("stops at the slider's ends", () => {
+    expect(press(weight, 895, 1, "coarse")).toBe(900);
+    expect(press(weight, 100.04, -1, "fine")).toBe(100);
+    expect(press(weight, 1295, 1, "coarse", -50, 1300)).toBe(1300);
+    expect(press(slant, -0.3, 1, "step")).toBe(0);
+    expect(Object.is(press(slant, -0.3, 1, "step"), -0)).toBe(false);
+  });
+  it("adds up without float noise", () => {
+    let v = 400;
+    for (let i = 0; i < 7; i++) v = press(weight, v, 1, "fine");
+    expect(v).toBe(400.7);
+    expect(formatValue(v, fineStep(weight))).toBe("400.7");
+    expect(formatValue(401, fineStep(weight))).toBe("401");
   });
 });
 

@@ -39,10 +39,27 @@ export function axisLabel(tag: string): string {
   return key in MESSAGES.en ? t(key as Key) : tag;
 }
 
-/** Slider step: fine enough for short ranges (0 to 1), whole numbers for long ones. */
+/** Where a dragged slider lands: fine enough for short ranges (0 to 1), whole numbers for long ones. */
 export function stepFor(axis: Axis): number {
   const span = axis.max - axis.min;
   return span <= 2 ? 0.01 : span <= 20 ? 0.1 : 1;
+}
+
+/** An arrow key moves a slider one step; with Shift a coarse step, ten of them; with Ctrl or Alt a fine one, a tenth. */
+export type Nudge = "step" | "coarse" | "fine";
+const NUDGE_SCALE: Record<Nudge, number> = { step: 1, coarse: 10, fine: 0.1 };
+
+/** One arrow key press: a whole unit, or a tenth on short ranges (0 to 1), scaled by the nudge. */
+export function nudgeSize(axis: Axis, nudge: Nudge): number {
+  return (axis.max - axis.min <= 2 ? 0.1 : 1) * NUDGE_SCALE[nudge];
+}
+
+/** The finest value a slider holds: a fine nudge, which typing reaches too. */
+export const fineStep = (axis: Axis): number => nudgeSize(axis, "fine");
+
+/** Where an arrow key press takes a value: moved `by` (negative is down), inside the slider's ends, on the fine grid. */
+export function nudged(value: number, by: number, lo: number, hi: number, fine: number): number {
+  return Number(Math.min(hi, Math.max(lo, value + by)).toFixed(decimalsFor(fine))) + 0;
 }
 
 const decimalsFor = (step: number) => (step >= 1 ? 0 : step >= 0.1 ? 1 : 2);

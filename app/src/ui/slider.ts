@@ -20,6 +20,8 @@ let next = 0;
  * moves away from it. A short red mark crosses the ruler where some letters start to break.
  * `unit` follows every number shown ("%", "°"); a big slider is one of the five at the top, on its own card.
  * The number can be typed: Enter or leaving it applies, Escape takes it back, Up and Down nudge it.
+ * Where the change beside the name is hidden (two big sliders to a row), the number shows the change
+ * instead ("+300", "0" at the original) until it is clicked for typing.
  * A click anywhere on the slider but its number gives the ruler the focus, so the arrow keys move it.
  */
 export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: string; big?: boolean; showRange?: boolean; onInput: (value: number) => void }): Slider {
@@ -37,7 +39,7 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
   const typed = h("input", {
     class: "slider-number", type: "text", inputmode: "decimal", enterkeyhint: "done", autocomplete: "off", spellcheck: "false",
     "aria-label": t("slider.typed", { name: opts.label }),
-    onfocus: () => typed.select(),
+    onfocus: () => { show(); typed.select(); },
     onchange: () => apply(),
     onblur: () => show(),
     onkeydown: (e) => {
@@ -79,9 +81,11 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
     ...(opts.showRange ? [h("div", { class: "slider-range", "aria-hidden": "true" }, h("span", {}, withUnit(formatValue(lo, fine), unit)), h("span", {}, withUnit(formatValue(hi, fine), unit)))] : []));
 
   let current = axis.default;
-  // The number as the slider holds it, unless it is being typed.
+  // The number as the slider holds it, unless it is being typed; or the change, where the name has no room for it.
   function show() {
-    typed.value = formatValue(current, fine);
+    const change = opts.big === true && document.activeElement !== typed && getComputedStyle(delta).display === "none";
+    value.classList.toggle("is-change", change);
+    typed.value = !change ? formatValue(current, fine) : current === axis.default ? "0" : withUnit(formatDelta(current, axis.default, fine), unit);
     typed.style.setProperty("--chars", String(typed.value.length));
   }
   function apply() {
@@ -112,6 +116,8 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
     if (v !== current) opts.onInput(v);
     return true;
   }
+  // The change beside the name hides and shows with the layout, which also resizes the slider.
+  if (opts.big) new ResizeObserver(() => { if (document.activeElement !== typed) show(); }).observe(el);
   el.addEventListener("click", (e) => { if (!(e.target as Element).closest(".slider-value")) input.focus(); });
 
   set(axis.default);

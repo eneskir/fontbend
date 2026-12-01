@@ -284,6 +284,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .slider-value:has(:focus-visible) { background: var(--line); box-shadow: var(--focus-shadow); }
 .slider-number { width: calc(var(--chars, 3) * 1ch); padding: 0; border: 0; background: transparent; text-align: right; }
 .slider-number:focus-visible { box-shadow: none; }
+/* The number showing the change carries its unit itself, in the color of a change once it moves. */
+.slider-value.is-change > span { display: none; }
+.is-changed .is-change .slider-number { color: var(--changed); }
 /* The handle's centre sits where the native thumb's centre is: 6px in from each end. */
 .slider-track { position: relative; height: 22px; --x: calc(6px + var(--at) * (100% - 12px)); }
 .slider-track:has(:focus-visible) { outline: 2px solid transparent; outline-offset: 2px; border-radius: var(--radius); box-shadow: var(--focus-shadow); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakPast, clampToReach, isBeyond, reach, type Axis } from "./axis";
+import { breakPast, clampToReach, isBeyond, reach, SERF, SOFT, withSynthetic, type Axis } from "./axis";
 
 // Roboto Flex's weight and slant axes; slant's range ends at its default.
 const weight: Axis = { tag: "wght", min: 100, default: 400, max: 1000 };
@@ -12,6 +12,21 @@ describe("reach", () => {
 
   it("lets a side with no range borrow the other side's span", () => {
     expect(reach(slant)).toEqual({ min: -15, max: 5 });
+  });
+});
+
+describe("withSynthetic", () => {
+  it("adds the axes a font lacks after its own, and folds serifs only in a serif font", () => {
+    const tags = (axes: readonly Axis[]) => axes.map((a) => `${a.tag} ${a.min}..${a.max}${a.synthetic ? ` ${a.synthetic}` : ""}`);
+    expect(tags(withSynthetic([weight], true))).toEqual(["wght 100..1000", "wdth 75..125 map", "slnt -12..0 map", "SOFT 0..100 drawn", "SERF -100..100 drawn"]);
+    expect(withSynthetic([weight], false).at(-1)).toEqual({ ...SERF, min: 0 });
+    const ownSoftness: Axis = { tag: "SOFT", min: 0, default: 0, max: 100 };
+    expect(withSynthetic([weight, slant, ownSoftness], true).map((a) => a.tag)).toEqual(["wght", "slnt", "SOFT", "wdth", "SERF"]);
+  });
+
+  it("lets a drawn axis reach only its own ends", () => {
+    expect(reach(SOFT)).toEqual({ min: 0, max: 100 });
+    expect(clampToReach(SERF, -140)).toBe(-100);
   });
 });
 

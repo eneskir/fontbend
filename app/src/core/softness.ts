@@ -19,11 +19,10 @@
 import { copyPoints, type Copy } from "./copies";
 import { rings, type Glyph } from "./glyf";
 import { drawAxis, type Drawing } from "./masters";
-import { fvarTags, type NewAxis } from "./newaxes";
+import { SOFT } from "./axis";
+import { fvarTags } from "./newaxes";
 import { inkSide, onOutline, polygons, ray, type XY } from "./polygons";
 import { readTables, view } from "./sfnt";
-
-export const SOFT: NewAxis = { tag: "SOFT", min: 0, default: 0, max: 100 };
 
 const RADIUS = 0.25; // of the em, at most
 const SHARE = 0.45; // of an edge at most, so the two corners of an edge never meet

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withSynthetic } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
 import { defaultFamily, downloadFiles, fileStem, madeNames } from "./download";
@@ -19,6 +20,8 @@ describe("settingsCode", () => {
   });
   it("leaves out axes at their default, so an unmoved font has no code", () => {
     expect(settingsCode(roboto, {})).toBe("");
+    // Serifs and Softness Fontbend adds come last.
+    expect(settingsCode(withSynthetic(roboto, true), { SERF: -40, SOFT: 60, wght: 700 })).toBe("wght700 SOFT60 SERF-40");
     expect(settingsCode(roboto, { wght: 400, wdth: 75 })).toBe("wdth75");
     expect(settingsCode([{ tag: "wght", min: 100, default: 900, max: 900 }], { wght: 900 })).toBe("");
   });

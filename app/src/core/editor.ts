@@ -68,6 +68,10 @@ export function axisValue(state: EditorState, tag: string): number {
   return state.font.axes.find((a) => a.tag === tag)!.default;
 }
 
+/** Whether a Serifs or Softness Fontbend adds has moved, so only the font with them drawn can show it (core/previewFont). */
+export const movesDrawn = (state: EditorState): boolean =>
+  state.font.axes.some((a) => a.synthetic === "drawn" && state.settings.axes[a.tag] !== undefined);
+
 /** Every axis's value as the sliders show it. */
 export function axisValues(state: EditorState): Record<string, number> {
   return Object.fromEntries(state.font.axes.map((a) => [a.tag, axisValue(state, a.tag)]));

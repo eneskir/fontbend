@@ -168,7 +168,7 @@ export function openedFont(file: OpenedFile, origin: { readonly sha256: string; 
     version: file.version,
     copyright: file.copyright,
     glyphs: file.glyphs,
-    axes: withSynthetic(file.axes),
+    axes: withSynthetic(file.axes, false),
     files: { upright: { path: origin.url, source: origin.fileName, bytes: file.bytes.length } },
     licenseFile: origin.oflTemplate,
     nameFile: origin.url,

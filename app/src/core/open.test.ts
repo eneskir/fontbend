@@ -88,7 +88,9 @@ describe("opening a font file", () => {
     const font = openedFont(r.file, { sha256: "ab".repeat(32), fileName: "Inter.ttf", url: "blob:x", oflTemplate: "catalog/inter/OFL.txt" });
     expect(font.id).toBe(`local-${"ab".repeat(8)}`);
     expect(font.category).toBeNull();
-    expect(font.axes.map((a) => a.tag)).toEqual(["opsz", "wght", "wdth", "slnt"]);
+    expect(font.axes.map((a) => a.tag)).toEqual(["opsz", "wght", "wdth", "slnt", "SOFT", "SERF"]);
+    // A font file has no kind, so its Serifs only adds them.
+    expect(font.axes.find((a) => a.tag === "SERF")!.min).toBe(0);
     expect(font.local).toEqual({ sha256: "ab".repeat(32), fileName: "Inter.ttf", license: "ofl" });
     const template = "Copyright 2014 Other Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nPREAMBLE";
     expect(oflText("Copyright 2020 The Inter Project Authors", template)).toBe("Copyright 2020 The Inter Project Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nPREAMBLE");

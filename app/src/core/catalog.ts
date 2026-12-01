@@ -14,7 +14,7 @@ export type CatalogFont = {
   readonly copyright: string;
   /** How many glyphs the upright file has: what "all glyphs" means for this font. */
   readonly glyphs: number;
-  /** The font's own axes, then Width and Slant added where it has none (axis.ts SYNTHETIC_AXES). */
+  /** The font's own axes, then those Fontbend adds where it has none (axis.ts SYNTHETIC_AXES). */
   readonly axes: readonly Axis[];
   readonly files: { readonly upright: FontFile; readonly italic?: FontFile };
   readonly licenseFile: string;
@@ -27,6 +27,9 @@ export type CatalogFont = {
 export type Catalog = { readonly source: { readonly repository: string; readonly commit: string }; readonly fonts: readonly CatalogFont[] };
 
 const CATEGORIES: readonly Category[] = ["sans", "serif", "slab", "display", "mono", "handwriting"];
+/** The kinds of font whose serifs fold (core/serifs); a font the user opened has no kind. */
+export const SERIFED: ReadonlySet<Category | null> = new Set<Category>(["serif", "slab"]);
+
 export const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const TAG = /^[A-Za-z0-9]{4}$/;
 
@@ -87,7 +90,7 @@ export function parseCatalog(data: unknown): Catalog {
     if (problems.length > before) return [];
     return [{
       id: id as string, category: category as Category, family: family as string, version: String(version), copyright: copyright as string,
-      glyphs: glyphs as number, axes: withSynthetic(parsedAxes), files: italic ? { upright: upright!, italic } : { upright: upright! }, licenseFile: licenseFile as string, nameFile: nameFile as string,
+      glyphs: glyphs as number, axes: withSynthetic(parsedAxes, SERIFED.has(category as Category)), files: italic ? { upright: upright!, italic } : { upright: upright! }, licenseFile: licenseFile as string, nameFile: nameFile as string,
     }];
   });
   if (problems.length > 0) throw new Error(`catalog.json has ${problems.length} problem(s):\n${problems.join("\n")}`);

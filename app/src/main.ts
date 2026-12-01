@@ -1,5 +1,6 @@
 import "./styles.css";
 import data from "./catalog.json";
+import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
 import { selectFont, startEditing } from "./core/editor";
 import { madeNames } from "./core/download";
@@ -19,7 +20,7 @@ import { helpMenu } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { currentLang, t } from "./i18n";
 
-const catalog = parseCatalog(data);
+const catalog = parseCatalog(data, drawnBreaks);
 const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLang()]));
 // An opened file goes on where its latest entry in My fonts left off, shown there; else it starts
 // fresh, shown in the font list.

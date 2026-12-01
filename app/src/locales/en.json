@@ -84,6 +84,7 @@
   "slider.experiment": "Experiment",
   "slider.changed": "{value}, {delta} from the original",
   "slider.original": "{value}, the original",
+  "slider.breaks": "{where}, some letters break",
   "slider.pastBreaks": "{where}, past the font's own range, some letters break",
   "slider.past": "{where}, past the font's own range",
   "axis.wght": "Weight",

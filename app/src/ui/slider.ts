@@ -93,7 +93,8 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
     const shown = withUnit(formatValue(v, step), unit);
     delta.textContent = changed ? withUnit(formatDelta(v, axis.default, step), unit) : "";
     const where = changed ? t("slider.changed", { value: shown, delta: delta.textContent }) : t("slider.original", { value: shown });
-    input.setAttribute("aria-valuetext", breakPast(axis, v) !== null ? t("slider.pastBreaks", { where }) : beyond ? t("slider.past", { where }) : where);
+    // Serifs and Softness break inside their own range.
+    input.setAttribute("aria-valuetext", breakPast(axis, v) !== null ? t(beyond ? "slider.pastBreaks" : "slider.breaks", { where }) : beyond ? t("slider.past", { where }) : where);
   }
   set(axis.default);
   return { el, set };

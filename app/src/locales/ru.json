@@ -84,6 +84,7 @@
   "slider.experiment": "Эксперимент",
   "slider.changed": "{value}, {delta} от оригинала",
   "slider.original": "{value}, оригинал",
+  "slider.breaks": "{where}, некоторые буквы ломаются",
   "slider.pastBreaks": "{where}, за пределами диапазона шрифта, некоторые буквы ломаются",
   "slider.past": "{where}, за пределами диапазона шрифта",
   "axis.wght": "Насыщенность",

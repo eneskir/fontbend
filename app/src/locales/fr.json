@@ -84,6 +84,7 @@
   "slider.experiment": "Expérience",
   "slider.changed": "{value}, {delta} par rapport à l’original",
   "slider.original": "{value}, l’original",
+  "slider.breaks": "{where}, certaines lettres se cassent",
   "slider.pastBreaks": "{where}, hors de la plage de la police, certaines lettres se cassent",
   "slider.past": "{where}, hors de la plage de la police",
   "axis.wght": "Graisse",

@@ -52,7 +52,8 @@ export function balanceSettings(axes: readonly Axis[], settings: Readonly<Record
   if (!width?.synthetic || typeof wdth !== "number" || wdth === width.default || Array.isArray(wght)) return settings;
   const H = variableGlyph(font(), 0x48);
   if (!H) return settings;
-  const values = Object.fromEntries(axes.map((a) => {
+  // The stem is measured without Serifs and Softness, as the preview measures it (ui/drawn.ts).
+  const values = Object.fromEntries(axes.filter((a) => a.synthetic !== "drawn").map((a) => {
     const s = settings[a.tag];
     return [a.tag, s === undefined ? a.default : typeof s === "number" ? s : s[0]];
   }));

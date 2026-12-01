@@ -2,13 +2,18 @@
 import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { SYNTHETIC_AXES } from "./axis";
-import { BuildError, buildFont, needsStretched } from "./build";
+import { balanceSettings } from "./balance";
+import { BuildError, fontMaker } from "./build";
+import { parseCatalog } from "./catalog";
 import { loadInstancer } from "./harfbuzz";
 import { SIGNATURE, menuFamily, postScriptName, readNames } from "./names";
-import { checksumOk, fraunces as original } from "./fixtures";
-import { readTables, view } from "./sfnt";
+import { catalogFiles, checksumOk, drawn, fraunces as original, outlineGap } from "./fixtures";
+import { previewFont } from "./previewFont";
+import type { AxisSetting } from "./settings";
+import { readTables, tagAt, view } from "./sfnt";
 import { stretchFont } from "./stretch";
 import { slant, transformFont } from "./transform";
+import data from "../catalog.json";
 
 const stretched = stretchFont(original).bytes;
 const axes = [
@@ -22,8 +27,8 @@ const names = { family: "Fraunces Fontbend", style: "Regular" as const };
 
 const winName = (font: Uint8Array, id: number) => readNames(readTables(font).get("name")!).find((r) => r.platform === 3 && r.id === id)?.text;
 
-describe("buildFont", () => {
-  const regular = buildFont(hb, { original, stretched: null, axes }, { wght: 500 }, names).bytes;
+describe("fontMaker", () => {
+  const regular = fontMaker(hb, { original, category: null, axes })({ wght: 500 }, names).bytes;
 
   it("makes a static font from values inside the range without the stretched font", () => {
     const t = readTables(regular);
@@ -49,7 +54,7 @@ describe("buildFont", () => {
   });
 
   it("leaves a font of unknown license unsigned, its own description kept", () => {
-    const unsigned = buildFont(hb, { original, stretched: null, axes }, { wght: 500 }, { ...names, signed: false }).bytes;
+    const unsigned = fontMaker(hb, { original, category: null, axes })({ wght: 500 }, { ...names, signed: false }).bytes;
     expect(winName(unsigned, 10)).not.toBe(SIGNATURE);
     expect(winName(unsigned, 10)).toBe(winName(original, 10));
   });
@@ -62,7 +67,7 @@ describe("buildFont", () => {
   });
 
   it("names and marks an italic as italic, in every place a system reads it", () => {
-    const italic = buildFont(hb, { original, stretched: null, axes }, { wght: 500 }, { family: "Fraunces Fontbend", style: "Italic" }).bytes;
+    const italic = fontMaker(hb, { original, category: null, axes })({ wght: 500 }, { family: "Fraunces Fontbend", style: "Italic" }).bytes;
     expect(winName(italic, 1)).toBe("Fraunces Fontbend");
     expect(winName(italic, 2)).toBe("Italic");
     expect(winName(italic, 4)).toBe("Fraunces Fontbend Italic");
@@ -73,7 +78,7 @@ describe("buildFont", () => {
   });
 
   it("names a moved font by its settings, so Windows keeps each download apart", () => {
-    const black = buildFont(hb, { original, stretched, axes }, { wght: 1100, opsz: 72 }, { family: "My Fraunces", style: "Regular", code: "wght1100 opsz72" }).bytes;
+    const black = fontMaker(hb, { original, category: null, axes })({ wght: 1100, opsz: 72 }, { family: "My Fraunces", style: "Regular", code: "wght1100 opsz72" }).bytes;
     expect(winName(black, 1)).toBe("My Fraunces wght1100 opsz72");
     expect(winName(black, 2)).toBe("Regular");
     expect(winName(black, 4)).toBe("My Fraunces wght1100 opsz72");
@@ -81,47 +86,45 @@ describe("buildFont", () => {
     // Apps that read typographic names group every download of the family and show the settings as the style.
     expect(winName(black, 16)).toBe("My Fraunces");
     expect(winName(black, 17)).toBe("wght1100 opsz72");
-    const italic = buildFont(hb, { original, stretched: null, axes }, { wght: 500 }, { family: "My Fraunces", style: "Italic", code: "wght500" }).bytes;
+    const italic = fontMaker(hb, { original, category: null, axes })({ wght: 500 }, { family: "My Fraunces", style: "Italic", code: "wght500" }).bytes;
     expect([1, 2, 4, 6, 16, 17].map((id) => winName(italic, id))).toEqual(["My Fraunces wght500", "Italic", "My Fraunces wght500 Italic", "MyFraunces-wght500", "My Fraunces", "wght500 Italic"]);
   });
 
   it("stops a damaged font file with a sentence the user can act on", () => {
     for (const bytes of [new Uint8Array(0), new Uint8Array(1000).fill(7), original.slice(0, original.length / 2)]) {
       let error: unknown;
-      try { buildFont(hb, { original: bytes, stretched: null, axes }, { wght: 500 }, names); } catch (e) { error = e; }
+      try { fontMaker(hb, { original: bytes, category: null, axes })({ wght: 500 }, names); } catch (e) { error = e; }
       expect(error).toBeInstanceOf(BuildError);
       expect((error as BuildError).code).toBe("FONT_DAMAGED");
       expect((error as BuildError).message).toBe("The font file arrived damaged. Reload the page and try again.");
     }
   });
 
-  it("needs the stretched font past the range, and makes the value with it", () => {
-    expect(needsStretched(axes, { wght: 1300 })).toBe(true);
-    expect(needsStretched(axes, { wght: [500, 900] })).toBe(false);
-    expect(() => buildFont(hb, { original, stretched: null, axes }, { wght: 1300 }, names)).toThrow(BuildError);
-    const heavy = buildFont(hb, { original, stretched, axes }, { wght: 1300 }, names).bytes;
-    const black = buildFont(hb, { original, stretched, axes }, { wght: 900 }, names).bytes;
+  it("stretches the font for a value past its range", () => {
+    const heavy = fontMaker(hb, { original, category: null, axes })({ wght: 1300 }, names).bytes;
+    const black = fontMaker(hb, { original, category: null, axes })({ wght: 900 }, names).bytes;
     expect(readTables(heavy).has("fvar")).toBe(false);
     expect(view(readTables(heavy).get("OS/2")!).getUint16(4)).toBe(1000); // usWeightClass stops at 1000
     expect(readTables(heavy).get("glyf")).not.toEqual(readTables(black).get("glyf"));
     expect(checksumOk(heavy)).toBe(true);
   });
 
-  it("draws Width and Slant of added axes into the letters: the mapped instance, as transformFont makes it", () => {
+  it("draws Width and Slant of added axes into the letters, at the weight that keeps the stems: the mapped instance, as transformFont makes it", () => {
     const withAdded = [...axes, ...SYNTHETIC_AXES];
     const pins = { wght: 500, wdth: 80, slnt: -10 };
-    const made = buildFont(hb, { original, stretched: null, axes: withAdded }, pins, names).bytes;
+    const made = fontMaker(hb, { original, category: null, axes: withAdded })(pins, names).bytes;
+    const wght = balanceSettings(withAdded, pins, () => stretched).wght as number;
+    expect(wght).toBeGreaterThan(500); // narrower letters, thinner stems, so a heavier weight
     const t = { ...slant(original, 10), a: 0.8 };
-    const want = hb.instance(transformFont(original, t), { wght: 500 });
+    const want = hb.instance(transformFont(original, t), { wght });
     expect(readTables(made).has("fvar")).toBe(false);
     expect(readTables(made).get("glyf")).toEqual(readTables(want).get("glyf"));
     expect(readTables(made).get("hmtx")).toEqual(readTables(want).get("hmtx"));
-    expect(needsStretched(withAdded, { wdth: 50 })).toBe(false);
-    expect(() => buildFont(hb, { original, stretched: null, axes: withAdded }, { wdth: [80, 120] }, names)).toThrow(/only be set to one value/);
+    expect(() => fontMaker(hb, { original, category: null, axes: withAdded })({ wdth: [80, 120] }, names)).toThrow(/only be set to one value/);
   });
 
   it("keeps an axis variable when a range is chosen", () => {
-    const font = buildFont(hb, { original, stretched: null, axes }, { wght: [400, 700] }, names).bytes;
+    const font = fontMaker(hb, { original, category: null, axes })({ wght: [400, 700] }, names).bytes;
     const fvar = readTables(font).get("fvar")!;
     const v = view(fvar);
     const first = v.getUint16(4), size = v.getUint16(10);
@@ -147,12 +150,12 @@ describe("buildFont", () => {
       });
     };
     expect(pinnedNames(regular)).toEqual([]);
-    expect(pinnedNames(buildFont(hb, { original, stretched, axes }, { wght: 1300, opsz: 72 }, names).bytes)).toEqual([]);
-    expect(pinnedNames(buildFont(hb, { original, stretched: null, axes }, { wght: [400, 700], opsz: 72 }, names).bytes)).toEqual([]);
+    expect(pinnedNames(fontMaker(hb, { original, category: null, axes })({ wght: 1300, opsz: 72 }, names).bytes)).toEqual([]);
+    expect(pinnedNames(fontMaker(hb, { original, category: null, axes })({ wght: [400, 700], opsz: 72 }, names).bytes)).toEqual([]);
   });
 
   it("reports HarfBuzz refusing a value in the user's words", () => {
-    expect(() => buildFont(hb, { original, stretched: null, axes }, { wght: [700, 400] as unknown as [number, number] }, names)).toThrow(/could not be made/);
+    expect(() => fontMaker(hb, { original, category: null, axes })({ wght: [700, 400] as unknown as [number, number] }, names)).toThrow(/could not be made/);
   });
 });
 
@@ -170,6 +173,86 @@ describe("postScriptName", () => {
     expect(a.length).toBeLessThanOrEqual(63);
     expect(a).toMatch(/^MyRobotoFlex-[0-9A-F]{4}$/);
     expect(a).not.toBe(b);
+  });
+});
+
+describe("fontMaker with Serifs and Softness", () => {
+  // Small fonts, so drawing takes a fraction of a second; Sono has no Width of its own.
+  const fontCase = (id: string) => {
+    const font = parseCatalog(data).fonts.find((f) => f.id === id)!;
+    const shipped = catalogFiles.find(([name]) => name.startsWith(`${id}.`))![1];
+    const preview = previewFont(shipped, font.axes, font.category, true);
+    const source = { original: shipped, axes: font.axes, category: font.category };
+    // One maker for every setting, as the download worker keeps it while the user moves the sliders.
+    const maker = fontMaker(hb, source);
+    const make = (settings: Record<string, AxisSetting>) => maker(settings, names).bytes;
+    let stretched: Uint8Array | null = null;
+    /** Every axis's value as the preview draws these settings, the weight balanced as ui/drawn balances it. */
+    const values = (settings: Record<string, number>) => ({
+      ...Object.fromEntries(font.axes.map((a) => [a.tag, a.default])),
+      ...balanceSettings(font.axes, settings, () => (stretched ??= previewFont(shipped, font.axes, font.category, false))),
+    }) as Record<string, number>;
+    /** Each letter's largest gap between the made font and the preview font. */
+    const gaps = (settings: Record<string, number>) => {
+      const want = new Map(drawn(hb.instance(preview, values(settings))).map(({ c, g }) => [c, g]));
+      return drawn(make(settings)).map(({ c, g, source }) => ({ c, gap: outlineGap(g, want.get(c)!), composite: source.kind === "composite" }));
+    };
+    /**
+     * The letters drawn farther from the preview than rounding explains. Each font rounds every
+     * point to whole units on its own, so a point may lie a unit apart on each axis; a composite's
+     * parts are placed by rounded offsets too, so composites may keep the gap they have without
+     * Serifs and Softness.
+     */
+    const apart = (settings: Record<string, number>) => {
+      const plain = Object.fromEntries(Object.entries(settings).filter(([tag]) => tag !== "SERF" && tag !== "SOFT"));
+      const composite = Math.max(0, ...gaps(plain).filter((g) => g.composite).map((g) => g.gap));
+      return gaps(settings).filter((g) => g.gap > (g.composite ? composite : Math.SQRT2) + 1e-9).map((g) => `${g.c} ${g.gap.toFixed(2)}`);
+    };
+    return { font, source, make, values, apart };
+  };
+  const instrument = fontCase("instrument-sans"), sono = fontCase("sono");
+
+  it("makes the same file from what it kept as from the font drawn anew", () => {
+    // Drawn, plain, past the weight range, and drawn again with a Width the font has.
+    for (const settings of [{ SERF: 60, SOFT: 40 }, { wght: 600 }, { SERF: 60, wght: 900 }, { SOFT: 100, wdth: 80 }]) {
+      expect(instrument.make(settings)).toEqual(fontMaker(hb, instrument.source)(settings, names).bytes);
+    }
+  });
+
+  it("draws the letters as the preview draws them", () => {
+    expect(instrument.apart({ SERF: 60, SOFT: 40, wght: 600 })).toEqual([]);
+    expect(instrument.apart({ SERF: 100, SOFT: 100, wdth: 80, wght: 300 })).toEqual([]);
+    // Softness alone rounds corners by the edges Serifs' points would shorten, as the preview draws both.
+    expect(instrument.apart({ SOFT: 100 })).toEqual([]);
+  });
+
+  it("draws them at the weight the preview balances a Width the font lacks with", () => {
+    const settings = { SOFT: 100, wdth: 85 };
+    expect(sono.values(settings).wght).not.toBe(sono.font.axes.find((a) => a.tag === "wght")!.default);
+    expect(sono.apart(settings)).toEqual([]);
+  });
+
+  it("leaves no two points of a contour on each other", () => {
+    const stacked = (bytes: Uint8Array) => drawn(bytes).reduce((n, { g }) => n + g.points.filter((p, i) => {
+      const q = g.points[i + 1];
+      return q && !g.ends.includes(i) && p.x === q.x && p.y === q.y;
+    }).length, 0);
+    const plain = stacked(instrument.make({}));
+    expect(stacked(instrument.make({ SERF: 60 }))).toBe(plain);
+    expect(stacked(instrument.make({ SOFT: 40 }))).toBe(plain);
+    // Serifs folded into a serif font's stems.
+    const fraunces = fontCase("fraunces");
+    expect(stacked(fraunces.make({ SERF: -100, wght: 900 }))).toBe(stacked(fraunces.make({ wght: 900 })));
+  });
+
+  it("pins Serifs and Softness, and leaves them out at their defaults", () => {
+    const fvarTags = (bytes: Uint8Array) => {
+      const fvar = readTables(bytes).get("fvar");
+      return fvar ? Array.from({ length: view(fvar).getUint16(8) }, (_, k) => tagAt(fvar, view(fvar).getUint16(4) + k * view(fvar).getUint16(10))) : [];
+    };
+    expect(fvarTags(instrument.make({ SERF: 60, SOFT: 40, wght: [400, 600] }))).toEqual(["wght"]);
+    expect(instrument.make({ SERF: 0, SOFT: 0, wght: 600 })).toEqual(instrument.make({ wght: 600 }));
+    expect(() => instrument.make({ SERF: [0, 50] })).toThrow(/only be set to one value/);
   });
 });
 

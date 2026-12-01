@@ -27,7 +27,7 @@ export async function makeFont(font: CatalogFont, settings: Readonly<Record<stri
   const original = await fetchBytes(font.files.upright.path).catch(() => {
     throw new MakeError("FONT_FAILED", `${font.family} didn't load`);
   });
-  return build({ original, axes: font.axes, settings: { ...settings }, names, subset } satisfies Omit<BuildRequest, "id">);
+  return build({ original, axes: font.axes, category: font.category, settings: { ...settings }, names, subset } satisfies Omit<BuildRequest, "id">);
 }
 
 let woff2: { worker: Worker; id: number; no: (e: MakeError) => void } | null = null;

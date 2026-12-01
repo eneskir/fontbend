@@ -67,6 +67,41 @@ export function drawn(font: Uint8Array): { c: string; g: Glyph; source: Source }
   });
 }
 
+/**
+ * How far apart two drawings of one glyph lie, however their points are laid out: the farthest any
+ * place on either outline lies from the other outline, curves followed in 16 steps.
+ */
+export function outlineGap(a: Glyph, b: Glyph): number {
+  const lines = (g: Glyph) => segments(g).map((contour) => contour.flatMap((s) => s.cx === null || s.cy === null
+    ? [[s.x0, s.y0] as const]
+    : Array.from({ length: 16 }, (_, i) => { const t = i / 16; return [(1 - t) ** 2 * s.x0 + 2 * (1 - t) * t * s.cx! + t * t * s.x1, (1 - t) ** 2 * s.y0 + 2 * (1 - t) * t * s.cy! + t * t * s.y1] as const; })));
+  const ra = lines(a), rb = lines(b);
+  if (ra.length === 0 || rb.length === 0) return ra.length === rb.length ? 0 : Infinity;
+  const far = (from: typeof ra, to: typeof rb) => {
+    const edges = to.flatMap((ring) => ring.map(([x0, y0], i) => {
+      const [x1, y1] = ring[(i + 1) % ring.length]!, dx = x1 - x0, dy = y1 - y0;
+      return [x0, y0, dx, dy, dx * dx + dy * dy] as const;
+    }));
+    let worst = 0, last = 0; // worst is squared
+    for (const [x, y] of from.flat()) {
+      let best = Infinity;
+      // Starting at the edge nearest the previous place, as the two outlines run side by side.
+      const start = last;
+      for (let k = 0; k < edges.length; k++) {
+        const i = (start + k) % edges.length, [x0, y0, dx, dy, len] = edges[i]!;
+        const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / len));
+        const ex = x - x0 - t * dx, ey = y - y0 - t * dy, d = ex * ex + ey * ey;
+        if (d < best) { best = d; last = i; }
+        // A place nearer than the farthest found so far can't change the answer.
+        if (best <= worst) break;
+      }
+      if (best > worst) worst = best;
+    }
+    return Math.sqrt(worst);
+  };
+  return Math.max(far(ra, rb), far(rb, ra));
+}
+
 /** The lightest, middle and heaviest weight the font was drawn with. */
 export function weights(font: Uint8Array): number[] {
   const fvar = readTables(font).get("fvar")!, v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);

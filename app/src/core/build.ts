@@ -1,18 +1,25 @@
 /**
- * Turns the editor's settings into a font file: Width and Slant on axes Fontbend added (core/synth)
- * are drawn into the outlines (core/transform), HarfBuzz pins or narrows the font's own axes, then
- * the font gets its own name, one style and Fontbend's signature.
+ * Turns the editor's settings into a font file, as the preview draws it (core/previewFont): Serifs
+ * and Softness that moved are drawn on the shipped font's masters, the font is stretched only for
+ * values past its own range, Width and Slant on axes Fontbend added (core/synth) are drawn into the
+ * outlines (core/transform), and HarfBuzz pins or narrows the rest. Then the font gets its own
+ * name, one style and Fontbend's signature.
  */
-import { isBeyond, type Axis } from "./axis";
+import { isBeyond, STRETCH, type Axis } from "./axis";
+import { balanceSettings } from "./balance";
+import type { Category } from "./catalog";
 import type { Instancer } from "./harfbuzz";
 import { pruneStat, writeNames, writeStyleBits, type Style } from "./names";
+import { drawAxes } from "./previewFont";
 import type { AxisSetting } from "./settings";
+import { stretchFont } from "./stretch";
 import { subsetCodePoints, type Subset } from "./subsets";
 import { readTables, view, writeFont } from "./sfnt";
+import { mergeStacked } from "./stacked";
 import { slant, transformFont, type Shear } from "./transform";
 import { fixTurkish } from "./turkish";
 
-export type BuildErrorCode = "NEEDS_STRETCHED" | "FONT_DAMAGED" | "INSTANCE_FAILED" | "SYNTHETIC_RANGE";
+export type BuildErrorCode = "FONT_DAMAGED" | "STRETCH_FAILED" | "INSTANCE_FAILED" | "SYNTHETIC_RANGE";
 
 export class BuildError extends Error {
   readonly code: BuildErrorCode;
@@ -28,13 +35,13 @@ export type BuiltFont = { readonly bytes: Uint8Array; readonly turkishFix: boole
 export type BuildSource = {
   /** The font file as it ships. */
   readonly original: Uint8Array;
-  /** The same font stretched past its axis ends (core/stretch), without added axes; needed only for such values. */
-  readonly stretched: Uint8Array | null;
   readonly axes: readonly Axis[];
+  /** Whether Serifs fold into the strokes (core/serifs). */
+  readonly category: Category | null;
 };
 
 /** Whether these settings reach past the font's own range, so only the stretched font can make them. */
-export function needsStretched(axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>): boolean {
+function needsStretched(axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>): boolean {
   return axes.some((a) => {
     if (a.synthetic) return false;
     const s = settings[a.tag];
@@ -80,60 +87,85 @@ function drawnMap(font: Uint8Array, drawn: Readonly<Record<string, number>>): Sh
   return { a, b: s.b, c: s.c };
 }
 
-export function buildFont(
-  hb: Instancer,
-  source: BuildSource,
-  settings: Readonly<Record<string, AxisSetting>>,
-  /** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by. */
-  names: { family: string; style: Style; code?: string; signed?: boolean },
-  subset: Subset = "all",
-): BuiltFont {
-  // Inside the font's own range the shipped file is used: it keeps HVAR and MVAR exactly.
-  const stretch = needsStretched(source.axes, settings);
-  const base = stretch ? source.stretched : source.original;
-  if (!base) throw new BuildError("NEEDS_STRETCHED", "Values past the font's own range need the stretched font, and none was given.");
-  // HarfBuzz makes a font even from a cut-off file, so a damaged one is stopped here.
-  if (!isWholeFont(base, source.axes.length > 0)) throw new BuildError("FONT_DAMAGED", "The font file arrived damaged. Reload the page and try again.");
-
-  const pins: Record<string, number> = {};
-  const ranges: Record<string, readonly [number, number]> = {};
-  const drawn: Record<string, number> = {};
-  for (const [tag, s] of Object.entries(settings)) {
-    const synthetic = source.axes.some((a) => a.tag === tag && a.synthetic);
-    if (synthetic && typeof s !== "number") throw new BuildError("SYNTHETIC_RANGE", `This font has no ${tag} axis of its own, so ${tag} can only be set to one value.`);
-    if (synthetic) drawn[tag] = s as number;
-    else if (typeof s === "number") pins[tag] = s;
-    else ranges[tag] = s;
-  }
-  const map = drawnMap(base, drawn);
-  let font = base;
-  if (map) {
-    try {
-      font = transformFont(base, map);
-    } catch (err) {
-      throw new BuildError("INSTANCE_FAILED", `The font could not be made with these settings (${err instanceof Error ? err.message : String(err)}).`);
-    }
-  }
-
-  let instance: Uint8Array;
+/** A step of making the font, whose failure is the settings' (a value the outlines can't take). */
+function attempt<T>(step: () => T): T {
   try {
-    instance = hb.instance(font, pins, ranges, subsetCodePoints(subset));
+    return step();
   } catch (err) {
     throw new BuildError("INSTANCE_FAILED", `The font could not be made with these settings (${err instanceof Error ? err.message : String(err)}).`);
   }
+}
 
-  const tables = new Map(readTables(instance));
-  const need = (tag: string) => tables.get(tag) ?? (() => { throw new BuildError("INSTANCE_FAILED", `The new font file has no ${tag} table.`); })();
-  tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
-  const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);
-  tables.set("OS/2", os2);
-  tables.set("head", head);
-  const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));
-  if (stat) tables.set("STAT", stat);
-  else tables.delete("STAT");
-  // A digital signature no longer matches once the font changed.
-  tables.delete("DSIG");
-  const turkish = turkishFix(tables);
-  if (turkish) tables.set("GSUB", turkish);
-  return { bytes: writeFont(instance, tables), turkishFix: turkish !== null };
+/** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by. */
+export type BuildNames = { family: string; style: Style; code?: string; signed?: boolean };
+
+/** Makes a font file of one source for any settings. */
+export type FontMaker = (settings: Readonly<Record<string, AxisSetting>>, names: BuildNames, subset?: Subset) => BuiltFont;
+
+/**
+ * The maker of a source's font files. Drawing Serifs and Softness and stretching the font take up
+ * to seconds and don't depend on the values, so each is done once and kept for the next settings.
+ */
+export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
+  // HarfBuzz makes a font even from a cut-off file, so a damaged one is stopped here.
+  if (!isWholeFont(source.original, source.axes.length > 0)) throw new BuildError("FONT_DAMAGED", "The font file arrived damaged. Reload the page and try again.");
+  const drawnAxes = source.axes.filter((a) => a.synthetic === "drawn");
+  /** The font to pin, by whether Serifs and Softness are drawn on it, and the same stretched once needed. */
+  const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null }>();
+  return (settings, names, subset = "all") => {
+    for (const a of source.axes) {
+      if (a.synthetic && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
+    }
+    // Once Serifs or Softness moves, both are drawn, as in the preview: Softness rounds a corner by
+    // the edges beside it, which Serifs' points shorten.
+    const draws = drawnAxes.some((a) => settings[a.tag] !== undefined && settings[a.tag] !== a.default);
+    const drawn = draws ? drawnAxes.map((a) => a.tag) : [];
+    const kept = bases.get(draws) ?? { font: attempt(() => drawAxes(source.original, drawn, source.category)), stretched: null };
+    bases.set(draws, kept);
+    // Only for values past the font's own range or to balance a Width it lacks; inside its range the
+    // shipped file is used, as it keeps HVAR and MVAR exactly. Drawn axes stay at their ends.
+    const stretched = () => {
+      try {
+        return (kept.stretched ??= stretchFont(kept.font, STRETCH, drawn).bytes);
+      } catch {
+        throw new BuildError("STRETCH_FAILED", "Fontbend couldn't stretch this font past its own range. Bring the values back inside it to download.");
+      }
+    };
+    // A Width the font lacks gets its weight balanced as the preview draws it.
+    const balanced = balanceSettings(source.axes, settings, stretched);
+    const base = needsStretched(source.axes, balanced) ? stretched() : kept.font;
+
+    const pins: Record<string, number> = {};
+    const ranges: Record<string, readonly [number, number]> = {};
+    const mapped: Record<string, number> = {};
+    for (const [tag, s] of Object.entries(balanced)) {
+      const synthetic = source.axes.find((a) => a.tag === tag)?.synthetic;
+      if (synthetic === "map") mapped[tag] = s as number;
+      else if (synthetic !== "drawn") {
+        if (typeof s === "number") pins[tag] = s;
+        else ranges[tag] = s;
+      }
+    }
+    for (const tag of drawn) pins[tag] = (balanced[tag] as number | undefined) ?? source.axes.find((a) => a.tag === tag)!.default;
+    const map = drawnMap(base, mapped);
+    const font = map ? attempt(() => transformFont(base, map)) : base;
+
+    const instance = attempt(() => hb.instance(font, pins, ranges, subsetCodePoints(subset)));
+    const read = readTables(instance);
+    // A variable download keeps them: points on each other at one weight may part at another.
+    const tables = drawn.length && !read.has("fvar") ? mergeStacked(read) : new Map(read);
+    const need = (tag: string) => tables.get(tag) ?? (() => { throw new BuildError("INSTANCE_FAILED", `The new font file has no ${tag} table.`); })();
+    tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
+    const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);
+    tables.set("OS/2", os2);
+    tables.set("head", head);
+    const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));
+    if (stat) tables.set("STAT", stat);
+    else tables.delete("STAT");
+    // A digital signature no longer matches once the font changed.
+    tables.delete("DSIG");
+    const turkish = turkishFix(tables);
+    if (turkish) tables.set("GSUB", turkish);
+    return { bytes: writeFont(instance, tables), turkishFix: turkish !== null };
+  };
 }

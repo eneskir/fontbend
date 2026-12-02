@@ -25,7 +25,7 @@ Fontbend is a free, open-source browser font maker in English and Turkish, with 
 
 ## Rules
 
-- Any change → a PR, squash-merged after Check passes.
+- Any change → a PR, rebase-merged after Check passes, so every commit subject is a Conventional Commits subject like the title; stacked PRs → into main one by one, in order.
 - Push, merge, repository settings, deleting anything → only with the maintainer's approval.
 - A person's name in code, comments, commits, file names or test data → use "Firstname Lastname" and "name@example.com".
 - Secrets, credential files → never open or commit them; plans, research notes and scratch files stay out of the repository.

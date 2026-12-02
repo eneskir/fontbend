@@ -1,6 +1,7 @@
 """Fails when a pull request title is not a Conventional Commits subject.
 
-Pull requests are squash-merged, so the title becomes the commit subject on main.
+Pull requests are rebase-merged, so commits reach main under their own subjects; the title is
+held to the same rule, and becomes the subject on main if a pull request is squashed.
 The title is read from the TITLE environment variable.
 
 Exit code: 0 valid, 1 invalid, 2 no title given.

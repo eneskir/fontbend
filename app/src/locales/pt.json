@@ -54,6 +54,8 @@
   "preview.breaks": "Algumas letras se quebram além de {value}.",
   "preview.loading": "Carregando {family}…",
   "preview.loadingShare": "Carregando {family}, {percent}",
+  "preview.firstLook": "Prévia rápida. Carregando a fonte completa…",
+  "preview.firstLookShare": "Prévia rápida. Carregando a fonte completa, {percent}.",
   "preview.noStretch": "O Fontbend não conseguiu esticar {family}, então os valores fora do intervalo dela aparecem no fim do intervalo.",
   "preview.drawing": "Desenhando serifas e suavidade para {family}…",
   "preview.noDraw": "O Fontbend não conseguiu desenhar as serifas e a suavidade de {family}, então a amostra mostra a fonte sem elas.",

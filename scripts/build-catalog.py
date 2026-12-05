@@ -12,6 +12,11 @@ The font list shows each name in its own font. Loading the 20 upright fonts for 
 cost about 16 MB, so each font also gets <id>-name.<hash>.woff2: its default instance cut down to the
 letters of its own name, a few kilobytes.
 
+A whole font takes about twenty seconds on a slow line, so each font also gets <id>-first.<hash>.woff2: the
+whole font with every axis, cut down to the letters of the Latin preview samples (app/src/core/samples.ts),
+digits and punctuation. The preview shows it while the font itself downloads; catalog.json lists the
+letters it draws, so the app waits for the font itself when the text needs any other.
+
 The script records facts (axes, copyright, version, Turkish letters, where letters break past an
 axis's own range); it does not judge them. app/src/core/catalog.ts decides what may enter the catalog, and its
 tests run on the written catalog.json. Running the script again on the same checkout
@@ -170,6 +175,34 @@ def name_preview(path: str, text: str) -> bytes:
     return out.getvalue()
 
 
+# Digits and punctuation a first look draws beside the letters of the samples.
+FIRST_LOOK_EXTRA = "0123456789.,:;!?¡¿'\"‘’“”«»()-–—&%/…"
+
+
+def first_look_text(root: str) -> str:
+    """The letters of the preview samples written in Latin letters, with digits and punctuation."""
+    source = open(os.path.join(root, "app", "src", "core", "samples.ts"), encoding="utf-8").read()
+    samples = re.findall(r'line: "(.*?)",\s*paragraph: "(.*?)",', source)
+    if len(samples) < 9:
+        sys.exit("samples.ts: expected the line and paragraph of every sample; nothing written")
+    latin = [line + paragraph for line, paragraph in samples if not re.search("[\u0400-\u04ff]", line + paragraph)]
+    return "".join(latin) + FIRST_LOOK_EXTRA
+
+
+def first_look(path: str, text: str) -> tuple[bytes, str]:
+    """The whole font, every axis kept, cut down to the letters of text, as WOFF2; and which of them it draws."""
+    font = TTFont(path, recalcTimestamp=False)
+    cmap = font.getBestCmap()
+    drawn = "".join(sorted(c for c in set(text) if ord(c) in cmap))
+    # fontTools keeps the features a browser turns on by itself; the preview asks for no others.
+    subsetter = subset.Subsetter(subset.Options())
+    subsetter.populate(text=drawn)
+    subsetter.subset(font)
+    font.flavor = "woff2"
+    out = io.BytesIO(); font.save(out)
+    return out.getvalue(), drawn
+
+
 def write_if_changed(path: str, data: bytes) -> None:
     if os.path.exists(path) and open(path, "rb").read() == data:
         return
@@ -198,6 +231,7 @@ def main() -> None:
         plan.append((font_id, folder, category, src, upright[0], italic[0] if italic else None))
 
     catalog = {"schemaVersion": 1, "source": {"repository": "google/fonts", "commit": commit}, "fonts": []}
+    look_text = first_look_text(root)
     for font_id, folder, category, src, upright, italic in plan:
         out_dir = os.path.join(root, OUT_FONTS, font_id)
         os.makedirs(out_dir, exist_ok=True)
@@ -225,6 +259,11 @@ def main() -> None:
         write_if_changed(os.path.join(out_dir, target), data)
         name_file = f"catalog/{font_id}/{target}"
         keep.add(target)
+        data, drawn = first_look(os.path.join(src, upright), look_text)
+        target = f"{font_id}-first.{hashlib.sha256(data).hexdigest()[:8]}.woff2"
+        write_if_changed(os.path.join(out_dir, target), data)
+        first = {"path": f"catalog/{font_id}/{target}", "text": drawn}
+        keep.add(target)
         # A Windows checkout may have turned the license's line ends into CRLF; the repository keeps LF.
         ofl = open(os.path.join(src, "OFL.txt"), "rb").read().replace(b"\r\n", b"\n").decode("utf-8")
         write_if_changed(os.path.join(out_dir, "OFL.txt"), ofl.encode("utf-8"))
@@ -233,7 +272,7 @@ def main() -> None:
                 os.remove(os.path.join(out_dir, old))
         # A Reserved Font Name is declared in the copyright lines above the license text.
         facts["licenseCopyright"] = ofl.split("This Font Software is licensed under")[0].strip()
-        catalog["fonts"].append({"id": font_id, "category": category, **facts, "files": files, "nameFile": name_file, "licenseFile": f"catalog/{font_id}/OFL.txt"})
+        catalog["fonts"].append({"id": font_id, "category": category, **facts, "files": files, "nameFile": name_file, "firstLook": first, "licenseFile": f"catalog/{font_id}/OFL.txt"})
 
     text = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
     write_if_changed(os.path.join(root, OUT_CATALOG), text.encode("utf-8"))

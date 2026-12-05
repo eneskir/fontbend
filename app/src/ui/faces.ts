@@ -70,6 +70,11 @@ const stretchJob = stretchWorker(), drawJob = stretchWorker();
 const job = (font: CatalogFont, draw: boolean) => fetchBytes(font.files.upright.path)
   .then((b) => (draw ? drawJob : stretchJob)({ bytes: b, axes: font.axes, category: font.category, draw }, [b.buffer]));
 
+/** The font's first look, every axis and the letters of the Latin samples (scripts/build-catalog.py), while the font itself comes. */
+export const firstLookFamily = (font: CatalogFont) => `fb-fl-${font.id}`;
+export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } }) =>
+  load(firstLookFamily(font), async () => `url("${url(font.firstLook.path)}")`, false, weights(font));
+
 /** The whole variable font as it ships, for the preview while the stretched one is made. */
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;
 export const loadPreview = (font: CatalogFont) => load(previewFamily(font), () => fetchFont(font.files.upright), false, weights(font));

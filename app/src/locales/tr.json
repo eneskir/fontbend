@@ -54,6 +54,8 @@
   "preview.breaks": "{value} değerinden sonra bazı harfler bozuluyor.",
   "preview.loading": "{family} yükleniyor…",
   "preview.loadingShare": "{family} yükleniyor, {percent}",
+  "preview.firstLook": "Hızlı önizleme. Tam font iniyor…",
+  "preview.firstLookShare": "Hızlı önizleme. Tam font iniyor, {percent}.",
   "preview.noStretch": "Fontbend bu fontu esnetemedi. Kendi aralığının dışındaki değerler aralığın ucunda görünüyor.",
   "preview.drawing": "{family} için tırnaklar ve yumuşaklık çiziliyor…",
   "preview.noDraw": "Fontbend bu fontta tırnakları ve yumuşaklığı çizemedi. Örnek fontu onlarsız gösteriyor.",

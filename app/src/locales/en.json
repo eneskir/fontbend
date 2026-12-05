@@ -54,6 +54,8 @@
   "preview.breaks": "Some letters break past {value}.",
   "preview.loading": "Loading {family}…",
   "preview.loadingShare": "Loading {family}, {percent}",
+  "preview.firstLook": "Quick preview. Full font loading…",
+  "preview.firstLookShare": "Quick preview. Full font loading, {percent}.",
   "preview.noStretch": "Fontbend couldn't stretch {family}, so values past its own range show at the range's end.",
   "preview.drawing": "Drawing serifs and softness for {family}…",
   "preview.noDraw": "Fontbend couldn't draw serifs and softness for {family}, so the sample shows it without them.",

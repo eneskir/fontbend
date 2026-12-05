@@ -20,6 +20,11 @@ export type CatalogFont = {
   readonly licenseFile: string;
   /** The default instance cut to the letters of the family name, for the font list. */
   readonly nameFile: string;
+  /**
+   * The whole font with every axis, cut to the letters of the Latin samples, shown while the font downloads;
+   * `text` is every letter it draws. None for a font file the user opened.
+   */
+  readonly firstLook?: { readonly path: string; readonly text: string };
   /** Set for a font file the user opened (core/open); it is never stored or sent anywhere. */
   readonly local?: { readonly sha256: string; readonly fileName: string; readonly license: License };
 };
@@ -53,7 +58,7 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
     const at = isObject(raw) && typeof raw.id === "string" ? raw.id : `font ${index}`;
     const fail = (why: string) => problems.push(`${at}: ${why}`);
     if (!isObject(raw)) return fail("not an object"), [];
-    const { id, category, family, version, copyright, licenseCopyright, licenseDescription, glyphs, axes, files, licenseFile, nameFile, missingTurkish } = raw;
+    const { id, category, family, version, copyright, licenseCopyright, licenseDescription, glyphs, axes, files, licenseFile, nameFile, firstLook, missingTurkish } = raw;
     const before = problems.length;
     if (typeof id !== "string" || !ID.test(id)) fail("id must be lowercase words joined by hyphens");
     else if (seen.has(id)) fail("id used twice");
@@ -88,6 +93,7 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
     if (isObject(files) && files.italic !== undefined && !italic) fail("bad italic file");
     if (typeof licenseFile !== "string") fail("no license file");
     if (typeof nameFile !== "string") fail("no name preview file");
+    if (!isObject(firstLook) || typeof firstLook.path !== "string" || typeof firstLook.text !== "string" || !firstLook.text) fail("no first look file");
     const breaks = isObject(drawnBreaks) && isObject(drawnBreaks[at]) ? drawnBreaks[at] : {};
     const all = withSynthetic(parsedAxes, SERIFED.has(category as Category));
     const unknown = Object.keys(breaks).filter((tag) => !all.some((a) => a.tag === tag && a.synthetic === "drawn"));
@@ -106,6 +112,7 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
     return [{
       id: id as string, category: category as Category, family: family as string, version: String(version), copyright: copyright as string,
       glyphs: glyphs as number, axes: marked, files: italic ? { upright: upright!, italic } : { upright: upright! }, licenseFile: licenseFile as string, nameFile: nameFile as string,
+      firstLook: { path: (firstLook as { path: string }).path, text: (firstLook as { text: string }).text },
     }];
   });
   if (!isObject(drawnBreaks)) problems.push("drawnBreaks.json: not an object");

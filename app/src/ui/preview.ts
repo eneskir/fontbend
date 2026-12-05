@@ -4,12 +4,12 @@ import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawi
 import { axisValue, drawnMoved, movesDrawn } from "../core/editor";
 import { formatValue, stepFor } from "../core/sliders";
 import { resultSentence, stemWidth } from "../core/summary";
-import { missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
+import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, withUnit } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
-import { drawnFamily, fontChars, loadDrawn, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
+import { drawnFamily, firstLookFamily, fontChars, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 export function preview(store: Store, banner: HTMLElement): HTMLElement {
@@ -108,6 +108,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     h("div", { class: "stage" }, sample));
 
   const lineText = () => store.get().text ?? SAMPLES[store.get().sample].line;
+  const sampleText = () => lineText() + SAMPLES[store.get().sample].paragraph;
   const fillText = () => {
     const s = store.get();
     const text = lineText();
@@ -145,8 +146,8 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     }
   };
 
-  // Each font on the way to the one that draws everything: the shipped file, the stretched one,
-  // then the one with Serifs and Softness drawn. A later one never gives way to an earlier one.
+  // Each font on the way to the one that draws everything: the first look, the shipped file, the stretched
+  // one, then the one with Serifs and Softness drawn. A later one never gives way to an earlier one.
   let shown = 0;
   const showFamily = (font: CatalogFont, rank: number, family: string) => {
     if (store.get().font !== font || rank <= shown) return false;
@@ -164,7 +165,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     loadDrawn(font).then(() => {
       if (drawing !== started) return;
       drawing = stepDrawing(drawing, { type: "done" });
-      if (showFamily(font, 3, drawnFamily(font))) fillAxes(true);
+      if (showFamily(font, 4, drawnFamily(font))) fillAxes(true);
       setStatus();
     }, (e: unknown) => {
       if (drawing !== started) return;
@@ -173,28 +174,52 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     });
   };
 
+  // A font can take half a minute on a slow line, so while it comes the status says how much of it has, in whole
+  // percent, and whether its first look is on show.
+  let percent: number | null = null;
+  const loadingStatus = (font: CatalogFont) => {
+    const share = percent === null ? "" : withUnit(num(percent), "%");
+    if (shown === 1) return t(share ? "preview.firstLookShare" : "preview.firstLook", { percent: share });
+    return share ? t("preview.loadingShare", { family: font.family, percent: share }) : t("preview.loading", { family: font.family });
+  };
   let stopArrival = () => {};
+  let turns = 0;
+  // Shown only while the sample waits and its text is all in the first look's letters.
+  const showFirstLook = (font: CatalogFont & { firstLook: { path: string } }, turn: number) => loadFirstLook(font).then(() => {
+    if (turn !== turns || !canvas.classList.contains("is-loading") || !firstLookDraws(font, sampleText()) || !showFamily(font, 1, firstLookFamily(font))) return;
+    canvas.classList.remove("is-loading");
+    setStatus(loadingStatus(font));
+  });
   // The sample stays hidden until its font has arrived, so a fallback font is never shown as the user's font.
   function show() {
-    const font = store.get().font;
+    const font = store.get().font, turn = ++turns;
     shown = 0;
+    percent = null;
     drawing = NOT_DRAWN;
     chars = null;
     canvas.classList.add("is-loading");
     canvas.classList.remove("is-failed");
-    setStatus(t("preview.loading", { family: font.family }));
+    setStatus(loadingStatus(font));
     retry.hidden = true;
     stopArrival();
+    // The first look, the letters of the samples, comes first and alone, so it does not share a slow line with
+    // the font itself; it shows only when it draws every letter of the text.
+    const first = firstLookDraws(font, sampleText()) ? showFirstLook(font, turn).catch(() => { /* the font itself still comes */ }) : Promise.resolve();
+    void first.then(() => {
+      if (turn === turns) whole(font, turn);
+    });
+    draw(false);
+  }
+  // The font itself, as it ships, then stretched.
+  function whole(font: CatalogFont, turn: number) {
     const loaded = loadPreview(font);
-    // A font can take half a minute on a slow line, so the status says how much of it has come, in whole percent.
-    let percent = -1;
     stopArrival = onArrival(font, (share) => {
-      if (store.get().font !== font || Math.floor(share * 100) === percent) return;
+      if (turn !== turns || shown > 1 || Math.floor(share * 100) === percent) return;
       percent = Math.floor(share * 100);
-      setStatus(t("preview.loadingShare", { family: font.family, percent: withUnit(num(percent), "%") }));
+      setStatus(loadingStatus(font));
     });
     loaded.then(() => {
-      if (!showFamily(font, 1, previewFamily(font))) return;
+      if (!showFamily(font, 2, previewFamily(font))) return;
       canvas.classList.remove("is-loading");
       setStatus("");
       fontChars(font).then((c) => {
@@ -207,7 +232,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       // for Fraunces, 4 s for Recursive, measured 23.11).
       Promise.all([loadStretched(font), loadStems(font)]).then(() => {
         if (store.get().font !== font) return;
-        showFamily(font, 2, stretchedFamily(font));
+        showFamily(font, 3, stretchedFamily(font));
         // Width the font lacks is balanced by weight once H can be read (ui/drawn.ts).
         fillAxes(true);
       }, () => {
@@ -219,13 +244,24 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       setStatus(t("preview.loadFailed", { family: font.family }));
       retry.hidden = false;
     });
-    draw(false);
   }
 
   fillText(); fillSize(); fillAxes(true); show();
   store.subscribe((now, before) => {
     if (now.font !== before.font) show();
-    if (now.sample !== before.sample || now.text !== before.text) { fillText(); setStatus(); }
+    if (now.sample !== before.sample || now.text !== before.text) {
+      fillText();
+      // A letter the first look lacks would show in another font: the sample waits for the font itself, and the
+      // first look comes back once the text is all in its letters again.
+      if (shown === 1 && !firstLookDraws(now.font, sampleText())) {
+        shown = 0;
+        canvas.classList.add("is-loading");
+        setStatus(loadingStatus(now.font));
+      } else {
+        if (shown === 0 && firstLookDraws(now.font, sampleText())) void showFirstLook(now.font, turns).catch(() => { /* the font itself still comes */ });
+        setStatus();
+      }
+    }
     if (now.sample !== before.sample) fitSample();
     if (now.size !== before.size) fillSize();
     if (now.font !== before.font) fillAxes(true);

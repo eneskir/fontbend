@@ -54,6 +54,8 @@
   "preview.breaks": "Certaines lettres se cassent au-delà de {value}.",
   "preview.loading": "Chargement de {family}…",
   "preview.loadingShare": "Chargement de {family}, {percent}",
+  "preview.firstLook": "Aperçu rapide. Chargement de la police complète…",
+  "preview.firstLookShare": "Aperçu rapide. Chargement de la police complète, {percent}.",
   "preview.noStretch": "Fontbend n’a pas pu étirer {family}, donc les valeurs hors de sa plage s’affichent au bout de la plage.",
   "preview.drawing": "Dessin des empattements et de la douceur de {family}…",
   "preview.noDraw": "Fontbend n’a pas pu dessiner les empattements et la douceur de {family}, donc l’aperçu la montre sans eux.",

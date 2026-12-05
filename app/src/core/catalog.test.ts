@@ -21,6 +21,8 @@ describe("catalog.json", () => {
     expect(() => parseCatalog(withFont({ licenseDescription: "Apache License, Version 2.0" }))).toThrow(/OFL/);
     expect(() => parseCatalog(withFont({ axes: [{ tag: "wght", min: 700, default: 400, max: 900 }] }))).toThrow(/axis/);
     expect(() => parseCatalog({ ...data, fonts: [first, first] })).toThrow(/twice/);
+    expect(() => parseCatalog(withFont({ firstLook: undefined }))).toThrow(/first look/);
+    expect(() => parseCatalog(withFont({ firstLook: { path: first.firstLook.path, text: "" } }))).toThrow(/first look/);
   });
 
   it("keeps the measured break points, and refuses one inside the font's own range or past the slider's reach", () => {

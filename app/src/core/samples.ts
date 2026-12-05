@@ -1,4 +1,5 @@
 import type { Lang } from "../i18n";
+import type { CatalogFont } from "./catalog";
 
 /** Preview texts. The paragraph is Article 1 of the Universal Declaration of Human Rights. */
 export const SAMPLES = {
@@ -73,6 +74,12 @@ export const LANG_SAMPLE: Readonly<Record<Lang, SampleId>> = {
 export function missingLetters(id: SampleId, chars: ReadonlySet<number>): string[] {
   const { line, paragraph } = SAMPLES[id];
   return [...new Set([...line + paragraph])].filter((c) => !/\s/.test(c) && !chars.has(c.codePointAt(0)!));
+}
+
+/** Whether the font's first look (core/catalog) draws every letter of the text, so no letter shows in another font. */
+export function firstLookDraws(font: CatalogFont, text: string): font is CatalogFont & { firstLook: NonNullable<CatalogFont["firstLook"]> } {
+  const drawn = font.firstLook?.text;
+  return drawn !== undefined && [...text].every((c) => /\s/.test(c) || drawn.includes(c));
 }
 
 /** Sizes of the smaller preview lines under the main one, as in the design. */

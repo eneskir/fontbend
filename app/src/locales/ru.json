@@ -54,6 +54,8 @@
   "preview.breaks": "После {value} некоторые буквы ломаются.",
   "preview.loading": "Загрузка {family}…",
   "preview.loadingShare": "Загрузка {family}, {percent}",
+  "preview.firstLook": "Быстрый просмотр. Загружается весь шрифт…",
+  "preview.firstLookShare": "Быстрый просмотр. Загружается весь шрифт, {percent}.",
   "preview.noStretch": "Fontbend не смог растянуть {family}, поэтому значения за пределами диапазона показаны на его краю.",
   "preview.drawing": "Рисуем засечки и мягкость для {family}…",
   "preview.noDraw": "Fontbend не смог нарисовать засечки и мягкость для {family}, поэтому образец показан без них.",

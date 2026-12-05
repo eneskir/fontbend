@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LANGS } from "../i18n";
-import { LANG_SAMPLE, missingLetters, SAMPLES } from "./samples";
+import data from "../catalog.json";
+import { parseCatalog } from "./catalog";
+import { firstLookDraws, LANG_SAMPLE, missingLetters, SAMPLES, SAMPLE_IDS } from "./samples";
 
 describe("the opening sample", () => {
   it("is written in each interface language", () => {
@@ -22,5 +24,24 @@ describe("letters a font lacks for a sample", () => {
   it("counts no space as a letter", () => {
     const noSpace = new Set([...latin].filter((c) => c !== 0x20));
     expect(missingLetters("pangram", noSpace)).toEqual([]);
+  });
+});
+
+describe("a font's first look", () => {
+  const fonts = parseCatalog(data).fonts;
+  const text = (id: keyof typeof SAMPLES) => SAMPLES[id].line + SAMPLES[id].paragraph;
+
+  it("draws every sample but the Russian one, in every catalog font", () => {
+    for (const font of fonts) {
+      for (const id of SAMPLE_IDS) expect(firstLookDraws(font, text(id)), `${font.id} ${id}`).toBe(id !== "russian");
+    }
+  });
+
+  it("does not draw text with a letter it lacks, and a font without a first look draws nothing", () => {
+    const font = fonts[0]!;
+    expect(firstLookDraws(font, "Sphinx of black quartz")).toBe(true);
+    expect(firstLookDraws(font, "Sphinx of black quartz @")).toBe(false);
+    const { firstLook: _, ...opened } = font;
+    expect(firstLookDraws(opened, "Sphinx")).toBe(false);
   });
 });

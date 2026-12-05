@@ -9,8 +9,6 @@
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/recursive-text.86bc049c.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/recursive-mono.114d3264.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face {
   font-family: "Recursive Text";
@@ -24,10 +22,34 @@
   font-weight: 400;
   font-display: swap;
 }
+/* The loading screen: the app's own layout, with plain shapes where its parts will sit, so on a slow
+   network the page shows at once and the app takes the same places. Its message is added per language
+   at build (vite.config.ts). */
+.boot-block { display: block; height: var(--control); border-radius: var(--radius); background: var(--paper); }
+.boot-line { display: block; height: 12px; margin: 6px 8px; border-radius: var(--radius); background: var(--line); }
+.boot-card { display: block; height: 58px; border-radius: var(--radius); background: var(--paper); }
 </style>
+<script src="/boot.js"></script>
 </head>
 <body>
-<div id="app"></div>
+<div id="app">
+<header class="app-bar"><span class="doc-name">Fontbend</span></header>
+<div class="workspace">
+<div class="drawer-column">
+<div class="drawer-tabs"></div>
+<div class="drawer"><i class="boot-block"></i><i class="boot-line" style="width:60%"></i><i class="boot-line" style="width:45%"></i><i class="boot-line" style="width:55%"></i><i class="boot-line" style="width:40%"></i><i class="boot-line" style="width:58%"></i><i class="boot-line" style="width:50%"></i><i class="boot-line" style="width:35%"></i></div>
+<div class="drawer-foot"></div>
+</div>
+<div class="canvas">
+<div class="canvas-bar"><div class="toolbar"><i class="boot-block" style="width:160px"></i><i class="boot-block" style="width:120px"></i></div><div class="status-row"><p class="status boot-message"></p></div></div>
+<div class="stage"></div>
+</div>
+<div class="panel">
+<div class="panel-head"><i class="boot-line" style="width:30%"></i></div>
+<div class="big-sliders"><i class="boot-card"></i><i class="boot-card"></i><i class="boot-card"></i><i class="boot-card"></i><i class="boot-card"></i></div>
+</div>
+</div>
+</div>
 <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

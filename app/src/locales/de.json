@@ -53,6 +53,7 @@
   "preview.asDesigned": "{family} wie entworfen. Bewege einen Regler oder wähle eine andere Schrift.",
   "preview.breaks": "Ab {value} brechen einige Buchstaben.",
   "preview.loading": "{family} wird geladen…",
+  "preview.loadingShare": "{family} wird geladen, {percent}",
   "preview.noStretch": "Fontbend konnte {family} nicht dehnen, daher erscheinen Werte außerhalb ihres Bereichs am Ende des Bereichs.",
   "preview.drawing": "Serifen und Weichheit für {family} werden gezeichnet…",
   "preview.noDraw": "Fontbend konnte für {family} keine Serifen und Weichheit zeichnen, daher zeigt die Vorschau die Schrift ohne sie.",

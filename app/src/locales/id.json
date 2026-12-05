@@ -53,6 +53,7 @@
   "preview.asDesigned": "{family} seperti rancangan aslinya. Geser penggeser, atau pilih font lain.",
   "preview.breaks": "Beberapa huruf rusak setelah {value}.",
   "preview.loading": "Memuat {family}…",
+  "preview.loadingShare": "Memuat {family}, {percent}",
   "preview.noStretch": "Fontbend tidak bisa merentangkan {family}, jadi nilai di luar rentangnya ditampilkan di ujung rentang.",
   "preview.drawing": "Menggambar serif dan kelembutan untuk {family}…",
   "preview.noDraw": "Fontbend tidak bisa menggambar serif dan kelembutan untuk {family}, jadi contoh menampilkannya tanpa keduanya.",

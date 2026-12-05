@@ -371,7 +371,7 @@ label.file:has(:disabled) { cursor: default; }
 @keyframes progress { to { transform: translateX(150%); } }
 .notice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .notice-title { color: var(--red); }
-.notice-code { font-family: var(--mono); }
+.notice-code { font-family: var(--mono); white-space: nowrap; }
 .notice-actions { display: flex; gap: 8px; padding-top: 8px; }
 
 /* Two columns fit only the 400 px panel, and only with each card down to its name, value and ruler; the

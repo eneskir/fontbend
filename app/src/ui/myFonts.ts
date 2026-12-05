@@ -65,6 +65,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   let list: RecentList = stored ?? NO_FONTS;
   // `asking`: the entry whose Delete waits for a yes.
   let current: string | null = null, asking: string | null = null, opening = false, saving = 0;
+  // The list marks the entry being edited, so it is redrawn whenever that entry changes.
+  const setCurrent = (id: string | null) => { if (id !== current) { current = id; render(); } };
 
   const stateOf = (e: RecentEntry) => entryState(allFonts(catalog), e);
   // A font file's entry whose file isn't open: the file was never kept, so the user chooses it again.
@@ -96,7 +98,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
 
   store.subscribe((now, before) => {
     if (opening) return;
-    if (now.font !== before.font) current = null;
+    if (now.font !== before.font) setCurrent(null);
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
     if (Object.keys(now.settings.axes).length === 0) return;
@@ -216,7 +218,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     render,
     openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
     openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
-    detach() { current = null; },
+    detach() { setCurrent(null); },
     currentId: () => current,
     openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
     count: () => (storage ? listed().length : 0),

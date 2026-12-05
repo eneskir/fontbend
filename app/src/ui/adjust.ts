@@ -2,7 +2,7 @@ import { axisValue, resetAxes, setAxis } from "../core/editor";
 import { axisLabel, bigSliders, flipped, fontAxes } from "../core/sliders";
 import { t } from "../i18n";
 import type { Store } from "../store";
-import { h } from "./dom";
+import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
@@ -17,19 +17,60 @@ export function adjustPanel(store: Store): HTMLElement {
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     big, axesHead, expert);
 
+  // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
+  // while nothing else takes them, and give it the focus so its ruler shows where they go.
+  let last: string | null = null;
   // Each slider with the sign it shows the axis value in (Slant shows lean to the right as positive).
   let sliders: { tag: string; sign: 1 | -1; s: Slider }[] = [];
+  // On a phone the big sliders take turns under a row of their names, so the sample keeps the screen (styles.css);
+  // the one chosen stays chosen across fonts that have it.
+  let chosen: string | null = null;
+  const names: HTMLElement = h("div", { class: "slider-tabs", role: "tablist", "aria-label": t("adjust.title"),
+    onkeydown: tabArrows(() => [...names.children] as HTMLElement[], (tab) => choose(tab.dataset.tag!, true)) });
+  // `picked`: the user chose it, so the arrow keys move it from then on.
+  const choose = (tag: string, picked = false) => {
+    chosen = tag;
+    if (picked) last = tag;
+    for (const tab of names.children as HTMLCollectionOf<HTMLElement>) {
+      const on = tab.dataset.tag === tag;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
+    for (const { tag: at, s } of sliders) s.el.classList.toggle("is-chosen", at === tag);
+    // A row wider than the screen scrolls the chosen name into sight.
+    const tab = names.querySelector<HTMLElement>(`[data-tag="${tag}"]`), box = names.getBoundingClientRect();
+    if (tab && box.width > 0) {
+      const r = tab.getBoundingClientRect();
+      if (r.left < box.left) names.scrollLeft -= box.left - r.left + 24;
+      else if (r.right > box.right) names.scrollLeft += r.right - box.right + 24;
+    }
+    edges();
+  };
+  // Where the row scrolls, a fading edge shows there is more of it on that side (styles.css).
+  const edges = () => {
+    const left = names.scrollLeft > 1, right = names.scrollLeft + names.clientWidth < names.scrollWidth - 1;
+    names.dataset.more = left && right ? "both" : left ? "left" : right ? "right" : "none";
+  };
+  names.addEventListener("scroll", edges, { passive: true });
+  new ResizeObserver(edges).observe(names);
+  document.fonts?.addEventListener("loadingdone", edges);
   const build = () => {
     const state = store.get();
     sliders = [];
-    big.replaceChildren();
+    big.replaceChildren(names);
+    names.replaceChildren();
     for (const b of bigSliders(state.font)) {
       const sign = b.flip ? -1 : 1;
       const s = slider({ label: axisLabel(b.tag), axis: b.flip ? flipped(b.axis) : b.axis, unit: b.unit, big: true, showRange: true,
         onInput: (v) => store.update((st) => setAxis(st, b.tag, sign * v)) });
+      s.el.id = `big-${b.tag}`;
       sliders.push({ tag: b.tag, sign, s });
       big.append(s.el);
+      names.append(h("button", { class: "foot-button slider-tab", type: "button", role: "tab", "data-tag": b.tag, "aria-controls": s.el.id, onclick: () => choose(b.tag, true) },
+        h("span", { class: "tab-label" }, axisLabel(b.tag))));
     }
+    const tags = sliders.map(({ tag }) => tag);
+    if (tags.length > 0) choose(chosen !== null && tags.includes(chosen) ? chosen : tags[0]!);
     expert.replaceChildren();
     const own = fontAxes(state.font);
     for (const a of own) {
@@ -48,9 +89,6 @@ export function adjustPanel(store: Store): HTMLElement {
   };
 
   build();
-  // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
-  // while nothing else takes them, and give it the focus so its ruler shows where they go.
-  let last: string | null = null;
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
     if (hit) last = hit.tag;

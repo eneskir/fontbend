@@ -175,7 +175,7 @@
   "share.newer": "Dieser Link stammt aus einer neueren Version von Fontbend",
   "share.newerBody": "Lade die Seite neu und öffne den Link dann erneut. Vorerst wurde die originale {family} geöffnet.",
   "share.noFile": "Dieser Link gehört zu einer Schriftdatei, die hier nicht geöffnet ist",
-  "share.noFileBody": "Öffne dieselbe Datei unter Öffnen und dann diesen Link erneut. Vorerst wurde die originale {family} geöffnet.",
+  "share.noFileBody": "Öffne dieselbe Datei unter Meine Schriften (Neue Schrift, Aus einer Datei) und dann diesen Link erneut. Vorerst wurde die originale {family} geöffnet.",
 
   "mine.today": "Heute",
   "mine.yesterday": "Gestern",

@@ -175,7 +175,7 @@
   "share.newer": "Ce lien vient d’une version plus récente de Fontbend",
   "share.newerBody": "Recharge la page, puis rouvre le lien. Pour l’instant, la {family} originale s’est ouverte.",
   "share.noFile": "Ce lien concerne un fichier de police qui n’est pas ouvert ici",
-  "share.noFileBody": "Ouvre le même fichier dans Ouvrir, puis ce lien à nouveau. Pour l’instant, la {family} originale s’est ouverte.",
+  "share.noFileBody": "Ouvre le même fichier dans Mes polices (Nouvelle police, Depuis un fichier), puis ce lien à nouveau. Pour l’instant, la {family} originale s’est ouverte.",
 
   "mine.today": "Aujourd’hui",
   "mine.yesterday": "Hier",

@@ -175,7 +175,7 @@
   "share.newer": "This link is from a newer version of Fontbend",
   "share.newerBody": "Reload the page, then open the link again. The original {family} opened for now.",
   "share.noFile": "This link is for a font file that isn't open here",
-  "share.noFileBody": "Open the same file in Open, then this link again. The original {family} opened for now.",
+  "share.noFileBody": "Open the same file from My fonts (New font, From a file), then this link again. The original {family} opened for now.",
 
   "mine.today": "Today",
   "mine.yesterday": "Yesterday",

@@ -175,7 +175,7 @@
   "share.newer": "Tautan ini dari versi Fontbend yang lebih baru",
   "share.newerBody": "Muat ulang halaman, lalu buka tautannya lagi. Untuk sementara {family} yang asli dibuka.",
   "share.noFile": "Tautan ini untuk file font yang tidak terbuka di sini",
-  "share.noFileBody": "Buka file yang sama di Buka, lalu buka tautan ini lagi. Untuk sementara {family} yang asli dibuka.",
+  "share.noFileBody": "Buka file yang sama di Font saya (Font baru, Dari file), lalu buka tautan ini lagi. Untuk sementara {family} yang asli dibuka.",
 
   "mine.today": "Hari ini",
   "mine.yesterday": "Kemarin",

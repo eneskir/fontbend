@@ -175,7 +175,7 @@
   "share.newer": "Bu bağlantı Fontbend'in daha yeni bir sürümünden",
   "share.newerBody": "Sayfayı yenile, sonra bağlantıyı yeniden aç. Şimdilik asıl {family} açıldı.",
   "share.noFile": "Bu bağlantı burada açık olmayan bir font dosyası için",
-  "share.noFileBody": "Aynı dosyayı Aç sekmesinde aç, sonra bu bağlantıyı yeniden aç. Şimdilik asıl {family} açıldı.",
+  "share.noFileBody": "Aynı dosyayı Fontlarım'da aç (Yeni font, Dosyadan), sonra bu bağlantıyı yeniden aç. Şimdilik asıl {family} açıldı.",
 
   "mine.today": "Bugün",
   "mine.yesterday": "Dün",

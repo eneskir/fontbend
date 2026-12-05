@@ -175,7 +175,7 @@
   "share.newer": "Este enlace es de una versión más reciente de Fontbend",
   "share.newerBody": "Recarga la página y vuelve a abrir el enlace. Por ahora se abrió la {family} original.",
   "share.noFile": "Este enlace es de un archivo de fuente que no está abierto aquí",
-  "share.noFileBody": "Abre el mismo archivo en Abrir y luego este enlace otra vez. Por ahora se abrió la {family} original.",
+  "share.noFileBody": "Abre el mismo archivo en Mis fuentes (Nueva fuente, De un archivo) y luego este enlace otra vez. Por ahora se abrió la {family} original.",
 
   "mine.today": "Hoy",
   "mine.yesterday": "Ayer",

@@ -10,10 +10,10 @@ Fontbend is a free, open-source browser font maker in English and Turkish, with 
 
 - `app/` → the font maker (TypeScript, Vite), built to `dist/`; it is fontbend.com's home page.
 - `site/` → the hand-written pages and files around it (About, 404, icons, fonts), served on top of `dist/`.
-- `.github/workflows/deploy.yml` → builds the app, puts it and `site/` together with `tools/assemble_site.py` and deploys every push to `main` to fontbend.com.
+- `.github/workflows/deploy.yml` → builds the app, combines it with `site/` using `tools/assemble_site.py` and deploys every push to `main` to fontbend.com.
 - `scripts/build-catalog.py` → copies the catalog fonts from google/fonts to `app/public/catalog/`, cuts a name preview of each, and writes `app/src/catalog.json` and the font table in `THIRD-PARTY-NOTICES.md`; `app/src/core/catalog.ts` decides what may enter.
 - `scripts/build-site-font.py` → builds the fonts of `site/` and the app's interface from Recursive.
-- `tools/` → checks that CI runs.
+- `tools/` → the check scripts that CI runs.
 
 ## Checks
 
@@ -25,7 +25,7 @@ Fontbend is a free, open-source browser font maker in English and Turkish, with 
 
 ## Rules
 
-- Any change → a PR, rebase-merged after Check passes, so every commit subject is a Conventional Commits subject like the title; stacked PRs → into main one by one, in order.
+- Any change → a PR, rebase-merged after Check passes; rebase-merge keeps each commit, so write every commit subject as a Conventional Commits subject, like the title; stacked PRs → into main one by one, in order.
 - Push, merge, repository settings, deleting anything → only with the maintainer's approval.
 - A person's name in code, comments, commits, file names or test data → use "Firstname Lastname" and "name@example.com".
 - Secrets, credential files → never open or commit them; plans, research notes and scratch files stay out of the repository.

@@ -53,6 +53,7 @@
   "preview.asDesigned": "{family} como foi desenhada. Mova um controle ou escolha outra fonte.",
   "preview.breaks": "Algumas letras se quebram além de {value}.",
   "preview.loading": "Carregando {family}…",
+  "preview.loadingShare": "Carregando {family}, {percent}",
   "preview.noStretch": "O Fontbend não conseguiu esticar {family}, então os valores fora do intervalo dela aparecem no fim do intervalo.",
   "preview.drawing": "Desenhando serifas e suavidade para {family}…",
   "preview.noDraw": "O Fontbend não conseguiu desenhar as serifas e a suavidade de {family}, então a amostra mostra a fonte sem elas.",

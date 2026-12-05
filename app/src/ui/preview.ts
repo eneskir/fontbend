@@ -5,11 +5,11 @@ import { axisValue, drawnMoved, movesDrawn } from "../core/editor";
 import { formatValue, stepFor } from "../core/sliders";
 import { resultSentence, stemWidth } from "../core/summary";
 import { missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
-import { t } from "../i18n";
+import { num, t, withUnit } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
-import { drawnFamily, fontChars, loadDrawn, loadPreview, loadStretched, previewFamily, StretchError, stretchedFamily } from "./faces";
+import { drawnFamily, fontChars, loadDrawn, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 export function preview(store: Store, banner: HTMLElement): HTMLElement {
@@ -173,6 +173,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     });
   };
 
+  let stopArrival = () => {};
   // The sample stays hidden until its font has arrived, so a fallback font is never shown as the user's font.
   function show() {
     const font = store.get().font;
@@ -183,7 +184,16 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     canvas.classList.remove("is-failed");
     setStatus(t("preview.loading", { family: font.family }));
     retry.hidden = true;
-    loadPreview(font).then(() => {
+    stopArrival();
+    const loaded = loadPreview(font);
+    // A font can take half a minute on a slow line, so the status says how much of it has come, in whole percent.
+    let percent = -1;
+    stopArrival = onArrival(font, (share) => {
+      if (store.get().font !== font || Math.floor(share * 100) === percent) return;
+      percent = Math.floor(share * 100);
+      setStatus(t("preview.loadingShare", { family: font.family, percent: withUnit(num(percent), "%") }));
+    });
+    loaded.then(() => {
       if (!showFamily(font, 1, previewFamily(font))) return;
       canvas.classList.remove("is-loading");
       setStatus("");

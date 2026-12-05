@@ -1,6 +1,7 @@
-import type { CatalogFont } from "../core/catalog";
+import type { CatalogFont, FontFile } from "../core/catalog";
 import { codePoints } from "../core/cmap";
 import { readTables } from "../core/sfnt";
+import { readAll } from "../core/stream";
 import { jobWorker, once } from "./jobs";
 
 const url = (path: string) => new URL(path, document.baseURI).href;
@@ -9,16 +10,41 @@ const url = (path: string) => new URL(path, document.baseURI).href;
 export const fetchBytes = (path: string) =>
   fetch(url(path)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${path}`)))).then((b) => new Uint8Array(b));
 
+/** Font files on their way, by path, with who wants to hear how much of each has come. */
+const arriving = new Map<string, Set<(share: number) => void>>();
+
+/** A catalog font's file as bytes, read as it arrives so the preview can say how much has come. */
+const fetchFont = async (file: FontFile) => {
+  const heard = new Set<(share: number) => void>();
+  arriving.set(file.path, heard);
+  try {
+    const r = await fetch(url(file.path));
+    if (!r.ok) throw new Error(`${r.status} ${file.path}`);
+    return r.body ? await readAll(r.body, file.bytes, (share) => heard.forEach((h) => h(share))) : new Uint8Array(await r.arrayBuffer());
+  } finally {
+    arriving.delete(file.path);
+  }
+};
+
+/** Tells `heard` the share of the font's file that has arrived, while it is on its way; returns a way to stop. */
+export const onArrival = (font: CatalogFont, heard: (share: number) => void) => {
+  const listeners = arriving.get(font.files.upright.path);
+  listeners?.add(heard);
+  return () => void listeners?.delete(heard);
+};
+
 /** The font arrived but could not be stretched; unlike a failed download, trying again won't help. */
 export class StretchError extends Error {}
 
 const faces = new Map<string, Promise<void>>();
 
-/** Loads a font once under a family name of its own; a failed load can be tried again. */
-const load = (family: string, source: () => Promise<string | ArrayBuffer>, descriptors?: FontFaceDescriptors) =>
+/**
+ * Loads a font once under a family name of its own; a failed load can be tried again. `made`: Fontbend made the
+ * bytes, and the browser would turn them down again, so the failure is a StretchError.
+ */
+const load = (family: string, source: () => Promise<string | BufferSource>, made: boolean, descriptors?: FontFaceDescriptors) =>
   once(faces, family, () => source().then((s) => new FontFace(family, s, descriptors).load().catch((e: unknown) => {
-    // Bytes Fontbend made that the browser turns down would be turned down again.
-    throw typeof s === "string" ? e : new StretchError(String(e));
+    throw made ? new StretchError(String(e)) : e;
   })).then((f) => void document.fonts.add(f)));
 
 /** The load of a family already under way or done, to wait on without starting one; null when none was asked for. */
@@ -46,7 +72,7 @@ const job = (font: CatalogFont, draw: boolean) => fetchBytes(font.files.upright.
 
 /** The whole variable font as it ships, for the preview while the stretched one is made. */
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;
-export const loadPreview = (font: CatalogFont) => load(previewFamily(font), async () => `url("${url(font.files.upright.path)}")`, weights(font));
+export const loadPreview = (font: CatalogFont) => load(previewFamily(font), () => fetchFont(font.files.upright), false, weights(font));
 
 const stretchedBytes = new Map<string, Promise<ArrayBuffer>>();
 
@@ -55,11 +81,11 @@ export const stretchedFont = (font: CatalogFont) => once(stretchedBytes, font.id
 
 /** The same font rewritten so its axes reach past their own ends, with Width and Slant added where it lacks them (core/previewFont). */
 export const stretchedFamily = (font: CatalogFont) => `fb-x-${font.id}`;
-export const loadStretched = (font: CatalogFont) => load(stretchedFamily(font), () => stretchedFont(font), weights(font));
+export const loadStretched = (font: CatalogFont) => load(stretchedFamily(font), () => stretchedFont(font), true, weights(font));
 
 /** The stretched font with Serifs and Softness drawn too, made once one of them moves. */
 export const drawnFamily = (font: CatalogFont) => `fb-xd-${font.id}`;
-export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => job(font, true), weights(font));
+export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => job(font, true), true, weights(font));
 
 /**
  * The families a small sample of the font asks for, best first; the browser draws with the first
@@ -79,4 +105,4 @@ export const fontChars = (font: CatalogFont) =>
 
 /** A few kilobytes that draw only the letters of the family name, for the font list. */
 export const nameFamily = (font: CatalogFont) => `fb-name-${font.id}`;
-export const loadName = (font: CatalogFont) => load(nameFamily(font), async () => `url("${url(font.nameFile)}")`);
+export const loadName = (font: CatalogFont) => load(nameFamily(font), async () => `url("${url(font.nameFile)}")`, false);

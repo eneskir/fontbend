@@ -2,6 +2,7 @@ import { axisValue, resetAxes, setAxis } from "../core/editor";
 import { axisLabel, bigSliders, flipped, fontAxes } from "../core/sliders";
 import { t, type Key } from "../i18n";
 import type { Store } from "../store";
+import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 
@@ -31,6 +32,8 @@ export function adjustPanel(store: Store): HTMLElement {
   let chosen: string | null = null;
   const names: HTMLElement = h("div", { class: "slider-tabs", role: "tablist", "aria-label": t("adjust.title"),
     onkeydown: tabArrows(() => [...names.children] as HTMLElement[], (tab) => choose(tab.dataset.tag!, true)) });
+  // «Compare with original» at the end of the names, beside the thumb that moves the slider.
+  const tabRow = h("div", { class: "slider-tab-row" }, names, compareButton(store));
   // `picked`: the user chose it, so the arrow keys move it from then on.
   const choose = (tag: string, picked = false) => {
     chosen = tag;
@@ -61,7 +64,7 @@ export function adjustPanel(store: Store): HTMLElement {
   const build = () => {
     const state = store.get();
     sliders = [];
-    big.replaceChildren(names);
+    big.replaceChildren(tabRow);
     names.replaceChildren();
     for (const b of bigSliders(state.font)) {
       const sign = b.flip ? -1 : 1;

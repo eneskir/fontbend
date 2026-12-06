@@ -49,6 +49,7 @@
   "preview.sampleLabel": "Texte d’exemple",
   "preview.size": "Taille",
   "preview.px": "{n} px",
+  "preview.compare": "Comparer à l’original",
   "preview.textLabel": "Texte d’aperçu, modifiable",
   "preview.asDesigned": "{family} telle qu’elle a été dessinée. Déplace un curseur ou choisis une autre police.",
   "preview.breaks": "Certaines lettres se cassent au-delà de {value}.",

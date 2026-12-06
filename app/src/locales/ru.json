@@ -49,6 +49,7 @@
   "preview.sampleLabel": "Текст образца",
   "preview.size": "Размер",
   "preview.px": "{n} px",
+  "preview.compare": "Сравнить с оригиналом",
   "preview.textLabel": "Текст предпросмотра, можно изменить",
   "preview.asDesigned": "{family} в исходном виде. Сдвиньте ползунок или выберите другой шрифт.",
   "preview.breaks": "После {value} некоторые буквы ломаются.",

@@ -49,6 +49,7 @@
   "preview.sampleLabel": "Texto de muestra",
   "preview.size": "Tamaño",
   "preview.px": "{n} px",
+  "preview.compare": "Comparar con el original",
   "preview.textLabel": "Texto de vista previa, editable",
   "preview.asDesigned": "{family} tal como se diseñó. Mueve un control o elige otra fuente.",
   "preview.breaks": "Algunas letras se rompen a partir de {value}.",

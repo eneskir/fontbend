@@ -49,6 +49,7 @@
   "preview.sampleLabel": "Örnek metin",
   "preview.size": "Boyut",
   "preview.px": "{n} px",
+  "preview.compare": "Asılla karşılaştır",
   "preview.textLabel": "Önizleme metni, düzenlenebilir",
   "preview.asDesigned": "{family} tasarlandığı gibi. Bir sürgüyü kaydır ya da başka bir font seç.",
   "preview.breaks": "{value} değerinden sonra bazı harfler bozuluyor.",

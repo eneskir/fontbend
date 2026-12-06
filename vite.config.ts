@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from "vite";
+import type { Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 import data from "./app/src/catalog.json" with { type: "json" };
 import drawnBreaks from "./app/src/drawnBreaks.json" with { type: "json" };
 import { parseCatalog } from "./app/src/core/catalog";
@@ -67,6 +68,9 @@ export default defineConfig({
   // Browsers without modulepreload (Safari before 17) still load the modules, only without
   // the early hint, so the polyfill is left out.
   build: { outDir: "../dist", emptyOutDir: true, modulePreload: { polyfill: false } },
+  // Most tests read whole catalog fonts at every weight: up to 3.5 s alone, and past vitest's default 5 s
+  // while the other test files run beside them.
+  test: { testTimeout: 30_000 },
   // The WOFF2 workers get a folder of their own: their encoder builds functions from strings,
   // which _headers allows there and nowhere else.
   worker: {

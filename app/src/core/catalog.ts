@@ -43,12 +43,12 @@ const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null &
 
 /**
  * An axis's letter break points, or null when they don't hold: named letters only, each on a side
- * that breaks, at or past that side's break point and no further than `lo` and `hi`.
+ * that breaks, at or past that side's break point and no further than `lo` and `hi`; no empty side.
  */
 function parseLetters(raw: unknown, below: number | undefined, above: number | undefined, lo: number, hi: number): LetterBreaks | null {
   if (raw === undefined) return {};
   if (!isObject(raw) || Object.keys(raw).some((k) => k !== "below" && k !== "above")) return null;
-  const side = (m: unknown, ok: (v: number) => boolean) => isObject(m) && Object.entries(m).every(([c, v]) => [...c].length === 1 && NAMED_LETTERS.includes(c) && typeof v === "number" && ok(v))
+  const side = (m: unknown, ok: (v: number) => boolean) => isObject(m) && Object.keys(m).length > 0 && Object.entries(m).every(([c, v]) => [...c].length === 1 && NAMED_LETTERS.includes(c) && typeof v === "number" && ok(v))
     ? (m as Record<string, number>) : null;
   const b = raw.below === undefined ? undefined : below === undefined ? null : side(raw.below, (v) => v >= lo && v <= below);
   const a = raw.above === undefined ? undefined : above === undefined ? null : side(raw.above, (v) => v >= above && v <= hi);

@@ -55,6 +55,7 @@ describe("catalog.json", () => {
     expect(() => parseCatalog(wght({ below: { ab: 0 } }))).toThrow(/axis/);
     expect(() => parseCatalog(wght({ below: { a: "0" } }))).toThrow(/axis/);
     expect(() => parseCatalog(wght({ beside: { a: 0 } }))).toThrow(/axis/);
+    expect(() => parseCatalog(wght({ below: {} }))).toThrow(/axis/);
   });
 
   it("puts Serifs and Softness break points on their axes, inside their range, and refuses others", () => {

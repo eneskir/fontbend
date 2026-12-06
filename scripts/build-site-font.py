@@ -17,8 +17,9 @@ site/_headers lets browsers and Cloudflare keep .woff2 files for a year without 
 again, so a changed font must get a new name or visitors keep the old one. The script
 writes the new file, points every page of its tree at it and only then removes the
 previous file, so a page never names a deleted font. A page names a font of its tree
-either not at all or exactly twice, in the preload link and in the @font-face rule, and
-every font of a tree is named by at least one page. The build is reproducible: the same source gives the
+either not at all or in exactly one @font-face rule, with at most one preload link (the
+app's page has none: a preload held its first paint back), and every font of a tree is
+named by at least one page. The build is reproducible: the same source gives the
 same bytes, so running it again changes nothing.
 
 Usage: python scripts/build-site-font.py <folder with the Recursive .ttf and OFL.txt>
@@ -32,10 +33,10 @@ from fontTools import subset
 BASIC_LATIN = tuple(range(0x20, 0x7F))
 # Latin-1 Supplement and Latin Extended-A hold the Turkish letters (ç ğ ı İ ö ş ü) and most
 # European ones. The rest is what typeset text needs: dashes, curly quotes, bullet,
-# ellipsis, single guillemets, euro and lira signs.
+# ellipsis, single guillemets, euro and lira signs, and the arrow of a slider's «400 → 700».
 TEXT = BASIC_LATIN + tuple(range(0xA0, 0x180)) + (
     0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E,
-    0x2022, 0x2026, 0x2039, 0x203A, 0x20AC, 0x20BA,
+    0x2022, 0x2026, 0x2039, 0x203A, 0x20AC, 0x20BA, 0x2192,
 )
 
 
@@ -54,9 +55,6 @@ FONTS = (
     Font("recursive-text", "app", {"CASL": 0.25, "MONO": 0.3, "slnt": 0, "CRSV": 0.5, "wght": (400, 700)}, TEXT),
     Font("recursive-mono", "app", {"CASL": 0.25, "MONO": 1, "slnt": 0, "CRSV": 0.5, "wght": 400}, TEXT),
 )
-EXPECTED_REFS = 2
-
-
 def font_ref(name: str) -> re.Pattern:
     return re.compile(r"/fonts/" + re.escape(name) + r"(?:\.[0-9a-f]{8})?\.woff2")
 
@@ -116,10 +114,16 @@ def main() -> None:
         pages.setdefault(spec.tree, read_pages(tree_dir))
         if not pages[spec.tree]:
             sys.exit(f"No pages in {tree_dir}; nothing written")
-        counts = {page: len(font_ref(spec.name).findall(html)) for page, html in pages[spec.tree].items()}
-        for page, n in counts.items():
-            if n not in (0, EXPECTED_REFS):
-                sys.exit(f"Expected 0 or {EXPECTED_REFS} references to {spec.name} in {page}, found {n}; nothing written")
+        ref = font_ref(spec.name).pattern
+        counts = {}
+        for page, html in pages[spec.tree].items():
+            n = len(font_ref(spec.name).findall(html))
+            faces = len(re.findall(r'url\("' + ref + r'"\)', html))
+            preloads = len(re.findall(r'<link rel="preload" href="' + ref + '"', html))
+            if n and not (faces == 1 and preloads <= 1 and n == faces + preloads):
+                sys.exit(f"Expected {spec.name} in one @font-face rule and at most one preload link in {page}, "
+                         f"found {faces} and {preloads} of {n} references; nothing written")
+            counts[page] = n
         if not any(counts.values()):
             sys.exit(f"No page in {tree_dir} names {spec.name}; nothing written")
 

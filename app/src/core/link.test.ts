@@ -71,6 +71,12 @@ describe("share link", () => {
     for (const bad of ["v=0&f=fraunces", "v=1.5&f=fraunces", "v=x&f=fraunces", "f=fraunces"]) expect(openLink(fonts, bad).opened.kind, bad).toBe("damaged");
   });
 
+  it("opens every character set by the name a link writes, the three older ones unchanged", () => {
+    for (const sub of ["all", "western", "basic", "western-turkish"]) {
+      expect(openLink(fonts, `v=1&f=inter&sub=${sub}&out=ttf`).state.settings.subset, sub).toBe(sub);
+    }
+  });
+
   it("still opens a link made by this version", () => {
     // Kept as written on 23.11; a later version must open it the same way.
     const { state, opened } = openLink(fonts, "v=1&f=fraunces&slnt=-8&wdth=90&wght=820&sub=western&out=ttf%2Cwoff2");

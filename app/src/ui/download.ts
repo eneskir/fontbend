@@ -3,14 +3,15 @@ import type { CatalogFont } from "../core/catalog";
 import { setAxis, setFormat, setSubset, type Format } from "../core/editor";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
-import { SUBSETS, type Subset } from "../core/subsets";
+import { SAMPLES } from "../core/samples";
+import { LANGUAGE_LETTERS, SUBSETS, droppedLetters, keepingSubset, type Subset } from "../core/subsets";
 import { breakNotice, breakText } from "../core/summary";
 import { makeZip } from "../core/zip";
 import type { Store } from "../store";
-import { num, t, tn } from "../i18n";
+import { currentLang, num, t, tn, type Key } from "../i18n";
 import { h } from "./dom";
 import { characterCheck, subsetLabel } from "./charcheck";
-import { fetchBytes, sampleFamilies } from "./faces";
+import { fetchBytes, fontChars, sampleFamilies } from "./faces";
 import { MakeError, makeFont, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -26,6 +27,15 @@ function failText(e: MakeError, family: string): string {
 }
 
 type Made = { ttf: Uint8Array; license: Uint8Array | null; woff2?: Uint8Array };
+
+const LETTERS_AT_MOST = 12;
+
+/** "12 Turkish letters missing: Ç ç Ğ ğ İ ı Ö ö Ş ş Ü ü." */
+function droppedText(language: Key, letters: readonly string[]): string {
+  const vars = { language: t(language), letters: letters.slice(0, LETTERS_AT_MOST).join(" ") };
+  return letters.length > LETTERS_AT_MOST ? t("download.droppedMore", { ...vars, n: letters.length, more: letters.length - LETTERS_AT_MOST })
+    : tn("download.dropped", letters.length, vars);
+}
 
 /**
  * The OFL.txt that goes with the font: the catalog's own, or for an opened OFL file its copyright
@@ -88,8 +98,14 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     // The block hides with this button and the ZIP button waits for the new file, so the title takes the focus.
     title.focus();
   } }, t("download.holdValue"));
+  const droppedLines = h("div", {});
+  let addTo: Subset = "all";
+  const addButton = h("button", { class: "text-button", type: "button", onclick: () => {
+    store.update((s) => setSubset(s, addTo));
+    title.focus();
+  } });
   const problems = h("div", { class: "download-field download-problems", hidden: true },
-    h("p", { class: "label notice-title" }, t("download.beforeTitle")), breakLine, h("div", { class: "notice-actions" }, holdButton));
+    h("p", { class: "label notice-title" }, t("download.beforeTitle")), breakLine, droppedLines, h("div", { class: "notice-actions" }, holdButton, addButton));
 
   const main = h("div", { class: "download-main" },
     h("div", { class: "download-head" }, title, preview),
@@ -111,6 +127,18 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   let zip: Blob | null = null;
   let job = 0;
   let timer = 0;
+  // The font's own characters, read once per font: a set can only leave out what the font draws.
+  let chars: { font: CatalogFont; set: ReadonlySet<number> } | null = null;
+  let reading: CatalogFont | null = null;
+  const charsOf = (font: CatalogFont) => {
+    if (chars?.font === font) return chars.set;
+    if (reading !== font) {
+      reading = font;
+      fontChars(font).then((set) => { chars = { font, set }; if (store.get().font === font) show(); }, () => { /* unread: no set warning */ })
+        .finally(() => { if (reading === font) reading = null; });
+    }
+    return null;
+  };
 
   const formats = () => store.get().settings.formats;
 
@@ -126,9 +154,21 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     ttfRow.name.textContent = `${stem}.ttf`;
     woff2Row.name.textContent = `${stem}.woff2`;
     const broken = breakNotice(s);
-    problems.hidden = !broken;
+    breakLine.hidden = holdButton.hidden = !broken;
     breakLine.textContent = broken ? breakText(broken) : "";
-    saveText.textContent = broken ? tn("download.zipProblems", 1) : t("download.zip");
+    // The interface language and the sample's language: the letters the person reads and writes.
+    const set = charsOf(s.font);
+    const dropped = set ? [...new Set([currentLang(), SAMPLES[s.sample].lang])].flatMap((lang) => {
+      const language = LANGUAGE_LETTERS[lang], letters = droppedLetters(s.settings.subset, lang, set);
+      return language && letters.length > 0 ? [{ name: language.name, letters }] : [];
+    }) : [];
+    droppedLines.replaceChildren(...dropped.map((d) => h("p", { class: "meta" }, droppedText(d.name, d.letters))));
+    addTo = keepingSubset(dropped.flatMap((d) => d.letters));
+    addButton.hidden = dropped.length === 0;
+    addButton.textContent = dropped.length === 1 ? t("download.addLetters", { language: t(dropped[0]!.name) }) : t("check.addMissing");
+    const count = (broken ? 1 : 0) + dropped.length;
+    problems.hidden = count === 0;
+    saveText.textContent = count > 0 ? tn("download.zipProblems", count) : t("download.zip");
     subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, s.font.glyphs); });
     subsetSelect.value = s.settings.subset;
     const license = s.font.local?.license ?? "ofl";

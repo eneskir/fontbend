@@ -55,9 +55,6 @@ FONTS = (
 )
 # Letters Turkish text needs beyond Basic Latin, including the circumflex vowels.
 TURKISH = "ÇçĞğİıÖöŞşÜüÂâÎîÛû"
-# The letters whose own break points the catalog keeps, so the app can name what breaks.
-# Must match NAMED_LETTERS in app/src/core/axis.ts.
-NAMED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" + TURKISH
 
 OUT_FONTS = os.path.join("app", "public", "catalog")
 OUT_CATALOG = os.path.join("app", "src", "catalog.json")
@@ -127,7 +124,16 @@ def flips(base: dict, end: dict, k_from: float, k_to: float) -> dict:
     return out
 
 
-def break_points(path: str) -> dict:
+def named_letters(root: str) -> str:
+    """The letters whose own break points the catalog keeps, so the app can name what breaks: NAMED_LETTERS in app/src/core/axis.ts."""
+    source = open(os.path.join(root, "app", "src", "core", "axis.ts"), encoding="utf-8").read()
+    found = re.findall(r'^export const NAMED_LETTERS = "(.+?)";$', source, re.M)
+    if len(found) != 1:
+        sys.exit("axis.ts: expected one NAMED_LETTERS string; nothing written")
+    return found[0]
+
+
+def break_points(path: str, named: str) -> dict:
     """Per axis and side, the value past which some letters break when the axis alone moves, below
     its own range and above it, inside the slider's reach; with it, the value where each named letter
     breaks. Past an end the app draws each outline on the line from the default through that end
@@ -150,7 +156,7 @@ def break_points(path: str) -> dict:
             if not ks:
                 continue
             value = lambda k: round(d + k * (end - d), 2)
-            letters = {c: value(ks[glyph_of[ord(c)]]) for c in NAMED if glyph_of.get(ord(c)) in ks}
+            letters = {c: value(ks[glyph_of[ord(c)]]) for c in named if glyph_of.get(ord(c)) in ks}
             # Every k lies on the way out from k_from, so the first break is the one nearest it.
             out.setdefault(axis.axisTag, {})[side] = (value(min(ks.values(), key=lambda k: abs(k - k_from))), letters)
     return out
@@ -230,6 +236,7 @@ def main() -> None:
     checkout = sys.argv[1]
     commit = subprocess.run(["git", "-C", checkout, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    named = named_letters(root)
 
     # Read every source before writing, so a missing file leaves the repository untouched.
     plan = []
@@ -260,19 +267,19 @@ def main() -> None:
         # One slider moves both styles, so it warns where the first of the two breaks, and names a
         # letter where the first of its two shapes breaks.
         for f in files.values():
-            for tag, sides in break_points(os.path.join(root, "app", "public", f["path"])).items():
+            for tag, sides in break_points(os.path.join(root, "app", "public", f["path"]), named).items():
                 for axis in facts["axes"]:
                     if axis["tag"] != tag:
                         continue
                     for side, (value, letters) in sides.items():
                         nearer = max if side == "breaksBelow" else min
                         axis[side] = nearer(axis.get(side, value), value)
-                        named = axis.setdefault("letters", {}).setdefault("below" if side == "breaksBelow" else "above", {})
+                        first = axis.setdefault("letters", {}).setdefault("below" if side == "breaksBelow" else "above", {})
                         for c, v in letters.items():
-                            named[c] = nearer(named.get(c, v), v)
+                            first[c] = nearer(first.get(c, v), v)
         for axis in facts["axes"]:
-            named = axis.pop("letters", {})
-            kept = {side: {c: m[c] for c in NAMED if c in m} for side, m in named.items() if m}
+            by_side = axis.pop("letters", {})
+            kept = {side: {c: m[c] for c in named if c in m} for side, m in by_side.items() if m}
             if kept:
                 axis["letters"] = kept
         data = name_preview(os.path.join(src, upright), facts["family"])

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { useLang } from "../i18n";
+import data from "../catalog.json";
+import { parseCatalog, type CatalogFont } from "./catalog";
+import { setAxis, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
-import { resultSentence, stemWidth } from "./summary";
+import { changeList, measuredLabels, stemWidth } from "./summary";
 import { variableGlyph } from "./variation";
 
 const H = 0x48;
+const fonts = parseCatalog(data).fonts;
 const stem = (font: Uint8Array, values: Record<string, number>) => stemWidth(variableGlyph(font, H)!(values))!;
 
 describe("stem of H", () => {
@@ -24,28 +28,60 @@ describe("stem of H", () => {
   });
 });
 
-describe("result sentence", () => {
-  it("says both numbers the way the design does", () => {
-    expect(resultSentence(0.95, 1.7)).toBe("Overall 5% narrower, strokes 1.7× thicker than the original.");
+describe("what changed", () => {
+  const robotoFlex = fonts.find((f) => f.id === "roboto-flex")!;
+  const interFont = fonts.find((f) => f.id === "inter")!;
+  const moved = (font: CatalogFont, values: Record<string, number>) =>
+    Object.entries(values).reduce((s, [tag, v]) => setAxis(s, tag, v), startEditing(font));
+
+  // Persona round 4, #5: "Overall 3% wider" while the Width slider said -25%.
+  it("lists every moved slider as its card shows it, so the two never disagree", () => {
+    expect(changeList(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Weight 400 → 700, Width 100% → 75%.");
+  });
+
+  // Persona round 4, #3: Serifs moved and the sentence said nothing of it.
+  it("names Serifs and Softness when they move", () => {
+    expect(changeList(moved(interFont, { SERF: 60 }))).toBe("Serifs 0 → 60.");
+    expect(changeList(moved(interFont, { SOFT: 40, wght: 300 }))).toBe("Weight 400 → 300, Softness 0 → 40.");
+  });
+
+  it("shows Slant leaning right as positive, as its slider does", () => {
+    expect(changeList(moved(robotoFlex, { slnt: -5 }))).toBe("Slant 0° → 5°.");
+  });
+
+  it("puts the big sliders first, then the font's own axes in the font's order", () => {
+    expect(changeList(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, YTUC 712 → 700.");
+  });
+
+  it("says it in Turkish as the Turkish cards do: percent sign first", () => {
+    useLang("tr");
+    try {
+      expect(changeList(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Kalınlık 400 → 700, Genişlik %100 → %75.");
+    } finally { useLang("en"); }
+  });
+});
+
+describe("measured labels", () => {
+  it("gives the line's length and the strokes the way the design does", () => {
+    expect(measuredLabels(1.03, 1.6)).toEqual(["Line +3%", "Strokes 1.6×"]);
+    expect(measuredLabels(0.95, 0.6)).toEqual(["Line -5%", "Strokes -40%"]);
   });
 
   it("leaves out a part too small to see", () => {
-    expect(resultSentence(1.12, 1.02)).toBe("Overall 12% wider than the original.");
-    expect(resultSentence(1.004, 0.6)).toBe("Strokes 40% thinner than the original.");
-    expect(resultSentence(1, 1.02)).toBe("Same width and strokes as the original.");
-    expect(resultSentence(0.82, 0.003)).toBe("Overall 18% narrower, strokes 99% thinner than the original.");
+    expect(measuredLabels(1.004, 1.02)).toEqual([]);
+    expect(measuredLabels(1.12, 1.02)).toEqual(["Line +12%"]);
   });
 
-  it("never calls strokes the same before they are measured", () => {
-    expect(resultSentence(1, null)).toBe("Same width as the original.");
-    expect(resultSentence(0.9, null)).toBe("Overall 10% narrower than the original.");
+  it("never calls strokes 100% thinner while they are drawn, nor names them before they are measured", () => {
+    expect(measuredLabels(0.82, 0.003)).toEqual(["Line -18%", "Strokes -99%"]);
+    expect(measuredLabels(0.9, null)).toEqual(["Line -10%"]);
   });
 
   it("says it in Turkish as the Turkish design does: decimal comma, percent sign first", () => {
     useLang("tr");
     try {
-      expect(resultSentence(0.95, 1.7)).toBe("Asıl fonttan toplamda %5 dar, çizgileri 1,7 kat kalın.");
-      expect(resultSentence(1.004, 0.6)).toBe("Asıl fonttan çizgileri %40 ince.");
+      expect(measuredLabels(1.03, 1.6)).toEqual(["Satır +%3", "Çizgi 1,6 kat"]);
+      expect(measuredLabels(1.004, 0.6)).toEqual(["Çizgi -%40"]);
     } finally { useLang("en"); }
   });
 });

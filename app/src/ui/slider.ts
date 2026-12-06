@@ -1,5 +1,5 @@
 import { breakPast, isBeyond, reach, type Axis } from "../core/axis";
-import { fineStep, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "../core/sliders";
+import { fineStep, formatDelta, formatValue, nudged, nudgeSize, shownValue, stepFor, typedValue, type Nudge } from "../core/sliders";
 import { t, withUnit } from "../i18n";
 import { h } from "./dom";
 
@@ -52,7 +52,7 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
   // The unit sits where the language writes it: Turkish puts the percent sign first.
   const [before, after] = withUnit("0", unit).split("0") as [string, string];
   const unitText = (text: string) => (text ? [h("span", { "aria-hidden": "true" }, text)] : []);
-  const original = withUnit(formatValue(axis.default, fine), unit);
+  const original = shownValue(axis.default, axis, unit);
   const from = opts.big ? [h("span", { class: "slider-from", "aria-hidden": "true" }, `${original} →`)] : [];
   const value = h("label", { class: "slider-value" }, ...from, ...unitText(before), typed, ...unitText(after));
   const input = h("input", {
@@ -80,7 +80,7 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
       delta, zone),
     value);
   const el = h("div", { class: opts.big ? "slider is-big card" : "slider" }, head, track,
-    ...(opts.showRange ? [h("div", { class: "slider-range", "aria-hidden": "true" }, h("span", {}, withUnit(formatValue(lo, fine), unit)), h("span", {}, withUnit(formatValue(hi, fine), unit)))] : []));
+    ...(opts.showRange ? [h("div", { class: "slider-range", "aria-hidden": "true" }, h("span", {}, shownValue(lo, axis, unit)), h("span", {}, shownValue(hi, axis, unit)))] : []));
 
   let current = axis.default;
   // The number as the slider holds it, unless it is being typed.
@@ -102,7 +102,7 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
     el.classList.toggle("is-changed", changed);
     el.classList.toggle("is-beyond", beyond);
     if (document.activeElement !== typed) show();
-    const shown = withUnit(formatValue(v, fine), unit);
+    const shown = shownValue(v, axis, unit);
     delta.textContent = changed ? withUnit(formatDelta(v, axis.default, fine), unit) : "";
     const where = changed ? t("slider.changed", { value: shown, delta: delta.textContent, original }) : t("slider.original", { value: shown });
     // Serifs and Softness break inside their own range.

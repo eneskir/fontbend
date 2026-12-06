@@ -3,7 +3,7 @@ import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { axisValue, drawnMoved, movesDrawn } from "../core/editor";
 import { formatValue, stepFor } from "../core/sliders";
-import { resultSentence, stemWidth } from "../core/summary";
+import { changeList, measuredLabels, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, withUnit } from "../i18n";
 import type { Store } from "../store";
@@ -31,6 +31,8 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
   const source = h("p", { class: "source meta" });
   const status = h("p", { class: "status", role: "status" });
   const result = h("span", { class: "status-result" });
+  // The two measured labels after the list of changes (design S5 V7).
+  const labels = h("span", { class: "status-labels" });
   const breaks = h("span", {});
   const fallbackNote = h("span", {});
   // The sample line once more at 64 px, in the user's values and the original's, to compare their widths.
@@ -56,13 +58,16 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     const drawMessage = note ? t(note === "drawing" ? "preview.drawing" : "preview.noDraw", { family: s.font.family }) : "";
     if (loadMessage || drawMessage) { status.textContent = loadMessage || drawMessage; return; }
     const broken = s.font.axes.map((a) => [a, breakPast(a, axisValue(s, a.tag))] as const).find(([, p]) => p !== null);
+    labels.replaceChildren();
     if (Object.keys(s.settings.axes).length === 0) result.textContent = t("preview.asDesigned", { family: s.font.family });
     else {
+      result.textContent = changeList(s);
       original.style.fontVariationSettings = s.font.axes.map((a) => `"${a.tag}" ${a.default}`).join(", ");
       const base = original.getBoundingClientRect().width;
       const ratio = base > 0 ? yours.getBoundingClientRect().width / base : 1;
       // Past a break point the stem of H may be one of the strokes that turned inside out.
-      result.textContent = resultSentence(ratio, broken ? null : strokeRatio(s));
+      // A space before each label, so a screen reader says them apart from the list and each other.
+      labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
     }
     breaks.textContent = "";
     if (broken) {
@@ -72,7 +77,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       breaks.textContent = ` ${t("preview.breaks", { value: formatValue(named, step) })}`;
     }
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
-    status.replaceChildren(result, breaks, fallbackNote);
+    status.replaceChildren(result, labels, breaks, fallbackNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.
   // A later font that has the letters brings the sample back.

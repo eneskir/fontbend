@@ -104,11 +104,6 @@ export function listText(items: readonly string[]): string {
   return new Intl.ListFormat(lang, { type: "conjunction" }).format(items);
 }
 
-/** The text with its first letter capitalized as the language does it (Turkish i → İ). */
-export function capitalize(text: string): string {
-  return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
-}
-
 /** Folds letters for search: case, accents and the Turkish dotted and dotless i ("İnter", "ınter" find Inter). */
 export function fold(text: string): string {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i").toLowerCase();

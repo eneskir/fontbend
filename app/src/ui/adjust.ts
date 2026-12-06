@@ -1,5 +1,5 @@
 import { axisValue, resetAxes, setAxis } from "../core/editor";
-import { axisLabel, bigSliders, flipped, fontAxes } from "../core/sliders";
+import { axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { compareButton } from "./compare";
@@ -67,8 +67,8 @@ export function adjustPanel(store: Store): HTMLElement {
     big.replaceChildren(tabRow);
     names.replaceChildren();
     for (const b of bigSliders(state.font)) {
-      const sign = b.flip ? -1 : 1;
-      const s = slider({ label: axisLabel(b.tag), axis: b.flip ? flipped(b.axis) : b.axis, unit: b.unit, big: true, showRange: true,
+      const { axis, sign } = cardAxis(b);
+      const s = slider({ label: axisLabel(b.tag), axis, unit: b.unit, big: true, showRange: true,
         onInput: (v) => store.update((st) => setAxis(st, b.tag, sign * v)) });
       s.el.id = `big-${b.tag}`;
       sliders.push({ tag: b.tag, sign, s });

@@ -1,6 +1,6 @@
 import type { Axis } from "./axis";
 import type { CatalogFont } from "./catalog";
-import { MESSAGES, num, t, type Key } from "../i18n";
+import { MESSAGES, num, t, withUnit, type Key } from "../i18n";
 
 /**
  * The big sliders at the top of Adjust, stacked in this order. Weight is the font's wght; Width,
@@ -23,6 +23,11 @@ export function bigSliders(font: CatalogFont): BigSlider[] {
     const axis = font.axes.find((a) => a.tag === s.tag);
     return axis ? [{ ...s, axis }] : [];
   });
+}
+
+/** A big slider's axis as its card shows it: Slant turned around to lean right as positive; `sign` turns a card value back. */
+export function cardAxis(b: BigSlider): { axis: Axis; sign: 1 | -1 } {
+  return b.flip ? { axis: flipped(b.axis), sign: -1 } : { axis: b.axis, sign: 1 };
 }
 
 /** The axes under Font axes: the font's own, less those the big sliders show. */
@@ -68,6 +73,11 @@ const decimalsFor = (step: number) => (step >= 1 ? 0 : step >= 0.1 ? 1 : 2);
 export function formatValue(value: number, step: number): string {
   const decimals = decimalsFor(step);
   return num(Number(value.toFixed(decimals)) + 0, decimals); // + 0: no −0
+}
+
+/** A value as a slider card shows it, with its unit where the language writes it: "75%", "%75", "5°". */
+export function shownValue(value: number, axis: Axis, unit = ""): string {
+  return withUnit(formatValue(value, fineStep(axis)), unit);
 }
 
 /**

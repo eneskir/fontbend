@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { capitalize, fold, LANGS, listText, MESSAGES, num, pickLang, t, tn, useLang, withUnit } from "./i18n";
+import { fold, LANGS, listText, MESSAGES, num, pickLang, t, tn, useLang, withUnit } from "./i18n";
 
 const placeholders = (text: string) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
 
@@ -51,11 +51,7 @@ describe("interface languages", () => {
     expect(withUnit("75", "%")).toBe("75\u00A0%");
   });
 
-  it("capitalizes and folds Turkish letters right", () => {
-    useLang("tr");
-    expect(capitalize("işte")).toBe("İşte");
-    useLang("en");
-    expect(capitalize("strokes")).toBe("Strokes");
+  it("folds Turkish letters right", () => {
     expect(["İnter", "ınter", "INTER", "Ínter"].map(fold)).toEqual(["inter", "inter", "inter", "inter"]);
   });
 });

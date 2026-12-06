@@ -1,6 +1,8 @@
-/** The sentence above the sample that says, in two numbers, what the changes did to the font. */
-import { capitalize, num, t, withUnit } from "../i18n";
+/** The line above the sample: what the user moved, then two measured labels for what it did to the font. */
+import { num, t, withUnit } from "../i18n";
+import { axisValue, type EditorState } from "./editor";
 import { segments, type Glyph } from "./glyf";
+import { axisLabel, bigSliders, cardAxis, fontAxes, shownValue } from "./sliders";
 
 /**
  * Width of the glyph's first stroke from the left, a quarter of the way up its height: the
@@ -42,20 +44,28 @@ export function stemWidth(glyph: Glyph): number | null {
 }
 
 /**
- * "Overall 5% narrower, strokes 1.7× thicker than the original." Width is the whole sample line
- * at one size, not one letter; strokes are the stem of H. A part too small to see is left out.
+ * "Weight 400 → 700, Width 100% → 75%.": every axis the user moved, named and numbered as its slider card
+ * shows it (unit, Slant's sign), the big sliders first, then the font's own axes in the font's order.
  */
-export function resultSentence(widthRatio: number, strokeRatio: number | null): string {
-  const pct = (n: number) => withUnit(num(n), "%");
+export function changeList(state: EditorState): string {
+  const rows = [
+    ...bigSliders(state.font).map((b) => ({ tag: b.tag, ...cardAxis(b), unit: b.unit })),
+    ...fontAxes(state.font).map((a) => ({ tag: a.tag, axis: a, sign: 1, unit: "" })),
+  ].filter((r) => r.tag in state.settings.axes);
+  return rows.map((r) => `${axisLabel(r.tag)} ${shownValue(r.axis.default, r.axis, r.unit)} → ${shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit)}`).join(", ") + ".";
+}
+
+/**
+ * "Line +3%", "Strokes 1.6×": the sample line's length at one size against the original's, and the stem of H
+ * against the original's. A part too small to see is left out, and so are strokes not measured (null).
+ */
+export function measuredLabels(widthRatio: number, strokeRatio: number | null): string[] {
+  const signed = (n: number) => withUnit(`${n < 0 ? "-" : "+"}${num(Math.abs(n))}`, "%");
   const percent = Math.round((widthRatio - 1) * 100);
-  const width = percent === 0 ? null : t(percent < 0 ? "summary.narrower" : "summary.wider", { percent: pct(Math.abs(percent)) });
-  const stroke = strokeRatio === null ? null
-    : strokeRatio >= 1.05 ? t("summary.thicker", { ratio: num(Number(strokeRatio.toFixed(1)), 1) })
-    : strokeRatio <= 0.95 ? t("summary.thinner", { percent: pct(Math.min(99, Math.round((1 - strokeRatio) * 100))) }) // a stroke still drawn is never 100% thinner
-    : null;
-  if (width && stroke) return t("summary.both", { width, stroke });
-  if (width) return t("summary.width", { width });
-  if (stroke) return capitalize(t("summary.stroke", { stroke }));
-  // Unknown strokes (H not measured yet, or past a break point) are not called the same.
-  return t(strokeRatio === null ? "summary.sameWidth" : "summary.same");
+  const line = percent === 0 ? [] : [t("summary.line", { change: signed(percent) })];
+  const stroke = strokeRatio === null ? []
+    : strokeRatio >= 1.05 ? [t("summary.strokesTimes", { ratio: num(Number(strokeRatio.toFixed(1)), 1) })]
+    : strokeRatio <= 0.95 ? [t("summary.strokesLess", { change: signed(-Math.min(99, Math.round((1 - strokeRatio) * 100))) })] // a stroke still drawn is never 100% thinner
+    : [];
+  return [...line, ...stroke];
 }

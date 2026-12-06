@@ -15,6 +15,12 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# scripts/build-catalog.py names the catalog's fonts by their content; its OFL.txt files keep their names.
+/catalog/*.ttf
+  Cache-Control: public, max-age=31536000, immutable
+/catalog/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
 # The WOFF2 workers alone (vite.config.ts puts them here): their encoder builds functions from
 # strings. A worker follows the policy its own file is served with, so the page keeps the strict one.
 /assets/woff2/*

@@ -8,6 +8,8 @@ new deploy.
 
 For every served file that an immutable rule covers, the name must end in
 .<hash>.<extension>, where <hash> is the first 8 hex digits of the file's SHA-256.
+Vite names the files under /assets/ by their content with a hash of its own, which this
+check cannot recompute: there the name must only end in -<8 characters>.<extension>.
 Every local reference in the pages (href, src, url()) must point to a file that exists,
 so a renamed file cannot leave the page pointing at nothing. A reference ending in / means
 the index.html in that folder, the way Cloudflare Pages serves it.
@@ -15,6 +17,7 @@ the index.html in that folder, the way Cloudflare Pages serves it.
 Usage: python3 tools/check_site_cache.py [folder ...]
 With no folder it checks site/. Several folders are checked as one deployment, each
 served on top of the ones before it: "site preview" is what the preview address serves.
+Their _headers files are read one after another, the way tools/assemble_site.py joins them.
 
 Exit code: 0 ok, 1 findings, 2 a folder or _headers missing, or a rule this check cannot read.
 """
@@ -25,14 +28,16 @@ import sys
 from pathlib import Path
 
 HASHED_NAME = re.compile(r"\.([0-9a-f]{8})\.[A-Za-z0-9]+$")
+VITE_DIR = "/assets/"
+VITE_NAME = re.compile(r"-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$")
 LOCAL_REF = re.compile(r"""(?:href|src)\s*=\s*["'](/[^"'#?]*)|url\(\s*["']?(/[^"')#?]*)""")
 
 
-def immutable_patterns(headers_file: Path) -> list[str]:
+def immutable_patterns(headers_text: str) -> list[str]:
     """Returns the URL patterns of rules whose Cache-Control contains immutable."""
     patterns = []
     current = None
-    for line in headers_file.read_text(encoding="utf-8").splitlines():
+    for line in headers_text.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if not line[0].isspace():
@@ -62,14 +67,14 @@ def main() -> int:
             return 2
         for path in sorted(p for p in layer.rglob("*") if p.is_file()):
             served["/" + path.relative_to(layer).as_posix()] = path
-    headers_file = served.get("/_headers")
-    if headers_file is None:
+    headers = [layer / "_headers" for layer in layers if (layer / "_headers").is_file()]
+    if not headers:
         print(f"ERROR: no _headers in {', '.join(str(layer) for layer in layers)}")
         return 2
     try:
-        rules = [to_regex(p) for p in immutable_patterns(headers_file)]
+        rules = [to_regex(p) for p in immutable_patterns("\n".join(h.read_text(encoding="utf-8") for h in headers))]
     except ValueError as exc:
-        print(f"ERROR: this check cannot read the rule {exc} in {headers_file}")
+        print(f"ERROR: this check cannot read the rule {exc} in {', '.join(str(h) for h in headers)}")
         return 2
 
     findings = []
@@ -78,6 +83,10 @@ def main() -> int:
         if not any(rule.match(url) for rule in rules):
             continue
         cached += 1
+        if url.startswith(VITE_DIR):
+            if not VITE_NAME.search(path.name):
+                findings.append(f"{url} is cached as immutable but its name has no Vite content hash")
+            continue
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:8]
         match = HASHED_NAME.search(path.name)
         if not match:

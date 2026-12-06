@@ -1,8 +1,9 @@
-/** The line above the sample: what the user moved, then two measured labels for what it did to the font. */
+/** The line above the sample: what the user moved, two measured labels for what it did to the font, and where letters break. */
 import { num, t, withUnit } from "../i18n";
+import { breakPast, brokenLetters } from "./axis";
 import { axisValue, type EditorState } from "./editor";
 import { segments, type Glyph } from "./glyf";
-import { axisLabel, bigSliders, cardAxis, fontAxes, shownValue } from "./sliders";
+import { axisLabel, bigSliders, cardAxis, fontAxes, formatValue, shownValue, stepFor } from "./sliders";
 
 /**
  * Width of the glyph's first stroke from the left, a quarter of the way up its height: the
@@ -53,6 +54,35 @@ export function changeList(state: EditorState): string {
     ...fontAxes(state.font).map((a) => ({ tag: a.tag, axis: a, sign: 1, unit: "" })),
   ].filter((r) => r.tag in state.settings.axes);
   return rows.map((r) => `${axisLabel(r.tag)} ${shownValue(r.axis.default, r.axis, r.unit)} → ${shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit)}`).join(", ") + ".";
+}
+
+/**
+ * The first axis whose value has passed its break point: the value nearest it on the slider's grid
+ * that still holds, and the named letters broken where the axis is now.
+ */
+export type BreakNotice = { readonly tag: string; readonly holds: number; readonly step: number; readonly letters: readonly string[] };
+
+export function breakNotice(state: EditorState): BreakNotice | null {
+  for (const axis of state.font.axes) {
+    const value = axisValue(state, axis.tag), point = breakPast(axis, value);
+    if (point === null) continue;
+    const step = stepFor(axis);
+    // Rounded toward the original: the value named still holds and the next step breaks.
+    const steps = point < axis.default ? Math.ceil(point / step - 1e-9) : Math.floor(point / step + 1e-9);
+    return { tag: axis.tag, holds: Math.round(steps * step * 100) / 100, step, letters: brokenLetters(axis, value) };
+  }
+  return null;
+}
+
+/** How many broken letters the notice names before it counts the rest. */
+const NAMED_AT_MOST = 8;
+
+/** "Letters break past 1: I K R i l x İ ı and 2 more."; when no named letter breaks, that they hold. */
+export function breakText(notice: BreakNotice): string {
+  const value = formatValue(notice.holds, notice.step), { letters } = notice;
+  if (letters.length === 0) return t("preview.breaksOther", { value });
+  const shown = letters.slice(0, NAMED_AT_MOST).join(" ");
+  return letters.length > NAMED_AT_MOST ? t("preview.breaksMore", { value, letters: shown, n: letters.length - NAMED_AT_MOST }) : t("preview.breaks", { value, letters: shown });
 }
 
 /**

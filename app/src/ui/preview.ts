@@ -1,9 +1,7 @@
-import { breakPast } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { axisValue, drawnMoved, movesDrawn } from "../core/editor";
-import { formatValue, stepFor } from "../core/sliders";
-import { changeList, measuredLabels, stemWidth } from "../core/summary";
+import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, withUnit } from "../i18n";
 import type { Store } from "../store";
@@ -57,7 +55,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     const note = drawingNote(drawing, movesDrawn(s));
     const drawMessage = note ? t(note === "drawing" ? "preview.drawing" : "preview.noDraw", { family: s.font.family }) : "";
     if (loadMessage || drawMessage) { status.textContent = loadMessage || drawMessage; return; }
-    const broken = s.font.axes.map((a) => [a, breakPast(a, axisValue(s, a.tag))] as const).find(([, p]) => p !== null);
+    const broken = breakNotice(s);
     labels.replaceChildren();
     if (Object.keys(s.settings.axes).length === 0) result.textContent = t("preview.asDesigned", { family: s.font.family });
     else {
@@ -69,13 +67,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       // A space before each label, so a screen reader says them apart from the list and each other.
       labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
     }
-    breaks.textContent = "";
-    if (broken) {
-      // Named on the slider's grid, rounded toward the original, so the value named still holds and the next one breaks.
-      const [axis, point] = broken, step = stepFor(axis);
-      const named = point! < axis.default ? Math.ceil(point! / step - 1e-9) * step : Math.floor(point! / step + 1e-9) * step;
-      breaks.textContent = ` ${t("preview.breaks", { value: formatValue(named, step) })}`;
-    }
+    breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
     status.replaceChildren(result, labels, breaks, fallbackNote);
   };

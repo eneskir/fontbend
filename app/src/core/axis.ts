@@ -22,7 +22,8 @@ export type LetterBreaks = { readonly below?: Readonly<Record<string, number>>; 
 
 /**
  * The letters the app names when they break: Basic Latin letters, figures and the letters Turkish
- * needs. scripts/build-catalog.py reads this line to know which letters to measure.
+ * needs. scripts/build-catalog.py reads this line to know which letters to measure, and
+ * "preview.breaksOther" names the set in words in every locale.
  */
 export const NAMED_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÇçĞğİıÖöŞşÜüÂâÎîÛû";
 
@@ -77,6 +78,12 @@ export function clampToReach(axis: Axis, value: number): number {
 
 /** Whether a value lies past the font's own range. */
 export const isBeyond = (axis: Axis, value: number) => value < axis.min || value > axis.max;
+
+/** The named letters broken at this value, in NAMED_LETTERS order: those past the value where each starts to break. */
+export function brokenLetters(axis: Axis, value: number): string[] {
+  const below = axis.letters?.below ?? {}, above = axis.letters?.above ?? {};
+  return [...NAMED_LETTERS].filter((c) => (below[c] !== undefined && value < below[c]) || (above[c] !== undefined && value > above[c]));
+}
 
 /** Where some letters start to break on the way to this value, or null if none do. */
 export const breakPast = (axis: Axis, value: number): number | null =>

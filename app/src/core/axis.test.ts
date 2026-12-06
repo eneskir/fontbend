@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakPast, clampToReach, isBeyond, reach, SERF, SOFT, withSynthetic, type Axis } from "./axis";
+import { breakPast, brokenLetters, clampToReach, isBeyond, reach, SERF, SOFT, withSynthetic, type Axis } from "./axis";
 
 // Roboto Flex's weight and slant axes; slant's range ends at its default.
 const weight: Axis = { tag: "wght", min: 100, default: 400, max: 1000 };
@@ -57,5 +57,23 @@ describe("breakPast", () => {
   });
   it("finds none on an axis with no break point", () => {
     expect([breakPast(weight, -50), breakPast(weight, 1300)]).toEqual([null, null]);
+  });
+});
+
+describe("brokenLetters", () => {
+  const axis: Axis = { tag: "wght", min: 100, default: 400, max: 900, breaksBelow: 50, breaksAbove: 1000,
+    letters: { below: { x: 20, A: 50, ğ: 50 }, above: { Q: 1000, "7": 1100 } } };
+  it("names each letter past the value where it starts to break, in the order of NAMED_LETTERS", () => {
+    expect(brokenLetters(axis, 50)).toEqual([]);
+    expect(brokenLetters(axis, 49)).toEqual(["A", "ğ"]);
+    expect(brokenLetters(axis, 10)).toEqual(["A", "x", "ğ"]);
+    expect(brokenLetters(axis, 1000)).toEqual([]);
+    expect(brokenLetters(axis, 1050)).toEqual(["Q"]);
+    expect(brokenLetters(axis, 1200)).toEqual(["Q", "7"]);
+  });
+  it("names none inside the range, nor where the catalog names no letter", () => {
+    expect(brokenLetters(axis, 400)).toEqual([]);
+    const { letters: _, ...unnamed } = axis;
+    expect(brokenLetters(unnamed, 10)).toEqual([]);
   });
 });

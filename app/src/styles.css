@@ -402,6 +402,11 @@ label.file:has(:disabled) { cursor: default; }
 @media (max-width: 760px) {
   :root { --control: 44px; }
   .foot-button { min-width: var(--control); justify-content: center; }
+  /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */
+  .app-bar { height: calc(var(--control) + 1px); }
+  .download { top: calc(var(--control) + 5px); max-height: calc(100vh - var(--control) - 13px); }
+  .input, .primary-button.is-wide { height: var(--control); }
+  .license summary { min-height: var(--control); }
   #app { height: auto; }
   /* The slider reaches 44 px for a finger above and below its drawn 22 px. */
   .slider-track input { inset: -11px 0; height: auto; }

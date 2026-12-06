@@ -7,6 +7,8 @@ export type Axis = {
   /** Past these values some letters break: a contour turns inside out. Measured for catalog fonts by scripts/build-catalog.py. */
   readonly breaksBelow?: number;
   readonly breaksAbove?: number;
+  /** Where each of the named letters (NAMED_LETTERS) that breaks on a side starts to break; the first of them breaks at that side's break point. */
+  readonly letters?: LetterBreaks;
   /**
    * Not in the font file: Fontbend adds it to the font it draws with. "map" moves the outlines by
    * a linear map (core/synth, core/transform) and goes on past its ends like the font's own axes;
@@ -14,6 +16,15 @@ export type Axis = {
    */
   readonly synthetic?: "map" | "drawn";
 };
+
+/** Letter → the value where it starts to break, per side of the axis. */
+export type LetterBreaks = { readonly below?: Readonly<Record<string, number>>; readonly above?: Readonly<Record<string, number>> };
+
+/**
+ * The letters the app names when they break: Basic Latin letters, figures and the letters Turkish
+ * needs. Must match NAMED in scripts/build-catalog.py.
+ */
+export const NAMED_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÇçĞğİıÖöŞşÜüÂâÎîÛû";
 
 /** Softness: sharp outer corners round toward 100 (core/softness). */
 export const SOFT: Axis = { tag: "SOFT", min: 0, default: 0, max: 100, synthetic: "drawn" };

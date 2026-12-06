@@ -55,6 +55,9 @@ FONTS = (
 )
 # Letters Turkish text needs beyond Basic Latin, including the circumflex vowels.
 TURKISH = "ÇçĞğİıÖöŞşÜüÂâÎîÛû"
+# The letters whose own break points the catalog keeps, so the app can name what breaks.
+# Must match NAMED_LETTERS in app/src/core/axis.ts.
+NAMED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" + TURKISH
 
 OUT_FONTS = os.path.join("app", "public", "catalog")
 OUT_CATALOG = os.path.join("app", "src", "catalog.json")
@@ -78,13 +81,13 @@ def outlines(font: TTFont) -> dict:
     return out
 
 
-def first_flip(base: dict, end: dict, k_from: float, k_to: float) -> float | None:
-    """The first k on the way from k_from to k_to where a contour of base + k * (end - base)
-    turns the other way than in base, or None. A contour's signed area is a quadratic in k,
-    so its roots are the exact points where it turns. Contours nearly flat in base are skipped:
-    their sign is noise."""
+def flips(base: dict, end: dict, k_from: float, k_to: float) -> dict:
+    """Per glyph, the first k on the way from k_from to k_to where one of its contours of
+    base + k * (end - base) turns the other way than in base; glyphs that never turn are left out.
+    A contour's signed area is a quadratic in k, so its roots are the exact points where it turns.
+    Contours nearly flat in base are skipped: their sign is noise."""
     direction = 1 if k_to > k_from else -1
-    best = None
+    out = {}
     for name, (p0, ends) in base.items():
         pe = end[name][0]
         if len(pe) != len(p0):
@@ -104,31 +107,36 @@ def first_flip(base: dict, end: dict, k_from: float, k_to: float) -> float | Non
             terms.append((a, b, c))
             start = e + 1
         biggest = max(abs(t[0]) for t in terms) or 1
+        first = None
         for a, b, c in terms:
             if abs(a) <= 1e-3 * biggest:
                 continue
-            area = lambda k: a + b * k + c * k * k
-            if area(k_from) * a < 0:
-                return k_from
+            if (a + b * k_from + c * k_from * k_from) * a < 0:
+                first = k_from
+                break
             if c == 0:
                 roots = [-a / b] if b else []
             else:
                 disc = b * b - 4 * a * c
                 roots = [] if disc <= 0 else [(-b - disc ** 0.5) / (2 * c), (-b + disc ** 0.5) / (2 * c)]
             for r in roots:
-                if 0 < (r - k_from) * direction <= (k_to - k_from) * direction and (best is None or (r - best) * direction < 0):
-                    best = r
-    return best
+                if 0 < (r - k_from) * direction <= (k_to - k_from) * direction and (first is None or (r - first) * direction < 0):
+                    first = r
+        if first is not None:
+            out[name] = first
+    return out
 
 
 def break_points(path: str) -> dict:
-    """Per axis, the values past which some letters break when the axis alone moves: below its
-    own range and above it, inside the slider's reach. Past an end the app draws each outline on
-    the line from the default through that end (app/src/core/stretch.ts); a side with no range
-    of its own mirrors the other end. A letter breaks where a contour turns inside out."""
+    """Per axis and side, the value past which some letters break when the axis alone moves, below
+    its own range and above it, inside the slider's reach; with it, the value where each named letter
+    breaks. Past an end the app draws each outline on the line from the default through that end
+    (app/src/core/stretch.ts); a side with no range of its own mirrors the other end. A letter breaks
+    where a contour turns inside out."""
     font = TTFont(path)
     pins = {a.axisTag: a.defaultValue for a in font["fvar"].axes}
     base = outlines(instancer.instantiateVariableFont(TTFont(path), pins))
+    glyph_of = font.getBestCmap()
     out = {}
     for axis in font["fvar"].axes:
         d, lo, hi = axis.defaultValue, axis.minValue, axis.maxValue
@@ -138,9 +146,13 @@ def break_points(path: str) -> dict:
                 continue
             span = abs(end - d)
             limit = (own - STRETCH * span) if side == "breaksBelow" else (own + STRETCH * span)
-            k = first_flip(base, outlines(instancer.instantiateVariableFont(TTFont(path), {**pins, axis.axisTag: end})), k_from, (limit - d) / (end - d))
-            if k is not None:
-                out.setdefault(axis.axisTag, {})[side] = round(d + k * (end - d), 2)
+            ks = flips(base, outlines(instancer.instantiateVariableFont(TTFont(path), {**pins, axis.axisTag: end})), k_from, (limit - d) / (end - d))
+            if not ks:
+                continue
+            value = lambda k: round(d + k * (end - d), 2)
+            letters = {c: value(ks[glyph_of[ord(c)]]) for c in NAMED if glyph_of.get(ord(c)) in ks}
+            # Every k lies on the way out from k_from, so the first break is the one nearest it.
+            out.setdefault(axis.axisTag, {})[side] = (value(min(ks.values(), key=lambda k: abs(k - k_from))), letters)
     return out
 
 
@@ -245,15 +257,24 @@ def main() -> None:
             files[style] = {"path": f"catalog/{font_id}/{target}", "source": f"ofl/{folder}/{filename}", "bytes": len(data)}
             keep.add(target)
         facts = describe(os.path.join(out_dir, os.path.basename(files["upright"]["path"])))
-        # One slider moves both styles, so it warns where the first of the two breaks.
+        # One slider moves both styles, so it warns where the first of the two breaks, and names a
+        # letter where the first of its two shapes breaks.
         for f in files.values():
             for tag, sides in break_points(os.path.join(root, "app", "public", f["path"])).items():
                 for axis in facts["axes"]:
                     if axis["tag"] != tag:
                         continue
-                    for side, value in sides.items():
+                    for side, (value, letters) in sides.items():
                         nearer = max if side == "breaksBelow" else min
                         axis[side] = nearer(axis.get(side, value), value)
+                        named = axis.setdefault("letters", {}).setdefault("below" if side == "breaksBelow" else "above", {})
+                        for c, v in letters.items():
+                            named[c] = nearer(named.get(c, v), v)
+        for axis in facts["axes"]:
+            named = axis.pop("letters", {})
+            kept = {side: {c: m[c] for c in NAMED if c in m} for side, m in named.items() if m}
+            if kept:
+                axis["letters"] = kept
         data = name_preview(os.path.join(src, upright), facts["family"])
         target = f"{font_id}-name.{hashlib.sha256(data).hexdigest()[:8]}.woff2"
         write_if_changed(os.path.join(out_dir, target), data)

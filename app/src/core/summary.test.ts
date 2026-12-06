@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { useLang } from "../i18n";
 import data from "../catalog.json";
+import drawnBreaks from "../drawnBreaks.json";
 import { parseCatalog, type CatalogFont } from "./catalog";
 import { setAxis, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
-import { changeList, measuredLabels, stemWidth } from "./summary";
+import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from "./summary";
 import { variableGlyph } from "./variation";
 
 const H = 0x48;
@@ -57,6 +58,61 @@ describe("what changed", () => {
     useLang("tr");
     try {
       expect(changeList(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Kalınlık 400 → 700, Genişlik %100 → %75.");
+    } finally { useLang("en"); }
+  });
+});
+
+describe("break notice", () => {
+  const all = parseCatalog(data, drawnBreaks).fonts;
+  const at = (id: string, values: Record<string, number>) => {
+    const font = all.find((f) => f.id === id)!;
+    return Object.entries(values).reduce((s, [tag, v]) => setAxis(s, tag, v), startEditing(font));
+  };
+  const text = (id: string, values: Record<string, number>) => { const n = breakNotice(at(id, values)); return n && breakText(n); };
+
+  it("names the letters that break, the first eight and how many more", () => {
+    expect(text("roboto-flex", { XOPQ: -7 })).toBe("Letters break past 1: I K R i l x İ ı and 2 more.");
+    expect(text("roboto-flex", { YOPQ: 2 })).toBe("Letters break past 4: Q.");
+  });
+
+  it("says when none of the letters it names breaks", () => {
+    expect(text("literata", { SERF: -86 })).toBe("Some characters break past -85. A-Z, 0-9 and Turkish letters hold.");
+    expect(text("inter", { wght: 15 })).toBe("Some characters break past 20. A-Z, 0-9 and Turkish letters hold.");
+  });
+
+  it("speaks of one axis at a time: once the first holds, the next one that breaks", () => {
+    const both = at("roboto-flex", { XOPQ: -7, YOPQ: 2 });
+    const first = breakNotice(both)!;
+    const fixed = setAxis(both, first.tag, first.holds);
+    const next = breakNotice(fixed)!;
+    expect([first.tag, next.tag].sort()).toEqual(["XOPQ", "YOPQ"]);
+    expect(breakNotice(setAxis(fixed, next.tag, next.holds))).toBeNull();
+  });
+
+  it("says nothing until a value passes its break point", () => {
+    expect(breakNotice(at("roboto-flex", { XOPQ: 1 }))).toBeNull();
+    expect(breakNotice(at("literata", { SERF: -85 }))).toBeNull();
+  });
+
+  it("names a value that holds for every axis side in the catalog: going there leaves no letter broken", () => {
+    let sides = 0;
+    for (const font of all) for (const axis of font.axes) for (const point of [axis.breaksBelow, axis.breaksAbove]) {
+      if (point === undefined) continue;
+      sides++;
+      const past = point < axis.default ? point - 0.5 : point + 0.5;
+      const notice = breakNotice(setAxis(startEditing(font), axis.tag, past))!;
+      expect(notice.tag).toBe(axis.tag);
+      expect(breakNotice(setAxis(startEditing(font), axis.tag, notice.holds))).toBeNull();
+    }
+    expect(sides).toBeGreaterThan(20);
+  });
+
+  it("says it in Turkish", () => {
+    useLang("tr");
+    try {
+      expect(text("roboto-flex", { XOPQ: -7 })).toBe("1 değerinden sonra harfler bozuluyor: I K R i l x İ ı ve 2 harf daha.");
+      expect(text("roboto-flex", { YOPQ: 2 })).toBe("4 değerinden sonra harfler bozuluyor: Q.");
+      expect(text("literata", { SERF: -86 })).toBe("-85 değerinden sonra bazı karakterler bozuluyor. A-Z, 0-9 ve Türkçe harfler sağlam.");
     } finally { useLang("en"); }
   });
 });

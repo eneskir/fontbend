@@ -1,12 +1,13 @@
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, madeNames, type MadeNames } from "../core/download";
 import type { CatalogFont } from "../core/catalog";
-import { setFormat, setSubset, type Format } from "../core/editor";
+import { setAxis, setFormat, setSubset, type Format } from "../core/editor";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
 import { SUBSETS, type Subset } from "../core/subsets";
+import { breakNotice, breakText } from "../core/summary";
 import { makeZip } from "../core/zip";
 import type { Store } from "../store";
-import { num, t } from "../i18n";
+import { num, t, tn } from "../i18n";
 import { h } from "./dom";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fetchBytes, sampleFamilies } from "./faces";
@@ -76,10 +77,22 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const retry = h("button", { class: "text-button", type: "button", onclick: () => void make() }, t("common.tryAgain"));
   const notice = h("div", { class: "notice", role: "alert", hidden: true }, errorTitle, errorBody, errorCode, h("div", { class: "notice-actions" }, ttfOnly, retry));
   const zipSize = h("span", { class: "button-meta" });
-  const save = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => saveZip() }, t("download.zip"), zipSize);
+  const title = h("h2", { id: "download-title", class: "title", tabindex: "-1" }, t("download.title"));
+  const saveText = document.createTextNode(t("download.zip"));
+  const save = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => saveZip() }, saveText, zipSize);
+  // Problems the file will carry, said last before the button (design S7 V4); each has its own fix.
+  const breakLine = h("p", { class: "meta" });
+  const holdButton = h("button", { class: "text-button", type: "button", onclick: () => {
+    const broken = breakNotice(store.get());
+    if (broken) store.update((s) => setAxis(s, broken.tag, broken.holds));
+    // The block hides with this button and the ZIP button waits for the new file, so the title takes the focus.
+    title.focus();
+  } }, t("download.holdValue"));
+  const problems = h("div", { class: "download-field download-problems", hidden: true },
+    h("p", { class: "label notice-title" }, t("download.beforeTitle")), breakLine, h("div", { class: "notice-actions" }, holdButton));
 
   const main = h("div", { class: "download-main" },
-    h("div", { class: "download-head" }, h("h2", { id: "download-title", class: "title" }, t("download.title")), preview),
+    h("div", { class: "download-head" }, title, preview),
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "font-name" }, t("download.fontName")), nameInput),
     h("div", { class: "download-field" },
       h("p", { class: "meta" }, t("download.files")),
@@ -90,7 +103,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
     check.row,
     h("details", { class: "license" }, licenseTitle, licenseText, signature),
-    progress, notice, save);
+    progress, notice, problems, save);
   const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, main, check.panel);
 
   let names: MadeNames | null = null;
@@ -112,6 +125,10 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;
     woff2Row.name.textContent = `${stem}.woff2`;
+    const broken = breakNotice(s);
+    problems.hidden = !broken;
+    breakLine.textContent = broken ? breakText(broken) : "";
+    saveText.textContent = broken ? tn("download.zipProblems", 1) : t("download.zip");
     subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, s.font.glyphs); });
     subsetSelect.value = s.settings.subset;
     const license = s.font.local?.license ?? "ofl";

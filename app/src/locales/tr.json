@@ -5,6 +5,7 @@
   "app.download": "İndir",
   "app.opening": "Fontbend açılıyor…",
   "common.code": "Kod {code}",
+  "common.github": "Ücretsiz bir GitHub hesabı gerekir, çünkü Fontbend'in kendi sunucusu yok.",
   "common.tryAgain": "Yeniden dene",
   "common.close": "Kapat",
   "unit.kb": "{n} KB",

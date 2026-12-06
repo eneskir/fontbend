@@ -5,6 +5,7 @@
   "app.download": "Descargar",
   "app.opening": "Abriendo Fontbend…",
   "common.code": "Código {code}",
+  "common.github": "Necesita una cuenta gratuita de GitHub, porque Fontbend no tiene servidor propio.",
   "common.tryAgain": "Reintentar",
   "common.close": "Cerrar",
   "unit.kb": "{n} KB",

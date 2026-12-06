@@ -17,8 +17,14 @@ import { variableGlyph } from "./variation";
 const hb = await loadInstancer(await initWasm({}));
 const file = (id: string) => catalogFiles.find(([name]) => name.startsWith(`${id}.`))![1];
 
-/** The font as the preview opens it: the Serifs axis drawn, then every other axis stretched. */
-const withSlabs = (id: string, category: Category = "sans") => stretchFont(serifs(file(id), category), STRETCH, [SERF.tag]).bytes;
+/** The font as the preview opens it: the Serifs axis drawn, then every other axis stretched. Built once per font
+ *  and category, since several tests read the same font. */
+const built = new Map<string, Uint8Array>();
+const withSlabs = (id: string, category: Category = "sans") => {
+  const key = `${id} ${category}`;
+  if (!built.has(key)) built.set(key, stretchFont(serifs(file(id), category), STRETCH, [SERF.tag]).bytes);
+  return built.get(key)!;
+};
 
 /** The stretches of a horizontal line at `y` the glyph fills (nonzero winding), as [from, to]. */
 function runs(glyph: Glyph, y: number): [number, number][] {

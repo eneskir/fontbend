@@ -49,6 +49,7 @@
   "preview.sampleLabel": "Teks contoh",
   "preview.size": "Ukuran",
   "preview.px": "{n} px",
+  "preview.compare": "Bandingkan dengan aslinya",
   "preview.textLabel": "Teks pratinjau, bisa diubah",
   "preview.asDesigned": "{family} seperti rancangan aslinya. Geser penggeser, atau pilih font lain.",
   "preview.breaks": "Beberapa huruf rusak setelah {value}.",

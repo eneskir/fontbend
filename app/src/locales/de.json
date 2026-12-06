@@ -49,6 +49,7 @@
   "preview.sampleLabel": "Beispieltext",
   "preview.size": "Größe",
   "preview.px": "{n} px",
+  "preview.compare": "Mit dem Original vergleichen",
   "preview.textLabel": "Vorschautext, bearbeitbar",
   "preview.asDesigned": "{family} wie entworfen. Bewege einen Regler oder wähle eine andere Schrift.",
   "preview.breaks": "Ab {value} brechen einige Buchstaben.",

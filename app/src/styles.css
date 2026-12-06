@@ -202,6 +202,12 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
   background: var(--paper); /* on the band, told apart by tone (design Y1, no border) */
   border-radius: var(--radius);
 }
+/* The ruler's mark for the original value, as a button that is held, not clicked: a press on a phone neither scrolls
+   nor selects. On a wide screen it sits in the sample's toolbar, on a phone at the end of the slider names. */
+.compare-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control); padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.compare-button::before { content: ""; width: 14px; height: 14px; background: currentColor; mask: var(--tri-hollow) center / contain no-repeat; }
+.compare-button:disabled { color: var(--ink-muted); cursor: default; }
+.compare-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .field-group:has(:focus-visible) { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-shadow); }
 .select { appearance: none; height: var(--control); padding-right: 20px; background: none; border: 0; font-weight: 500; cursor: pointer; }
 /* The field group carries the shadow; the select inside would draw a second one. */
@@ -221,7 +227,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .status-row { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 8px; }
 .status-result { color: var(--ink-muted); }
 /* Measured, never seen: a box of no size keeps its long line from widening the page. */
-.measure { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; white-space: pre; font-size: 64px; }
+.measure { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; white-space: pre; font-size: 64px; font-variation-settings: var(--axes); }
 .is-failed .status { color: var(--red); }
 /* A shared link's band (design E7): under the controls, over the sample, closed by the user. */
 .banner { flex: none; display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 8px 8px 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -250,6 +256,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
    Stated outright: an editable line breaks words by default. */
 .line { line-height: 1.2; overflow-wrap: normal; }
 .line.is-main { font-size: var(--size); line-height: 1.1; padding-bottom: 16px; font-variation-settings: var(--axes-moving, var(--axes)); }
+/* Held «Compare with original» (ui/compare.ts): the sample at the font's original values; the measure keeps the user's. */
+:root[data-original] .sample, :root[data-original] .sample .line.is-main { font-variation-settings: var(--original); }
 .line.is-main:focus-visible { outline-offset: 8px; background: var(--surface); box-shadow: 0 0 0 8px var(--surface), 0 0 2px 9px color-mix(in srgb, var(--ink) 70%, transparent); }
 .paragraph { font-size: 16px; line-height: 24px; max-width: 70ch; }
 .source { padding-top: 8px; font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; }
@@ -266,7 +274,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .owner { font-size: 12px; color: var(--ink-muted); }
 .big-sliders { display: grid; gap: 8px; }
 /* The names of the big sliders as tabs, for a phone (below). */
-.slider-tabs { display: none; }
+.slider-tabs, .slider-tab-row { display: none; }
 .card { padding: 8px 12px; background: var(--paper); border-radius: var(--radius); }
 .is-big .slider-label { font-size: 14px; line-height: 20px; font-weight: 600; }
 .axis-list { display: flex; flex-direction: column; gap: 16px; }
@@ -428,7 +436,9 @@ label.file:has(:disabled) { cursor: default; }
   .line.is-main { font-size: min(var(--size), 14vw); }
   /* One big slider at a time, under the row of their names (ui/adjust.ts), without its ends row: the ruler still
      shows where the font ends. */
-  .slider-tabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 10px; }
+  .slider-tab-row { display: flex; align-items: center; min-width: 0; margin: 0 -16px; padding-right: 10px; }
+  .toolbar .compare-button { display: none; }
+  .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 10px; }
   .slider-tabs::-webkit-scrollbar { display: none; }
   .slider-tabs[data-more="right"] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
   .slider-tabs[data-more="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }

@@ -7,6 +7,7 @@ import { resultSentence, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, withUnit } from "../i18n";
 import type { Store } from "../store";
+import { compareButton } from "./compare";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
 import { drawnFamily, firstLookFamily, fontChars, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
@@ -102,7 +103,8 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     h("div", { class: "canvas-bar" },
       h("div", { class: "toolbar" },
         h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
-        h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect)),
+        h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
+        compareButton(store)),
       h("div", { class: "status-row" }, status, retry)),
     banner,
     h("div", { class: "stage" }, sample));

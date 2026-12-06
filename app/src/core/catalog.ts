@@ -1,4 +1,4 @@
-import { reach, withSynthetic, type Axis } from "./axis";
+import { NAMED_LETTERS, reach, withSynthetic, type Axis, type LetterBreaks } from "./axis";
 import type { License } from "./open";
 
 export type Category = "sans" | "serif" | "slab" | "display" | "mono" | "handwriting";
@@ -42,6 +42,25 @@ type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
+ * An axis's letter break points, or null when they don't hold: named letters only, each on a side
+ * that breaks, at or past that side's break point and no further than `lo` and `hi`.
+ */
+function parseLetters(raw: unknown, below: number | undefined, above: number | undefined, lo: number, hi: number): LetterBreaks | null {
+  if (raw === undefined) return {};
+  if (!isObject(raw) || Object.keys(raw).some((k) => k !== "below" && k !== "above")) return null;
+  const side = (m: unknown, ok: (v: number) => boolean) => isObject(m) && Object.entries(m).every(([c, v]) => [...c].length === 1 && NAMED_LETTERS.includes(c) && typeof v === "number" && ok(v))
+    ? (m as Record<string, number>) : null;
+  const b = raw.below === undefined ? undefined : below === undefined ? null : side(raw.below, (v) => v >= lo && v <= below);
+  const a = raw.above === undefined ? undefined : above === undefined ? null : side(raw.above, (v) => v >= above && v <= hi);
+  return b === null || a === null ? null : { ...(b ? { below: b } : {}), ...(a ? { above: a } : {}) };
+}
+
+const withBreaks = (axis: Axis, below: unknown, above: unknown, letters: LetterBreaks): Axis => ({
+  ...axis, ...(below !== undefined ? { breaksBelow: below as number } : {}), ...(above !== undefined ? { breaksAbove: above as number } : {}),
+  ...(letters.below || letters.above ? { letters } : {}),
+});
+
+/**
  * Turns catalog.json, as scripts/build-catalog.py writes it, into the catalog the app uses.
  * This is the one place that decides what may enter the catalog: a font with a Reserved
  * Font Name, a license other than OFL 1.1, or missing Turkish letters is refused, and every
@@ -79,7 +98,8 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
         const below = a.breaksBelow, above = a.breaksAbove;
         const belowOk = below === undefined || (typeof below === "number" && below >= r.min && below <= a.min);
         const aboveOk = above === undefined || (typeof above === "number" && above <= r.max && above >= a.max);
-        if (belowOk && aboveOk) return [{ ...axis, ...(below !== undefined ? { breaksBelow: below as number } : {}), ...(above !== undefined ? { breaksAbove: above as number } : {}) }];
+        const letters = belowOk && aboveOk ? parseLetters(a.letters, below as number | undefined, above as number | undefined, r.min, r.max) : null;
+        if (letters) return [withBreaks(axis, below, above, letters)];
       }
       fail(`bad axis ${JSON.stringify(a)}`);
       return [];
@@ -105,8 +125,9 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
       // A drawn axis breaks inside its own range: past its ends nothing is drawn.
       const belowOk = below === undefined || (typeof below === "number" && below >= axis.min && below < axis.default);
       const aboveOk = above === undefined || (typeof above === "number" && above > axis.default && above <= axis.max);
-      if (!isObject(b) || !belowOk || !aboveOk) return fail(`bad break points ${axis.tag} ${JSON.stringify(b)}`), axis;
-      return { ...axis, ...(below !== undefined ? { breaksBelow: below as number } : {}), ...(above !== undefined ? { breaksAbove: above as number } : {}) };
+      const letters = isObject(b) && belowOk && aboveOk ? parseLetters(b.letters, below as number | undefined, above as number | undefined, axis.min, axis.max) : null;
+      if (!letters) return fail(`bad break points ${axis.tag} ${JSON.stringify(b)}`), axis;
+      return withBreaks(axis, below, above, letters);
     });
     if (problems.length > before) return [];
     return [{

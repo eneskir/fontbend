@@ -11,7 +11,7 @@
  */
 import { expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
-import { breakPast, reach, STRETCH } from "./axis";
+import { breakPast, NAMED_LETTERS, reach, STRETCH } from "./axis";
 import { parseCatalog, type CatalogFont } from "./catalog";
 import { glyphMap } from "./cmap";
 import { catalogFiles } from "./fixtures";
@@ -36,13 +36,14 @@ function letters(font: Uint8Array): Map<number, Glyph> {
 }
 
 /**
- * The first k in (0, 1] where a contour of base + k (end - base) turns the other way. A contour's
- * signed area is a quadratic in k, so its roots are where it turns. Contours nearly flat in base
- * are skipped: their sign is noise.
+ * Per glyph id, the first k in (0, 1] where a contour of base + k (end - base) turns the other way;
+ * glyphs that never turn are left out. A contour's signed area is a quadratic in k, so its roots
+ * are where it turns. Contours nearly flat in base are skipped: their sign is noise.
  */
-function firstFlip(base: Map<number, Glyph>, end: Map<number, Glyph>): number | null {
-  let first: number | null = null;
+function flips(base: Map<number, Glyph>, end: Map<number, Glyph>): Map<number, number> {
+  const out = new Map<number, number>();
   for (const [gid, g0] of base) {
+    let first: number | null = null;
     const g1 = end.get(gid)!;
     const terms = rings(g0).map((ring) => ring.reduce<[number, number, number]>(([a, b, c], i, n) => {
       const j = ring[(n + 1) % ring.length]!;
@@ -57,11 +58,12 @@ function firstFlip(base: Map<number, Glyph>, end: Map<number, Glyph>): number | 
       const roots = c === 0 ? (b ? [-a / b] : []) : d <= 0 ? [] : [(-b - Math.sqrt(d)) / (2 * c), (-b + Math.sqrt(d)) / (2 * c)];
       for (const r of roots) if (r > 0 && r <= 1 && (first === null || r < first)) first = r;
     }
+    if (first !== null) out.set(gid, first);
   }
-  return first;
+  return out;
 }
 
-type Sides = { breaksBelow?: number; breaksAbove?: number };
+type Sides = { breaksBelow?: number; breaksAbove?: number; letters?: { below?: Record<string, number>; above?: Record<string, number> } };
 
 function breaksOf(font: CatalogFont): Record<string, Sides> {
   const own = font.axes.filter((a) => !a.synthetic), drawnAxes = font.axes.filter((a) => a.synthetic === "drawn");
@@ -76,18 +78,27 @@ function breaksOf(font: CatalogFont): Record<string, Sides> {
   for (const file of Object.values(font.files)) {
     const shipped = catalogFiles.find(([name]) => file.path.endsWith(`/${name}`))![1];
     const preview = stretchFont(drawAxes(shipped, tags, font.category), STRETCH, tags).bytes;
+    const cmap = glyphMap(readTables(preview).get("cmap")!);
+    const named = [...NAMED_LETTERS].flatMap((c) => { const gid = cmap.get(c.codePointAt(0)!); return gid === undefined ? [] : [[c, gid] as const]; });
     for (const context of contexts) {
       const at = (moved: Record<string, number>) => letters(hb.instance(preview, { ...defaults, ...context, ...moved }));
       const base = at({});
       for (const axis of drawnAxes) {
         for (const end of [axis.min, axis.max].filter((v) => v !== axis.default)) {
-          const k = firstFlip(base, at({ [axis.tag]: end }));
-          const value = k === null ? end : Math.round((axis.default + k * (end - axis.default)) * 100) / 100;
+          const ks = flips(base, at({ [axis.tag]: end }));
+          const value = (k: number) => Math.round((axis.default + k * (end - axis.default)) * 100) / 100;
           // A break only at the end is no break past a value the slider reaches.
-          if (value === end) continue;
+          const first = ks.size ? value(Math.min(...ks.values())) : end;
+          if (first === end) continue;
           const side = end < axis.default ? "breaksBelow" : "breaksAbove", nearer = end < axis.default ? Math.max : Math.min;
           const sides = (out[axis.tag] ??= {});
-          sides[side] = nearer(sides[side] ?? value, value);
+          sides[side] = nearer(sides[side] ?? first, first);
+          const byLetter = ((sides.letters ??= {})[end < axis.default ? "below" : "above"] ??= {});
+          for (const [c, gid] of named) {
+            const k = ks.get(gid);
+            if (k === undefined || value(k) === end) continue;
+            byLetter[c] = nearer(byLetter[c] ?? value(k), value(k));
+          }
         }
       }
     }
@@ -95,7 +106,18 @@ function breaksOf(font: CatalogFont): Record<string, Sides> {
   return out;
 }
 
+/** Named letters in their NAMED_LETTERS order, and no letter map for a side where none of them breaks. */
+function tidy(sides: Sides): Sides {
+  const order = (m: Record<string, number> = {}) => Object.fromEntries([...NAMED_LETTERS].filter((c) => c in m).map((c) => [c, m[c]!]));
+  const below = order(sides.letters?.below), above = order(sides.letters?.above);
+  const { letters: _, ...rest } = sides;
+  const kept = { ...(Object.keys(below).length ? { below } : {}), ...(Object.keys(above).length ? { above } : {}) };
+  return Object.keys(kept).length ? { ...rest, letters: kept } : rest;
+}
+
 it("keeps where Serifs and Softness break each catalog font's letters", async () => {
-  const breaks = Object.fromEntries(parseCatalog(data).fonts.map((f) => [f.id, breaksOf(f)] as const).filter(([, b]) => Object.keys(b).length > 0));
+  const breaks = Object.fromEntries(parseCatalog(data).fonts
+    .map((f) => [f.id, Object.fromEntries(Object.entries(breaksOf(f)).map(([tag, sides]) => [tag, tidy(sides)]))] as const)
+    .filter(([, b]) => Object.keys(b).length > 0));
   await expect(`${JSON.stringify(breaks, null, 2)}\n`).toMatchFileSnapshot("../drawnBreaks.json");
 }, 900_000);

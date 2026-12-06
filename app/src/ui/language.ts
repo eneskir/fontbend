@@ -18,6 +18,14 @@ export const REPOSITORY = "https://github.com/eneskir/fontbend";
 /** The repository's translation form: a fix to these strings, or a language to add. */
 const TRANSLATE = `${REPOSITORY}/issues/new?template=2-translation.yml`;
 
+/** A link to a GitHub form, with a note under it: writing there needs a GitHub account. */
+export function githubLink(href: string, label: string, noteId: string): HTMLElement[] {
+  return [
+    h("a", { class: "menu-link", href, target: "_blank", rel: "noopener", "aria-describedby": noteId }, label),
+    h("p", { class: "meta menu-note", id: noteId }, t("common.github")),
+  ];
+}
+
 type Carry = { readonly link: string; readonly entry: string | null; readonly sample: SampleId; readonly size: number; readonly text: string | null };
 
 /** The language button and its menu. */
@@ -48,7 +56,7 @@ export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">): HT
     group(t("language.unchecked"), LANGS.filter((l) => !l.checked)),
     ...soon,
     h("hr", { class: "rule menu-rule" }),
-    h("a", { class: "menu-link", href: TRANSLATE, target: "_blank", rel: "noopener" }, t("language.suggest")),
+    ...githubLink(TRANSLATE, t("language.suggest"), "language-suggest-note"),
   ]);
   // An arrow key would check the next radio at once, and a check reloads the page: arrows only move the
   // focus, Space or Enter picks.

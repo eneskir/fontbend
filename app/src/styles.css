@@ -129,6 +129,7 @@ hr.menu-rule { margin: 4px 0; }
 .menu-action { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--control); padding: 0 8px; border-radius: var(--radius); font-weight: 500; text-align: left; }
 .menu-action:hover, .menu-action:focus-visible { background: var(--surface); }
 .menu-note { padding: 4px 8px; }
+.menu-link + .menu-note { padding: 0 8px 4px 32px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* flex: none: in the drawer's column a long font list would otherwise squeeze the field. */
 .field { flex: none; height: var(--control); width: 100%; padding: 0 8px; background: var(--paper); border: 0; border-radius: var(--radius); } /* told apart from the drawer by tone, no border (design) */

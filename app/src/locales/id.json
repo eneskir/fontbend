@@ -5,6 +5,7 @@
   "app.download": "Unduh",
   "app.opening": "Membuka Fontbend…",
   "common.code": "Kode {code}",
+  "common.github": "Perlu akun GitHub gratis, karena Fontbend tidak punya server sendiri.",
   "common.tryAgain": "Coba lagi",
   "common.close": "Tutup",
   "unit.kb": "{n} KB",

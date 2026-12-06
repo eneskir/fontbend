@@ -6,6 +6,8 @@ import { codePoints } from "./cmap";
 import { checksumOk, fraunces, inter } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { readTables, view } from "./sfnt";
+import { SUBSETS, droppedLetters, keepingSubset, type Subset } from "./subsets";
+import { LANGS, type Lang } from "../i18n";
 
 const hb = await loadInstancer(await initWasm({}));
 const axes = [
@@ -15,7 +17,7 @@ const axes = [
   { tag: "WONK", min: 0, default: 1, max: 1 },
 ];
 const names = { family: "Fraunces Fontbend", style: "Regular" as const };
-const make = (subset: "all" | "western" | "basic") => fontMaker(hb, { original: fraunces, category: null, axes })({ wght: 500 }, names, subset).bytes;
+const make = (subset: Subset) => fontMaker(hb, { original: fraunces, category: null, axes })({ wght: 500 }, names, subset).bytes;
 const chars = (font: Uint8Array) => codePoints(readTables(font).get("cmap")!);
 const glyphCount = (font: Uint8Array) => view(readTables(font).get("maxp")!).getUint16(4);
 const has = (font: Uint8Array, text: string) => [...text].map((ch) => chars(font).has(ch.codePointAt(0)!));
@@ -46,10 +48,57 @@ describe("Characters", () => {
     expect(has(western, "ğıŞ")).toEqual([false, false, false]);
   });
 
+  it("keeps everything Western European keeps and the Turkish letters in Western European and Turkish", () => {
+    const turkish = make("western-turkish");
+    expect([...chars(western)].filter((c) => !chars(turkish).has(c))).toEqual([]);
+    expect(has(turkish, "ğĞıİşŞçöüðþý€")).toEqual(Array(13).fill(true));
+    expect(checksumOk(turkish)).toBe(true);
+  });
+
   it("makes smaller, valid files", () => {
     expect(glyphCount(basic)).toBeLessThan(glyphCount(western));
     expect(glyphCount(western)).toBeLessThan(glyphCount(all));
     expect(basic.length).toBeLessThan(western.length);
     for (const f of [all, western, basic]) expect(checksumOk(f)).toBe(true);
+  });
+});
+
+describe("letters a character set leaves out", () => {
+  // A font that draws every letter any interface language needs.
+  const everything = new Set(Array.from({ length: 0x2000 }, (_, i) => i));
+  const TURKISH = "Ç ç Ğ ğ İ ı Ö ö Ş ş Ü ü".split(" ");
+  const expected: Record<Lang, Record<Subset, number>> = {
+    en: { all: 0, "western-turkish": 0, western: 0, basic: 0 },
+    id: { all: 0, "western-turkish": 0, western: 0, basic: 0 },
+    tr: { all: 0, "western-turkish": 0, western: 6, basic: 12 },
+    de: { all: 0, "western-turkish": 0, western: 0, basic: 7 },
+    es: { all: 0, "western-turkish": 0, western: 0, basic: 14 },
+    fr: { all: 0, "western-turkish": 0, western: 0, basic: 32 },
+    pt: { all: 0, "western-turkish": 0, western: 0, basic: 24 },
+    ru: { all: 0, "western-turkish": 66, western: 66, basic: 66 },
+  };
+
+  it("counts, for each interface language and set, the letters the set drops", () => {
+    for (const { code } of LANGS) {
+      for (const subset of SUBSETS) expect(droppedLetters(subset, code, everything).length, `${code} ${subset}`).toBe(expected[code][subset]);
+    }
+  });
+
+  it("names the Turkish letters Western European drops, and all twelve in Basic Latin", () => {
+    expect(droppedLetters("western", "tr", everything)).toEqual(["Ğ", "ğ", "İ", "ı", "Ş", "ş"]);
+    expect(droppedLetters("basic", "tr", everything)).toEqual(TURKISH);
+  });
+
+  it("leaves out letters the font itself lacks: no set can keep them", () => {
+    const noBreve = new Set([...everything].filter((c) => c !== 0x11e && c !== 0x11f));
+    expect(droppedLetters("western", "tr", noBreve)).toEqual(["İ", "ı", "Ş", "ş"]);
+    expect(droppedLetters("basic", "ru", chars(fraunces))).toEqual([]);
+  });
+
+  it("finds the smallest set that keeps the letters", () => {
+    expect(keepingSubset(TURKISH)).toBe("western-turkish");
+    expect(keepingSubset(["ä", "ß"])).toBe("western");
+    expect(keepingSubset(["A"])).toBe("basic");
+    expect(keepingSubset(["Ж"])).toBe("all");
   });
 });

@@ -1,10 +1,16 @@
 /** The character sets a made font can be cut down to. */
+import type { Key, Lang } from "../i18n";
+import { GROUPS } from "./charcheck";
 
-export const SUBSETS = ["all", "western", "basic"] as const;
+/** Largest first, the order of the Characters list; a link and a saved font name a set by these words. */
+export const SUBSETS = ["all", "western-turkish", "western", "basic"] as const;
 export type Subset = (typeof SUBSETS)[number];
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const isControl = (c: number) => c < 0x20 || (c >= 0x7f && c < 0xa0);
+const codePage = (name: string) => [...new TextDecoder(name).decode(Uint8Array.from(range(0x20, 0xff)))]
+  .map((ch) => ch.codePointAt(0)!)
+  .filter((c) => !isControl(c));
 
 /** Basic Latin: the printable ASCII characters. */
 const BASIC = range(0x20, 0x7e);
@@ -13,11 +19,41 @@ const BASIC = range(0x20, 0x7e);
  * Western European: what the Windows-1252 code page draws. Latin-1 plus œ, Ÿ, š, ž, the euro,
  * curly quotes and dashes, which French, Finnish and Estonian text and ordinary typography need.
  */
-const WESTERN = [...new TextDecoder("windows-1252").decode(Uint8Array.from(range(0x20, 0xff)))]
-  .map((ch) => ch.codePointAt(0)!)
-  .filter((c) => !isControl(c));
+const WESTERN = codePage("windows-1252");
+
+/** Western European and Turkish: Windows-1252 and Windows-1254 together, which adds Ğ ğ İ ı Ş ş. */
+const WESTERN_TURKISH = [...new Set([...WESTERN, ...codePage("windows-1254")])];
+
+const KEPT: Readonly<Record<Subset, readonly number[] | null>> = { all: null, "western-turkish": WESTERN_TURKISH, western: WESTERN, basic: BASIC };
 
 /** The code points to keep; null keeps every glyph of the font. */
 export function subsetCodePoints(subset: Subset): readonly number[] | null {
-  return subset === "basic" ? BASIC : subset === "western" ? WESTERN : null;
+  return KEPT[subset];
+}
+
+const keeps = (subset: Subset, letter: string) => KEPT[subset]?.includes(letter.codePointAt(0)!) ?? true;
+const group = (name: string) => GROUPS.find((g) => g.name === name)!.letters.filter((l) => /\p{L}/u.test(l));
+
+/**
+ * The letters beyond ASCII each interface language writes, with the key of the language's name; English
+ * and Indonesian need none. German leaves out ẞ: German writes SS in capitals as well, and no set but
+ * All keeps ẞ, so it would make every other set a problem.
+ */
+export const LANGUAGE_LETTERS: Readonly<Partial<Record<Lang, { readonly name: Key; readonly letters: readonly string[] }>>> = {
+  tr: { name: "group.Turkish", letters: group("Turkish") },
+  de: { name: "group.German", letters: group("German").filter((l) => l !== "ẞ") },
+  es: { name: "group.Spanish", letters: group("Spanish") },
+  fr: { name: "group.French", letters: group("French") },
+  pt: { name: "group.Portuguese", letters: group("Portuguese") },
+  ru: { name: "group.Russian", letters: [..."АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"] },
+};
+
+/** Letters of a language that the font draws and the set leaves out of the made file. */
+export function droppedLetters(subset: Subset, lang: Lang, fontChars: ReadonlySet<number>): string[] {
+  return (LANGUAGE_LETTERS[lang]?.letters ?? []).filter((l) => fontChars.has(l.codePointAt(0)!) && !keeps(subset, l));
+}
+
+/** The smallest set that keeps every one of the letters. */
+export function keepingSubset(letters: readonly string[]): Subset {
+  return [...SUBSETS].reverse().find((s) => letters.every((l) => keeps(s, l)))!;
 }

@@ -10,8 +10,9 @@ import { t, type Key } from "../i18n";
 import { h } from "./dom";
 import { sampleFamilies } from "./faces";
 
+const SUBSET_LABEL = { "western-turkish": "check.westernTurkish", western: "check.western", basic: "check.basic" } as const;
 export const subsetLabel = (subset: Subset, glyphs: number) =>
-  subset === "all" ? t("check.all", { n: glyphs }) : t(subset === "western" ? "check.western" : "check.basic");
+  subset === "all" ? t("check.all", { n: glyphs }) : t(SUBSET_LABEL[subset]);
 const groupName = (name: string) => t(`group.${name}` as Key);
 
 type Result = { chars: Set<number>; groups: GroupResult[]; glyphs: number; notdef: Notdef | null } | { error: string };

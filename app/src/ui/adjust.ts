@@ -1,6 +1,6 @@
 import { axisValue, resetAxes, setAxis } from "../core/editor";
 import { axisLabel, bigSliders, flipped, fontAxes } from "../core/sliders";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
@@ -13,9 +13,13 @@ export function adjustPanel(store: Store): HTMLElement {
   const axesOwner = h("span", { class: "owner" });
   const axesHead = h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.fontAxes"), axesCount), axesOwner);
   const expert = h("div", { class: "axis-list" });
+  // What the ruler's marks mean; the red one only where a big slider has it.
+  const mark = (cls: string, key: Key) => h("span", {}, h("i", { class: cls, "aria-hidden": "true" }), t(key));
+  const breaks = mark("legend-break", "adjust.legendBreaks");
+  const legend = h("p", { class: "slider-legend" }, mark("legend-original", "adjust.legendOriginal"), mark("legend-beyond", "adjust.legendBeyond"), breaks);
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, axesHead, expert);
+    big, legend, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -69,6 +73,7 @@ export function adjustPanel(store: Store): HTMLElement {
       names.append(h("button", { class: "foot-button slider-tab", type: "button", role: "tab", "data-tag": b.tag, "aria-controls": s.el.id, onclick: () => choose(b.tag, true) },
         h("span", { class: "tab-label" }, axisLabel(b.tag))));
     }
+    breaks.hidden = big.querySelector(".slider-break") === null;
     const tags = sliders.map(({ tag }) => tag);
     if (tags.length > 0) choose(chosen !== null && tags.includes(chosen) ? chosen : tags[0]!);
     expert.replaceChildren();

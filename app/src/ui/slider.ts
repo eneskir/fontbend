@@ -20,8 +20,8 @@ let next = 0;
  * moves away from it. A short red mark crosses the ruler where some letters start to break.
  * `unit` follows every number shown ("%", "°"); a big slider is one of the five at the top, on its own card.
  * The number can be typed: Enter or leaving it applies, Escape takes it back, Up and Down nudge it.
- * Where the change beside the name is hidden (two big sliders to a row), the number shows the change
- * instead ("+300", "0" at the original) until it is clicked for typing.
+ * Where the change beside the name is hidden (two big sliders to a row), a moved number reads from the
+ * original: "400 → 700" (styles.css).
  * A click anywhere on the slider but its number gives the ruler the focus, so the arrow keys move it.
  */
 export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: string; big?: boolean; showRange?: boolean; onInput: (value: number) => void }): Slider {
@@ -52,7 +52,9 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
   // The unit sits where the language writes it: Turkish puts the percent sign first.
   const [before, after] = withUnit("0", unit).split("0") as [string, string];
   const unitText = (text: string) => (text ? [h("span", { "aria-hidden": "true" }, text)] : []);
-  const value = h("label", { class: "slider-value" }, ...unitText(before), typed, ...unitText(after));
+  const original = withUnit(formatValue(axis.default, fine), unit);
+  const from = opts.big ? [h("span", { class: "slider-from", "aria-hidden": "true" }, `${original} →`)] : [];
+  const value = h("label", { class: "slider-value" }, ...from, ...unitText(before), typed, ...unitText(after));
   const input = h("input", {
     id, type: "range", "aria-labelledby": `${id}-name`, min: lo, max: hi, step: fine, value: axis.default,
     oninput: () => opts.onInput(Number((Math.round(input.valueAsNumber / step) * step).toFixed(6)) + 0),
@@ -81,11 +83,9 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
     ...(opts.showRange ? [h("div", { class: "slider-range", "aria-hidden": "true" }, h("span", {}, withUnit(formatValue(lo, fine), unit)), h("span", {}, withUnit(formatValue(hi, fine), unit)))] : []));
 
   let current = axis.default;
-  // The number as the slider holds it, unless it is being typed; or the change, where the name has no room for it.
+  // The number as the slider holds it, unless it is being typed.
   function show() {
-    const change = opts.big === true && document.activeElement !== typed && getComputedStyle(delta).display === "none";
-    value.classList.toggle("is-change", change);
-    typed.value = !change ? formatValue(current, fine) : current === axis.default ? "0" : withUnit(formatDelta(current, axis.default, fine), unit);
+    typed.value = formatValue(current, fine);
     typed.style.setProperty("--chars", String(typed.value.length));
   }
   function apply() {
@@ -104,7 +104,7 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
     if (document.activeElement !== typed) show();
     const shown = withUnit(formatValue(v, fine), unit);
     delta.textContent = changed ? withUnit(formatDelta(v, axis.default, fine), unit) : "";
-    const where = changed ? t("slider.changed", { value: shown, delta: delta.textContent }) : t("slider.original", { value: shown });
+    const where = changed ? t("slider.changed", { value: shown, delta: delta.textContent, original }) : t("slider.original", { value: shown });
     // Serifs and Softness break inside their own range.
     input.setAttribute("aria-valuetext", breakPast(axis, v) !== null ? t(beyond ? "slider.pastBreaks" : "slider.breaks", { where }) : beyond ? t("slider.past", { where }) : where);
   }
@@ -116,8 +116,6 @@ export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: s
     if (v !== current) opts.onInput(v);
     return true;
   }
-  // The change beside the name hides and shows with the layout, which also resizes the slider.
-  if (opts.big) new ResizeObserver(() => { if (document.activeElement !== typed) show(); }).observe(el);
   el.addEventListener("click", (e) => { if (!(e.target as Element).closest(".slider-value")) input.focus(); });
 
   set(axis.default);

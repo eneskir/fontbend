@@ -286,9 +286,14 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .slider-value:has(:focus-visible) { background: var(--line); box-shadow: var(--focus-shadow); }
 .slider-number { width: calc(var(--chars, 3) * 1ch); padding: 0; border: 0; background: transparent; text-align: right; }
 .slider-number:focus-visible { box-shadow: none; }
-/* The number showing the change carries its unit itself, in the color of a change once it moves. */
-.slider-value.is-change > span { display: none; }
-.is-changed .is-change .slider-number { color: var(--changed); }
+/* «400 →» before a moved number, where the change has no room beside the name (two columns, below). */
+.slider-from { display: none; margin-right: 6px; color: var(--ink-muted); white-space: nowrap; }
+/* What the ruler's marks mean, once under the big sliders; drawn as on the ruler. */
+.slider-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.slider-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-original { width: 10px; height: 10px; background: var(--ink-muted); mask: var(--tri-hollow) center / contain no-repeat; }
+.legend-beyond { width: 16px; height: 1px; background: repeating-linear-gradient(to right, var(--line-strong) 0 3px, transparent 3px 7px); }
+.legend-break { width: 1px; height: 12px; background: var(--red); }
 /* The handle's centre sits where the native thumb's centre is: 6px in from each end. */
 .slider-track { position: relative; height: 22px; --x: calc(6px + var(--at) * (100% - 12px)); }
 .slider-track:has(:focus-visible) { outline: 2px solid transparent; outline-offset: 2px; border-radius: var(--radius); box-shadow: var(--focus-shadow); }
@@ -381,6 +386,15 @@ label.file:has(:disabled) { cursor: default; }
 @media (width > 1100px) {
   .big-sliders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .big-sliders :is(.slider-delta, .slider-zone, .slider-range) { display: none; }
+  .big-sliders .is-changed .slider-from { display: inline; font-size: 12px; }
+  /* Where a long name and «400 → 700» do not fit side by side, the number goes under the name. */
+  .big-sliders .slider-head { flex-wrap: wrap; }
+  .big-sliders .slider-name { min-width: min-content; }
+  .big-sliders .slider-value { margin-left: auto; }
+  /* The ruler sits at the card's foot, so cards side by side keep their rulers level when one head wraps. */
+  .big-sliders > .slider { display: flex; flex-direction: column; }
+  .big-sliders .slider-track { margin-top: auto; }
+  .big-sliders .is-changed .slider-number { color: var(--changed); }
 }
 @media (max-width: 1100px) {
   .workspace { grid-template-columns: 232px minmax(0, 1fr) 320px; }
@@ -415,7 +429,8 @@ label.file:has(:disabled) { cursor: default; }
   .slider-tabs[data-more="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
   .slider-tabs[data-more="both"] { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
   .slider-tab { flex: none; padding: 0 6px; }
-  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range { display: none; }
+  /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
+  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend { display: none; }
 }
 /* On a phone, and at 200% zoom, the big sliders stay at the foot of the screen, so the sample shows while
    they move; the page ends above them and focus never hides under them. One slider at a time takes about

@@ -83,9 +83,15 @@ export function tn(key: CountKey, n: number, vars: Vars = {}): string {
   return t(`${key}.${form}` as Key, { n, ...vars });
 }
 
+// Making a formatter costs far more than using one, and a list of 100 fonts formats hundreds of numbers.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
 /** A number with at most `decimals` decimals, no grouping: "1.5", in Turkish "1,5". */
 export function num(n: number, decimals = 2): string {
-  return new Intl.NumberFormat(lang, { maximumFractionDigits: decimals, useGrouping: false }).format(n);
+  const key = `${lang} ${decimals}`;
+  let format = numberFormats.get(key);
+  if (!format) numberFormats.set(key, format = new Intl.NumberFormat(lang, { maximumFractionDigits: decimals, useGrouping: false }));
+  return format.format(n);
 }
 
 /** The space these languages put before the percent sign: French a narrow one, the others a no-break space. */

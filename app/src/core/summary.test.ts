@@ -6,7 +6,7 @@ import { parseCatalog, type CatalogFont } from "./catalog";
 import { setAxis, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
-import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from "./summary";
+import { breakNotice, breakText, changeList, measuredLabels, settingsSummary, stemWidth } from "./summary";
 import { variableGlyph } from "./variation";
 
 const H = 0x48;
@@ -58,6 +58,40 @@ describe("what changed", () => {
     useLang("tr");
     try {
       expect(changeList(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Kalınlık 400 → 700, Genişlik %100 → %75.");
+    } finally { useLang("en"); }
+  });
+});
+
+describe("settings summary", () => {
+  const robotoFlex = fonts.find((f) => f.id === "roboto-flex")!;
+  const interFont = fonts.find((f) => f.id === "inter")!;
+  const moved = (font: CatalogFont, values: Record<string, number>) =>
+    Object.entries(values).reduce((s, [tag, v]) => setAxis(s, tag, v), startEditing(font));
+
+  // Persona round 4, #11: two Roboto Flex entries looked the same in My fonts.
+  it("tells two entries of one font apart by where their sliders stand", () => {
+    expect(settingsSummary(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Weight 700, Width 75%");
+    expect(settingsSummary(moved(robotoFlex, { wght: 300, wdth: 120 }))).toBe("Weight 300, Width 120%");
+  });
+
+  it("names and orders the axes as the line above the sample does", () => {
+    expect(settingsSummary(moved(interFont, { SOFT: 40, wght: 300 }))).toBe("Weight 300, Softness 40");
+    expect(settingsSummary(moved(robotoFlex, { slnt: -5 }))).toBe("Slant 5°");
+  });
+
+  it("shows three axes and counts the rest", () => {
+    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 700, Optical size 20, YTUC 700");
+    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700, wdth: 75, slnt: -5 }))).toBe("Weight 700, Width 75%, Slant 5°, +2");
+  });
+
+  it("is empty for a font as designed", () => {
+    expect(settingsSummary(startEditing(robotoFlex))).toBe("");
+  });
+
+  it("says it in Turkish as the Turkish cards do", () => {
+    useLang("tr");
+    try {
+      expect(settingsSummary(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Kalınlık 700, Genişlik %75");
     } finally { useLang("en"); }
   });
 });

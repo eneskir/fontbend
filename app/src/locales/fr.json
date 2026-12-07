@@ -195,6 +195,7 @@
   "mine.today": "Aujourd’hui",
   "mine.yesterday": "Hier",
   "mine.now": "à l’instant",
+  "mine.breaks": "se casse",
   "mine.missing": "Fichier introuvable",
   "mine.theFile": "le fichier de police",
   "mine.chooseAgain": "Choisis {file} à nouveau pour continuer à travailler dessus.",

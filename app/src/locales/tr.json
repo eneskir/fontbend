@@ -195,6 +195,7 @@
   "mine.today": "Bugün",
   "mine.yesterday": "Dün",
   "mine.now": "şimdi",
+  "mine.breaks": "bozuluyor",
   "mine.missing": "Dosya bulunamadı",
   "mine.theFile": "font dosyası",
   "mine.chooseAgain": "Devam etmek için şu dosyayı yeniden seç: {file}",

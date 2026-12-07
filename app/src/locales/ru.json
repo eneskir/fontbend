@@ -195,6 +195,7 @@
   "mine.today": "Сегодня",
   "mine.yesterday": "Вчера",
   "mine.now": "сейчас",
+  "mine.breaks": "ломается",
   "mine.missing": "Файл не найден",
   "mine.theFile": "файл шрифта",
   "mine.chooseAgain": "Выберите {file} снова, чтобы продолжить работу.",

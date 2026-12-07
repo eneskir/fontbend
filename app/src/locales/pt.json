@@ -195,6 +195,7 @@
   "mine.today": "Hoje",
   "mine.yesterday": "Ontem",
   "mine.now": "agora",
+  "mine.breaks": "quebra",
   "mine.missing": "Arquivo não encontrado",
   "mine.theFile": "o arquivo da fonte",
   "mine.chooseAgain": "Escolha {file} de novo para continuar trabalhando nela.",

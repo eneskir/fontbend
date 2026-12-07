@@ -1,4 +1,4 @@
-/** The line above the sample: what the user moved, two measured labels for what it did to the font, and where letters break. */
+/** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
 import { num, t, withUnit } from "../i18n";
 import { breakPast, brokenLetters } from "./axis";
 import { axisValue, type EditorState } from "./editor";
@@ -45,15 +45,30 @@ export function stemWidth(glyph: Glyph): number | null {
 }
 
 /**
- * "Weight 400 → 700, Width 100% → 75%.": every axis the user moved, named and numbered as its slider card
- * shows it (unit, Slant's sign), the big sliders first, then the font's own axes in the font's order.
+ * Every axis the user moved, named and numbered as its slider card shows it (unit, Slant's sign):
+ * the big sliders first, then the font's own axes in the font's order.
  */
-export function changeList(state: EditorState): string {
-  const rows = [
+function movedAxes(state: EditorState): { label: string; from: string; to: string }[] {
+  return [
     ...bigSliders(state.font).map((b) => ({ tag: b.tag, ...cardAxis(b), unit: b.unit })),
     ...fontAxes(state.font).map((a) => ({ tag: a.tag, axis: a, sign: 1, unit: "" })),
-  ].filter((r) => r.tag in state.settings.axes);
-  return rows.map((r) => `${axisLabel(r.tag)} ${shownValue(r.axis.default, r.axis, r.unit)} → ${shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit)}`).join(", ") + ".";
+  ].filter((r) => r.tag in state.settings.axes).map((r) => ({
+    label: axisLabel(r.tag), from: shownValue(r.axis.default, r.axis, r.unit), to: shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit),
+  }));
+}
+
+/** "Weight 400 → 700, Width 100% → 75%." */
+export function changeList(state: EditorState): string {
+  return movedAxes(state).map((r) => `${r.label} ${r.from} → ${r.to}`).join(", ") + ".";
+}
+
+/** How many axes a My fonts card names before it counts the rest. */
+const SUMMARY_AT_MOST = 3;
+
+/** "Weight 700, Width 75%": where the moved sliders stand, for a My fonts card; "+2" counts axes past the third. */
+export function settingsSummary(state: EditorState): string {
+  const rows = movedAxes(state).map((r) => `${r.label} ${r.to}`);
+  return [...rows.slice(0, SUMMARY_AT_MOST), ...(rows.length > SUMMARY_AT_MOST ? [`+${rows.length - SUMMARY_AT_MOST}`] : [])].join(", ");
 }
 
 /**

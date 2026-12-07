@@ -195,6 +195,7 @@
   "mine.today": "Today",
   "mine.yesterday": "Yesterday",
   "mine.now": "now",
+  "mine.breaks": "breaks",
   "mine.missing": "File not found",
   "mine.theFile": "the font file",
   "mine.chooseAgain": "Choose {file} again to keep working on it.",

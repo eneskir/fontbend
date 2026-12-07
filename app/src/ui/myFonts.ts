@@ -1,12 +1,13 @@
 /**
  * My fonts in the drawer: the fonts the user changed in this browser (core/recent), each "Ag" drawn
- * in its own settings. A font joins the list the first time it changes; clicking one brings it back,
+ * in its own settings over a line saying where its sliders stand. A font joins the list the first time it changes; clicking one brings it back,
  * and the latest opens again when Fontbend does. New font below the list starts another, from the
  * font list or from a file.
  */
 import type { Catalog } from "../core/catalog";
 import { axisValue, movesDrawn, variationSettings, type EditorState } from "../core/editor";
 import { linkText } from "../core/link";
+import { breakNotice, settingsSummary } from "../core/summary";
 import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { OPEN_MAX } from "../core/open";
@@ -138,6 +139,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
     return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
       sample,
+      h("span", { class: "mine-summary" }, settingsSummary(s)),
+      ...(breakNotice(s) ? [h("span", { class: "mine-breaks" }, t("mine.breaks"))] : []),
       h("span", { class: "mine-meta" }, h("span", {}, nameOf(e, s)), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
   };
 

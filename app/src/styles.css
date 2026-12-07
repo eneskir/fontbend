@@ -182,6 +182,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .mine-item[aria-current="true"] { background: var(--paper); }
 .mine-sample { display: block; font-size: 28px; line-height: 32px; white-space: nowrap; transform-origin: 0 75%; visibility: hidden; }
 .mine-sample.is-ready { visibility: visible; }
+.mine-summary { font-family: var(--mono); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.mine-breaks { align-self: flex-start; padding: 0 6px; border: 1px solid var(--red); border-radius: var(--radius); font-family: var(--mono); font-size: 11px; line-height: 18px; color: var(--red); }
 .mine-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .mine-time { font-family: var(--mono); }
 .mine-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px; }

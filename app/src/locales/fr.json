@@ -57,7 +57,7 @@
   "preview.asDesigned": "{family} telle qu’elle a été dessinée. Déplace un curseur ou choisis une autre police.",
   "preview.breaks": "Des lettres se cassent au-delà de {value} : {letters}.",
   "preview.breaksMore": "Des lettres se cassent au-delà de {value} : {letters} et {n} de plus.",
-  "preview.breaksOther": "Certains caractères se cassent au-delà de {value}. A-Z, 0-9 et les lettres turques tiennent.",
+  "preview.breaksOther": "Certains caractères se cassent au-delà de {value}. A-\u2060Z, 0-9 et les lettres turques tiennent.",
   "preview.loading": "Chargement de {family}…",
   "preview.loadingShare": "Chargement de {family}, {percent}",
   "preview.firstLook": "Aperçu rapide. Chargement de la police complète…",

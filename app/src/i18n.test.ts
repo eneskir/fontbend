@@ -20,6 +20,14 @@ describe("interface languages", () => {
     }
   });
 
+  it("keeps a range of letters whole where a line ends", () => {
+    // A line may end after a hyphen that a letter follows ("A-" then "Z"); a word joiner after the hyphen forbids it.
+    for (const { code } of LANGS) {
+      for (const [key, text] of Object.entries(MESSAGES[code])) expect(text, `${code} ${key}`).not.toMatch(/\p{Lu}-\p{Lu}/u);
+      expect(MESSAGES[code]["preview.breaksOther"], code).toContain("A-\u2060Z");
+    }
+  });
+
   it("gives every counted text both forms", () => {
     const bases = Object.keys(MESSAGES.en).filter((k) => k.endsWith(".one")).map((k) => k.slice(0, -4));
     for (const b of bases) expect(MESSAGES.en, b).toHaveProperty(`${b}.other`);

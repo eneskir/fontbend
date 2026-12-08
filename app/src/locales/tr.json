@@ -57,7 +57,7 @@
   "preview.asDesigned": "{family} tasarlandığı gibi. Bir sürgüyü kaydır ya da başka bir font seç.",
   "preview.breaks": "{value} değerinden sonra harfler bozuluyor: {letters}.",
   "preview.breaksMore": "{value} değerinden sonra harfler bozuluyor: {letters} ve {n} harf daha.",
-  "preview.breaksOther": "{value} değerinden sonra bazı karakterler bozuluyor. A-Z, 0-9 ve Türkçe harfler sağlam.",
+  "preview.breaksOther": "{value} değerinden sonra bazı karakterler bozuluyor. A-\u2060Z, 0-9 ve Türkçe harfler sağlam.",
   "preview.loading": "{family} yükleniyor…",
   "preview.loadingShare": "{family} yükleniyor, {percent}",
   "preview.firstLook": "Hızlı önizleme. Tam font iniyor…",

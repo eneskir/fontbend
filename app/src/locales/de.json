@@ -57,7 +57,7 @@
   "preview.asDesigned": "{family} wie entworfen. Bewege einen Regler oder wähle eine andere Schrift.",
   "preview.breaks": "Ab {value} brechen Buchstaben: {letters}.",
   "preview.breaksMore": "Ab {value} brechen Buchstaben: {letters} und {n} weitere.",
-  "preview.breaksOther": "Ab {value} brechen einige Zeichen. A-Z, 0-9 und türkische Buchstaben bleiben heil.",
+  "preview.breaksOther": "Ab {value} brechen einige Zeichen. A-\u2060Z, 0-9 und türkische Buchstaben bleiben heil.",
   "preview.loading": "{family} wird geladen…",
   "preview.loadingShare": "{family} wird geladen, {percent}",
   "preview.firstLook": "Schnellvorschau. Die ganze Schrift wird geladen…",

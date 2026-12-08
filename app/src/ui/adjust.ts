@@ -12,7 +12,8 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
   const axesOwner = h("span", { class: "owner" });
-  const axesHead = h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.fontAxes"), axesCount), axesOwner);
+  const axesTitle = h("h3", { class: "label" }, t("adjust.fontAxes"), axesCount);
+  const axesHead = h("div", { class: "panel-head is-sub" }, axesTitle, axesOwner);
   const expert = h("div", { class: "axis-list" });
   // What the ruler's marks mean; the red one only where a big slider has it.
   const mark = (cls: string, key: Key) => h("span", {}, h("i", { class: cls, "aria-hidden": "true" }), t(key));
@@ -90,6 +91,8 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
     }
     axesHead.hidden = expert.hidden = own.length === 0;
     axesCount.textContent = String(own.length);
+    // Read aloud, the title and the count beside it would run together ("Font axes10").
+    axesTitle.setAttribute("aria-label", `${t("adjust.fontAxes")}, ${own.length}`);
     axesOwner.textContent = t("adjust.own", { family: state.font.family });
   };
   const sync = () => {

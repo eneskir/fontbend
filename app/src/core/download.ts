@@ -13,6 +13,17 @@ import type { ZipEntry } from "./zip";
 /** The suggested name, in the interface's language; a Reserved Font Name may not go on a changed font, so such a font gets a name of its own. */
 export const defaultFamily = (font: CatalogFont) => (font.local?.license === "reserved" ? t("download.mineReserved") : t("download.mine", { family: font.family }));
 
+/**
+ * What the Download panel says the license allows. OFL 1.1 lets a changed font keep the name
+ * unless the name is reserved; trademark rights in a name are outside the license.
+ */
+export function licenseText(font: CatalogFont): string {
+  const license = font.local?.license ?? "ofl";
+  if (license === "unknown") return t("download.unknownText");
+  if (license === "reserved") return `${t("download.oflText")} ${t("download.reservedText")}`;
+  return [t("download.oflText"), t("download.sameName"), ...(font.trademark ? [t("download.trademark")] : [])].join(" ");
+}
+
 /** The longest family name; Windows shows at most 31 characters in font menus. */
 export const FAMILY_MAX = 31;
 

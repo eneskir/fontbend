@@ -134,6 +134,8 @@
   "download.licenseUnknown": "Lisans bilinmiyor",
   "download.oflText": "Bu fontu logo ve oyun dahil her işte kullanabilir, değiştirebilirsin. Fonttaki telif satırlarını koru, font dosyasını tek başına satma.",
   "download.reservedText": "Bu fontun adı saklı. Yaptığın fonta başka bir ad vermelisin.",
+  "download.sameName": "Yaptığın fonta bu fontun adını verebilirsin.",
+  "download.trademark": "Ad bir marka. Lisans marka hakkı vermez.",
   "download.unknownText": "Fontbend bu fontun lisansını anlayamıyor. Yaptığın fontu yalnız o lisansın izin verdiği gibi kullan.",
   "download.signature": "Fontbend, fontun açıklama alanına “Made with Fontbend” yazar.",
   "download.making": "Font dosyası hazırlanıyor",

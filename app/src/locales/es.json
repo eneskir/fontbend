@@ -134,6 +134,8 @@
   "download.licenseUnknown": "Licencia desconocida",
   "download.oflText": "Puedes usar y modificar esta fuente en cualquier proyecto, incluidos logotipos y juegos. Conserva las líneas de copyright de la fuente y no vendas el archivo de la fuente por sí solo.",
   "download.reservedText": "Esta fuente reserva su nombre, así que la fuente que hagas necesita un nombre propio.",
+  "download.sameName": "Puedes dar a la fuente que hagas el nombre de esta fuente.",
+  "download.trademark": "El nombre es una marca, y la licencia no da derechos de marca.",
   "download.unknownText": "Fontbend no puede saber qué licencia tiene esta fuente. Usa la fuente que hagas solo como lo permita esa licencia.",
   "download.signature": "Fontbend escribe «Made with Fontbend» en el campo de descripción de la fuente.",
   "download.making": "Creando el archivo de la fuente",

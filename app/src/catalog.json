@@ -12,6 +12,7 @@
       "version": "3.200",
       "copyright": "Copyright 2017 The Roboto Flex Project Authors (https://github.com/TypeNetwork/Roboto-Flex)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL",
+      "trademark": true,
       "glyphs": 948,
       "axes": [
         {
@@ -140,6 +141,7 @@
       "version": "1.085",
       "copyright": "Copyright 2019 The Recursive Project Authors (github.com/arrowtype/recursive)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 1304,
       "axes": [
         {
@@ -282,6 +284,7 @@
       "version": "1.001",
       "copyright": "Copyright 2019 The Commissioner Project Authors (github.com/kosbarts/Commissioner)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL",
+      "trademark": true,
       "glyphs": 1123,
       "axes": [
         {
@@ -420,6 +423,7 @@
       "version": "1.001",
       "copyright": "Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 597,
       "axes": [
         {
@@ -464,6 +468,7 @@
       "version": "1.000",
       "copyright": "Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 501,
       "axes": [
         {
@@ -507,6 +512,7 @@
       "version": "3.602",
       "copyright": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 1103,
       "axes": [
         {
@@ -616,6 +622,7 @@
       "version": "4.001",
       "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "trademark": true,
       "glyphs": 2933,
       "axes": [
         {
@@ -729,6 +736,7 @@
       "version": "1.010",
       "copyright": "Copyright 2020 The Geologica Project Authors (https://github.com/googlefonts/geologica)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 973,
       "axes": [
         {
@@ -839,6 +847,7 @@
       "version": "1.035",
       "copyright": "Copyright © 2025 The Science Gothic Project Authors (https://github.com/googlefonts/science-gothic/blob/main/AUTHORS.txt)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "trademark": true,
       "glyphs": 1321,
       "axes": [
         {
@@ -983,6 +992,7 @@
       "version": "3.103",
       "copyright": "Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": true,
       "glyphs": 1789,
       "axes": [
         {
@@ -1026,6 +1036,7 @@
       "version": "1.000",
       "copyright": "Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 698,
       "axes": [
         {
@@ -1175,6 +1186,7 @@
       "version": "2.203",
       "copyright": "Copyright 2005 The Playfair Project Authors (https://github.com/clauseggers/Playfair)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "trademark": true,
       "glyphs": 2316,
       "axes": [
         {
@@ -1248,6 +1260,7 @@
       "version": "1.003",
       "copyright": "Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL",
+      "trademark": true,
       "glyphs": 658,
       "axes": [
         {
@@ -1291,6 +1304,7 @@
       "version": "1.000",
       "copyright": "Copyright 2021 The Montagu Slab Project Authors (https://github.com/floriankarsten/montagu-slab)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 687,
       "axes": [
         {
@@ -1409,6 +1423,7 @@
       "version": "2.002",
       "copyright": "Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "trademark": false,
       "glyphs": 1075,
       "axes": [
         {
@@ -1517,6 +1532,7 @@
       "version": "1.011",
       "copyright": "Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
+      "trademark": false,
       "glyphs": 1728,
       "axes": [
         {
@@ -1572,6 +1588,7 @@
       "version": "1.000",
       "copyright": "Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 567,
       "axes": [
         {
@@ -1611,6 +1628,7 @@
       "version": "2.211",
       "copyright": "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": true,
       "glyphs": 1179,
       "axes": [
         {
@@ -1648,6 +1666,7 @@
       "version": "2.112",
       "copyright": "Copyright 2020 The Sono Project Authors (https://github.com/sursly/sono)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 750,
       "axes": [
         {
@@ -1748,6 +1767,7 @@
       "version": "2.000",
       "copyright": "Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)",
       "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL",
+      "trademark": false,
       "glyphs": 1034,
       "axes": [
         {

@@ -12,6 +12,8 @@ export type CatalogFont = {
   readonly family: string;
   readonly version: string;
   readonly copyright: string;
+  /** Whether the font carries a trademark line (name 7). */
+  readonly trademark: boolean;
   /** How many glyphs the upright file has: what "all glyphs" means for this font. */
   readonly glyphs: number;
   /** The font's own axes, then those Fontbend adds where it has none (axis.ts SYNTHETIC_AXES). */
@@ -77,7 +79,7 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
     const at = isObject(raw) && typeof raw.id === "string" ? raw.id : `font ${index}`;
     const fail = (why: string) => problems.push(`${at}: ${why}`);
     if (!isObject(raw)) return fail("not an object"), [];
-    const { id, category, family, version, copyright, licenseCopyright, licenseDescription, glyphs, axes, files, licenseFile, nameFile, firstLook, missingTurkish } = raw;
+    const { id, category, family, version, copyright, trademark, licenseCopyright, licenseDescription, glyphs, axes, files, licenseFile, nameFile, firstLook, missingTurkish } = raw;
     const before = problems.length;
     if (typeof id !== "string" || !ID.test(id)) fail("id must be lowercase words joined by hyphens");
     else if (seen.has(id)) fail("id used twice");
@@ -88,6 +90,7 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
       fail("declares a Reserved Font Name");
     }
     if (typeof licenseDescription !== "string" || !/SIL Open Font License, Version 1\.1/.test(licenseDescription)) fail("license is not SIL OFL 1.1");
+    if (typeof trademark !== "boolean") fail("doesn't say whether it has a trademark line");
     if (!Number.isInteger(glyphs) || (glyphs as number) < 1) fail(`bad glyph count ${String(glyphs)}`);
     if (!Array.isArray(missingTurkish) || missingTurkish.length > 0) fail(`missing Turkish letters ${JSON.stringify(missingTurkish)}`);
     const parsedAxes = Array.isArray(axes) ? axes.flatMap((a: unknown) => {
@@ -131,7 +134,7 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
     });
     if (problems.length > before) return [];
     return [{
-      id: id as string, category: category as Category, family: family as string, version: String(version), copyright: copyright as string,
+      id: id as string, category: category as Category, family: family as string, version: String(version), copyright: copyright as string, trademark: trademark as boolean,
       glyphs: glyphs as number, axes: marked, files: italic ? { upright: upright!, italic } : { upright: upright! }, licenseFile: licenseFile as string, nameFile: nameFile as string,
       firstLook: { path: (firstLook as { path: string }).path, text: (firstLook as { text: string }).text },
     }];

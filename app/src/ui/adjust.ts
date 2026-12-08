@@ -7,7 +7,7 @@ import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-export function adjustPanel(store: Store): HTMLElement {
+export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
@@ -18,9 +18,11 @@ export function adjustPanel(store: Store): HTMLElement {
   const mark = (cls: string, key: Key) => h("span", {}, h("i", { class: cls, "aria-hidden": "true" }), t(key));
   const breaks = mark("legend-break", "adjust.legendBreaks");
   const legend = h("p", { class: "slider-legend" }, mark("legend-original", "adjust.legendOriginal"), mark("legend-beyond", "adjust.legendBeyond"), breaks);
+  // Ctrl with an arrow key belongs to macOS there; Option does the same here (ui/slider.ts).
+  const keys = h("p", { class: "meta slider-keys", id: "slider-keys" }, t("adjust.keys", { key: t(/Mac|iPhone|iPad/.test(navigator.platform) ? "key.option" : "key.ctrl") }));
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, legend, axesHead, expert);
+    big, keys, legend, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -68,7 +70,7 @@ export function adjustPanel(store: Store): HTMLElement {
     names.replaceChildren();
     for (const b of bigSliders(state.font)) {
       const { axis, sign } = cardAxis(b);
-      const s = slider({ label: axisLabel(b.tag), axis, unit: b.unit, big: true, showRange: true,
+      const s = slider({ label: axisLabel(b.tag), axis, unit: b.unit, big: true, showRange: true, describedBy: keys.id,
         onInput: (v) => store.update((st) => setAxis(st, b.tag, sign * v)) });
       s.el.id = `big-${b.tag}`;
       sliders.push({ tag: b.tag, sign, s });
@@ -116,7 +118,8 @@ export function adjustPanel(store: Store): HTMLElement {
     if (now.font !== before.font) build();
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
-  return panel;
+  // The slider a phone shows, Weight elsewhere.
+  return { el: panel, focusSliders: () => sliders.find(({ tag }) => tag === chosen)?.s.focus() };
 }
 
 /** Whether the arrow keys are free for a slider: nothing has the focus, or a part of the panel that does not use them. */

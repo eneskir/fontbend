@@ -148,6 +148,13 @@ hr.menu-rule { margin: 4px 0; }
   line-height: 24px;
 }
 .font-item:hover, .font-item:focus-visible { background: var(--line); }
+/* The lines that say what the arrow keys do: shown while the keys are in use and the focus is where they apply. */
+.font-keys, .slider-keys { display: none; color: var(--ink-muted); }
+.font-keys { padding: 0 8px; }
+.slider-keys { margin: 8px 0 0; }
+[data-input="keys"] .drawer:has(.font-item:focus) .font-keys { display: block; }
+.skip-link { position: fixed; left: 8px; top: 8px; z-index: 10; display: inline-flex; align-items: center; height: var(--control); padding: 0 12px; border-radius: var(--radius); background: var(--ink); color: var(--paper); font-weight: 600; text-decoration: none; }
+.skip-link:not(:focus) { transform: translateY(-200%); }
 .font-file { display: block; font-family: "Recursive Text", system-ui, sans-serif; overflow-wrap: anywhere; }
 .font-item[aria-current="true"] { background: var(--paper); }
 /* A font file being opened, under New font: its name, then reading, why it can't open, or the license question. */
@@ -400,6 +407,7 @@ label.file:has(:disabled) { cursor: default; }
 
 /* Two columns fit only the 400 px panel, and only with each card down to its name, value and ruler; the
    change shows on the ruler, past the font's range in its dashed part. */
+@media (width > 760px) { [data-input="keys"] .big-sliders:focus-within + .slider-keys { display: block; } }
 @media (width > 1100px) {
   .big-sliders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .big-sliders :is(.slider-delta, .slider-zone, .slider-range) { display: none; }

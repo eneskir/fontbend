@@ -24,7 +24,7 @@ let next = 0;
  * original: "400 → 700" (styles.css).
  * A click anywhere on the slider but its number gives the ruler the focus, so the arrow keys move it.
  */
-export function slider(opts: { label: string; tag?: string | null; axis: Axis; unit?: string; big?: boolean; showRange?: boolean; onInput: (value: number) => void }): Slider {
+export function slider(opts: { label: string; tag?: string | null; axis: Axis; unit?: string; big?: boolean; showRange?: boolean; describedBy?: string; onInput: (value: number) => void }): Slider {
   const { axis } = opts;
   const unit = opts.unit ?? "";
   const step = stepFor(axis), fine = fineStep(axis);
@@ -56,7 +56,7 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
   const from = opts.big ? [h("span", { class: "slider-from", "aria-hidden": "true" }, `${original} →`)] : [];
   const value = h("label", { class: "slider-value" }, ...from, ...unitText(before), typed, ...unitText(after));
   const input = h("input", {
-    id, type: "range", "aria-labelledby": `${id}-name`, min: lo, max: hi, step: fine, value: axis.default,
+    id, type: "range", "aria-labelledby": `${id}-name`, "aria-describedby": opts.describedBy, min: lo, max: hi, step: fine, value: axis.default,
     oninput: () => opts.onInput(Number((Math.round(input.valueAsNumber / step) * step).toFixed(6)) + 0),
     onkeydown: (e) => nudge(e as KeyboardEvent),
   });

@@ -57,7 +57,7 @@
   "preview.asDesigned": "{family} в исходном виде. Сдвиньте ползунок или выберите другой шрифт.",
   "preview.breaks": "После {value} ломаются буквы: {letters}.",
   "preview.breaksMore": "После {value} ломаются буквы: {letters} и ещё {n}.",
-  "preview.breaksOther": "После {value} ломаются некоторые символы. A-Z, 0-9 и турецкие буквы целы.",
+  "preview.breaksOther": "После {value} ломаются некоторые символы. A-\u2060Z, 0-9 и турецкие буквы целы.",
   "preview.loading": "Загрузка {family}…",
   "preview.loadingShare": "Загрузка {family}, {percent}",
   "preview.firstLook": "Быстрый просмотр. Загружается весь шрифт…",

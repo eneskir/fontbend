@@ -57,7 +57,7 @@
   "preview.asDesigned": "{family} seperti rancangan aslinya. Geser penggeser, atau pilih font lain.",
   "preview.breaks": "Huruf rusak setelah {value}: {letters}.",
   "preview.breaksMore": "Huruf rusak setelah {value}: {letters} dan {n} lainnya.",
-  "preview.breaksOther": "Beberapa karakter rusak setelah {value}. A-Z, 0-9, dan huruf Turki tetap utuh.",
+  "preview.breaksOther": "Beberapa karakter rusak setelah {value}. A-\u2060Z, 0-9, dan huruf Turki tetap utuh.",
   "preview.loading": "Memuat {family}…",
   "preview.loadingShare": "Memuat {family}, {percent}",
   "preview.firstLook": "Pratinjau cepat. Memuat font lengkap…",

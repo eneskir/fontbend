@@ -57,7 +57,7 @@
   "preview.asDesigned": "{family} tal como se diseñó. Mueve un control o elige otra fuente.",
   "preview.breaks": "Las letras se rompen a partir de {value}: {letters}.",
   "preview.breaksMore": "Las letras se rompen a partir de {value}: {letters} y {n} más.",
-  "preview.breaksOther": "Algunos caracteres se rompen a partir de {value}. A-Z, 0-9 y las letras turcas se mantienen.",
+  "preview.breaksOther": "Algunos caracteres se rompen a partir de {value}. A-\u2060Z, 0-9 y las letras turcas se mantienen.",
   "preview.loading": "Cargando {family}…",
   "preview.loadingShare": "Cargando {family}, {percent}",
   "preview.firstLook": "Vista previa rápida. Cargando la fuente completa…",

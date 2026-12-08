@@ -110,8 +110,8 @@ describe("break notice", () => {
   });
 
   it("says when none of the letters it names breaks", () => {
-    expect(text("literata", { SERF: -86 })).toBe("Some characters break past -85. A-Z, 0-9 and Turkish letters hold.");
-    expect(text("inter", { wght: 15 })).toBe("Some characters break past 20. A-Z, 0-9 and Turkish letters hold.");
+    expect(text("literata", { SERF: -86 })).toBe("Some characters break past -85. A-\u2060Z, 0-9 and Turkish letters hold.");
+    expect(text("inter", { wght: 15 })).toBe("Some characters break past 20. A-\u2060Z, 0-9 and Turkish letters hold.");
   });
 
   it("speaks of one axis at a time: once the first holds, the next one that breaks", () => {
@@ -146,7 +146,7 @@ describe("break notice", () => {
     try {
       expect(text("roboto-flex", { XOPQ: -7 })).toBe("1 değerinden sonra harfler bozuluyor: I K R i l x İ ı ve 2 harf daha.");
       expect(text("roboto-flex", { YOPQ: 2 })).toBe("4 değerinden sonra harfler bozuluyor: Q.");
-      expect(text("literata", { SERF: -86 })).toBe("-85 değerinden sonra bazı karakterler bozuluyor. A-Z, 0-9 ve Türkçe harfler sağlam.");
+      expect(text("literata", { SERF: -86 })).toBe("-85 değerinden sonra bazı karakterler bozuluyor. A-\u2060Z, 0-9 ve Türkçe harfler sağlam.");
     } finally { useLang("en"); }
   });
 });

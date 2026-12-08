@@ -6,15 +6,15 @@ import { jobWorker, once } from "./jobs";
 
 const url = (path: string) => new URL(path, document.baseURI).href;
 
-/** A file the app serves, as bytes. */
+/** A small file the app serves, as bytes; a font's own file comes through fontBytes. */
 export const fetchBytes = (path: string) =>
   fetch(url(path)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${path}`)))).then((b) => new Uint8Array(b));
 
 /** Font files on their way, by path, with who wants to hear how much of each has come. */
 const arriving = new Map<string, Set<(share: number) => void>>();
 
-/** A catalog font's file as bytes, read as it arrives so the preview can say how much has come. */
-const fetchFont = async (file: FontFile) => {
+/** A font's file as bytes, read as it arrives so the preview can say how much has come. */
+const readFont = async (file: FontFile) => {
   const heard = new Set<(share: number) => void>();
   arriving.set(file.path, heard);
   try {
@@ -25,6 +25,14 @@ const fetchFont = async (file: FontFile) => {
     arriving.delete(file.path);
   }
 };
+
+const fontFiles = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+
+/**
+ * A font's file, asked for once however many parts of the app want it. Each caller gets bytes of
+ * its own, as bytes handed to a worker are taken from everyone else.
+ */
+export const fontBytes = (file: FontFile) => once(fontFiles, file.path, () => readFont(file)).then((b) => b.slice());
 
 /** Tells `heard` the share of the font's file that has arrived, while it is on its way; returns a way to stop. */
 export const onArrival = (font: CatalogFont, heard: (share: number) => void) => {
@@ -67,7 +75,7 @@ const stretchWorker = () => jobWorker<StretchReply, ArrayBuffer>(
 );
 // Two workers, so drawing Serifs and Softness for one font never holds up stretching the next.
 const stretchJob = stretchWorker(), drawJob = stretchWorker();
-const job = (font: CatalogFont, draw: boolean) => fetchBytes(font.files.upright.path)
+const job = (font: CatalogFont, draw: boolean) => fontBytes(font.files.upright)
   .then((b) => (draw ? drawJob : stretchJob)({ bytes: b, axes: font.axes, category: font.category, draw }, [b.buffer]));
 
 /** The font's first look, every axis and the letters of the Latin samples (scripts/build-catalog.py), while the font itself comes. */
@@ -77,7 +85,7 @@ export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } 
 
 /** The whole variable font as it ships, for the preview while the stretched one is made. */
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;
-export const loadPreview = (font: CatalogFont) => load(previewFamily(font), () => fetchFont(font.files.upright), false, weights(font));
+export const loadPreview = (font: CatalogFont) => load(previewFamily(font), () => fontBytes(font.files.upright), false, weights(font));
 
 const stretchedBytes = new Map<string, Promise<ArrayBuffer>>();
 
@@ -100,9 +108,9 @@ export const sampleFamilies = (font: CatalogFont) => `"${drawnFamily(font)}", "$
 
 const charSets = new Map<string, Promise<Set<number>>>();
 
-/** The characters the font draws, from its cmap; the file comes from the browser's cache after the preview. */
+/** The characters the font draws, from its cmap. */
 export const fontChars = (font: CatalogFont) =>
-  once(charSets, font.id, () => fetchBytes(font.files.upright.path).then((b) => {
+  once(charSets, font.id, () => fontBytes(font.files.upright).then((b) => {
     const cmap = readTables(b).get("cmap");
     if (!cmap) throw new Error(`no cmap in ${font.id}`);
     return codePoints(cmap);

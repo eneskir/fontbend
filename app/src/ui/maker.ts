@@ -5,7 +5,7 @@ import type { AxisSetting } from "../core/settings";
 import type { Subset } from "../core/subsets";
 import type { BuildReply, BuildRequest } from "./build.worker";
 import type { Woff2Reply, Woff2Request } from "./woff2.worker";
-import { fetchBytes } from "./faces";
+import { fontBytes } from "./faces";
 import { jobWorker } from "./jobs";
 
 export class MakeError extends Error {
@@ -24,7 +24,7 @@ const build = jobWorker<BuildReply, BuiltFont>(
 
 /** Makes the font file in a worker, from the file as it ships. */
 export async function makeFont(font: CatalogFont, settings: Readonly<Record<string, AxisSetting>>, names: MadeNames, subset: Subset): Promise<BuiltFont> {
-  const original = await fetchBytes(font.files.upright.path).catch(() => {
+  const original = await fontBytes(font.files.upright).catch(() => {
     throw new MakeError("FONT_FAILED", `${font.family} didn't load`);
   });
   return build({ original, axes: font.axes, category: font.category, settings: { ...settings }, names, subset } satisfies Omit<BuildRequest, "id">);

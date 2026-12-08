@@ -1,5 +1,5 @@
 import { axisValue, resetAxes, setAxis } from "../core/editor";
-import { axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
+import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { compareButton } from "./compare";
@@ -82,7 +82,7 @@ export function adjustPanel(store: Store): HTMLElement {
     expert.replaceChildren();
     const own = fontAxes(state.font);
     for (const a of own) {
-      const s = slider({ label: axisLabel(a.tag), tag: a.tag, axis: a, showRange: true, onInput: (v) => store.update((st) => setAxis(st, a.tag, v)) });
+      const s = slider({ label: axisLabel(a.tag), tag: axisCode(a.tag), axis: a, showRange: true, onInput: (v) => store.update((st) => setAxis(st, a.tag, v)) });
       sliders.push({ tag: a.tag, sign: 1, s });
       expert.append(s.el);
     }

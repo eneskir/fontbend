@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withSynthetic } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
-import { defaultFamily, downloadFiles, fileStem, madeNames } from "./download";
+import { defaultFamily, downloadFiles, fileStem, licenseText, madeNames } from "./download";
 import { isSloped, settingsCode } from "./settingsCode";
 import { crc32, makeZip } from "./zip";
 
@@ -11,7 +11,7 @@ const roboto = [
   { tag: "wdth", min: 25, default: 100, max: 151 },
   { tag: "slnt", min: -10, default: 0, max: 0 },
 ];
-const font = { family: "Roboto Flex" } as CatalogFont;
+const font = { family: "Roboto Flex", trademark: false } as CatalogFont;
 
 describe("settingsCode", () => {
   it("writes every moved axis by tag and value, common axes first", () => {
@@ -51,6 +51,15 @@ describe("a font file the user opened", () => {
     const unknown = madeNames(opened("unknown"), "", roboto, {});
     expect(unknown.signed).toBe(false);
     expect(downloadFiles(unknown, { ttf: one }, null).map((f) => f.name)).toEqual([`${fileStem(unknown)}.ttf`]);
+  });
+  it("says whether the made font can carry the font's name, and when that name is a trademark", () => {
+    const rights = "You can use and change this font in any project, logos and games included. Keep the copyright lines in the font, and don't sell the font file on its own.";
+    const marked = (f: CatalogFont) => ({ ...f, trademark: true });
+    expect(licenseText(font)).toBe(`${rights} You can give the font you make this font's name.`);
+    expect(licenseText(opened("ofl"))).toBe(licenseText(font));
+    expect(licenseText(marked(font))).toBe(`${licenseText(font)} The name is a trademark, and the license gives no trademark rights.`);
+    expect(licenseText(marked(opened("reserved")))).toBe(`${rights} This font reserves its name, so the font you make needs a name of its own.`);
+    expect(licenseText(marked(opened("unknown")))).toBe("Fontbend can't tell which license this font has. Use the font you make only as that license allows.");
   });
   it("drops a Reserved Font Name from the suggested name", () => {
     expect(defaultFamily(opened("reserved"))).toBe("My Font");

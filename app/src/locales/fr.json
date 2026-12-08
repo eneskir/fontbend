@@ -134,6 +134,8 @@
   "download.licenseUnknown": "Licence inconnue",
   "download.oflText": "Tu peux utiliser et modifier cette police dans n’importe quel projet, logos et jeux compris. Garde les lignes de copyright dans la police et ne vends pas le fichier de la police seul.",
   "download.reservedText": "Cette police réserve son nom, donc la police que tu fais doit porter un autre nom.",
+  "download.sameName": "Tu peux donner à la police que tu fais le nom de cette police.",
+  "download.trademark": "Le nom est une marque, et la licence ne donne aucun droit sur les marques.",
   "download.unknownText": "Fontbend ne sait pas quelle licence a cette police. N’utilise la police que tu fais que comme cette licence le permet.",
   "download.signature": "Fontbend écrit « Made with Fontbend » dans le champ de description de la police.",
   "download.making": "Création du fichier de police",

@@ -22,6 +22,7 @@ export type OpenedFile = {
   readonly family: string;
   readonly version: string;
   readonly copyright: string;
+  readonly trademark: boolean;
   readonly glyphs: number;
   /** The font's own axes, as its fvar table declares them. */
   readonly axes: readonly Axis[];
@@ -79,6 +80,7 @@ export async function readFontFile(input: Uint8Array, woff2: (bytes: Uint8Array)
         family: nameText(names, 16) || nameText(names, 1),
         version: nameText(names, 5),
         copyright,
+        trademark: nameText(names, 7) !== "",
         glyphs: view(tables.get("maxp")!).getUint16(4),
         axes,
         license: licenseOf(copyright, `${nameText(names, 13)} ${nameText(names, 14)}`),
@@ -167,6 +169,7 @@ export function openedFont(file: OpenedFile, origin: { readonly sha256: string; 
     family: file.family || stem || "Font",
     version: file.version,
     copyright: file.copyright,
+    trademark: file.trademark,
     glyphs: file.glyphs,
     axes: withSynthetic(file.axes, false),
     files: { upright: { path: origin.url, source: origin.fileName, bytes: file.bytes.length } },

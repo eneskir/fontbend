@@ -43,6 +43,7 @@ describe("opening a font file", () => {
     if (!r.ok) throw new Error(JSON.stringify(r.problem));
     expect(r.file.family).toBe("Inter");
     expect(r.file.license).toBe("ofl");
+    expect(r.file.trademark).toBe(true);
     expect(r.file.glyphs).toBe(view(readTables(inter).get("maxp")!).getUint16(4));
     expect(r.file.axes.map((a) => a.tag)).toEqual(["opsz", "wght"]);
     expect(r.file.bytes).toBe(inter);
@@ -92,6 +93,7 @@ describe("opening a font file", () => {
     // A font file has no kind, so its Serifs only adds them.
     expect(font.axes.find((a) => a.tag === "SERF")!.min).toBe(0);
     expect(font.local).toEqual({ sha256: "ab".repeat(32), fileName: "Inter.ttf", license: "ofl" });
+    expect(font.trademark).toBe(r.file.trademark);
     const template = "Copyright 2014 Other Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nPREAMBLE";
     expect(oflText("Copyright 2020 The Inter Project Authors", template)).toBe("Copyright 2020 The Inter Project Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nPREAMBLE");
   });

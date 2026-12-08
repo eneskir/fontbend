@@ -1,4 +1,4 @@
-import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, madeNames, type MadeNames } from "../core/download";
+import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, type MadeNames } from "../core/download";
 import type { CatalogFont } from "../core/catalog";
 import { setAxis, setFormat, setSubset, type Format } from "../core/editor";
 import { oflText } from "../core/open";
@@ -76,7 +76,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const licenseSize = h("span", { class: "file-size" });
   const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
   const licenseTitle = h("summary", { class: "label" });
-  const licenseText = h("p", {});
+  const licenseBody = h("p", {});
   const signature = h("p", { class: "meta" }, t("download.signature"));
   const progressText = h("p", { class: "meta" });
   const progress = h("div", { class: "download-progress", hidden: true }, h("div", { class: "progress-bar" }), progressText);
@@ -118,7 +118,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("p", { class: "meta" }, t("download.filesHint"))),
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
     check.row,
-    h("details", { class: "license" }, licenseTitle, licenseText, signature),
+    h("details", { class: "license" }, licenseTitle, licenseBody, signature),
     progress, notice, problems, save);
   const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, main, check.panel);
 
@@ -175,8 +175,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     licenseRow.hidden = license === "unknown";
     signature.hidden = license === "unknown";
     licenseTitle.textContent = t(license === "unknown" ? "download.licenseUnknown" : "download.licenseOfl");
-    licenseText.textContent = license === "unknown" ? t("download.unknownText")
-      : license === "reserved" ? `${t("download.oflText")} ${t("download.reservedText")}` : t("download.oflText");
+    licenseBody.textContent = licenseText(s.font);
     for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"]] as const) {
       r.box.checked = s.settings.formats.includes(f);
       // The last format left can't be turned off: a ZIP with only the license is no download.

@@ -16,6 +16,13 @@ describe("catalog.json", () => {
     expect(() => parseCatalog(rfn)).toThrow(/Reserved Font Name/);
   });
 
+  it("says which fonts carry a trademark line", () => {
+    const fonts = parseCatalog(data).fonts;
+    expect(fonts.find((f) => f.id === "roboto-flex")!.trademark).toBe(true);
+    expect(fonts.find((f) => f.id === "caveat")!.trademark).toBe(false);
+    expect(() => parseCatalog(withFont({ trademark: undefined }))).toThrow(/trademark/);
+  });
+
   it("refuses missing Turkish letters, a license other than OFL, a bad axis and a reused id", () => {
     expect(() => parseCatalog(withFont({ missingTurkish: ["ı"] }))).toThrow(/Turkish/);
     expect(() => parseCatalog(withFont({ licenseDescription: "Apache License, Version 2.0" }))).toThrow(/OFL/);

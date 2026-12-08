@@ -12,7 +12,7 @@ import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, se
 import { decodeSettings } from "../core/settings";
 import { OPEN_MAX } from "../core/open";
 import type { Store } from "../store";
-import { h } from "./dom";
+import { h, listStep } from "./dom";
 import { drawnSettings } from "./drawn";
 import { drawnFamily, loadPreview, previewFamily, startedLoad } from "./faces";
 import { menuButton } from "./menu";
@@ -168,7 +168,24 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
 
   const rowsBox = h("div", { class: "mine-list" });
   const note = h("p", { class: "meta mine-note", hidden: true }, t("mine.note"));
-  const view = h("div", { class: "drawer mine", id: "drawer-mine", role: "tabpanel", "aria-label": t("drawer.mine"), hidden: true }, rowsBox, newFont, status, note);
+  const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
+  const view = h("div", { class: "drawer mine", id: "drawer-mine", role: "tabpanel", "aria-label": t("drawer.mine"), hidden: true }, keys, rowsBox, newFont, status, note);
+
+  // The list is one Tab stop, like the font list: the row in use, else the first, then the row the focus is in.
+  // The arrow keys go from row to row; a row's own buttons (the card, Delete, the answer to Delete) follow by Tab.
+  const rowsShown = () => [...rowsBox.querySelectorAll<HTMLElement>(".mine-row")];
+  const rove = (to?: HTMLElement) => {
+    const all = rowsShown(), stop = to ?? all.find((r) => r.querySelector("[aria-current]")) ?? all[0];
+    for (const r of all) for (const button of r.querySelectorAll("button")) button.tabIndex = r === stop ? 0 : -1;
+  };
+  rowsBox.addEventListener("focusin", (e) => { const r = (e.target as Element).closest<HTMLElement>(".mine-row"); if (r) rove(r); });
+  rowsBox.addEventListener("keydown", (e) => {
+    const all = rowsShown(), i = all.findIndex((r) => r.contains(document.activeElement));
+    const next = i < 0 ? null : listStep(e.key, i, all.length);
+    if (next === null) return;
+    e.preventDefault(); // the arrows belong to the list here, not to the page's scroll
+    all[next]!.querySelector("button")!.focus();
+  });
 
   // Row i's first button, else New font: where the keyboard goes once a row changes.
   const focusRow = (i: number) => (rowsBox.querySelectorAll(".mine-row")[i]?.querySelector("button") ?? newFont.querySelector("button"))?.focus();
@@ -213,6 +230,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     let i = 0;
     rowsBox.replaceChildren(...byDay(rows.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
       h("section", { class: "mine-day" }, h("h3", { class: "meta" }, g.label), ...g.entries.map((e) => row(e, states.get(e.id) ?? null, i++)))));
+    rove();
     note.hidden = false;
   }
 

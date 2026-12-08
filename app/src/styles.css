@@ -152,7 +152,7 @@ hr.menu-rule { margin: 4px 0; }
 .font-keys, .slider-keys { display: none; color: var(--ink-muted); }
 .font-keys { padding: 0 8px; }
 .slider-keys { margin: 8px 0 0; }
-[data-input="keys"] .drawer:has(.font-item:focus) .font-keys { display: block; }
+[data-input="keys"] .drawer:has(:is(.font-item, .mine-row button):focus) .font-keys { display: block; }
 .skip-link { position: fixed; left: 8px; top: 8px; z-index: 10; display: inline-flex; align-items: center; height: var(--control); padding: 0 12px; border-radius: var(--radius); background: var(--ink); color: var(--paper); font-weight: 600; text-decoration: none; }
 .skip-link:not(:focus) { transform: translateY(-200%); }
 .font-file { display: block; font-family: "Recursive Text", system-ui, sans-serif; overflow-wrap: anywhere; }

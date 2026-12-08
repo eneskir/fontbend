@@ -107,7 +107,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const problems = h("div", { class: "download-field download-problems", hidden: true },
     h("p", { class: "label notice-title" }, t("download.beforeTitle")), breakLine, droppedLines, h("div", { class: "notice-actions" }, holdButton, addButton));
 
-  const main = h("div", { class: "download-main" },
+  // The fields scroll when the window is short; what the user has to see before saving, and the button, stay put.
+  const body = h("div", { class: "download-body" },
     h("div", { class: "download-head" }, title, preview),
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "font-name" }, t("download.fontName")), nameInput),
     h("div", { class: "download-field" },
@@ -118,8 +119,14 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("p", { class: "meta" }, t("download.filesHint"))),
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
     check.row,
-    h("details", { class: "license" }, licenseTitle, licenseBody, signature),
-    progress, notice, problems, save);
+    h("details", { class: "license" }, licenseTitle, licenseBody, signature));
+  const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
+  const main = h("div", { class: "download-main" }, body, foot);
+  // A line over the foot while fields are hidden under it, so a cut field does not read as the window's end.
+  const markCut = () => foot.classList.toggle("is-over", body.scrollHeight - body.clientHeight - body.scrollTop > 1);
+  body.addEventListener("scroll", markCut, { passive: true });
+  const sizes = new ResizeObserver(markCut);
+  for (const part of [body, ...body.children]) sizes.observe(part);
   const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, main, check.panel);
 
   let names: MadeNames | null = null;

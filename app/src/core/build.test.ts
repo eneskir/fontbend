@@ -162,9 +162,17 @@ describe("fontMaker", () => {
 describe("postScriptName", () => {
   it("keeps only letters and digits of the family, at most 63 characters", () => {
     expect(postScriptName("Fraunces Fontbend 2", "Italic")).toBe("FrauncesFontbend2-Italic");
-    expect(postScriptName("Çok güzel", "Regular")).toBe("okgzel-Regular");
+    expect(postScriptName("Çok güzel", "Regular")).toBe("Cokguzel-Regular");
     expect(postScriptName("#$%", "Regular")).toBe("Fontbend-Regular");
     expect(postScriptName("x".repeat(80), "Regular")).toHaveLength(63);
+  });
+  it("writes accented Latin letters as their plain letters and drops other scripts", () => {
+    expect(postScriptName("Çığ Sans", "Regular", "wght700")).toBe("CigSans-wght700");
+    expect(postScriptName("İstanbul Señor Łódź", "Regular")).toBe("IstanbulSenorLodz-Regular");
+    expect(postScriptName("Weiß Øre Æon", "Regular")).toBe("WeissOreAEon-Regular");
+    expect(postScriptName("Мой Roboto Flex", "Regular", "wght700")).toBe("RobotoFlex-wght700");
+    expect(postScriptName("Шрифт", "Regular", "wght700")).toBe("Fontbend-wght700");
+    expect(postScriptName("Çığ Señor Łódź Шрифт 2", "Italic")).toMatch(/^[A-Za-z0-9-]+$/);
   });
   it("spells the settings out, and gives a code too long for 63 characters a digest of its own", () => {
     expect(postScriptName("My Fraunces", "Regular", "wght1100 opsz72")).toBe("MyFraunces-wght1100opsz72");

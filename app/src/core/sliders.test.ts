@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { reach } from "./axis";
 import { parseCatalog } from "./catalog";
-import { BIG_SLIDERS, axisLabel, bigSliders, fineStep, flipped, fontAxes, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "./sliders";
+import { LANGS, useLang } from "../i18n";
+import { BIG_SLIDERS, axisCode, axisLabel, bigSliders, fineStep, flipped, fontAxes, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "./sliders";
 import data from "../catalog.json";
 
 const fonts = parseCatalog(data).fonts;
@@ -51,9 +52,20 @@ describe("font axes", () => {
     expect(fontAxes(font("caveat"))).toEqual([]);
   });
 
-  it("name the axes people know and leave Roboto Flex's parametric ones to their tags", () => {
+  it("name every axis of every catalog font, Roboto Flex's parametric ones by the font's own names", () => {
     expect(fontAxes(font("fraunces")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Wonky"]);
-    expect(axisLabel("XOPQ")).toBe("XOPQ");
+    expect(fontAxes(font("roboto-flex")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Grade", "Thick stroke", "Thin stroke", "Counter width",
+      "Uppercase height", "Lowercase height", "Ascender height", "Descender depth", "Figure height"]);
+    for (const lang of LANGS) {
+      useLang(lang.code);
+      for (const f of fonts) for (const a of fontAxes(f)) expect(axisLabel(a.tag), `${lang.code} ${f.id} ${a.tag}`).not.toBe(a.tag);
+    }
+    useLang("en");
+  });
+
+  it("show an axis's code only where it has a name of its own", () => {
+    expect(axisCode("XOPQ")).toBe("XOPQ");
+    expect(axisCode("ZZZZ")).toBeNull();
   });
 });
 

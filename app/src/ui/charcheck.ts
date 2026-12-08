@@ -58,10 +58,11 @@ function box(n: Notdef | null): Element {
 export function characterCheck(store: Store, back: () => void) {
   const sample = h("p", { class: "check-sample" });
   const count = h("p", { class: "meta" });
+  const glyph = h("p", { class: "meta", hidden: true }, t("check.glyph"));
   const details = h("button", { class: "text-button", type: "button" }, t("check.details"));
   const row = h("div", { class: "download-field" },
     h("div", { class: "field-head" }, h("p", { class: "meta" }, t("check.title")), details),
-    sample, count);
+    sample, count, glyph);
 
   const backButton = h("button", { class: "back-button", type: "button", onclick: back }, t("check.back"));
   const subtitle = h("p", { class: "meta" });
@@ -93,6 +94,7 @@ export function characterCheck(store: Store, back: () => void) {
     const s = store.get();
     subtitle.textContent = t("check.subtitle", { subset: subsetLabel(s.settings.subset, s.font.glyphs) });
     details.disabled = !ttf;
+    glyph.hidden = true;
     if (!ttf) { sample.replaceChildren(); count.textContent = ""; return; }
     const r = inspect(ttf, fileName);
     const failed = "error" in r;
@@ -102,6 +104,7 @@ export function characterCheck(store: Store, back: () => void) {
 
     draw(sample, SAMPLE, r);
     count.textContent = t("check.count", { have: r.glyphs, total: s.font.glyphs });
+    glyph.hidden = false;
     groups.replaceChildren(...r.groups.map((g) =>
       h("li", {}, h("span", { class: "label" }, groupName(g.name)), h("span", { class: g.have === g.total ? "check-count is-complete" : "check-count" }, t("check.groupCount", { have: g.have, total: g.total })),
         ...(g.name === "Turkish" && turkishFix ? [h("p", { class: "meta check-note" }, t("check.turkishFix"))] : []))));

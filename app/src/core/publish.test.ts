@@ -34,7 +34,7 @@ describe("published catalog", () => {
     // The example in the text opens too.
     expect(text).toContain("`/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`");
     expect(openLink(catalog.fonts, "v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2").opened).toEqual({ kind: "shared", changes: 2 });
-    expect(text).toContain("XOPQ (27 to 175)");
+    expect(text).toContain("Thick stroke (XOPQ 27 to 175)");
     for (const [i, link] of links.entries()) {
       const { state, opened } = openLink(catalog.fonts, link.slice(1));
       expect(opened.kind, link).toBe("shared");

@@ -51,7 +51,7 @@ describe("what changed", () => {
   });
 
   it("puts the big sliders first, then the font's own axes in the font's order", () => {
-    expect(changeList(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, YTUC 712 → 700.");
+    expect(changeList(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, Uppercase height 712 → 700.");
   });
 
   it("says it in Turkish as the Turkish cards do: percent sign first", () => {
@@ -80,7 +80,7 @@ describe("settings summary", () => {
   });
 
   it("shows three axes and counts the rest", () => {
-    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 700, Optical size 20, YTUC 700");
+    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 700, Optical size 20, Uppercase height 700");
     expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700, wdth: 75, slnt: -5 }))).toBe("Weight 700, Width 75%, Slant 5°, +2");
   });
 

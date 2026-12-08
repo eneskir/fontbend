@@ -37,11 +37,16 @@ export function fontAxes(font: CatalogFont): Axis[] {
 
 /**
  * The plain name of an axis a non-designer can read ("axis.<tag>" in locales), else its tag
- * (Roboto Flex's parametric axes).
+ * (an axis of an opened file that has no name here).
  */
 export function axisLabel(tag: string): string {
   const key = `axis.${tag}`;
   return key in MESSAGES.en ? t(key as Key) : tag;
+}
+
+/** The axis's code to show beside its name; null where the code is the only name it has. */
+export function axisCode(tag: string): string | null {
+  return axisLabel(tag) === tag ? null : tag;
 }
 
 /** Where a dragged slider lands: fine enough for short ranges (0 to 1), whole numbers for long ones. */

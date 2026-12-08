@@ -24,7 +24,7 @@ let next = 0;
  * original: "400 → 700" (styles.css).
  * A click anywhere on the slider but its number gives the ruler the focus, so the arrow keys move it.
  */
-export function slider(opts: { label: string; tag?: string; axis: Axis; unit?: string; big?: boolean; showRange?: boolean; onInput: (value: number) => void }): Slider {
+export function slider(opts: { label: string; tag?: string | null; axis: Axis; unit?: string; big?: boolean; showRange?: boolean; onInput: (value: number) => void }): Slider {
   const { axis } = opts;
   const unit = opts.unit ?? "";
   const step = stepFor(axis), fine = fineStep(axis);

@@ -358,6 +358,12 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .download:popover-open { display: flex; }
 .download-head { display: flex; flex-direction: column; gap: 12px; }
 .download-main, .check-view { display: flex; flex-direction: column; gap: 16px; }
+/* The window's fields scroll inside it and its foot stays in view; the fields reach the window's edges so their
+   scrollbar sits there. A window too short for 120 px of fields scrolls whole instead. */
+.download-main { min-height: 0; }
+.download-body { display: flex; flex-direction: column; gap: 16px; flex: 1 1 auto; min-height: 120px; margin: 0 -16px; padding: 0 16px; overflow-y: auto; }
+.download-foot { position: relative; display: flex; flex-direction: column; gap: 16px; flex: none; }
+.download-foot.is-over::before { content: ""; position: absolute; inset: -16px -16px auto; border-top: 1px solid var(--line); }
 .download-main[hidden], .check-view[hidden] { display: none; }
 .field-head { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; }
 .check-sample { font-size: 24px; line-height: 32px; overflow-wrap: anywhere; }

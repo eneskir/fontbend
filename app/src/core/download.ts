@@ -5,7 +5,7 @@
 import { t } from "../i18n";
 import type { Axis } from "./axis";
 import type { CatalogFont } from "./catalog";
-import { postScriptName, type Style } from "./names";
+import { stemOf, type Style } from "./names";
 import type { AxisSetting } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { ZipEntry } from "./zip";
@@ -39,7 +39,12 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   return { family, style: isSloped(axes, settings) ? "Italic" : "Regular", code: settingsCode(axes, settings), signed: font.local?.license !== "unknown" };
 }
 
-export const fileStem = (names: MadeNames) => postScriptName(names.family, names.style, names.code);
+/**
+ * The downloaded file's name without its extension: the family's letters and digits in whatever
+ * script the user wrote them, then the code or the style. Spaces, punctuation and the characters
+ * a file name may not hold go.
+ */
+export const fileStem = (names: MadeNames) => stemOf(names.family.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]/gu, ""), names.style, names.code);
 
 /** The ZIP's files: the formats the user kept, TTF first, then the license, which always goes with an OFL font (null for another license). */
 export function downloadFiles(names: MadeNames, fonts: { readonly ttf?: Uint8Array; readonly woff2?: Uint8Array }, license: Uint8Array | null): ZipEntry[] {

@@ -47,17 +47,27 @@ const digest = (code: string) => {
   return (h >>> 0).toString(16).padStart(8, "0").slice(-4).toUpperCase();
 };
 
+/** Latin letters that Unicode does not split into a plain letter and an accent. */
+const PLAIN: Readonly<Record<string, string>> = { ı: "i", ø: "o", Ø: "O", ł: "l", Ł: "L", đ: "d", Đ: "D", ð: "d", Ð: "D", ß: "ss", æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", þ: "th", Þ: "Th" };
+const UNSPLIT = new RegExp(`[${Object.keys(PLAIN).join("")}]`, "g");
+
+/** The ASCII letters and digits of a name: "Çığ" reads "Cig", and a letter of another script goes. */
+const asciiLetters = (text: string) => text.replace(UNSPLIT, (c) => PLAIN[c] ?? "").normalize("NFKD").replace(/[^A-Za-z0-9]/g, "");
+
 /**
- * A PostScript name, also the downloaded file's name: the family's ASCII letters and digits, a
- * hyphen, then the settings code without spaces (or the style when nothing moved); at most 63
- * characters, so a code that does not fit becomes its digest and the name stays its own.
+ * A family without spaces ("Fontbend" when nothing is left of it), a hyphen, then the settings
+ * code without spaces (or the style when nothing moved); at most 63 characters, so a code that
+ * does not fit becomes its digest and the name stays its own.
  */
-export function postScriptName(family: string, style: string, code = ""): string {
-  const fam = family.replace(/[^A-Za-z0-9]/g, "") || "Fontbend";
+export function stemOf(family: string, style: string, code: string): string {
+  const fam = family || "Fontbend";
   const tail = code.replace(/ /g, "") || style;
   const full = `${fam}-${tail}`;
   return full.length <= 63 ? full : `${fam.slice(0, 63 - 5)}-${digest(tail)}`;
 }
+
+/** A PostScript name, which may hold only ASCII: the family's letters and digits written plain, then the code or the style. */
+export const postScriptName = (family: string, style: string, code = "") => stemOf(asciiLetters(family), style, code);
 
 /** The family as Windows' menus show it: the family and the code, or the code's digest when that is too long. */
 export function menuFamily(family: string, code: string): string {

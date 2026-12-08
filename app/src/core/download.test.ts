@@ -90,6 +90,26 @@ describe("madeNames", () => {
     expect(downloadFiles(n, { ttf: one, woff2: one }, one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.ttf", "MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
     expect(downloadFiles(n, { woff2: one }, one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
   });
+  it("keeps the letters of the name in the file's name, in any script", () => {
+    const stem = (typed: string, settings = {}) => fileStem(madeNames(font, typed, roboto, settings));
+    expect(stem("Çığ Sans", { wght: 700 })).toBe("ÇığSans-wght700");
+    expect(stem("Мой Roboto Flex", { wght: 700 })).toBe("МойRobotoFlex-wght700");
+    expect(stem("Шрифт")).toBe("Шрифт-Regular");
+    expect(stem("Señor Łódź")).toBe("SeñorŁódź-Regular");
+    expect(stem("Cag" + String.fromCharCode(0x306) + "ri")).toBe("Cağri-Regular");
+    const one = new Uint8Array(1);
+    expect(downloadFiles(madeNames(font, "Çığ Sans", roboto, { wght: 700 }), { ttf: one, woff2: one }, null).map((f) => f.name)).toEqual(["ÇığSans-wght700.ttf", "ÇığSans-wght700.woff2"]);
+  });
+  it("drops what a file name may not hold, and names a file with no letters Fontbend", () => {
+    const stem = (typed: string) => fileStem(madeNames(font, typed, roboto, {}));
+    expect(stem('a/b:c*d?"e<f>g|h\\i. j')).toBe("abcdefghij-Regular");
+    expect(stem("#$%")).toBe("Fontbend-Regular");
+  });
+  it("keeps a file name within 63 characters by giving a long code its digest", () => {
+    const wide = [...roboto, ...["GRAD", "XOPQ", "YOPQ", "XTRA", "YTUC", "YTLC"].map((tag) => ({ tag, min: 0, default: 0, max: 1000 }))];
+    const long = fileStem(madeNames(font, "Çığ Sans", wide, { wght: 700, wdth: 75, slnt: -10, GRAD: 200, XOPQ: 27, YOPQ: 25, XTRA: 323, YTUC: 528, YTLC: 416 }));
+    expect(long).toMatch(/^ÇığSans-[0-9A-F]{4}$/);
+  });
 });
 
 /** Reads back every entry of a ZIP through its central directory. */

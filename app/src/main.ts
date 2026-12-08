@@ -6,6 +6,7 @@ import { selectFont, startEditing } from "./core/editor";
 import { madeNames } from "./core/download";
 import { createStore } from "./store";
 import { adjustPanel } from "./ui/adjust";
+import { skipLink, watchKeys } from "./ui/keys";
 import { h } from "./ui/dom";
 import { download } from "./ui/download";
 import { drawerTabs } from "./ui/drawer";
@@ -51,8 +52,11 @@ const tabs = drawerTabs([
 const canvas = preview(store, links.banner);
 dropFiles(canvas, (file) => void opener.openFile(file));
 
+const adjust = adjustPanel(store);
+watchKeys();
 document.getElementById("app")!.replaceChildren(
+  skipLink(adjust.focusSliders),
   h("header", { class: "app-bar" }, docName, h("span", { class: "bar-end" }, copyLinkButton(store), dl.button)),
-  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, tabs.bar, mine.view, fonts, h("div", { class: "drawer-foot" }, helpMenu(), themeMenu(), languageMenu(store, mine))), canvas, adjustPanel(store)),
+  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, tabs.bar, mine.view, fonts, h("div", { class: "drawer-foot" }, helpMenu(), themeMenu(), languageMenu(store, mine))), canvas, adjust.el),
   dl.panel,
 );

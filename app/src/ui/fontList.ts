@@ -2,7 +2,7 @@ import type { Catalog, CatalogFont, Category } from "../core/catalog";
 import { selectFont } from "../core/editor";
 import { fold, t, type Key } from "../i18n";
 import type { Store } from "../store";
-import { h } from "./dom";
+import { h, listStep } from "./dom";
 import { loadName, nameFamily } from "./faces";
 import { onOpened, openedFonts } from "./opened";
 
@@ -14,6 +14,7 @@ const CATEGORIES: readonly Category[] = ["sans", "serif", "slab", "display", "mo
  */
 export function fontList(store: Store, catalog: Catalog, open: () => void): HTMLElement {
   const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: catalog.fonts.length }), "aria-label": t("fonts.searchLabel") });
+  const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
   const list = h("div", { class: "font-groups" });
   const emptyText = h("p", { class: "label" });
   const empty = h("div", { class: "empty", hidden: true }, emptyText, h("button", { class: "text-button", type: "button", onclick: open }, t("fonts.openFile")));
@@ -61,7 +62,25 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
       shown += inGroup;
     }
     empty.hidden = shown > 0;
+    rove();
     emptyText.textContent = t("fonts.noMatch", { query: search.value.trim() });
+  });
+
+  // The list is one Tab stop and the arrow keys move inside it, so the next Tab is past every font.
+  // The stop is `to`, else the font in use, else the first font a search leaves.
+  const visible = () => [...list.querySelectorAll<HTMLButtonElement>(".font-item")].filter((b) => !b.parentElement!.hidden && !b.closest<HTMLElement>(".font-group")!.hidden);
+  const rove = (to?: HTMLButtonElement) => {
+    const all = visible(), stop = to ?? all.find((b) => b.hasAttribute("aria-current")) ?? all[0];
+    for (const button of buttons.values()) button.tabIndex = button === stop ? 0 : -1;
+  };
+  list.addEventListener("keydown", (e) => {
+    const all = visible();
+    const i = all.indexOf(document.activeElement as HTMLButtonElement);
+    const next = i < 0 ? null : listStep(e.key, i, all.length);
+    if (next === null) return;
+    e.preventDefault(); // the arrows belong to the list here, not to the page's scroll
+    rove(all[next]);
+    all[next]!.focus();
   });
 
   const mark = () => {
@@ -69,9 +88,10 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
       if (id === store.get().font.id) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");
     }
+    rove();
   };
   mark();
   store.subscribe((now, before) => { if (now.font !== before.font) mark(); });
 
-  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, list, empty);
+  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, keys, list, empty);
 }

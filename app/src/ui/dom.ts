@@ -27,3 +27,15 @@ export function tabArrows(tabs: () => readonly HTMLElement[], pick: (tab: HTMLEl
     all[next]!.focus();
   };
 }
+
+/**
+ * Where a key takes the focus in a list read from top to bottom, from item `i` of `n`: the arrows one item,
+ * stopping at the ends, Home and End to the ends; null for any other key.
+ */
+export function listStep(key: string, i: number, n: number): number | null {
+  if (key === "ArrowDown") return Math.min(i + 1, n - 1);
+  if (key === "ArrowUp") return Math.max(i - 1, 0);
+  if (key === "Home") return 0;
+  if (key === "End") return n - 1;
+  return null;
+}

@@ -53,6 +53,8 @@
   "preview.size": "Taille",
   "preview.px": "{n} px",
   "preview.compare": "Comparer à l’original",
+  "preview.compareHint": "maintiens appuyé pour voir la police d’origine.",
+  "preview.comparing": "{family} d’origine. Relâche pour retrouver tes réglages.",
   "preview.textLabel": "Texte d’aperçu, modifiable",
   "preview.asDesigned": "{family} telle qu’elle a été dessinée. Déplace un curseur ou choisis une autre police.",
   "preview.breaks": "Des lettres se cassent au-delà de {value} : {letters}.",

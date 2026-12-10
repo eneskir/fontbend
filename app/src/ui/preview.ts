@@ -5,7 +5,7 @@ import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from ".
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, withUnit } from "../i18n";
 import type { Store } from "../store";
-import { compareButton } from "./compare";
+import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
 import { drawnFamily, firstLookFamily, fontChars, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
@@ -33,6 +33,9 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
   const labels = h("span", { class: "status-labels" });
   const breaks = h("span", {});
   const fallbackNote = h("span", {});
+  // How to use the compare button (design S1 V3), which has no words of its own. Until it has been held once the hint
+  // stands where the measured labels go, so the row does not grow and the sample does not move.
+  const compareHint = h("span", { class: "status-hint" }, t("preview.compareHint"));
   // The sample line once more at 64 px, in the user's values and the original's, to compare their widths.
   const yours = h("span", {}), original = h("span", {});
   const measure = h("div", { class: "measure", "aria-hidden": "true" }, yours, original);
@@ -55,6 +58,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     const note = drawingNote(drawing, movesDrawn(s));
     const drawMessage = note ? t(note === "drawing" ? "preview.drawing" : "preview.noDraw", { family: s.font.family }) : "";
     if (loadMessage || drawMessage) { status.textContent = loadMessage || drawMessage; return; }
+    if (comparing()) { status.textContent = t("preview.comparing", { family: s.font.family }); return; }
     const broken = breakNotice(s);
     labels.replaceChildren();
     if (Object.keys(s.settings.axes).length === 0) result.textContent = t("preview.asDesigned", { family: s.font.family });
@@ -65,11 +69,12 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       const ratio = base > 0 ? yours.getBoundingClientRect().width / base : 1;
       // Past a break point the stem of H may be one of the strokes that turned inside out.
       // A space before each label, so a screen reader says them apart from the list and each other.
-      labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
+      if (compareLearned()) labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
     }
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
-    status.replaceChildren(result, labels, breaks, fallbackNote);
+    const hint = Object.keys(s.settings.axes).length > 0 && !compareLearned();
+    status.replaceChildren(result, ...(hint ? [" ", compareHint] : [labels]), breaks, fallbackNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.
   // A later font that has the letters brings the sample back.
@@ -88,6 +93,12 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     }
   };
   const retry = h("button", { class: "text-button", type: "button", hidden: true, onclick: () => show() }, t("common.tryAgain"));
+  // While held the row keeps the height it had, so the sample stays put and only its letters change.
+  const statusRow = h("div", { class: "status-row" }, status, retry);
+  onCompare((on) => {
+    statusRow.style.minHeight = on ? `${statusRow.getBoundingClientRect().height}px` : "";
+    setStatus();
+  });
 
   const sample = h("div", { class: "sample" },
     h("div", { class: "row" }, mainSize, main),
@@ -102,7 +113,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
         h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
         h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
         compareButton(store)),
-      h("div", { class: "status-row" }, status, retry)),
+      statusRow),
     banner,
     h("div", { class: "stage" }, sample));
 

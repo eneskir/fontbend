@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
-import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, startEditing, variationSettings } from "./editor";
+import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, sizeFor, startEditing, variationSettings } from "./editor";
 import { decodeSettings, encodeSettings } from "./settings";
 import data from "../catalog.json";
 
@@ -50,6 +50,14 @@ describe("editor state", () => {
     expect(next.settings.source).toEqual({ kind: "catalog", id: "inter" });
     expect([next.text, next.size]).toEqual(["Merhaba", 48]);
     expect(selectFont(s, fraunces)).toBe(s);
+  });
+
+  it("opens the sample at 96 px, at 48 px in a short window, and keeps a size the user picked", () => {
+    expect(startEditing(fraunces).size).toBeNull();
+    expect(sizeFor(null, false)).toBe(96);
+    expect(sizeFor(null, true)).toBe(48);
+    expect(sizeFor(96, true)).toBe(96);
+    expect(sizeFor(24, false)).toBe(24);
   });
 
   it("turns download formats on and off, keeping one and the TTF-first order", () => {

@@ -11,14 +11,18 @@ export type EditorState = {
   readonly sample: SampleId;
   /** What the user typed into the preview; replaces the sample's first line when set. */
   readonly text: string | null;
-  readonly size: number;
+  /** The sample's size in px; null until the user picks one, and the window decides until then (`sizeFor`). */
+  readonly size: number | null;
   /** The name the user gave the font they are making; null keeps the suggestion. */
   readonly name: string | null;
 };
 
 export function startEditing(font: CatalogFont, sample: SampleId = "pangram"): EditorState {
-  return { font, settings: freshSettings(font), sample, text: null, size: 96, name: null };
+  return { font, settings: freshSettings(font), sample, text: null, size: null, name: null };
 }
+
+/** The size the sample shows at: the user's, else 96 px, or 48 px in a window too short for two lines of 96. */
+export const sizeFor = (size: number | null, shortWindow: boolean): number => size ?? (shortWindow ? 48 : 96);
 
 const freshSettings = (font: CatalogFont): FontSettings => ({
   schemaVersion: 1,

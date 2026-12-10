@@ -1,6 +1,6 @@
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
-import { axisValue, drawnMoved, movesDrawn } from "../core/editor";
+import { axisValue, drawnMoved, movesDrawn, sizeFor } from "../core/editor";
 import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, withUnit } from "../i18n";
@@ -132,8 +132,10 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     sample.lang = SAMPLES[s.sample].lang;
     sampleSelect.value = s.sample;
   };
+  // Two lines of 96 px need 211 px under the bars (214 px, and the fixed slider strip's 127 px up to 760 px wide).
+  const shortWindow = window.matchMedia("(max-width: 760px) and (max-height: 551px), (min-width: 761px) and (max-height: 375px)");
   const fillSize = () => {
-    const { size } = store.get();
+    const size = sizeFor(store.get().size, shortWindow.matches);
     main.style.setProperty("--size", `${size}px`);
     mainSize.textContent = String(size);
     sizeSelect.value = String(size);
@@ -257,6 +259,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
   }
 
   fillText(); fillSize(); fillAxes(true); show();
+  shortWindow.addEventListener("change", fillSize);
   store.subscribe((now, before) => {
     if (now.font !== before.font) show();
     if (now.sample !== before.sample || now.text !== before.text) {

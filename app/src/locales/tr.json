@@ -53,6 +53,8 @@
   "preview.size": "Boyut",
   "preview.px": "{n} px",
   "preview.compare": "Asılla karşılaştır",
+  "preview.compareHint": "basılı tutunca asıl font görünür.",
+  "preview.comparing": "Asıl {family}. Bırakınca kendi ayarların döner.",
   "preview.textLabel": "Önizleme metni, düzenlenebilir",
   "preview.asDesigned": "{family} tasarlandığı gibi. Bir sürgüyü kaydır ya da başka bir font seç.",
   "preview.breaks": "{value} değerinden sonra harfler bozuluyor: {letters}.",

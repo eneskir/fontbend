@@ -53,6 +53,8 @@
   "preview.size": "Tamaño",
   "preview.px": "{n} px",
   "preview.compare": "Comparar con el original",
+  "preview.compareHint": "mantén pulsado para ver la fuente original.",
+  "preview.comparing": "{family} original. Suelta para recuperar tus ajustes.",
   "preview.textLabel": "Texto de vista previa, editable",
   "preview.asDesigned": "{family} tal como se diseñó. Mueve un control o elige otra fuente.",
   "preview.breaks": "Las letras se rompen a partir de {value}: {letters}.",

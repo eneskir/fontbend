@@ -53,6 +53,8 @@
   "preview.size": "Größe",
   "preview.px": "{n} px",
   "preview.compare": "Mit dem Original vergleichen",
+  "preview.compareHint": "gedrückt halten zeigt das Original.",
+  "preview.comparing": "Original-{family}. Loslassen bringt deine Einstellungen zurück.",
   "preview.textLabel": "Vorschautext, bearbeitbar",
   "preview.asDesigned": "{family} wie entworfen. Bewege einen Regler oder wähle eine andere Schrift.",
   "preview.breaks": "Ab {value} brechen Buchstaben: {letters}.",

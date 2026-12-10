@@ -53,6 +53,8 @@
   "preview.size": "Размер",
   "preview.px": "{n} px",
   "preview.compare": "Сравнить с оригиналом",
+  "preview.compareHint": "удерживайте, чтобы увидеть исходный шрифт.",
+  "preview.comparing": "Исходный {family}. Отпустите, чтобы вернуть свои настройки.",
   "preview.textLabel": "Текст предпросмотра, можно изменить",
   "preview.asDesigned": "{family} в исходном виде. Сдвиньте ползунок или выберите другой шрифт.",
   "preview.breaks": "После {value} ломаются буквы: {letters}.",

@@ -53,6 +53,8 @@
   "preview.size": "Size",
   "preview.px": "{n} px",
   "preview.compare": "Compare with original",
+  "preview.compareHint": "hold to see the original font.",
+  "preview.comparing": "Original {family}. Let go to bring your settings back.",
   "preview.textLabel": "Preview text, editable",
   "preview.asDesigned": "{family} as designed. Move a slider, or pick another font.",
   "preview.breaks": "Letters break past {value}: {letters}.",

@@ -1,4 +1,4 @@
-import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, type MadeNames } from "../core/download";
+import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeNames } from "../core/download";
 import type { CatalogFont } from "../core/catalog";
 import { setAxis, setFormat, setSubset, type Format } from "../core/editor";
 import { oflText } from "../core/open";
@@ -52,7 +52,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog" }, t("app.download"));
 
   const preview = h("p", { class: "download-name" });
-  const nameInput = h("input", { class: "input", id: "font-name", type: "text", maxlength: FAMILY_MAX, autocomplete: "off", spellcheck: "false" });
+  const nameInput = h("input", { class: "input", id: "font-name", type: "text", maxlength: FAMILY_MAX, autocomplete: "off", spellcheck: "false", "aria-describedby": "font-name-hint" });
+  const nameHintLine = h("p", { class: "meta name-hint", id: "font-name-hint" });
   nameInput.addEventListener("input", () => store.update((s) => ({ ...s, name: nameInput.value })));
   nameInput.addEventListener("change", () => store.update((s) => ({ ...s, name: madeNames(s.font, nameInput.value, s.font.axes, s.settings.axes).family })));
 
@@ -78,6 +79,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const licenseTitle = h("summary", { class: "label" });
   const licenseBody = h("p", {});
   const signature = h("p", { class: "meta" }, t("download.signature"));
+  const [before = "", after = ""] = t("download.fullLicense").split("{link}");
+  const fullLicense = h("p", { class: "meta" }, before, h("a", { href: "https://openfontlicense.org", target: "_blank", rel: "noopener" }, "openfontlicense.org"), after);
   const progressText = h("p", { class: "meta" });
   const progress = h("div", { class: "download-progress", hidden: true }, h("div", { class: "progress-bar" }), progressText);
   const errorTitle = h("p", { class: "label notice-title" });
@@ -110,7 +113,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   // The fields scroll when the window is short; what the user has to see before saving, and the button, stay put.
   const body = h("div", { class: "download-body" },
     h("div", { class: "download-head" }, title, preview),
-    h("div", { class: "download-field" }, h("label", { class: "meta", for: "font-name" }, t("download.fontName")), nameInput),
+    h("div", { class: "download-field" }, h("label", { class: "meta", for: "font-name" }, t("download.fontName")), nameInput, nameHintLine),
     h("div", { class: "download-field" },
       h("p", { class: "meta" }, t("download.files")),
       h("ul", { class: "files" },
@@ -119,7 +122,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("p", { class: "meta" }, t("download.filesHint"))),
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
     check.row,
-    h("details", { class: "license" }, licenseTitle, licenseBody, signature));
+    h("details", { class: "license" }, licenseTitle, licenseBody, signature, fullLicense));
   const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
   const main = h("div", { class: "download-main" }, body, foot);
   // A line over the foot while fields are hidden under it, so a cut field does not read as the window's end.
@@ -180,7 +183,10 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     subsetSelect.value = s.settings.subset;
     const license = s.font.local?.license ?? "ofl";
     licenseRow.hidden = license === "unknown";
-    signature.hidden = license === "unknown";
+    signature.hidden = fullLicense.hidden = license === "unknown";
+    const hint = nameHint(s.font);
+    nameHintLine.textContent = hint ?? "";
+    nameHintLine.hidden = !hint;
     licenseTitle.textContent = t(license === "unknown" ? "download.licenseUnknown" : "download.licenseOfl");
     licenseBody.textContent = licenseText(s.font);
     for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"]] as const) {

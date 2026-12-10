@@ -15,14 +15,19 @@ export const defaultFamily = (font: CatalogFont) => (font.local?.license === "re
 
 /**
  * What the Download panel says the license allows. OFL 1.1 lets a changed font keep the name
- * unless the name is reserved; trademark rights in a name are outside the license.
+ * unless the name is reserved; trademark rights in a name are outside the license, so a trademark
+ * is said where the name is typed (`nameHint`).
  */
 export function licenseText(font: CatalogFont): string {
   const license = font.local?.license ?? "ofl";
   if (license === "unknown") return t("download.unknownText");
   if (license === "reserved") return `${t("download.oflText")} ${t("download.reservedText")}`;
-  return [t("download.oflText"), t("download.sameName"), ...(font.trademark ? [t("download.trademark")] : [])].join(" ");
+  return font.trademark ? t("download.oflText") : `${t("download.oflText")} ${t("download.sameName")}`;
 }
+
+/** The line under the name field: the suggested name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
+export const nameHint = (font: CatalogFont): string | null =>
+  font.trademark && (font.local?.license ?? "ofl") === "ofl" ? t("download.trademarkHint", { family: font.family }) : null;
 
 /** The longest family name; Windows shows at most 31 characters in font menus. */
 export const FAMILY_MAX = 31;

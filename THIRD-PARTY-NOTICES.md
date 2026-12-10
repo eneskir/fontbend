@@ -12,7 +12,7 @@ Recursive is instanced and subset by `scripts/build-site-font.py`. It declares n
 
 ## Catalog fonts
 
-The fonts people start from in the app. Each `.ttf` is an unchanged copy from google/fonts at the linked commit, with its own `OFL.txt`; none declares a Reserved Font Name, which `app/src/core/catalog.ts` checks. So a font made from one may keep its name, and the Download window says so; where the font carries a trademark line, it adds that the license gives no trademark rights. Next to it, `<id>-name.<hash>.woff2` is a modified version under the same license: the font's default instance cut to the letters of its family name, so the font list can show each name in its own font. `<id>-first.<hash>.woff2` is another, with every axis kept, cut to the letters of the Latin samples, so a slow connection shows the sample before the whole font arrives.
+The fonts people start from in the app. Each `.ttf` is an unchanged copy from google/fonts at the linked commit, with its own `OFL.txt`; none declares a Reserved Font Name, which `app/src/core/catalog.ts` checks. So a font made from one may keep its name, and the Download window says so; where the font carries a trademark line, a line under the name field says instead that the name is a trademark the license doesn't cover. Next to it, `<id>-name.<hash>.woff2` is a modified version under the same license: the font's default instance cut to the letters of its family name, so the font list can show each name in its own font. `<id>-first.<hash>.woff2` is another, with every axis kept, cut to the letters of the Latin samples, so a slow connection shows the sample before the whole font arrives.
 
 <!-- catalog fonts: written by scripts/build-catalog.py -->
 | Font | Version | License | Source | Where |

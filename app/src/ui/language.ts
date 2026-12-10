@@ -26,7 +26,7 @@ export function githubLink(href: string, label: string, noteId: string): HTMLEle
   ];
 }
 
-type Carry = { readonly link: string; readonly entry: string | null; readonly sample: SampleId; readonly size: number; readonly text: string | null };
+type Carry = { readonly link: string; readonly entry: string | null; readonly sample: SampleId; readonly size: number | null; readonly text: string | null };
 
 /** The language button and its menu. */
 export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">): HTMLElement {
@@ -95,7 +95,7 @@ export function carryOver(store: Store, catalog: Catalog, mine: Pick<MyFonts, "o
     ...s,
     // A language's own opening sample gives way to the next language's; one the user picked stays.
     sample: !SAMPLE_IDS.includes(carry.sample) ? s.sample : Object.values(LANG_SAMPLE).includes(carry.sample) ? LANG_SAMPLE[currentLang()] : carry.sample,
-    size: (SIZES as readonly number[]).includes(carry.size) ? carry.size : s.size,
+    size: carry.size !== null && (SIZES as readonly number[]).includes(carry.size) ? carry.size : s.size,
     text: typeof carry.text === "string" ? carry.text : null,
   }));
   return true;

@@ -10,6 +10,9 @@ import { readTables, tagAt, view } from "./sfnt";
 /** The largest file Fontbend opens; most font sites also offer a smaller, Latin-only one. */
 export const OPEN_MAX = 20 * 1024 * 1024;
 
+/** The most a WOFF file may unpack to: the WOFF2 decoder's own limit, ten times the largest catalog font. */
+const UNPACKED_MAX = 30 * 1024 * 1024;
+
 /**
  * "ofl": SIL OFL 1.1, so the license travels with the made font. "reserved": OFL 1.1 with a
  * Reserved Font Name, which a changed font may not carry. "unknown": anything else.
@@ -124,13 +127,17 @@ function readAxes(fvar: Uint8Array): Axis[] {
 async function unpackWoff(woff: Uint8Array): Promise<Uint8Array> {
   const v = view(woff);
   const flavor = v.getUint32(4), count = v.getUint16(12);
+  if (44 + count * 20 > woff.length) throw new Error("table directory runs past the end of the file");
+  let declared = 0;
+  for (let i = 0; i < count; i++) declared += v.getUint32(44 + i * 20 + 12);
+  if (declared > UNPACKED_MAX) throw new Error(`unpacks to ${declared} bytes, more than a font needs`);
   const tables: { tag: string; data: Uint8Array }[] = [];
   for (let i = 0; i < count; i++) {
     const at = 44 + i * 20;
     const offset = v.getUint32(at + 4), compLength = v.getUint32(at + 8), origLength = v.getUint32(at + 12);
     if (offset + compLength > woff.length) throw new Error(`table ${tagAt(woff, at)} runs past the end of the file`);
     const stored = woff.subarray(offset, offset + compLength);
-    const data = compLength === origLength ? stored : await inflate(stored);
+    const data = compLength === origLength ? stored : await inflate(stored, origLength);
     if (data.length !== origLength) throw new Error(`table ${tagAt(woff, at)} unpacks to the wrong length`);
     tables.push({ tag: tagAt(woff, at), data });
   }
@@ -151,9 +158,17 @@ async function unpackWoff(woff: Uint8Array): Promise<Uint8Array> {
   return out;
 }
 
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** zlib data unpacked, stopping as soon as it runs past the length its table declares. */
+async function inflate(data: Uint8Array, length: number): Promise<Uint8Array> {
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+  const out = new Uint8Array(length);
+  let at = 0;
+  for (let r = await reader.read(); !r.done; r = await reader.read()) {
+    if (at + r.value.length > length) { await reader.cancel(); throw new Error("unpacks past its declared length"); }
+    out.set(r.value, at);
+    at += r.value.length;
+  }
+  return at === length ? out : out.subarray(0, at);
 }
 
 /**

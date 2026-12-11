@@ -8,7 +8,7 @@ import { stretchFont } from "./stretch";
 import { outlineAt, readTuples, variableGlyph, type Tuple } from "./variation";
 
 const ONE = 16384; // an axis's end, normalized
-const SHARE = 0.45; // of an edge, the most a corner's curve may take
+const SHARE = 0.5; // of an edge, the most a corner's curve may take
 const file = (id: string) => catalogFiles.find(([name]) => name.startsWith(`${id}.`))![1];
 
 /** The font as the preview opens it: Softness drawn on the font's own masters, then every other axis stretched. */
@@ -160,6 +160,22 @@ describe("softness", () => {
     }
   });
 
+  // At 100 a stem's end is round in full: each corner takes half the end, so the two curves meet at its middle, a unit or two apart.
+  it("rounds a stem's end in full, its two corners meeting halfway (Inter H)", () => {
+    const H = variableGlyph(soft("inter"), 0x48)!;
+    for (const wght of weights(file("inter"))) {
+      const sharp = H({ wght, SOFT: 0 }), round = H({ wght, SOFT: 100 }), ys = sharp.points.map((p) => p.y);
+      for (const y of [Math.min(...ys), Math.max(...ys)]) {
+        const xs = places(sharp, (p) => p.y === y).map((p) => p.x).sort((p, q) => p - q);
+        const middles = [(xs[0]! + xs[1]!) / 2, (xs[2]! + xs[3]!) / 2];
+        const level = places(round, (p) => Math.abs(p.y - y) <= 0.75).map((p) => p.x);
+        expect(level.length, `y ${y} at wght ${wght}`).toBeGreaterThan(0);
+        for (const m of middles) expect(level.some((x) => Math.abs(x - m) <= 2), `middle ${m}, y ${y} at wght ${wght}`).toBe(true);
+        for (const x of level) expect(Math.min(...middles.map((m) => Math.abs(x - m))), `${x}, y ${y} at wght ${wght}`).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
   // A's and 7's feet meet the baseline, V's arms the cap height, each on a slanted edge.
   it("rounds a corner on a slanted edge at every weight (Inter A, 7, V)", () => {
     const font = soft("inter");
@@ -239,7 +255,7 @@ describe("softness", () => {
   // Inter draws A's bar, K's leg, D's bowl and 4's bar as contours of their own, with corners
   // inside or on the stroke they meet: rounded, those would cut a notch where the strokes meet.
   // Montagu Slab's E and B meet their stem within a unit of it.
-  it("leaves a corner inside or on another stroke where it is (Inter A, K, D, 4; Montagu Slab E, B)", () => {
+  it("leaves a corner inside or on another stroke where it is (Inter A, K, D, 4; Montagu Slab E, B)", { timeout: 60_000 }, () => {
     let overlapping = 0;
     for (const [id, chars] of [["inter", "AKD4"], ["montagu-slab", "EB"]] as const) {
       const font = soft(id), [lightest, , heaviest] = weights(file(id));

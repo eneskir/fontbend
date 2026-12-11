@@ -4,9 +4,9 @@
  * (copies.ts); at the axis end the two on-curve points slide back along their edges and the
  * corner becomes a quadratic curve. Inner corners stay sharp.
  *
- * At every master the radius is at most a quarter of the em, a share of either edge, so the two
- * corners of a short edge never meet, and the stroke's thickness across either edge, so the curve
- * never cuts through a thin stroke. A master the font was not drawn with may have strokes turned
+ * At every master the radius is at most a quarter of the em, half of either edge, so the two corners
+ * of a stem's end meet at its middle (a unit short of it) and the end turns round, and the stroke's thickness across either
+ * edge, so the curve never cuts through a thin stroke. A master the font was not drawn with may have strokes turned
  * inside out, so the axis is drawn on the font's own masters, before its axes are stretched.
  *
  * Only corners on the letter's outline round, at each master. Where two strokes overlap (a K's
@@ -25,7 +25,8 @@ import { inkSide, onOutline, polygons, ray, type XY } from "./polygons";
 import { readTables, view } from "./sfnt";
 
 const RADIUS = 0.25; // of the em, at most
-const SHARE = 0.45; // of an edge at most, so the two corners of an edge never meet
+const SHARE = 0.5; // of an edge at most: two corners of an edge meet at its middle
+const GAP = 1; // in font units, kept from the middle: each master is rounded, and two points meeting there could pass
 const SHARP = 0.9; // a corner turns farther than this cosine (about 25 degrees)
 const NEAR = 1; // a corner this close to another contour, in font units, lies on it
 
@@ -76,7 +77,7 @@ function round(starts: readonly number[], ink: 1 | -1, radius: number): Drawing 
       const c = pts[k]!, a = pts[ring[(at + ring.length - 1) % ring.length]!]!, b = pts[ring[(at + 3) % ring.length]!]!;
       if (!onOutline(polys, contour, c, NEAR)) continue;
       const din = Math.hypot(c.x - a.x, c.y - a.y), dout = Math.hypot(b.x - c.x, b.y - c.y);
-      let r = Math.min(radius, SHARE * din, SHARE * dout);
+      let r = Math.min(radius, SHARE * din - GAP, SHARE * dout - GAP);
       if (!(r > 0)) continue;
       const e1 = { x: (c.x - a.x) / din, y: (c.y - a.y) / din }, e2 = { x: (b.x - c.x) / dout, y: (b.y - c.y) / dout };
       // The stroke's thickness across each edge, halfway along what the curve takes of it.

@@ -208,13 +208,13 @@ describe("fontMaker with Serifs and Softness", () => {
     /**
      * The letters drawn farther from the preview than rounding explains. Each font rounds every
      * point to whole units on its own, so a point may lie a unit apart on each axis; a composite's
-     * parts are placed by rounded offsets too, so composites may keep the gap they have without
-     * Serifs and Softness.
+     * parts are placed by rounded offsets too, so a composite may keep the gap it has without
+     * Serifs and Softness, plus the unit on each axis its parts' own points may round by.
      */
     const apart = (settings: Record<string, number>) => {
       const plain = Object.fromEntries(Object.entries(settings).filter(([tag]) => tag !== "SERF" && tag !== "SOFT"));
-      const composite = Math.max(0, ...gaps(plain).filter((g) => g.composite).map((g) => g.gap));
-      return gaps(settings).filter((g) => g.gap > (g.composite ? composite : Math.SQRT2) + 1e-9).map((g) => `${g.c} ${g.gap.toFixed(2)}`);
+      const before = new Map(gaps(plain).map((g) => [g.c, g.gap]));
+      return gaps(settings).filter((g) => g.gap > (g.composite ? before.get(g.c)! + Math.SQRT2 : Math.SQRT2) + 1e-9).map((g) => `${g.c} ${g.gap.toFixed(2)}`);
     };
     return { font, source, make, values, apart };
   };

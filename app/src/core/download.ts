@@ -4,14 +4,26 @@
  */
 import { t } from "../i18n";
 import type { Axis } from "./axis";
-import type { CatalogFont } from "./catalog";
+import type { CatalogFont, Category } from "./catalog";
 import { stemOf, type Style } from "./names";
 import type { AxisSetting } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { ZipEntry } from "./zip";
 
-/** The suggested name, in the interface's language; a Reserved Font Name may not go on a changed font, so such a font gets a name of its own. */
-export const defaultFamily = (font: CatalogFont) => (font.local?.license === "reserved" ? t("download.mineReserved") : t("download.mine", { family: font.family }));
+/** A trademark the license doesn't cover: told under the name field (`nameHint`) and left out of the suggested name. */
+const coversTrademark = (font: CatalogFont) => font.trademark && (font.local?.license ?? "ofl") === "ofl";
+
+/** The word a suggested name takes in place of a trademark; written the same in every language, as type names are. */
+const KIND: Readonly<Record<Category, string>> = { sans: "Sans", serif: "Serif", slab: "Slab", display: "Display", mono: "Mono", handwriting: "Script" };
+
+/**
+ * The suggested name, in the interface's language. A Reserved Font Name may not go on a changed font, and a trademark
+ * is outside the license, so such a font gets its kind in place of its name ("My Serif").
+ */
+export function defaultFamily(font: CatalogFont): string {
+  if (font.local?.license === "reserved") return t("download.mineReserved");
+  return t("download.mine", { family: coversTrademark(font) ? (font.category ? KIND[font.category] : "Font") : font.family });
+}
 
 /**
  * What the Download panel says the license allows. OFL 1.1 lets a changed font keep the name
@@ -25,9 +37,8 @@ export function licenseText(font: CatalogFont): string {
   return font.trademark ? t("download.oflText") : `${t("download.oflText")} ${t("download.sameName")}`;
 }
 
-/** The line under the name field: the suggested name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
-export const nameHint = (font: CatalogFont): string | null =>
-  font.trademark && (font.local?.license ?? "ofl") === "ofl" ? t("download.trademarkHint", { family: font.family }) : null;
+/** The line under the name field: the font's name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
+export const nameHint = (font: CatalogFont): string | null => (coversTrademark(font) ? t("download.trademarkHint", { family: font.family }) : null);
 
 /** The longest family name; Windows shows at most 31 characters in font menus. */
 export const FAMILY_MAX = 31;

@@ -489,7 +489,8 @@ label.file:has(:disabled) { cursor: default; }
   .drawer-tabs { --drawer-folds: 1; }
   .drawer-head:has(.drawer-tabs[data-open="false"]) ~ .drawer { display: none; }
   .drawer-tabs[data-open="false"] .drawer-tab[aria-selected="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
-  .drawer { order: 0; flex: none; max-height: 240px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  /* The open list fills the screen between the bar and its tab row (90 px) and the slider strip; picking a font folds it (main.ts). */
+  .drawer { order: 0; flex: none; max-height: calc(100dvh - 90px - var(--strip, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); }
   .drawer-foot { order: 3; background: var(--surface); border-top: 1px solid var(--line); }
   .canvas { order: 1; }
   .canvas-bar { padding: 8px 16px; }

@@ -145,7 +145,7 @@
   "download.oflText": "Tu peux utiliser et modifier cette police dans n’importe quel projet, logos et jeux compris. Garde les lignes de copyright dans la police et ne vends pas le fichier de la police seul.",
   "download.reservedText": "Cette police réserve son nom, donc la police que tu fais doit porter un autre nom.",
   "download.sameName": "Tu peux donner à la police que tu fais le nom de cette police.",
-  "download.trademarkHint": "{family} est une marque, et la licence ne couvre pas les marques. Tu peux écrire ici un nom à toi.",
+  "download.trademarkHint": "{family} est une marque que la licence ne couvre pas, donc le nom proposé ne la reprend pas. Tu peux écrire ici un nom à toi.",
   "download.unknownText": "Fontbend ne sait pas quelle licence a cette police. N’utilise la police que tu fais que comme cette licence le permet.",
   "download.signature": "Fontbend écrit « Made with Fontbend » dans le champ de description de la police et « Modified with Fontbend (fontbend.com). » à la fin de sa ligne de copyright.",
   "download.fullLicense": "Le texte complet de la licence est dans OFL.txt, dans le ZIP, et sur {link}.",

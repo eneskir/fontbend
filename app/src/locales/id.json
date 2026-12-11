@@ -145,7 +145,7 @@
   "download.oflText": "Kamu boleh memakai dan mengubah font ini di proyek apa pun, termasuk logo dan gim. Simpan baris hak cipta di dalam font, dan jangan menjual file fontnya saja.",
   "download.reservedText": "Font ini mencadangkan namanya, jadi font yang kamu buat perlu nama sendiri.",
   "download.sameName": "Kamu boleh memberi font yang kamu buat nama font ini.",
-  "download.trademarkHint": "{family} adalah merek dagang, dan lisensi ini tidak mencakup merek. Kamu bisa menulis nama sendiri di sini.",
+  "download.trademarkHint": "{family} adalah merek dagang yang tidak dicakup lisensi, jadi nama yang disarankan tidak memakainya. Kamu bisa menulis nama sendiri di sini.",
   "download.unknownText": "Fontbend tidak tahu lisensi font ini. Pakai font yang kamu buat hanya sejauh lisensi itu mengizinkan.",
   "download.signature": "Fontbend menulis “Made with Fontbend” di kolom deskripsi font dan “Modified with Fontbend (fontbend.com).” di akhir baris hak ciptanya.",
   "download.fullLicense": "Teks lengkap lisensi ada di OFL.txt dalam ZIP dan di {link}.",

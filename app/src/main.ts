@@ -67,6 +67,10 @@ const phone = matchMedia("(max-width: 760px)");
 const place = () => (phone.matches ? tools : foot).append(theme, language);
 phone.addEventListener("change", place);
 place();
+// On a phone the list covers most of the screen, so picking a font folds it and the sample shows.
+for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
+  if ((e.target as Element).closest(".font-item, .mine-item")) tabs.fold();
+});
 document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("header", { class: "app-bar" }, docName, h("span", { class: "bar-end" }, copyLinkButton(store), dl.button)),

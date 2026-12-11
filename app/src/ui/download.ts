@@ -4,7 +4,7 @@ import { setAxis, setFormat, setSubset, type Format } from "../core/editor";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
-import { LANGUAGE_LETTERS, SUBSETS, droppedLetters, keepingSubset, type Subset } from "../core/subsets";
+import { LANGUAGE_LETTERS, SUBSETS, droppedLetters, keepingSubset, warnedLanguages, type Subset } from "../core/subsets";
 import { breakNotice, breakText } from "../core/summary";
 import { makeZip } from "../core/zip";
 import type { Store } from "../store";
@@ -31,10 +31,11 @@ type Made = { ttf: Uint8Array; license: Uint8Array | null; woff2?: Uint8Array };
 const LETTERS_AT_MOST = 12;
 
 /** "12 Turkish letters missing: Ç ç Ğ ğ İ ı Ö ö Ş ş Ü ü." */
-function droppedText(language: Key, letters: readonly string[]): string {
+function droppedText(language: Key, letters: readonly string[], fromBrowser: boolean): string {
   const vars = { language: t(language), letters: letters.slice(0, LETTERS_AT_MOST).join(" ") };
-  return letters.length > LETTERS_AT_MOST ? t("download.droppedMore", { ...vars, n: letters.length, more: letters.length - LETTERS_AT_MOST })
-    : tn("download.dropped", letters.length, vars);
+  // A language only the browser lists says where the warning comes from: the person didn't pick it here.
+  return letters.length > LETTERS_AT_MOST ? t(fromBrowser ? "download.droppedBrowserMore" : "download.droppedMore", { ...vars, n: letters.length, more: letters.length - LETTERS_AT_MOST })
+    : tn(fromBrowser ? "download.droppedBrowser" : "download.dropped", letters.length, vars);
 }
 
 /**
@@ -166,13 +167,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     const broken = breakNotice(s);
     breakLine.hidden = holdButton.hidden = !broken;
     breakLine.textContent = broken ? breakText(broken) : "";
-    // The interface language and the sample's language: the letters the person reads and writes.
+    // The letters the person reads and writes: the interface's and the sample's languages, and the browser's.
     const set = charsOf(s.font);
-    const dropped = set ? [...new Set([currentLang(), SAMPLES[s.sample].lang])].flatMap((lang) => {
+    const dropped = set ? warnedLanguages(currentLang(), SAMPLES[s.sample].lang, navigator.languages).flatMap(({ lang, fromBrowser }) => {
       const language = LANGUAGE_LETTERS[lang], letters = droppedLetters(s.settings.subset, lang, set);
-      return language && letters.length > 0 ? [{ name: language.name, letters }] : [];
+      return language && letters.length > 0 ? [{ name: language.name, letters, fromBrowser }] : [];
     }) : [];
-    droppedLines.replaceChildren(...dropped.map((d) => h("p", { class: "meta" }, droppedText(d.name, d.letters))));
+    droppedLines.replaceChildren(...dropped.map((d) => h("p", { class: "meta" }, droppedText(d.name, d.letters, d.fromBrowser))));
     addTo = keepingSubset(dropped.flatMap((d) => d.letters));
     addButton.hidden = dropped.length === 0;
     addButton.textContent = dropped.length === 1 ? t("download.addLetters", { language: t(dropped[0]!.name) }) : t("check.addMissing");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { compress, decompress } from "woff2-encoder";
 import { inter } from "./fixtures";
 import { licenseOf, oflText, OPEN_MAX, openedFont, readFontFile } from "./open";
@@ -64,8 +64,11 @@ describe("opening a font file", () => {
 
   // A few kilobytes of zlib can stand for gigabytes of zeros: a WOFF file must not unpack past what it declares,
   // nor declare more than a font Fontbend works with; it says so at once, before unpacking gigabytes.
+  let zeros = new Uint8Array();
+  beforeAll(async () => {
+    zeros = new Uint8Array(await new Response(new Blob([new Uint8Array(16 * 1024 * 1024)]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+  });
   it("refuses a WOFF file that unpacks to more than it says or than a font needs", async () => {
-    const zeros = new Uint8Array(await new Response(new Blob([new Uint8Array(64 * 1024 * 1024)]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
     const bomb = (tables: number, declared: number) => {
       const out = new Uint8Array(44 + tables * 20 + zeros.length), v = view(out);
       out.set([0x77, 0x4f, 0x46, 0x46]);
@@ -79,8 +82,8 @@ describe("opening a font file", () => {
       out.set(zeros, 44 + tables * 20);
       return out;
     };
-    expect(zeros.length).toBeLessThan(100_000);
-    for (const file of [bomb(32, 64 * 1024 * 1024), bomb(1, 1000)]) {
+    expect(zeros.length).toBeLessThan(25_000);
+    for (const file of [bomb(128, 16 * 1024 * 1024), bomb(1, 1000)]) {
       const r = await read(file);
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.problem.kind).toBe("broken");

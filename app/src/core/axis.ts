@@ -22,8 +22,8 @@ export type LetterBreaks = { readonly below?: Readonly<Record<string, number>>; 
 
 /**
  * The letters the app names when they break: Basic Latin letters, figures and the letters Turkish
- * needs. scripts/build-catalog.py reads this line to know which letters to measure, and
- * "preview.breaksOther" names the set in words in every locale.
+ * needs. scripts/build-catalog.py reads this line to know which letters to measure. "preview.breaksOther"
+ * vouches only for A-Z and 0-9: a character set may leave the Turkish letters out of the made file.
  */
 export const NAMED_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÇçĞğİıÖöŞşÜüÂâÎîÛû";
 

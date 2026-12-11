@@ -59,10 +59,11 @@ export function characterCheck(store: Store, back: () => void) {
   const sample = h("p", { class: "check-sample" });
   const count = h("p", { class: "meta" });
   const glyph = h("p", { class: "meta", hidden: true }, t("check.glyph"));
+  const boxNote = h("p", { class: "meta", hidden: true }, t("check.box"));
   const details = h("button", { class: "text-button", type: "button" }, t("check.details"));
   const row = h("div", { class: "download-field" },
     h("div", { class: "field-head" }, h("p", { class: "meta" }, t("check.title")), details),
-    sample, count, glyph);
+    sample, boxNote, count, glyph);
 
   const backButton = h("button", { class: "back-button", type: "button", onclick: back }, t("check.back"));
   const subtitle = h("p", { class: "meta" });
@@ -95,6 +96,7 @@ export function characterCheck(store: Store, back: () => void) {
     subtitle.textContent = t("check.subtitle", { subset: subsetLabel(s.settings.subset, s.font.glyphs) });
     details.disabled = !ttf;
     glyph.hidden = true;
+    boxNote.hidden = true;
     if (!ttf) { sample.replaceChildren(); count.textContent = ""; return; }
     const r = inspect(ttf, fileName);
     const failed = "error" in r;
@@ -103,6 +105,7 @@ export function characterCheck(store: Store, back: () => void) {
     if (failed) { errorBody.textContent = r.error; sample.replaceChildren(); count.textContent = t("check.failed"); return; }
 
     draw(sample, SAMPLE, r);
+    boxNote.hidden = SAMPLE.every((l) => r.chars.has(l.codePointAt(0)!));
     count.textContent = t("check.count", { have: r.glyphs, total: s.font.glyphs });
     glyph.hidden = false;
     groups.replaceChildren(...r.groups.map((g) =>

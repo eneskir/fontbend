@@ -306,6 +306,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .slider-delta { font-family: var(--mono); font-size: 12px; color: var(--changed); }
 .slider-zone { font-size: 12px; color: var(--ink-muted); display: none; }
 .is-beyond .slider-zone { display: inline; }
+/* Past the range a change of «-103» read as a second value; there the number reads «96 → -7» instead. */
+.is-beyond .slider-delta { display: none; }
+.is-beyond .slider-from { display: inline; font-size: 12px; }
 /* The typed number with its unit: a control-sized target that keeps the head's line height, shaded like the
    other buttons, and above the range input, whose touch area reaches up past the ruler. */
 .slider-value { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; min-width: var(--control); height: var(--control); margin-block: calc((1lh - var(--control)) / 2); padding: 0 4px; border-radius: var(--radius); font-family: var(--mono); cursor: text; }
@@ -343,6 +346,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .is-changed .slider-handle { background: var(--changed); }
 .is-changed .slider-original { display: block; }
 .slider-range { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+/* A font's own range, each number centred under its tick on the ruler. */
+.slider-range.is-own { position: relative; height: 16px; }
+.slider-range.is-own > span { position: absolute; left: calc(6px + var(--at) * (100% - 12px)); transform: translateX(-50%); }
 
 /* Download: a panel under the app bar, over the right column; its states replace the button area in place. */
 .download {
@@ -420,12 +426,12 @@ label.file:has(:disabled) { cursor: default; }
 .notice-code { font-family: var(--mono); white-space: nowrap; }
 .notice-actions { display: flex; gap: 8px; padding-top: 8px; }
 
-/* Two columns fit only the 400 px panel, and only with each card down to its name, value and ruler; the
+/* Two columns fit only the 400 px panel, and only with each card down to its name, value, ruler and ends; the
    change shows on the ruler, past the font's range in its dashed part. */
 @media (width > 760px) { [data-input="keys"] .big-sliders:focus-within + .slider-keys { display: block; } }
 @media (width > 1100px) {
   .big-sliders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .big-sliders :is(.slider-delta, .slider-zone, .slider-range) { display: none; }
+  .big-sliders :is(.slider-delta, .slider-zone) { display: none; }
   .big-sliders .is-changed .slider-from { display: inline; font-size: 12px; }
   /* Where a long name and «400 → 700» do not fit side by side, the number goes under the name. */
   .big-sliders .slider-head { flex-wrap: wrap; }

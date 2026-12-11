@@ -96,6 +96,7 @@
   "adjust.legendOriginal": "Valor original",
   "adjust.legendBeyond": "Experimento: fuera del rango propio de la fuente",
   "adjust.legendBreaks": "Algunas letras empiezan a romperse",
+  "adjust.closeUp": "De cerca. En azul: lo que cambian Serifas y Suavidad.",
   "adjust.keys": "Las flechas mueven 1 paso, con Mayús 10, con {key} 0,1. Inicio y Fin van a los extremos.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
-import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, sizeFor, startEditing, variationSettings } from "./editor";
+import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
 import { decodeSettings, encodeSettings } from "./settings";
 import data from "../catalog.json";
 
@@ -50,6 +50,13 @@ describe("editor state", () => {
     expect(next.settings.source).toEqual({ kind: "catalog", id: "inter" });
     expect([next.text, next.size]).toEqual(["Merhaba", 48]);
     expect(selectFont(s, fraunces)).toBe(s);
+  });
+
+  it("puts back only the Serifs and Softness Fontbend adds, for the close-up's original", () => {
+    const s = setAxis(setAxis(setAxis(startEditing(inter), "wght", 640), "SERF", 60), "SOFT", 80);
+    expect(Object.keys(withoutDrawn(s).settings.axes)).toEqual(["wght"]);
+    expect(movesDrawn(withoutDrawn(s))).toBe(false);
+    expect(withoutDrawn(setAxis(startEditing(inter), "wght", 640)).settings.axes).toEqual({ wght: 640 });
   });
 
   it("opens the sample at 96 px, at 48 px in a short window, and keeps a size the user picked", () => {

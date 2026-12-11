@@ -5,6 +5,7 @@ import type { Store } from "../store";
 import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
+import { loupe } from "./loupe";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
 export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () => void } {
@@ -23,7 +24,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   const keys = h("p", { class: "meta slider-keys", id: "slider-keys" }, t("adjust.keys", { key: t(/Mac|iPhone|iPad/.test(navigator.platform) ? "key.option" : "key.ctrl") }));
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, keys, legend, axesHead, expert);
+    big, keys, legend, loupe(store), axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.

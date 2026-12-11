@@ -1,9 +1,10 @@
+import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { axisValue, drawnMoved, movesDrawn, sizeFor } from "../core/editor";
 import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
-import { num, t, withUnit } from "../i18n";
+import { num, t } from "../i18n";
 import type { Store } from "../store";
 import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h } from "./dom";
@@ -92,6 +93,8 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       swap(s.sample, "pangram");
     }
   };
+  // Fills while a font loads (loadingStatus).
+  const bar = h("div", { class: "load-bar", hidden: true, "aria-hidden": "true" });
   const retry = h("button", { class: "text-button", type: "button", hidden: true, onclick: () => show() }, t("common.tryAgain"));
   // While held the row keeps the height it had, so the sample stays put and only its letters change.
   const statusRow = h("div", { class: "status-row" }, status, retry);
@@ -115,7 +118,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
         compareButton(store)),
       statusRow),
     banner,
-    h("div", { class: "stage" }, sample));
+    h("div", { class: "stage" }, bar, sample));
 
   const lineText = () => store.get().text ?? SAMPLES[store.get().sample].line;
   const sampleText = () => lineText() + SAMPLES[store.get().sample].paragraph;
@@ -186,13 +189,18 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     });
   };
 
-  // A font can take half a minute on a slow line, so while it comes the status says how much of it has, in whole
-  // percent, and whether its first look is on show.
-  let percent: number | null = null;
+  // A font can take half a minute on a slow line, so while it comes a bar over the sample fills and the status
+  // says how many megabytes have come and, once the speed can be told, about how long the rest takes (design S9 V3).
+  let percent: number | null = null, since = 0;
   const loadingStatus = (font: CatalogFont) => {
-    const share = percent === null ? "" : withUnit(num(percent), "%");
-    if (shown === 1) return t(share ? "preview.firstLookShare" : "preview.firstLook", { percent: share });
-    return share ? t("preview.loadingShare", { family: font.family, percent: share }) : t("preview.loading", { family: font.family });
+    bar.hidden = percent === null || shown > 1;
+    if (percent === null) return shown === 1 ? t("preview.firstLook") : t("preview.loading", { family: font.family });
+    bar.style.setProperty("--share", String(percent / 100));
+    const a = arrival(font.files.upright.bytes, percent / 100, performance.now() - since);
+    const vars = { family: font.family, got: num(a.got, 1), total: num(a.total, 1),
+      left: a.secondsLeft === null ? "" : a.secondsLeft >= 120 ? t("preview.minutes", { n: a.secondsLeft / 60 }) : t("preview.seconds", { n: a.secondsLeft }) };
+    if (shown === 1) return t(a.secondsLeft === null ? "preview.firstLookShare" : "preview.firstLookLeft", vars);
+    return t(a.secondsLeft === null ? "preview.loadingShare" : "preview.loadingLeft", vars);
   };
   let stopArrival = () => {};
   let turns = 0;
@@ -225,6 +233,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
   // The font itself, as it ships, then stretched.
   function whole(font: CatalogFont, turn: number) {
     const loaded = loadPreview(font);
+    since = performance.now();
     stopArrival = onArrival(font, (share) => {
       if (turn !== turns || shown > 1 || Math.floor(share * 100) === percent) return;
       percent = Math.floor(share * 100);
@@ -233,6 +242,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     loaded.then(() => {
       if (!showFamily(font, 2, previewFamily(font))) return;
       canvas.classList.remove("is-loading");
+      bar.hidden = true;
       setStatus("");
       fontChars(font).then((c) => {
         if (store.get().font !== font) return;
@@ -253,6 +263,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     }, () => {
       if (store.get().font !== font) return;
       canvas.classList.replace("is-loading", "is-failed");
+      bar.hidden = true;
       setStatus(t("preview.loadFailed", { family: font.family }));
       retry.hidden = false;
     });

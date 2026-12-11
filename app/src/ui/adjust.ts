@@ -55,16 +55,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
       if (r.left < box.left) names.scrollLeft -= box.left - r.left + 24;
       else if (r.right > box.right) names.scrollLeft += r.right - box.right + 24;
     }
-    edges();
   };
-  // Where the row scrolls, a fading edge shows there is more of it on that side (styles.css).
-  const edges = () => {
-    const left = names.scrollLeft > 1, right = names.scrollLeft + names.clientWidth < names.scrollWidth - 1;
-    names.dataset.more = left && right ? "both" : left ? "left" : right ? "right" : "none";
-  };
-  names.addEventListener("scroll", edges, { passive: true });
-  new ResizeObserver(edges).observe(names);
-  document.fonts?.addEventListener("loadingdone", edges);
   const build = () => {
     const state = store.get();
     sliders = [];

@@ -61,7 +61,13 @@ ul { list-style: none; }
   border-bottom: 1px solid var(--line);
 }
 /* On a phone a long name gives way to the buttons, cut short on one line. */
-.doc-name { min-width: 0; padding: 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-name { display: flex; min-width: 0; padding: 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+.doc-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.doc-name-short { display: none; }
+.drawer-head { display: flex; align-items: center; min-width: 0; }
+.drawer-head > .drawer-tabs { flex: 1; min-width: 0; }
+.drawer-tools { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
+.drawer-tools:empty { display: none; }
 
 .workspace { display: grid; grid-template-columns: 288px minmax(0, 1fr) 400px; flex: 1; min-height: 0; }
 .drawer, .stage, .panel { overflow: auto; }
@@ -131,7 +137,8 @@ hr.menu-rule { margin: 4px 0; }
 .menu-action:hover, .menu-action:focus-visible { background: var(--surface); }
 .menu-note { padding: 4px 8px; }
 .menu-link + .menu-note { padding: 0 8px 4px 32px; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Beside the drawer's tabs the theme is its icon alone, as the language is its code; a screen reader keeps the name. */
+.visually-hidden, .drawer-tools .foot-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* flex: none: in the drawer's column a long font list would otherwise squeeze the field. */
 .field { flex: none; height: var(--control); width: 100%; padding: 0 8px; background: var(--paper); border: 0; border-radius: var(--radius); } /* told apart from the drawer by tone, no border (design) */
 .field::placeholder { color: var(--ink-muted); }
@@ -470,11 +477,14 @@ label.file:has(:disabled) { cursor: default; }
   /* The slider reaches 44 px for a finger above and below its drawn 22 px. */
   .slider-track input { inset: -11px 0; height: auto; }
   .workspace { display: flex; flex-direction: column; }
-  /* The drawer folds to its tabs above the sample, and a tab unfolds its list (ui/drawer.ts); Help, Theme and
-     language go to the end of the page. */
+  /* The drawer folds to its tabs above the sample, and a tab unfolds its list (ui/drawer.ts); Theme and language
+     sit beside the tabs, Help at the end of the page. */
   .drawer-column { display: contents; }
-  .drawer-tabs { --drawer-folds: 1; order: 0; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .drawer-tabs[data-open="false"] ~ .drawer { display: none; }
+  .doc-name-full { display: none; }
+  .doc-name-short { display: block; }
+  .drawer-head { order: 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .drawer-tabs { --drawer-folds: 1; }
+  .drawer-head:has(.drawer-tabs[data-open="false"]) ~ .drawer { display: none; }
   .drawer-tabs[data-open="false"] .drawer-tab[aria-selected="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
   .drawer { order: 0; flex: none; max-height: 240px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .drawer-foot { order: 3; background: var(--surface); border-top: 1px solid var(--line); }
@@ -491,9 +501,7 @@ label.file:has(:disabled) { cursor: default; }
   .toolbar .compare-button { display: none; }
   .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 10px; }
   .slider-tabs::-webkit-scrollbar { display: none; }
-  .slider-tabs[data-more="right"] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-  .slider-tabs[data-more="left"] { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
-  .slider-tabs[data-more="both"] { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
   .slider-tab { flex: none; padding: 0 6px; }
   /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
   .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend, .loupe { display: none; }

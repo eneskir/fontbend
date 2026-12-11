@@ -72,6 +72,6 @@ export function themeMenu(): HTMLElement {
     applyCanvasTheme(next);
     remember(CANVAS_KEY, next);
   });
-  return menuButton("theme-menu", t("theme.title"), [h("span", { class: "icon icon-theme", "aria-hidden": "true" }), t("theme.title")],
+  return menuButton("theme-menu", t("theme.title"), [h("span", { class: "icon icon-theme", "aria-hidden": "true" }), h("span", { class: "foot-label" }, t("theme.title"))],
     [interfaceGroup, h("hr", { class: "rule menu-rule" }), canvasGroup]);
 }

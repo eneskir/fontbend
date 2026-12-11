@@ -51,7 +51,8 @@ export function drawerTabs(views: readonly DrawerView[], first: string): { reado
   // may also fold or unfold the drawer, which the tabs tell a screen reader.
   const fit = () => {
     bar.classList.remove("is-compact");
-    bar.classList.toggle("is-compact", bar.scrollWidth > bar.clientWidth + 1);
+    const cut = bar.scrollWidth > bar.clientWidth + 1 || [...bar.querySelectorAll(".tab-label")].some((l) => l.scrollWidth > l.clientWidth + 1);
+    bar.classList.toggle("is-compact", cut);
     mark();
   };
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(bar);

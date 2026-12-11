@@ -35,9 +35,15 @@ const links = sharedLinks(store, catalog, mine);
 // fonts comes back; all before anything is drawn, so no font is fetched for nothing.
 if (!links.open() && !carryOver(store, catalog, mine)) mine.openLatest();
 
-const docName = h("h1", { class: "doc-name" });
-// The same name the Download panel writes into the font.
-const name = () => { const s = store.get(); docName.textContent = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes).family; };
+// The same name the Download panel writes into the font; a phone shows only the font's (or the given) name, as
+// «My Roboto Flex» did not fit (design S8 V5), and the whole name stays in the title.
+const fullName = h("span", { class: "doc-name-full" }), shortName = h("span", { class: "doc-name-short", "aria-hidden": "true" });
+const docName = h("h1", { class: "doc-name" }, fullName, shortName);
+const name = () => {
+  const s = store.get(), family = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes).family;
+  fullName.textContent = docName.title = family;
+  shortName.textContent = s.name?.trim() ? family : s.font.family;
+};
 name();
 store.subscribe((now, before) => { if (now.font !== before.font || now.name !== before.name) name(); });
 const dl = download(store);
@@ -54,9 +60,16 @@ dropFiles(canvas, (file) => void opener.openFile(file));
 
 const adjust = adjustPanel(store);
 watchKeys();
+// Theme and language sit at the drawer's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
+const theme = themeMenu(), language = languageMenu(store, mine);
+const foot = h("div", { class: "drawer-foot" }, helpMenu(), theme, language), tools = h("div", { class: "drawer-tools" });
+const phone = matchMedia("(max-width: 760px)");
+const place = () => (phone.matches ? tools : foot).append(theme, language);
+phone.addEventListener("change", place);
+place();
 document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("header", { class: "app-bar" }, docName, h("span", { class: "bar-end" }, copyLinkButton(store), dl.button)),
-  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, tabs.bar, mine.view, fonts, h("div", { class: "drawer-foot" }, helpMenu(), themeMenu(), languageMenu(store, mine))), canvas, adjust.el),
+  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, h("div", { class: "drawer-head" }, tabs.bar, tools), mine.view, fonts, foot), canvas, adjust.el),
   dl.panel,
 );

@@ -208,7 +208,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* Centre: preview */
 .canvas { display: flex; flex-direction: column; min-height: 0; background: var(--paper); color: var(--ink); }
 .canvas-bar { flex: none; padding: 8px 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.stage { flex: 1; padding: 16px 32px 48px; background: var(--paper); color: var(--ink); }
+.stage { position: relative; flex: 1; padding: 16px 32px 48px; background: var(--paper); color: var(--ink); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
 .field-group {
   position: relative;
@@ -267,6 +267,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .icon-check { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.25 8.25l2.5 2.5 5-5.5' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='square'/%3E%3C/svg%3E") center / contain no-repeat; }
 .copy-link { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .is-loading .sample, .is-failed .sample { visibility: hidden; }
+/* How much of the font has come, across the top of the stage (ui/preview.ts). */
+.load-bar { position: absolute; inset: 0 0 auto; height: 3px; background: var(--line); }
+.load-bar::after { content: ""; display: block; width: calc(var(--share, 0) * 100%); height: 100%; background: var(--ink); }
 
 .sample {
   display: flex;

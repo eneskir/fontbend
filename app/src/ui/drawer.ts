@@ -14,9 +14,11 @@ export type DrawerView = {
 /**
  * The tab bar, with the view `first` open. `select` opens a view by id, and moves the keyboard to its tab with `focus`.
  * Where the drawer folds (a phone, styles.css), it starts folded to its tabs; pressing a tab unfolds its view, pressing
- * it again folds it.
+ * it again folds it, and so does `fold`, which hands the keyboard to the tab when it was inside the folded view.
  */
-export function drawerTabs(views: readonly DrawerView[], first: string): { readonly bar: HTMLElement; readonly select: (id: string, focus?: boolean) => void } {
+export function drawerTabs(views: readonly DrawerView[], first: string): {
+  readonly bar: HTMLElement; readonly select: (id: string, focus?: boolean) => void; readonly fold: () => void;
+} {
   let current = first, open = false;
   const folds = () => getComputedStyle(bar).getPropertyValue("--drawer-folds").trim() === "1";
   const press = (id: string) => {
@@ -57,5 +59,13 @@ export function drawerTabs(views: readonly DrawerView[], first: string): { reado
   };
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(bar);
   document.fonts?.addEventListener("loadingdone", fit);
-  return { bar, select };
+  const fold = () => {
+    if (!folds() || !open) return;
+    const i = views.findIndex((v) => v.id === current);
+    const inside = views[i]!.panel.contains(document.activeElement);
+    open = false;
+    mark();
+    if (inside) tabs[i]!.focus();
+  };
+  return { bar, select, fold };
 }

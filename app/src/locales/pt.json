@@ -145,7 +145,7 @@
   "download.oflText": "Você pode usar e modificar esta fonte em qualquer projeto, inclusive logotipos e jogos. Mantenha as linhas de copyright na fonte e não venda o arquivo da fonte sozinho.",
   "download.reservedText": "Esta fonte reserva o próprio nome, então a fonte que você fizer precisa de outro nome.",
   "download.sameName": "Você pode dar à fonte que fizer o nome desta fonte.",
-  "download.trademarkHint": "{family} é uma marca, e a licença não cobre marcas. Você pode digitar aqui um nome seu.",
+  "download.trademarkHint": "{family} é uma marca que a licença não cobre, por isso o nome sugerido não a usa. Você pode digitar aqui um nome seu.",
   "download.unknownText": "O Fontbend não sabe qual é a licença desta fonte. Use a fonte que você fizer só como essa licença permitir.",
   "download.signature": "O Fontbend escreve “Made with Fontbend” no campo de descrição da fonte e “Modified with Fontbend (fontbend.com).” no fim da sua linha de copyright.",
   "download.fullLicense": "O texto completo da licença está em OFL.txt, no ZIP, e em {link}.",

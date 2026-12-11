@@ -145,7 +145,7 @@
   "download.oflText": "Du kannst diese Schrift in jedem Projekt nutzen und ändern, auch in Logos und Spielen. Behalte die Copyright-Zeilen in der Schrift und verkaufe die Schriftdatei nicht für sich allein.",
   "download.reservedText": "Diese Schrift reserviert ihren Namen, daher braucht die Schrift, die du machst, einen eigenen Namen.",
   "download.sameName": "Du kannst der Schrift, die du machst, den Namen dieser Schrift geben.",
-  "download.trademarkHint": "{family} ist eine Marke, und die Lizenz deckt keine Marken ab. Du kannst hier einen eigenen Namen eingeben.",
+  "download.trademarkHint": "{family} ist eine Marke, die die Lizenz nicht abdeckt, daher lässt der vorgeschlagene Name sie weg. Du kannst hier einen eigenen Namen eingeben.",
   "download.unknownText": "Fontbend kann nicht erkennen, welche Lizenz diese Schrift hat. Nutze die Schrift, die du machst, nur so, wie diese Lizenz es erlaubt.",
   "download.signature": "Fontbend schreibt „Made with Fontbend“ in das Beschreibungsfeld der Schrift und „Modified with Fontbend (fontbend.com).“ an das Ende ihrer Copyright-Zeile.",
   "download.fullLicense": "Der vollständige Lizenztext steht in OFL.txt im ZIP und auf {link}.",

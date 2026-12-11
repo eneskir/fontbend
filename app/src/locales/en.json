@@ -145,7 +145,7 @@
   "download.oflText": "You can use and change this font in any project, logos and games included. Keep the copyright lines in the font, and don't sell the font file on its own.",
   "download.reservedText": "This font reserves its name, so the font you make needs a name of its own.",
   "download.sameName": "You can give the font you make this font's name.",
-  "download.trademarkHint": "{family} is a trademark and the license doesn't cover trademarks. You can type a name of your own here.",
+  "download.trademarkHint": "{family} is a trademark the license doesn't cover, so the suggested name leaves it out. You can type a name of your own here.",
   "download.unknownText": "Fontbend can't tell which license this font has. Use the font you make only as that license allows.",
   "download.signature": "Fontbend writes “Made with Fontbend” into the font's description field and “Modified with Fontbend (fontbend.com).” at the end of its copyright line.",
   "download.fullLicense": "The full license is in OFL.txt in the ZIP and at {link}.",

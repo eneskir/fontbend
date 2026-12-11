@@ -63,12 +63,21 @@ describe("a font file the user opened", () => {
   });
   it("names a trademark under the name field, and only where the name may be kept", () => {
     const marked = (f: CatalogFont) => ({ ...f, trademark: true });
-    expect(nameHint(marked(font))).toBe("Roboto Flex is a trademark and the license doesn't cover trademarks. You can type a name of your own here.");
+    expect(nameHint(marked(font))).toBe("Roboto Flex is a trademark the license doesn't cover, so the suggested name leaves it out. You can type a name of your own here.");
     expect(nameHint(font)).toBeNull();
     expect(nameHint(marked(opened("reserved")))).toBeNull();
     expect(nameHint(marked(opened("unknown")))).toBeNull();
-    // The suggested name stays the font's own: «My Font» on every trademark font would make fonts from different families clash.
-    expect(defaultFamily(marked(font))).toBe("My Roboto Flex");
+  });
+  it("suggests the font's kind in place of a trademark the license doesn't cover", () => {
+    const marked = (f: CatalogFont) => ({ ...f, trademark: true });
+    const sans = { ...font, category: "sans" } as CatalogFont;
+    expect(defaultFamily(marked(sans))).toBe("My Sans");
+    expect(defaultFamily(marked({ ...font, category: "serif" }))).toBe("My Serif");
+    expect(defaultFamily(marked({ ...font, category: null }))).toBe("My Font");
+    expect(defaultFamily(marked(opened("unknown")))).toBe(`My ${font.family}`);
+    expect(defaultFamily(font)).toBe(`My ${font.family}`);
+    useLang("tr");
+    try { expect(defaultFamily(marked(sans))).toBe("Benim Sans"); } finally { useLang("en"); }
   });
   it("drops a Reserved Font Name from the suggested name", () => {
     expect(defaultFamily(opened("reserved"))).toBe("My Font");

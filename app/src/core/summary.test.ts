@@ -105,13 +105,13 @@ describe("break notice", () => {
   const text = (id: string, values: Record<string, number>) => { const n = breakNotice(at(id, values)); return n && breakText(n); };
 
   it("names the letters that break, the first eight and how many more", () => {
-    expect(text("roboto-flex", { XOPQ: -7 })).toBe("Letters break past 1: I K R i l x İ ı and 2 more.");
-    expect(text("roboto-flex", { YOPQ: 2 })).toBe("Letters break past 4: Q.");
+    expect(text("roboto-flex", { XOPQ: -7 })).toBe("Letters break below 1: I K R i l x İ ı and 2 more.");
+    expect(text("roboto-flex", { YOPQ: 2 })).toBe("Letters break below 4: Q.");
   });
 
   it("says when none of the letters it names breaks", () => {
-    expect(text("literata", { SERF: -86 })).toBe("Some characters break past -85. A-\u2060Z and 0-9 hold.");
-    expect(text("inter", { wght: 15 })).toBe("Some characters break past 20. A-\u2060Z and 0-9 hold.");
+    expect(text("literata", { SERF: -86 })).toBe("Some characters break below -85. A-\u2060Z and 0-9 hold.");
+    expect(text("inter", { wght: 15 })).toBe("Some characters break below 20. A-\u2060Z and 0-9 hold.");
   });
 
   it("speaks of one axis at a time: once the first holds, the next one that breaks", () => {
@@ -141,37 +141,50 @@ describe("break notice", () => {
     expect(sides).toBeGreaterThan(20);
   });
 
+  it("says which way the letters break: below a value under the original, above one over it", () => {
+    const seen = new Set<string>();
+    for (const font of all) for (const axis of font.axes) for (const point of [axis.breaksBelow, axis.breaksAbove]) {
+      if (point === undefined) continue;
+      const below = point < axis.default;
+      const notice = breakNotice(setAxis(startEditing(font), axis.tag, below ? point - 0.5 : point + 0.5))!;
+      const said = breakText(notice);
+      expect(said, `${font.id} ${axis.tag}`).toMatch(below ? / below / : / above /);
+      seen.add(below ? "below" : "above");
+    }
+    expect([...seen].sort()).toEqual(["above", "below"]);
+  });
+
   it("says it in Turkish", () => {
     useLang("tr");
     try {
-      expect(text("roboto-flex", { XOPQ: -7 })).toBe("1 değerinden sonra harfler bozuluyor: I K R i l x İ ı ve 2 harf daha.");
-      expect(text("roboto-flex", { YOPQ: 2 })).toBe("4 değerinden sonra harfler bozuluyor: Q.");
-      expect(text("literata", { SERF: -86 })).toBe("-85 değerinden sonra bazı karakterler bozuluyor. A-\u2060Z ve 0-9 sağlam.");
+      expect(text("roboto-flex", { XOPQ: -7 })).toBe("1 değerinin altında harfler bozuluyor: I K R i l x İ ı ve 2 harf daha.");
+      expect(text("roboto-flex", { YOPQ: 2 })).toBe("4 değerinin altında harfler bozuluyor: Q.");
+      expect(text("literata", { SERF: -86 })).toBe("-85 değerinin altında bazı karakterler bozuluyor. A-\u2060Z ve 0-9 sağlam.");
     } finally { useLang("en"); }
   });
 });
 
 describe("measured labels", () => {
   it("gives the line's length and the strokes the way the design does", () => {
-    expect(measuredLabels(1.03, 1.6)).toEqual(["Line +3%", "Strokes 1.6×"]);
-    expect(measuredLabels(0.95, 0.6)).toEqual(["Line -5%", "Strokes -40%"]);
+    expect(measuredLabels(1.03, 1.6)).toEqual(["Line length +3%", "Strokes 1.6× thicker"]);
+    expect(measuredLabels(0.95, 0.6)).toEqual(["Line length -5%", "Strokes 40% thinner"]);
   });
 
   it("leaves out a part too small to see", () => {
     expect(measuredLabels(1.004, 1.02)).toEqual([]);
-    expect(measuredLabels(1.12, 1.02)).toEqual(["Line +12%"]);
+    expect(measuredLabels(1.12, 1.02)).toEqual(["Line length +12%"]);
   });
 
   it("never calls strokes 100% thinner while they are drawn, nor names them before they are measured", () => {
-    expect(measuredLabels(0.82, 0.003)).toEqual(["Line -18%", "Strokes -99%"]);
-    expect(measuredLabels(0.9, null)).toEqual(["Line -10%"]);
+    expect(measuredLabels(0.82, 0.003)).toEqual(["Line length -18%", "Strokes 99% thinner"]);
+    expect(measuredLabels(0.9, null)).toEqual(["Line length -10%"]);
   });
 
   it("says it in Turkish as the Turkish design does: decimal comma, percent sign first", () => {
     useLang("tr");
     try {
-      expect(measuredLabels(1.03, 1.6)).toEqual(["Satır +%3", "Çizgi 1,6 kat"]);
-      expect(measuredLabels(1.004, 0.6)).toEqual(["Çizgi -%40"]);
+      expect(measuredLabels(1.03, 1.6)).toEqual(["Satır uzunluğu +%3", "Çizgiler 1,6 kat kalın"]);
+      expect(measuredLabels(1.004, 0.6)).toEqual(["Çizgiler %40 ince"]);
     } finally { useLang("en"); }
   });
 });

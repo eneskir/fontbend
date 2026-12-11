@@ -75,7 +75,8 @@ export function settingsSummary(state: EditorState): string {
  * The first axis whose value has passed its break point: the value nearest it on the slider's grid
  * that still holds, and the named letters broken where the axis is now.
  */
-export type BreakNotice = { readonly tag: string; readonly holds: number; readonly step: number; readonly letters: readonly string[] };
+/** `below`: the letters break on the side under the original value, so the text says «below» the value that holds. */
+export type BreakNotice = { readonly tag: string; readonly holds: number; readonly step: number; readonly below: boolean; readonly letters: readonly string[] };
 
 export function breakNotice(state: EditorState): BreakNotice | null {
   for (const axis of state.font.axes) {
@@ -83,8 +84,9 @@ export function breakNotice(state: EditorState): BreakNotice | null {
     if (point === null) continue;
     const step = stepFor(axis);
     // Rounded toward the original: the value named still holds and the next step breaks.
-    const steps = point < axis.default ? Math.ceil(point / step - 1e-9) : Math.floor(point / step + 1e-9);
-    return { tag: axis.tag, holds: Math.round(steps * step * 100) / 100, step, letters: brokenLetters(axis, value) };
+    const below = point < axis.default;
+    const steps = below ? Math.ceil(point / step - 1e-9) : Math.floor(point / step + 1e-9);
+    return { tag: axis.tag, holds: Math.round(steps * step * 100) / 100, step, below, letters: brokenLetters(axis, value) };
   }
   return null;
 }
@@ -92,16 +94,19 @@ export function breakNotice(state: EditorState): BreakNotice | null {
 /** How many broken letters the notice names before it counts the rest. */
 const NAMED_AT_MOST = 8;
 
-/** "Letters break past 1: I K R i l x İ ı and 2 more."; when no named letter breaks, that they hold. */
+/** "Letters break below 1: I K R i l x İ ı and 2 more."; when no named letter breaks, that they hold. */
 export function breakText(notice: BreakNotice): string {
   const value = formatValue(notice.holds, notice.step), { letters } = notice;
-  if (letters.length === 0) return t("preview.breaksOther", { value });
+  const [one, more, other] = notice.below
+    ? (["preview.breaksBelow", "preview.breaksBelowMore", "preview.breaksBelowOther"] as const)
+    : (["preview.breaksAbove", "preview.breaksAboveMore", "preview.breaksAboveOther"] as const);
+  if (letters.length === 0) return t(other, { value });
   const shown = letters.slice(0, NAMED_AT_MOST).join(" ");
-  return letters.length > NAMED_AT_MOST ? t("preview.breaksMore", { value, letters: shown, n: letters.length - NAMED_AT_MOST }) : t("preview.breaks", { value, letters: shown });
+  return letters.length > NAMED_AT_MOST ? t(more, { value, letters: shown, n: letters.length - NAMED_AT_MOST }) : t(one, { value, letters: shown });
 }
 
 /**
- * "Line +3%", "Strokes 1.6×": the sample line's length at one size against the original's, and the stem of H
+ * "Line length +3%", "Strokes 1.6× thicker": the sample line's length at one size against the original's, and the stem of H
  * against the original's. A part too small to see is left out, and so are strokes not measured (null).
  */
 export function measuredLabels(widthRatio: number, strokeRatio: number | null): string[] {
@@ -110,7 +115,7 @@ export function measuredLabels(widthRatio: number, strokeRatio: number | null): 
   const line = percent === 0 ? [] : [t("summary.line", { change: signed(percent) })];
   const stroke = strokeRatio === null ? []
     : strokeRatio >= 1.05 ? [t("summary.strokesTimes", { ratio: num(Number(strokeRatio.toFixed(1)), 1) })]
-    : strokeRatio <= 0.95 ? [t("summary.strokesLess", { change: signed(-Math.min(99, Math.round((1 - strokeRatio) * 100))) })] // a stroke still drawn is never 100% thinner
+    : strokeRatio <= 0.95 ? [t("summary.strokesLess", { change: withUnit(num(Math.min(99, Math.round((1 - strokeRatio) * 100))), "%") })] // a stroke still drawn is never 100% thinner
     : [];
   return [...line, ...stroke];
 }

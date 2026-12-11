@@ -20,8 +20,9 @@ let next = 0;
  * moves away from it. A short red mark crosses the ruler where some letters start to break.
  * `unit` follows every number shown ("%", "°"); a big slider is one of the five at the top, on its own card.
  * The number can be typed: Enter or leaving it applies, Escape takes it back, Up and Down nudge it.
- * Where the change beside the name is hidden (two big sliders to a row), a moved number reads from the
- * original: "400 → 700" (styles.css).
+ * Past the font's range, and where the change beside the name is hidden (two big sliders to a row), a moved
+ * number reads from the original, "96 → -7", in place of the change (styles.css).
+ * Under a big slider the numbers name its ends; under a font's own axis, the font's range, at its ticks.
  * A click anywhere on the slider but its number gives the ruler the focus, so the arrow keys move it.
  */
 export function slider(opts: { label: string; tag?: string | null; axis: Axis; unit?: string; big?: boolean; showRange?: boolean; describedBy?: string; onInput: (value: number) => void }): Slider {
@@ -53,8 +54,8 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
   const [before, after] = withUnit("0", unit).split("0") as [string, string];
   const unitText = (text: string) => (text ? [h("span", { "aria-hidden": "true" }, text)] : []);
   const original = shownValue(axis.default, axis, unit);
-  const from = opts.big ? [h("span", { class: "slider-from", "aria-hidden": "true" }, `${original} →`)] : [];
-  const value = h("label", { class: "slider-value" }, ...from, ...unitText(before), typed, ...unitText(after));
+  const from = h("span", { class: "slider-from", "aria-hidden": "true" }, `${original} →`);
+  const value = h("label", { class: "slider-value" }, from, ...unitText(before), typed, ...unitText(after));
   const input = h("input", {
     id, type: "range", "aria-labelledby": `${id}-name`, "aria-describedby": opts.describedBy, min: lo, max: hi, step: fine, value: axis.default,
     oninput: () => opts.onInput(Number((Math.round(input.valueAsNumber / step) * step).toFixed(6)) + 0),
@@ -71,16 +72,19 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
     h("span", { class: "slider-handle", "aria-hidden": "true" }),
   );
   track.style.setProperty("--original", at(axis.default));
-  track.style.setProperty("--own-min", at(axis.min));
-  track.style.setProperty("--own-max", at(axis.max));
 
   const head = h("div", { class: "slider-head" },
     h("label", { class: "slider-name", for: id },
       h("span", { class: "slider-label", id: `${id}-name` }, opts.label, ...(opts.tag ? [" ", h("span", { class: "slider-tag" }, opts.tag)] : [])),
       delta, zone),
     value);
-  const el = h("div", { class: opts.big ? "slider is-big card" : "slider" }, head, track,
-    ...(opts.showRange ? [h("div", { class: "slider-range", "aria-hidden": "true" }, h("span", {}, shownValue(lo, axis, unit)), h("span", {}, shownValue(hi, axis, unit)))] : []));
+  const range = opts.big
+    ? h("div", { class: "slider-range", "aria-hidden": "true" }, h("span", {}, shownValue(lo, axis, unit)), h("span", {}, shownValue(hi, axis, unit)))
+    : h("div", { class: "slider-range is-own", "aria-hidden": "true" },
+      h("span", { style: "--at: var(--own-min)" }, shownValue(axis.min, axis, unit)), h("span", { style: "--at: var(--own-max)" }, shownValue(axis.max, axis, unit)));
+  const el = h("div", { class: opts.big ? "slider is-big card" : "slider" }, head, track, ...(opts.showRange ? [range] : []));
+  el.style.setProperty("--own-min", at(axis.min));
+  el.style.setProperty("--own-max", at(axis.max));
 
   let current = axis.default;
   // The number as the slider holds it, unless it is being typed.

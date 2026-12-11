@@ -24,7 +24,7 @@ describe("interface languages", () => {
     // A line may end after a hyphen that a letter follows ("A-" then "Z"); a word joiner after the hyphen forbids it.
     for (const { code } of LANGS) {
       for (const [key, text] of Object.entries(MESSAGES[code])) expect(text, `${code} ${key}`).not.toMatch(/\p{Lu}-\p{Lu}/u);
-      expect(MESSAGES[code]["preview.breaksOther"], code).toContain("A-\u2060Z");
+      for (const key of ["preview.breaksBelowOther", "preview.breaksAboveOther"] as const) expect(MESSAGES[code][key], `${code} ${key}`).toContain("A-\u2060Z");
     }
   });
 

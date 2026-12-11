@@ -1,5 +1,5 @@
 /** The character sets a made font can be cut down to. */
-import type { Key, Lang } from "../i18n";
+import { LANGS, type Key, type Lang } from "../i18n";
 import { GROUPS } from "./charcheck";
 
 /** Largest first, the order of the Characters list; a link and a saved font name a set by these words. */
@@ -51,6 +51,20 @@ export const LANGUAGE_LETTERS: Readonly<Partial<Record<Lang, { readonly name: Ke
 /** Letters of a language that the font draws and the set leaves out of the made file. */
 export function droppedLetters(subset: Subset, lang: Lang, fontChars: ReadonlySet<number>): string[] {
   return (LANGUAGE_LETTERS[lang]?.letters ?? []).filter((l) => fontChars.has(l.codePointAt(0)!) && !keeps(subset, l));
+}
+
+/**
+ * The languages whose letters the download warns about: the interface's, the sample's, then those of the
+ * browser's language list Fontbend speaks (navigator.languages, as "tr-TR"), each once.
+ */
+export function warnedLanguages(ui: Lang, sample: Lang, browser: readonly string[]): { lang: Lang; fromBrowser: boolean }[] {
+  const out = [{ lang: ui, fromBrowser: false }];
+  if (sample !== ui) out.push({ lang: sample, fromBrowser: false });
+  for (const code of browser) {
+    const lang = LANGS.find((l) => l.code === code.toLowerCase().split("-")[0])?.code;
+    if (lang && !out.some((o) => o.lang === lang)) out.push({ lang, fromBrowser: true });
+  }
+  return out;
 }
 
 /** The smallest set that keeps every one of the letters. */

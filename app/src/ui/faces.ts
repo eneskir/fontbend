@@ -10,19 +10,27 @@ const url = (path: string) => new URL(path, document.baseURI).href;
 export const fetchBytes = (path: string) =>
   fetch(url(path)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${path}`)))).then((b) => new Uint8Array(b));
 
-/** Font files on their way, by path, with who wants to hear how much of each has come. */
-const arriving = new Map<string, Set<(share: number) => void>>();
+type Heard = (got: number, size: number) => void;
 
-/** A font's file as bytes, read as it arrives so the preview can say how much has come. */
-const readFont = async (file: FontFile) => {
-  const heard = new Set<(share: number) => void>();
-  arriving.set(file.path, heard);
+/** Font files on their way, by path, with who wants to hear how many of their bytes have come. */
+const arriving = new Map<string, Set<Heard>>();
+
+/**
+ * A font file as bytes, read as it arrives so the preview can say how much has come. `size`: the file's own size,
+ * which the catalog has for a font's file; without it the server's length, unless the server compressed the file.
+ */
+const readFile = async (path: string, size: number | null) => {
+  const heard = new Set<Heard>();
+  arriving.set(path, heard);
   try {
-    const r = await fetch(url(file.path));
-    if (!r.ok) throw new Error(`${r.status} ${file.path}`);
-    return r.body ? await readAll(r.body, file.bytes, (share) => heard.forEach((h) => h(share))) : new Uint8Array(await r.arrayBuffer());
+    const r = await fetch(url(path));
+    if (!r.ok) throw new Error(`${r.status} ${path}`);
+    const whole = size ?? (r.headers.has("Content-Encoding") ? null : Number(r.headers.get("Content-Length")) || null);
+    return r.body ? await readAll(r.body, whole, (share) => {
+      if (whole) heard.forEach((h) => h(share * whole, whole));
+    }) : new Uint8Array(await r.arrayBuffer());
   } finally {
-    arriving.delete(file.path);
+    arriving.delete(path);
   }
 };
 
@@ -32,11 +40,11 @@ const fontFiles = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  * A font's file, asked for once however many parts of the app want it. Each caller gets bytes of
  * its own, as bytes handed to a worker are taken from everyone else.
  */
-export const fontBytes = (file: FontFile) => once(fontFiles, file.path, () => readFont(file)).then((b) => b.slice());
+export const fontBytes = (file: FontFile) => once(fontFiles, file.path, () => readFile(file.path, file.bytes)).then((b) => b.slice());
 
-/** Tells `heard` the share of the font's file that has arrived, while it is on its way; returns a way to stop. */
-export const onArrival = (font: CatalogFont, heard: (share: number) => void) => {
-  const listeners = arriving.get(font.files.upright.path);
+/** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */
+export const onArrival = (path: string, heard: Heard) => {
+  const listeners = arriving.get(path);
   listeners?.add(heard);
   return () => void listeners?.delete(heard);
 };
@@ -81,7 +89,7 @@ const job = (font: CatalogFont, draw: boolean) => fontBytes(font.files.upright)
 /** The font's first look, every axis and the letters of the Latin samples (scripts/build-catalog.py), while the font itself comes. */
 export const firstLookFamily = (font: CatalogFont) => `fb-fl-${font.id}`;
 export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } }) =>
-  load(firstLookFamily(font), async () => `url("${url(font.firstLook.path)}")`, false, weights(font));
+  load(firstLookFamily(font), () => readFile(font.firstLook.path, null), false, weights(font));
 
 /** The whole variable font as it ships, for the preview while the stretched one is made. */
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;

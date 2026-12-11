@@ -86,11 +86,11 @@ export function tn(key: CountKey, n: number, vars: Vars = {}): string {
 // Making a formatter costs far more than using one, and a list of 100 fonts formats hundreds of numbers.
 const numberFormats = new Map<string, Intl.NumberFormat>();
 
-/** A number with at most `decimals` decimals, no grouping: "1.5", in Turkish "1,5". */
-export function num(n: number, decimals = 2): string {
-  const key = `${lang} ${decimals}`;
+/** A number with at most `decimals` decimals and at least `least`, no grouping: "1.5", in Turkish "1,5". */
+export function num(n: number, decimals = 2, least = 0): string {
+  const key = `${lang} ${decimals} ${least}`;
   let format = numberFormats.get(key);
-  if (!format) numberFormats.set(key, format = new Intl.NumberFormat(lang, { maximumFractionDigits: decimals, useGrouping: false }));
+  if (!format) numberFormats.set(key, format = new Intl.NumberFormat(lang, { minimumFractionDigits: least, maximumFractionDigits: decimals, useGrouping: false }));
   return format.format(n);
 }
 

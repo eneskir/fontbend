@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CatalogFont, FontFile } from "../core/catalog";
+import type { FontFile } from "../core/catalog";
 import { fontBytes, onArrival } from "./faces";
 
 const BYTES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -43,21 +43,21 @@ describe("fontBytes", () => {
     expect(asked).toHaveBeenCalledTimes(2);
   });
 
-  it("tells a listener how much of the one request has arrived", async () => {
+  it("tells a listener how many bytes of the one request have arrived, of how many", async () => {
     let send!: ReadableStreamDefaultController<Uint8Array>;
     asked.mockImplementation(async () => new Response(new ReadableStream<Uint8Array>({ start: (c) => void (send = c) })));
     const f = file("arriving");
     const first = fontBytes(f);
     await vi.waitFor(() => expect(send).toBeDefined());
-    const heard: number[] = [];
-    const stop = onArrival({ files: { upright: f } } as CatalogFont, (share) => heard.push(share));
+    const heard: number[][] = [];
+    const stop = onArrival(f.path, (got, size) => heard.push([got, size]));
     const second = fontBytes(f);
     send.enqueue(new Uint8Array(BYTES.slice(0, 2)));
     send.enqueue(new Uint8Array(BYTES.slice(2)));
     send.close();
     expect([...(await second)]).toEqual(BYTES);
     expect([...(await first)]).toEqual(BYTES);
-    expect(heard).toEqual([0.25, 1]);
+    expect(heard).toEqual([[2, 8], [8, 8]]);
     stop();
     expect(asked).toHaveBeenCalledTimes(1);
   });

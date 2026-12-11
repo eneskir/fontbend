@@ -191,37 +191,60 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
 
   // A font can take half a minute on a slow line, so while it comes a bar over the sample fills and the status
   // says how many megabytes have come and, once the speed can be told, about how long the rest takes (design S9 V3).
-  let percent: number | null = null, since = 0;
+  // The first look and the font itself come one after the other and count as one wait. The time left is told from
+  // the speed of the font itself, as the first look shares the line with the page's own files (told 112 s where
+  // 36 s were left at 50 KB/s, measured 11.12).
+  let share: number | null = null, since: number | null = null, from = 0;
+  const got = { first: 0, firstSize: 0, whole: 0 };
   const loadingStatus = (font: CatalogFont) => {
-    bar.hidden = percent === null || shown > 1;
-    if (percent === null) return shown === 1 ? t("preview.firstLook") : t("preview.loading", { family: font.family });
-    bar.style.setProperty("--share", String(percent / 100));
-    const a = arrival(font.files.upright.bytes, percent / 100, performance.now() - since);
-    const vars = { family: font.family, got: num(a.got, 1), total: num(a.total, 1),
+    bar.hidden = share === null || shown > 1;
+    if (share === null) return shown === 1 ? t("preview.firstLook") : t("preview.loading", { family: font.family });
+    bar.style.setProperty("--share", String(share));
+    const a = arrival(got.firstSize + font.files.upright.bytes, share, from, since === null ? 0 : performance.now() - since);
+    const vars = { family: font.family, got: num(a.got, 1, 1), total: num(a.total, 1, 1),
       left: a.secondsLeft === null ? "" : a.secondsLeft >= 120 ? t("preview.minutes", { n: a.secondsLeft / 60 }) : t("preview.seconds", { n: a.secondsLeft }) };
     if (shown === 1) return t(a.secondsLeft === null ? "preview.firstLookShare" : "preview.firstLookLeft", vars);
     return t(a.secondsLeft === null ? "preview.loadingShare" : "preview.loadingLeft", vars);
   };
-  let stopArrival = () => {};
+  let stops: (() => void)[] = [];
   let turns = 0;
-  // Shown only while the sample waits and its text is all in the first look's letters.
-  const showFirstLook = (font: CatalogFont & { firstLook: { path: string } }, turn: number) => loadFirstLook(font).then(() => {
-    if (turn !== turns || !canvas.classList.contains("is-loading") || !firstLookDraws(font, sampleText()) || !showFamily(font, 1, firstLookFamily(font))) return;
-    canvas.classList.remove("is-loading");
+  // Each whole percent more is told.
+  const heard = (font: CatalogFont, turn: number) => {
+    if (turn !== turns || shown > 1) return;
+    const now = (got.first + got.whole) / (got.firstSize + font.files.upright.bytes);
+    if (since === null && got.whole > 0) { since = performance.now(); from = now; }
+    if (share !== null && Math.floor(now * 100) === Math.floor(share * 100)) return;
+    share = now;
     setStatus(loadingStatus(font));
-  });
+  };
+  // Shown only while the sample waits and its text is all in the first look's letters.
+  const showFirstLook = (font: CatalogFont & { firstLook: { path: string } }, turn: number) => {
+    const loaded = loadFirstLook(font);
+    stops.push(onArrival(font.firstLook.path, (n, size) => {
+      got.first = n;
+      got.firstSize = size;
+      heard(font, turn);
+    }));
+    return loaded.then(() => {
+      if (turn !== turns || !canvas.classList.contains("is-loading") || !firstLookDraws(font, sampleText()) || !showFamily(font, 1, firstLookFamily(font))) return;
+      canvas.classList.remove("is-loading");
+      setStatus(loadingStatus(font));
+    });
+  };
   // The sample stays hidden until its font has arrived, so a fallback font is never shown as the user's font.
   function show() {
     const font = store.get().font, turn = ++turns;
     shown = 0;
-    percent = null;
+    share = since = null;
+    got.first = got.firstSize = got.whole = 0;
     drawing = NOT_DRAWN;
     chars = null;
     canvas.classList.add("is-loading");
     canvas.classList.remove("is-failed");
     setStatus(loadingStatus(font));
     retry.hidden = true;
-    stopArrival();
+    stops.forEach((stop) => stop());
+    stops = [];
     // The first look, the letters of the samples, comes first and alone, so it does not share a slow line with
     // the font itself; it shows only when it draws every letter of the text.
     const first = firstLookDraws(font, sampleText()) ? showFirstLook(font, turn).catch(() => { /* the font itself still comes */ }) : Promise.resolve();
@@ -233,12 +256,10 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
   // The font itself, as it ships, then stretched.
   function whole(font: CatalogFont, turn: number) {
     const loaded = loadPreview(font);
-    since = performance.now();
-    stopArrival = onArrival(font, (share) => {
-      if (turn !== turns || shown > 1 || Math.floor(share * 100) === percent) return;
-      percent = Math.floor(share * 100);
-      setStatus(loadingStatus(font));
-    });
+    stops.push(onArrival(font.files.upright.path, (n) => {
+      got.whole = n;
+      heard(font, turn);
+    }));
     loaded.then(() => {
       if (!showFamily(font, 2, previewFamily(font))) return;
       canvas.classList.remove("is-loading");

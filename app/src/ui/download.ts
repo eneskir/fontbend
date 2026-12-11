@@ -11,7 +11,7 @@ import type { Store } from "../store";
 import { currentLang, num, t, tn, type Key } from "../i18n";
 import { h } from "./dom";
 import { characterCheck, subsetLabel } from "./charcheck";
-import { fetchBytes, fontChars, sampleFamilies } from "./faces";
+import { fetchBytes, firstLookFamily, fontChars, sampleFamilies, startedLoad } from "./faces";
 import { MakeError, makeFont, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -145,7 +145,11 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     if (chars?.font === font) return chars.set;
     if (reading !== font) {
       reading = font;
-      fontChars(font).then((set) => { chars = { font, set }; if (store.get().font === font) show(); }, () => { /* unread: no set warning */ })
+      // After the font's first look, which comes first and alone (ui/preview.ts): asked beside it, the whole file
+      // held the first look back by 10 s at 50 KB/s (measured 11.12).
+      const first = startedLoad(firstLookFamily(font)) ?? Promise.resolve();
+      first.catch(() => { /* the font itself still comes */ }).then(() => fontChars(font))
+        .then((set) => { chars = { font, set }; if (store.get().font === font) show(); }, () => { /* unread: no set warning */ })
         .finally(() => { if (reading === font) reading = null; });
     }
     return null;

@@ -96,6 +96,7 @@
   "adjust.legendOriginal": "Originalwert",
   "adjust.legendBeyond": "Experiment: außerhalb des Bereichs der Schrift",
   "adjust.legendBreaks": "Einige Buchstaben beginnen zu brechen",
+  "adjust.closeUp": "Nahaufnahme. Blau: was Serifen und Weichheit ändern.",
   "adjust.keys": "Pfeiltasten gehen 1 Schritt, mit Umschalt 10, mit {key} 0,1. Pos1 und Ende springen an die Enden.",
   "key.ctrl": "Strg",
   "key.option": "Option",

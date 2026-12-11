@@ -76,6 +76,12 @@ export function axisValue(state: EditorState, tag: string): number {
 export const movesDrawn = (state: EditorState): boolean =>
   state.font.axes.some((a) => a.synthetic === "drawn" && state.settings.axes[a.tag] !== undefined);
 
+/** The state with the Serifs and Softness Fontbend adds back at their defaults, every other axis as the user set it. */
+export const withoutDrawn = (state: EditorState): EditorState => ({
+  ...state,
+  settings: { ...state.settings, axes: Object.fromEntries(Object.entries(state.settings.axes).filter(([tag]) => !state.font.axes.some((a) => a.tag === tag && a.synthetic === "drawn"))) },
+});
+
 /** Whether a Serifs or Softness Fontbend adds was moved between two states of the same font. */
 export const drawnMoved = (before: EditorState, now: EditorState): boolean =>
   now.font.axes.some((a) => a.synthetic === "drawn" && now.settings.axes[a.tag] !== before.settings.axes[a.tag]);

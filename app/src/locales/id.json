@@ -96,6 +96,7 @@
   "adjust.legendOriginal": "Nilai asli",
   "adjust.legendBeyond": "Eksperimen: di luar rentang font",
   "adjust.legendBreaks": "Beberapa huruf mulai rusak",
+  "adjust.closeUp": "Dari dekat. Biru: bagian yang diubah Serif dan Kelembutan.",
   "adjust.keys": "Panah menggeser 1 langkah, dengan Shift 10, dengan {key} 0,1. Home dan End menuju ujung.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",

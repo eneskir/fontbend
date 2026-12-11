@@ -96,6 +96,7 @@
   "adjust.legendOriginal": "Valor original",
   "adjust.legendBeyond": "Experimento: fora do intervalo da fonte",
   "adjust.legendBreaks": "Algumas letras começam a quebrar",
+  "adjust.closeUp": "De perto. Em azul: o que Serifas e Suavidade mudam.",
   "adjust.keys": "As setas movem 1 passo, com Shift 10, com {key} 0,1. Home e End vão para as extremidades.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",

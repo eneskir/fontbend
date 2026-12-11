@@ -96,6 +96,7 @@
   "adjust.legendOriginal": "Original value",
   "adjust.legendBeyond": "Experiment: past the font's own range",
   "adjust.legendBreaks": "Some letters start to break",
+  "adjust.closeUp": "Close up. Blue: what Serifs and Softness change.",
   "adjust.keys": "Arrows move 1 step, with Shift 10, with {key} 0.1. Home and End go to the ends.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",

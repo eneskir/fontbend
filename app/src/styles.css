@@ -433,6 +433,17 @@ label.file:has(:disabled) { cursor: default; }
   .big-sliders .slider-track { margin-top: auto; }
   .big-sliders .is-changed .slider-number { color: var(--changed); }
 }
+/* The close-up (ui/loupe.ts): the letters at 288 px, the font as made over the font without Serifs and Softness.
+   In .loupe-diff the two layers are white on black and their difference is white only where they differ;
+   the SVG filter turns that white into the blue of a change and the rest into nothing. */
+.loupe { margin-top: 16px; }
+.loupe-view { position: relative; height: 236px; margin-top: 4px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
+.loupe-layer { position: absolute; top: var(--loupe-top, 0px); left: 16px; margin: 0; font-size: 288px; line-height: 1; white-space: nowrap; color: var(--ink); }
+.loupe-diff { position: absolute; inset: 0; isolation: isolate; background: #000; filter: url(#fb-loupe-changed); }
+.loupe-diff .loupe-layer { color: #fff; }
+.loupe-diff .is-original { mix-blend-mode: difference; }
+.loupe-baseline { display: inline-block; width: 0; height: 0; }
+.loupe-defs { position: absolute; width: 0; height: 0; }
 @media (max-width: 1100px) {
   .workspace { grid-template-columns: 232px minmax(0, 1fr) 320px; }
 }
@@ -475,7 +486,7 @@ label.file:has(:disabled) { cursor: default; }
   .slider-tabs[data-more="both"] { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
   .slider-tab { flex: none; padding: 0 6px; }
   /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
-  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend { display: none; }
+  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend, .loupe { display: none; }
 }
 /* On a phone, and at 200% zoom, the big sliders stay at the foot of the screen, so the sample shows while
    they move; the page ends above them and focus never hides under them. One slider at a time takes about

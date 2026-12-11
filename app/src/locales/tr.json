@@ -96,6 +96,7 @@
   "adjust.legendOriginal": "Asıl değer",
   "adjust.legendBeyond": "Deneysel: fontun kendi aralığının dışı",
   "adjust.legendBreaks": "Bazı harfler bozulmaya başlar",
+  "adjust.closeUp": "Yakından. Mavi: Tırnaklar ve Yumuşaklık'ın değiştirdiği yerler.",
   "adjust.keys": "Oklar 1 adım, Shift ile 10, {key} ile 0,1. Home ve End uçlara gider.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",

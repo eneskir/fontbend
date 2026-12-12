@@ -15,6 +15,8 @@
  * Only corners on the letter's outline round, at each master. Where two strokes overlap (a K's
  * leg over its stem) a corner of one inside or on the other is no corner of the letter, and
  * rounding it would cut a notch where they meet; strokes apart at one weight may touch at another.
+ * A corner's end slides along its edge only up to an outline point lying on that edge (a stroke
+ * touching it, or its own contour come back to it), which it would cross.
  * Between masters the font interpolates, so a rounded corner's ends may stray a little from
  * edges that turn from one master to the next. A font with its own Softness axis (Fraunces) is
  * left as it is.
@@ -85,6 +87,19 @@ function round(starts: readonly Corner[], ink: 1 | -1, em: number): Drawing {
     // counted, it would keep that end's corners from rounding.
     const polys = polygons(outline).map((poly) => (Math.abs(area(poly)) < 1 ? [] : poly));
     const inward = (e: XY): XY => (ink > 0 ? { x: -e.y, y: e.x } : { x: e.y, y: -e.x });
+    // The on-curve points that bound ink: where a stroke, or the contour come back, touches an edge.
+    const stops = ringOf.flatMap((ring, d) => (polys[d]!.length ? ring.filter((i) => pts[i]!.on) : []));
+    // How far an end may slide from the corner at `k` along `e` before it meets such a point lying on its edge.
+    const room = (k: number, e: XY, limit: number) => {
+      const c = pts[k]!;
+      let best = Infinity;
+      for (const i of stops) {
+        if (i >= k && i <= k + 2) continue;
+        const p = pts[i]!, along = (p.x - c.x) * e.x + (p.y - c.y) * e.y;
+        if (along > NEAR && along < best && along < limit + NEAR && Math.abs((p.x - c.x) * e.y - (p.y - c.y) * e.x) <= NEAR) best = along;
+      }
+      return best;
+    };
     for (const { at: k, kind } of starts) {
       const contour = ringOf.findIndex((r) => r.includes(k)), ring = ringOf[contour]!, at = ring.indexOf(k);
       const c = pts[k]!, a = pts[ring[(at + ring.length - 1) % ring.length]!]!, b = pts[ring[(at + 3) % ring.length]!]!;
@@ -93,6 +108,8 @@ function round(starts: readonly Corner[], ink: 1 | -1, em: number): Drawing {
       let r = Math.min((kind === "outer" ? RADIUS : INNER) * em, SHARE * din - GAP, SHARE * dout - GAP);
       if (!(r > 0)) continue;
       const e1 = { x: (c.x - a.x) / din, y: (c.y - a.y) / din }, e2 = { x: (b.x - c.x) / dout, y: (b.y - c.y) / dout };
+      r = Math.min(r, room(k, { x: -e1.x, y: -e1.y }, r) - GAP, room(k, e2, r) - GAP);
+      if (!(r > 0)) continue;
       if (kind === "outer") {
         // The stroke's thickness across each edge, halfway along what the curve takes of it.
         r = Math.min(r, ray(polys, { x: c.x - (r / 2) * e1.x, y: c.y - (r / 2) * e1.y }, inward(e1)), ray(polys, { x: c.x + (r / 2) * e2.x, y: c.y + (r / 2) * e2.y }, inward(e2)));

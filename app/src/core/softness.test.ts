@@ -282,6 +282,18 @@ describe("softness", () => {
     }
   });
 
+  // Playfair's tabular ₦ (glyphs 1627 and 2241, reached through the tnum feature) ends a bar on its
+  // own stem's edge at its largest and heaviest: the corner below slid past that point and the stem
+  // crossed itself there.
+  it("stops a corner's end short of a point lying on its edge (Playfair's tabular ₦)", () => {
+    const drawn = readTables(softness(file("playfair")));
+    for (const gid of [1627, 2241]) {
+      const glyph = parseGlyph(glyphData(drawn, gid)!)!, tuples = readTuples(drawn.get("gvar")!, gid, glyph.points.length + 4);
+      const at = (soft: number) => selfCrossings(outlineAt(glyph, tuples, [ONE, 0, ONE, soft]));
+      expect(at(ONE), `glyph ${gid}`).toBeLessThanOrEqual(at(0));
+    }
+  });
+
   // Inter draws A's bar, K's leg, D's bowl and 4's bar as contours of their own, with corners
   // inside or on the stroke they meet: rounded, those would cut a notch where the strokes meet.
   // Montagu Slab's E and B meet their stem within a unit of it.

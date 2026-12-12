@@ -209,12 +209,18 @@ describe("fontMaker with Serifs and Softness", () => {
      * The letters drawn farther from the preview than rounding explains. Each font rounds every
      * point to whole units on its own, so a point may lie a unit apart on each axis; a composite's
      * parts are placed by rounded offsets too, so a composite may keep the gap it has without
-     * Serifs and Softness, plus the unit on each axis its parts' own points may round by.
+     * Serifs and Softness, plus the unit on each axis its parts' own points may round by. An axis the
+     * font lacks (Sono's Width) is drawn differently in each: the made font scales a rounded instance
+     * and rounds again, the preview adds tuples whose deltas each round to whole units, so there each
+     * may stray a unit more on each axis (Sono K at Softness 100, Width 85: 383 and 385, the exact
+     * place 383.85).
      */
     const apart = (settings: Record<string, number>) => {
       const plain = Object.fromEntries(Object.entries(settings).filter(([tag]) => tag !== "SERF" && tag !== "SOFT"));
       const before = new Map(gaps(plain).map((g) => [g.c, g.gap]));
-      return gaps(settings).filter((g) => g.gap > (g.composite ? before.get(g.c)! + Math.SQRT2 : Math.SQRT2) + 1e-9).map((g) => `${g.c} ${g.gap.toFixed(2)}`);
+      const lacks = font.axes.some((a) => a.synthetic === "map" && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
+      const unit = lacks ? 2 * Math.SQRT2 : Math.SQRT2;
+      return gaps(settings).filter((g) => g.gap > (g.composite ? before.get(g.c)! + unit : unit) + 1e-9).map((g) => `${g.c} ${g.gap.toFixed(2)}`);
     };
     return { font, source, make, values, apart };
   };

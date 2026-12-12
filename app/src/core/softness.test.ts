@@ -194,13 +194,19 @@ describe("softness", () => {
     }
   });
 
-  it("leaves inner corners sharp (Inter H's bar)", () => {
+  // The four corners where H's bar meets its stems turn away from the ink: at 100 their curves fill the angle.
+  it("fills inner corners (Inter H's bar)", () => {
     const H = variableGlyph(soft("inter"), 0x48)!;
     for (const wght of weights(file("inter"))) {
       const sharp = H({ wght, SOFT: 0 }), round = H({ wght, SOFT: 100 }), ys = sharp.points.map((p) => p.y);
       const inner = places(sharp, (p) => p.y > Math.min(...ys) && p.y < Math.max(...ys));
       expect(inner).toHaveLength(4);
-      for (const p of inner) expect(round.points.some((q) => q.on && near(p, q)), `${p.x},${p.y} at wght ${wght}`).toBe(true);
+      for (const p of inner) {
+        const { into, out } = turn(sharp, p)!, bx = out.x - into.x, by = out.y - into.y, len = Math.hypot(bx, by);
+        const x = p.x + (2 * bx) / len, y = p.y + (2 * by) / len, where = `${p.x},${p.y} at wght ${wght}`;
+        expect(filled(sharp, x, y), `${where}, Softness 0`).toBe(false);
+        expect(filled(round, x, y), `${where}, Softness 100`).toBe(true);
+      }
     }
   });
 

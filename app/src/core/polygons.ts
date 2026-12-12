@@ -79,3 +79,24 @@ export function ray(polys: readonly Poly[], o: XY, d: XY): number {
   });
   return best;
 }
+
+/** Whether `p` lies in the letter's ink: the contours wind around it, nonzero. */
+export function inked(polys: readonly Poly[], p: XY): boolean {
+  return polys.reduce((sum, poly) => sum + winding(poly, p), 0) !== 0;
+}
+
+/**
+ * Whether no outline enters the triangle `c`, `p`, `q` (a corner and a point on each of its edges):
+ * no edge crosses `p`-`q` and no polygon point lies inside.
+ */
+export function triangleClear(polys: readonly Poly[], c: XY, p: XY, q: XY): boolean {
+  const side = (o: XY, a: XY, b: XY) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const turn = Math.sign(side(c, p, q)), eps = 1e-6;
+  const inside = (v: XY) => side(c, p, v) * turn > eps && side(p, q, v) * turn > eps && side(q, c, v) * turn > eps;
+  return polys.every((poly) => poly.every((b, k) => {
+    const a = poly[(k + poly.length - 1) % poly.length]!;
+    if (inside(b)) return false;
+    const s1 = side(p, q, a), s2 = side(p, q, b), s3 = side(a, b, p), s4 = side(a, b, q);
+    return !(s1 * s2 < -eps && s3 * s4 < -eps);
+  }));
+}

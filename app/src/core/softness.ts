@@ -7,10 +7,10 @@
  * At every master the radius is at most half of either edge, so the two corners of a stem's end
  * meet at its middle (a unit short of it) and the end turns round. An outer corner's is also at
  * most a quarter of the em and the stroke's thickness across either edge, so the curve never cuts
- * through a thin stroke; an inner corner's at most 8% of the em, and the triangle its fill
- * stays in must hold no outline, so the fill never reaches another stroke. A master the font was not drawn with may have
- * strokes turned inside out, so the axis is drawn on the font's own masters, before its axes are
- * stretched.
+ * through a thin stroke; an inner corner's at most 8% of the em, and the triangle its fill stays
+ * in must hold no outline, so the fill never reaches another stroke. A master the font was not
+ * drawn with may have strokes turned inside out, so the axis is drawn on the font's own masters,
+ * before its axes are stretched.
  *
  * Only corners on the letter's outline round, at each master. Where two strokes overlap (a K's
  * leg over its stem) a corner of one inside or on the other is no corner of the letter, and
@@ -100,7 +100,7 @@ function round(starts: readonly Corner[], ink: 1 | -1, em: number): Drawing {
         const bx = e2.x - e1.x, by = e2.y - e1.y, len = Math.hypot(bx, by);
         if (inked(polys, { x: c.x + bx / len, y: c.y + by / len })) continue;
         // The fill stays inside the triangle of the corner and its two new ends, so that triangle, a unit
-        // larger, must be white: an end touching the outline (a plus drawn as one crossing contour) would cross it.
+        // larger, must be white: an end touching the outline would cross it.
         const clear = (d: number) => triangleClear(polys, c, { x: c.x - (d + GAP) * e1.x, y: c.y - (d + GAP) * e1.y }, { x: c.x + (d + GAP) * e2.x, y: c.y + (d + GAP) * e2.y });
         for (let tries = 0; tries < 8 && !clear(r); tries++) r *= 0.75;
         if (!clear(r)) continue;

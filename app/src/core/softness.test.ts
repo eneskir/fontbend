@@ -3,6 +3,7 @@ import { STRETCH } from "./axis";
 import { catalogFiles, crossings, weights } from "./fixtures";
 import { glyphData, parseGlyph, segments, type Glyph, type Point } from "./glyf";
 import { readTables, view } from "./sfnt";
+import { drawAxes } from "./previewFont";
 import { softness } from "./softness";
 import { stretchFont } from "./stretch";
 import { outlineAt, readTuples, variableGlyph, type Tuple } from "./variation";
@@ -173,6 +174,18 @@ describe("softness", () => {
         for (const m of middles) expect(level.some((x) => Math.abs(x - m) <= 2), `middle ${m}, y ${y} at wght ${wght}`).toBe(true);
         for (const x of level) expect(Math.min(...middles.map((m) => Math.abs(x - m))), `${x}, y ${y} at wght ${wght}`).toBeLessThanOrEqual(2);
       }
+    }
+  });
+
+  // The preview draws Serifs first: its slab lies flat on each stem's end until Serifs moves, and
+  // must not keep those corners from rounding.
+  it("rounds as much with Serifs drawn, before Serifs moves (Inter H as the preview draws it)", () => {
+    const alone = variableGlyph(soft("inter"), 0x48)!;
+    const both = variableGlyph(stretchFont(drawAxes(file("inter"), ["SERF", "SOFT"], "sans"), STRETCH, ["SERF", "SOFT"]).bytes, 0x48)!;
+    for (const wght of weights(file("inter"))) {
+      const [a] = contours(alone({ wght, SOFT: 100 })), [b] = contours(both({ wght, SOFT: 100 }));
+      expect(b!.length, `wght ${wght}`).toBe(a!.length);
+      a!.forEach((p, i) => expect(Math.hypot(p.x - b![i]!.x, p.y - b![i]!.y), `point ${i} at wght ${wght}`).toBeLessThanOrEqual(1));
     }
   });
 

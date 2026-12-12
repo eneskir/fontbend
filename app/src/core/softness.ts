@@ -24,7 +24,7 @@ import { rings, type Glyph } from "./glyf";
 import { drawAxis, type Drawing } from "./masters";
 import { SOFT } from "./axis";
 import { fvarTags } from "./newaxes";
-import { inkSide, inked, onOutline, polygons, ray, triangleClear, type XY } from "./polygons";
+import { area, inkSide, inked, onOutline, polygons, ray, triangleClear, type XY } from "./polygons";
 import { readTables, view } from "./sfnt";
 
 const RADIUS = 0.25; // of the em, at most, an outer corner's
@@ -80,7 +80,10 @@ type Corner = { readonly at: number; readonly kind: Kind };
  */
 function round(starts: readonly Corner[], ink: 1 | -1, em: number): Drawing {
   return (outline) => {
-    const pts = outline.points, to = pts.map((p) => ({ x: p.x, y: p.y })), ringOf = rings(outline), polys = polygons(outline);
+    const pts = outline.points, to = pts.map((p) => ({ x: p.x, y: p.y })), ringOf = rings(outline);
+    // A contour with no area holds no ink: Serifs' slab lies flat on a stem's end until Serifs moves, and
+    // counted, it would keep that end's corners from rounding.
+    const polys = polygons(outline).map((poly) => (Math.abs(area(poly)) < 1 ? [] : poly));
     const inward = (e: XY): XY => (ink > 0 ? { x: -e.y, y: e.x } : { x: e.y, y: -e.x });
     for (const { at: k, kind } of starts) {
       const contour = ringOf.findIndex((r) => r.includes(k)), ring = ringOf[contour]!, at = ring.indexOf(k);

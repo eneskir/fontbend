@@ -258,6 +258,17 @@ describe("softness", () => {
     }
   });
 
+  // Literata draws + and ± as one contour crossing itself: two of its turns lie in its own ink, and
+  // filled, at the thinnest stroke they would reach across it. Unstretched, so the master is drawn
+  // exactly: its strokes meet end to end, and a fraction of a unit would count as a crossing.
+  it("fills no corner whose angle is ink (Literata +, ± at its thinnest)", () => {
+    const font = softness(file("literata"));
+    for (const c of ["+", "±"]) {
+      const at = variableGlyph(font, c.codePointAt(0)!)!;
+      expect(selfCrossings(at({ opsz: 72, wght: 200, SOFT: 100 })), c).toBeLessThanOrEqual(selfCrossings(at({ opsz: 72, wght: 200, SOFT: 0 })));
+    }
+  });
+
   // Inter draws A's bar, K's leg, D's bowl and 4's bar as contours of their own, with corners
   // inside or on the stroke they meet: rounded, those would cut a notch where the strokes meet.
   // Montagu Slab's E and B meet their stem within a unit of it.

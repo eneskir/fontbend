@@ -13,7 +13,7 @@ export type Feature = { readonly tag: string; readonly lookups: readonly number[
 export type Lookup = { readonly type: number; readonly flag: number; readonly markSet: number | null } & ({ readonly at: readonly number[] } | { readonly data: readonly Uint8Array[] });
 export type Gsub = { readonly bytes: Uint8Array; readonly minor: number; readonly variations: number; readonly scripts: readonly Script[]; readonly features: readonly Feature[]; readonly lookups: readonly Lookup[] };
 
-const NONE = 0xffff, SINGLE = 1, ALTERNATE = 3, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
+const SINGLE = 1, ALTERNATE = 3, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
 
 /** Size of a feature's parameters, which only some features have; null when the format is unknown. */
 function paramsSize(tag: string, v: DataView, at: number): number | null {

@@ -109,8 +109,8 @@ function carets(tables: ReadonlyMap<string, Uint8Array>): number[] {
 
 describe("transformFont", () => {
   // Each tuple's delta is rounded on its own, so where many tuples meet the instance drifts by a
-  // few units (measured: mean 0.32, worst 4.2, 0.05% of points past 2); the mapping mistakes the
-  // phase 7a measurement caught were 52-269 units.
+  // few units (measured: mean 0.32, worst 4.2, 0.05% of points past 2); the mapping mistakes this
+  // test guards against were 52-269 units.
   const close = (font: Uint8Array, r: { gap: number; mean: number; where: string }) => {
     expect(r.gap, r.where).toBeLessThanOrEqual(em(font) / 200);
     expect(r.mean).toBeLessThanOrEqual(0.5);

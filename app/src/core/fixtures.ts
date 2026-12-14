@@ -45,7 +45,7 @@ export async function shaper(font: Uint8Array): Promise<(text: string, lang: str
   };
 }
 
-/** Latin-1 letters and digits and Turkish's own, as the phase 7a measurement checked. */
+/** Latin-1 letters and digits and Turkish's own. */
 export const CHARS = [...new TextDecoder("windows-1252").decode(Uint8Array.from({ length: 224 }, (_, i) => i + 32)), ..."ĞğİıŞş"].filter((c) => /[\p{L}\p{N}]/u.test(c));
 
 /** The default, every axis at its minimum, every axis at its maximum, and `between` places in between. */

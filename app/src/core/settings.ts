@@ -1,6 +1,6 @@
 /**
- * Everything the user chose for one font. History and share links (phase 8) will store it as
- * text, so the text carries a version: a link made today must still open after the model grows.
+ * Everything the user chose for one font. Share links and My fonts store it as text, so the
+ * text carries a version: a link made today must still open after the model grows.
  */
 import { ID, TAG } from "./catalog";
 import { SUBSETS, type Subset } from "./subsets";

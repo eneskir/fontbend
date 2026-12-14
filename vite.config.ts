@@ -61,13 +61,45 @@ function publishCatalog(): Plugin {
   };
 }
 
+/**
+ * The service worker (app/src/sw.ts) at /sw.js, with the lists of what this build keeps (offline.ts Build): the page,
+ * every file the build made, the site's files the page links to, and the catalog's fonts.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: "fontbend-service-worker",
+    apply: "build",
+    enforce: "post",
+    async generateBundle(_, bundle) {
+      const html = bundle["index.html"], sw = bundle["sw.js"];
+      if (html?.type !== "asset" || sw?.type !== "chunk") throw new Error("the build should hold index.html and sw.js");
+      const linked = [...String(html.source).matchAll(/(?:href|src)="(\/[^"/][^"]*)"|url\("(\/[^"]+)"\)/g)].map((m) => (m[1] ?? m[2])!);
+      const made = Object.keys(bundle).filter((name) => !["index.html", "sw.js", "catalog.json", "llms.txt"].includes(name) && !name.endsWith(".map")).map((name) => `/${name}`);
+      const shell = [...new Set(["/", ...linked, ...made])].sort();
+      const catalog = [...new Set(JSON.stringify(data).match(/catalog\/[^"]+\.(?:ttf|woff2)/g))].map((path) => `/${path}`).sort();
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([shell, catalog, sw.code])));
+      const version = [...new Uint8Array(digest).slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      sw.code = `const BUILD = ${JSON.stringify({ version, shell, catalog })};\n${sw.code}`;
+    },
+  };
+}
+
 // The app lives in app/ and builds to dist/; the deploy puts site/ on top of it.
 export default defineConfig({
   root: "app",
-  plugins: [publishCatalog(), bootMessage(), inlineStyles()],
+  plugins: [publishCatalog(), bootMessage(), inlineStyles(), serviceWorker()],
   // Browsers without modulepreload (Safari before 17) still load the modules, only without
   // the early hint, so the polyfill is left out.
-  build: { outDir: "../dist", emptyOutDir: true, modulePreload: { polyfill: false } },
+  // sw.js keeps a fixed name at the root: a service worker answers for the folder it is served from and below.
+  build: {
+    outDir: "../dist",
+    emptyOutDir: true,
+    modulePreload: { polyfill: false },
+    rolldownOptions: {
+      input: { index: "app/index.html", sw: "app/src/sw.ts" },
+      output: { entryFileNames: (chunk) => (chunk.name === "sw" ? "sw.js" : "assets/[name]-[hash].js") },
+    },
+  },
   // Most tests read whole catalog fonts at every weight: up to 3.5 s alone, and past vitest's default 5 s
   // while the other test files run beside them.
   test: { testTimeout: 30_000 },

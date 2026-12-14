@@ -77,3 +77,7 @@ document.getElementById("app")!.replaceChildren(
   h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, h("div", { class: "drawer-head" }, tabs.bar, tools), mine.view, fonts, foot), canvas, adjust.el),
   dl.panel,
 );
+
+// Keeps the app's files so it opens without a network, as the installed app must (sw.ts). Without it
+// (the dev server, an old browser) the app works the same, online only.
+navigator.serviceWorker?.register("/sw.js").catch(() => {});

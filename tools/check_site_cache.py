@@ -12,7 +12,9 @@ Vite names the files under /assets/ by their content with a hash of its own, whi
 check cannot recompute: there the name must only end in -<8 characters>.<extension>.
 Every local reference in the pages (href, src, url()) must point to a file that exists,
 so a renamed file cannot leave the page pointing at nothing. A reference ending in / means
-the index.html in that folder, the way Cloudflare Pages serves it.
+the index.html in that folder, the way Cloudflare Pages serves it. The same holds for the
+icons of the web app manifest and for every file the service worker (/sw.js) fetches as it
+installs or keeps: one missing file and it never installs, so the app never works offline.
 
 Usage: python3 tools/check_site_cache.py [folder ...]
 With no folder it checks site/. Several folders are checked as one deployment, each
@@ -23,6 +25,7 @@ Exit code: 0 ok, 1 findings, 2 a folder or _headers missing, or a rule this chec
 """
 
 import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -55,6 +58,22 @@ def to_regex(pattern: str) -> re.Pattern:
     if not pattern.startswith("/") or ":" in pattern or pattern.count("*") > 1:
         raise ValueError(pattern)
     return re.compile("^" + re.escape(pattern).replace(r"\*", ".*") + "$")
+
+
+def local_refs(url: str, page: Path) -> list[str]:
+    """Returns the local paths a page, the web app manifest or the service worker points to."""
+    text = page.read_text(encoding="utf-8") if page.suffix in (".html", ".webmanifest", ".js") else ""
+    if page.suffix == ".html":
+        return [m.group(1) or m.group(2) for m in LOCAL_REF.finditer(text)]
+    if page.suffix == ".webmanifest":
+        return [icon["src"] for icon in json.loads(text).get("icons", [])]
+    if url == "/sw.js":
+        match = re.match(r"const BUILD = (\{.*?\});\n", text)
+        if not match:
+            raise ValueError("/sw.js does not start with its BUILD lists")
+        build = json.loads(match.group(1))
+        return build["shell"] + build["catalog"]
+    return []
 
 
 def main() -> int:
@@ -96,10 +115,7 @@ def main() -> int:
 
     refs = 0
     for url, page in sorted(served.items()):
-        if page.suffix != ".html":
-            continue
-        for match in LOCAL_REF.finditer(page.read_text(encoding="utf-8")):
-            ref = match.group(1) or match.group(2)
+        for ref in local_refs(url, page):
             refs += 1
             target = ref + "index.html" if ref.endswith("/") else ref
             if target not in served:

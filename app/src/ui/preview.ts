@@ -1,7 +1,7 @@
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
-import { axisValue, drawnMoved, movesDrawn, sizeFor } from "../core/editor";
+import { drawnMoved, movesDrawn, sizeFor } from "../core/editor";
 import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t } from "../i18n";

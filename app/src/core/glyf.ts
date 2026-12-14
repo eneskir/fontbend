@@ -1,5 +1,5 @@
 /** Simple glyphs from the glyf table: points and contours, as the font stores them. */
-import { readTables, view } from "./sfnt";
+import { view } from "./sfnt";
 
 export type Point = { x: number; y: number; on: boolean };
 export type Glyph = { readonly points: Point[]; readonly ends: readonly number[] };
@@ -43,12 +43,6 @@ export function parseGlyph(g: Uint8Array): Glyph | null {
   };
   const xs = coords(X_SHORT, X_SAME), ys = coords(Y_SHORT, Y_SAME);
   return { points: flags.map((f, i) => ({ x: xs[i]!, y: ys[i]!, on: (f & ON_CURVE) !== 0 })), ends };
-}
-
-/** A glyph of a font file by index; null when it is missing or a composite. */
-export function readGlyph(font: Uint8Array, gid: number): Glyph | null {
-  const data = glyphData(readTables(font), gid);
-  return data ? parseGlyph(data) : null;
 }
 
 const WORDS = 1, XY_VALUES = 2, SCALE = 8, MORE = 0x20, XY_SCALE = 0x40, TWO_BY_TWO = 0x80, SCALED_OFFSET = 0x800;

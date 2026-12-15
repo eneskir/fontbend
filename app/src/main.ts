@@ -17,7 +17,7 @@ import { preview } from "./ui/preview";
 import { copyLinkButton, sharedLinks } from "./ui/share";
 import { carryOver, languageMenu } from "./ui/language";
 import { themeMenu } from "./ui/theme";
-import { helpMenu } from "./ui/help";
+import { helpMenu, storeBadge } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { currentLang, t } from "./i18n";
 
@@ -74,7 +74,7 @@ for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
 document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("header", { class: "app-bar" }, docName, h("span", { class: "bar-end" }, copyLinkButton(store), dl.button)),
-  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, h("div", { class: "drawer-head" }, tabs.bar, tools), mine.view, fonts, foot), canvas, adjust.el),
+  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, h("div", { class: "drawer-head" }, tabs.bar, tools), mine.view, fonts, storeBadge(), foot), canvas, adjust.el),
   dl.panel,
 );
 

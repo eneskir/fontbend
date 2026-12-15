@@ -69,6 +69,8 @@ export function llmsText(catalog: Catalog): string {
     "",
     "> A free, open-source font maker in the browser. Pick an open-source variable font, move its weight, width and slant (also past the font's own range), add or fold serifs and round its corners, check its Turkish and Latin letters, and download the result as a font of your own (TTF and WOFF2). Fonts stay on the user's device: no server, no accounts.",
     "",
+    "A Windows app of the same site is in the Microsoft Store: https://apps.microsoft.com/detail/9N2752TCCWL3",
+    "",
     "## Settings links",
     "",
     "A link opens a font with its settings: the app's address, then `#v=1&f=<font id>`, one `&<axis tag>=<value>` per changed axis, `&sub=` with the characters kept (`all`, `western-turkish`, `western` or `basic`) and `&out=` with the files (`ttf`, `woff2` or both, comma-separated). For example `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`. A value outside an axis's reach is moved to its end.",

@@ -6,6 +6,8 @@
   "lang": "en",
   "dir": "ltr",
   "start_url": "/",
+  "related_applications": [{ "platform": "windows", "url": "https://apps.microsoft.com/detail/9N2752TCCWL3", "id": "9N2752TCCWL3" }],
+  "prefer_related_applications": false,
   "scope": "/",
   "display": "standalone",
   "background_color": "#1A1A1A",

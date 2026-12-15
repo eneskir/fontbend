@@ -41,7 +41,7 @@ The fonts people start from in the app. Each `.ttf` is an unchanged copy from go
 
 ## Microsoft Store badge
 
-`site/store-badge-dark.svg` and `site/store-badge-light.svg` are Microsoft's "Download from the Microsoft Store" badge, downloaded unaltered from `get.microsoft.com/images/` as [apps.microsoft.com/badge](https://apps.microsoft.com/badge) generates it. They are Microsoft trademarks, not under Fontbend's license; the About page serves its own copies because the site loads nothing from other servers.
+`app/public/store-badge-dark.svg` and `app/public/store-badge-light.svg` are Microsoft's "Download from the Microsoft Store" badge, downloaded unaltered from `get.microsoft.com/images/` as [apps.microsoft.com/badge](https://apps.microsoft.com/badge) generates it. They are Microsoft trademarks, not under Fontbend's license; the app and the About page serve their own copies because the site loads nothing from other servers.
 
 ## App libraries
 

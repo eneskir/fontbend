@@ -6,7 +6,7 @@ A free, open-source font maker that runs in your browser. Pick a font from the c
 
 The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
 
-Fontbend runs at [fontbend.com](https://fontbend.com).
+Fontbend runs at [fontbend.com](https://fontbend.com) and is in the [Microsoft Store](https://apps.microsoft.com/detail/9n2752tccwl3) for Windows.
 
 ## For AI agents and other tools
 

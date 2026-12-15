@@ -6,7 +6,7 @@ Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Katalogda
 
 Arayüz Türkçe ve İngilizce. Almanca, İspanyolca, Fransızca, Endonezce, Portekizce ve Rusça makine çevirisi, henüz kimse gözden geçirmedi. Düzeltmeleri [çeviri formuyla](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) gönderebilirsin.
 
-Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor.
+Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor; Windows için [Microsoft Store](https://apps.microsoft.com/detail/9n2752tccwl3)'da da var.
 
 ## Yapay zekâ ajanları ve diğer araçlar için
 

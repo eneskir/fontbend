@@ -39,6 +39,10 @@ The fonts people start from in the app. Each `.ttf` is an unchanged copy from go
 | Caveat | 2.000 | SIL Open Font License 1.1 | [google/fonts](https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/caveat) | `app/public/catalog/caveat/`, license text in `OFL.txt` there |
 <!-- end of catalog fonts -->
 
+## Microsoft Store badge
+
+`site/store-badge-dark.svg` and `site/store-badge-light.svg` are Microsoft's "Download from the Microsoft Store" badge, downloaded unaltered from `get.microsoft.com/images/` as [apps.microsoft.com/badge](https://apps.microsoft.com/badge) generates it. They are Microsoft trademarks, not under Fontbend's license; the About page serves its own copies because the site loads nothing from other servers.
+
 ## App libraries
 
 Code from these packages is served with the app and runs in the user's browser.

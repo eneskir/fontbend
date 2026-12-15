@@ -124,6 +124,11 @@ body:has(#support:target) .sections a[href="#support"] {
 }
 
 main { padding: 48px 32px 48px 96px; }
+/* Microsoft's Store badge, unaltered: its light artwork on the dark theme, its dark one on the light theme. */
+.store-badge { display: inline-block; }
+.store-badge img { display: block; height: auto; }
+.store-badge .on-light, :root[data-theme="light"] .store-badge .on-dark { display: none; }
+:root[data-theme="light"] .store-badge .on-light { display: block; }
 .page { display: flex; flex-direction: column; gap: 40px; max-width: 640px; }
 section { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 h1, h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
@@ -208,7 +213,10 @@ h1, h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
 <section id="windows">
 <h2>Windows app</h2>
 <p>Fontbend is also in the Microsoft Store. The app opens fontbend.com in its own window.</p>
-<a class="link" href="https://apps.microsoft.com/detail/9n2752tccwl3">Get it from the Microsoft Store</a>
+<a class="store-badge" href="https://apps.microsoft.com/detail/9N2752TCCWL3?referrer=appbadge&amp;mode=full" target="_blank" rel="noopener noreferrer">
+<img class="on-dark" src="/store-badge-light.svg" width="200" alt="Download from the Microsoft Store">
+<img class="on-light" src="/store-badge-dark.svg" width="200" alt="Download from the Microsoft Store">
+</a>
 </section>
 <section id="source-code">
 <h2>Source code</h2>

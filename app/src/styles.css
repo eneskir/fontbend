@@ -133,6 +133,7 @@ ul { list-style: none; }
 hr.menu-rule { margin: 4px 0; }
 .menu-link { display: flex; align-items: center; height: var(--control); padding: 0 8px 0 32px; border-radius: var(--radius); font-weight: 500; color: inherit; text-decoration: none; }
 .menu-link:hover, .menu-link:focus-visible { background: var(--surface); }
+@media (display-mode: standalone) { .store-link { display: none; } }
 .menu-action { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--control); padding: 0 8px; border-radius: var(--radius); font-weight: 500; text-align: left; }
 .menu-action:hover, .menu-action:focus-visible { background: var(--surface); }
 .menu-note { padding: 4px 8px; }

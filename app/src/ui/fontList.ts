@@ -33,15 +33,17 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
   const filters = h("div", { class: "chips", role: "group", "aria-label": t("fonts.filter"), onkeydown: tabArrows(() => chips, roveChips) }, ...chips);
   const list = h("div", { class: "font-groups" });
   const emptyText = h("p", { class: "label" });
-  const empty = h("div", { class: "empty", hidden: true }, emptyText, h("button", { class: "text-button", type: "button", onclick: open }, t("fonts.openFile")));
+  const empty = h("div", { class: "empty", hidden: true }, emptyText);
 
   const buttons = new Map<string, HTMLButtonElement>();
   const item = (font: CatalogFont) => {
-    const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) }, font.family);
+    // A cell: "Ag" in the font, its name under it in the interface's (design 19.12, Kasa).
+    const sample = h("span", { class: "font-cell-sample", "aria-hidden": "true" }, "Ag");
+    const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) },
+      sample, h("span", { class: "font-cell-name" }, font.family));
     buttons.set(font.id, button);
-    // The name shows in the interface font until its own few kilobytes arrive.
-    // The blank alphabet would write its name in empty boxes.
-    if (font.local?.sha256 !== BLANK_SHA256) loadName(font).then(() => { button.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
+    // "Ag" shows in the interface font until the font's own kilobyte arrives; the blank alphabet would draw empty boxes.
+    if (font.local?.sha256 !== BLANK_SHA256) loadName(font).then(() => { sample.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
     return h("li", {}, button);
   };
   for (const category of CATEGORIES) {
@@ -111,5 +113,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
   mark();
   store.subscribe((now, before) => { if (now.font !== before.font) mark(); });
 
-  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, keys, list, empty);
+  // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.
+  const openOwn = h("button", { class: "secondary-button open-own", type: "button", onclick: open }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("fonts.openFile"));
+  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, keys, list, empty, openOwn);
 }

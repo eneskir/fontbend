@@ -217,16 +217,24 @@ hr.menu-rule { margin: 4px 0; }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .font-groups { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
 .font-group h3 { padding: 0 8px 4px; }
+/* Fonts as cells of a type case, two to a row, hairlines between them (design 19.12, Kasa). */
+.font-group ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0 -8px; background: var(--line); border-block: 1px solid var(--line); }
+.font-group li { display: flex; background: var(--surface); }
+.font-group li:last-child:nth-child(odd) { grid-column: span 2; }
 .font-item {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   width: 100%;
-  min-height: var(--control);
-  padding: 4px 8px;
-  border-radius: var(--radius);
+  min-height: 72px;
+  padding: 8px 10px;
   text-align: left;
-  font-size: 16px;
-  line-height: 24px;
 }
+.secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); font-weight: 500; }
+.secondary-button:hover, .secondary-button:focus-visible { border-color: var(--line-strong); }
+.open-own { flex: none; margin-top: 8px; }
+.font-cell-sample { font-size: 28px; line-height: 32px; font-weight: 400; }
+.font-cell-name { font-size: 12px; line-height: 16px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .font-item:hover, .font-item:focus-visible { background: var(--line); }
 /* The lines that say what the arrow keys do: shown while the keys are in use and the focus is where they apply. */
 .font-keys, .slider-keys { display: none; color: var(--ink-muted); }
@@ -280,7 +288,8 @@ hr.menu-rule { margin: 4px 0; }
 .skip-link { position: fixed; left: 8px; top: 8px; z-index: 10; display: inline-flex; align-items: center; height: var(--control); padding: 0 12px; border-radius: var(--radius); background: var(--ink); color: var(--paper); font-weight: 600; text-decoration: none; }
 .skip-link:not(:focus) { transform: translateY(-200%); }
 .font-file { display: block; font-family: "Recursive Text", system-ui, sans-serif; overflow-wrap: anywhere; }
-.font-item[aria-current="true"] { background: var(--paper); }
+.font-item[aria-current="true"] { background: var(--ink); color: var(--paper); }
+.font-item[aria-current="true"] .font-cell-name { color: inherit; opacity: 0.75; }
 /* A font file being opened, under New font: its name, then reading, why it can't open, or the license question. */
 .open-status { display: flex; flex-direction: column; gap: 16px; padding: 8px; background: var(--paper); border-radius: var(--radius); }
 .open-file { display: flex; align-items: center; gap: 8px; min-height: 24px; font-family: var(--mono); font-size: 14px; }
@@ -309,9 +318,14 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 @media (hover: none) { .mine-delete { opacity: 1; } }
 .mine-missing .label { padding-right: 32px; }
 .mine-confirm { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--paper); border-radius: var(--radius); }
-.mine-item { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px; border-radius: var(--radius); text-align: left; }
+/* A row: "Ag" in the made font at the left, what changed and when beside it (design 19.12); chosen, inked as the font cells. */
+.mine-item { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 4px 10px; width: 100%; padding: 8px; border-radius: var(--radius); text-align: left; }
+.mine-item > :not(.mine-sample) { grid-column: 2; }
+.mine-item > .mine-sample { grid-row: 1 / span 3; overflow: hidden; }
 .mine-item:hover, .mine-item:focus-visible { background: var(--line); }
-.mine-item[aria-current="true"] { background: var(--paper); }
+.mine-item[aria-current="true"] { background: var(--ink); color: var(--paper); }
+.mine-item[aria-current="true"] .mine-meta { color: inherit; opacity: 0.75; }
+.mine-item[aria-current="true"] .mine-breaks { background: var(--paper); }
 .mine-sample { display: block; font-size: 28px; line-height: 32px; white-space: nowrap; transform-origin: 0 75%; visibility: hidden; }
 .mine-sample.is-ready { visibility: visible; }
 .mine-summary { font-family: var(--mono); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }

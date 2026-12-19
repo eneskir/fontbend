@@ -2,7 +2,8 @@ import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setMix, setOption, setTracking } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setMix, setOption, setTracking, setTweak } from "../core/editor";
+import { NO_TWEAK, TWEAK_RANGE, type Tweak } from "../core/tweak";
 import { MIXABLE, baseFont } from "../core/mixing";
 import { uprightFont } from "../core/italic";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
@@ -170,6 +171,45 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     h("p", { class: "meta options-note" }, t("mix.note")),
     h("div", { class: "mix-add" }, mixLetters, h("span", { class: "select-field" }, mixFrom), h("button", { class: "text-button", type: "button", onclick: take }, t("mix.take"))),
     mixList);
+  // Single letters made bigger, wider, moved or spaced (core/tweak): a letter, five rulers, and the letters changed so far.
+  const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("tweak.letter"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
+  const tweakRulers = h("div", { class: "axis-list", hidden: true });
+  const tweakList = h("div", { class: "mix-list" });
+  let tweakChar = "", tweakDraft: Tweak = NO_TWEAK, tweakTimer = 0;
+  const KEYS = ["size", "width", "up", "left", "right"] as const;
+  const tweakSliders = KEYS.map((key) => {
+    const r = TWEAK_RANGE[key];
+    return { key, s: slider({ label: t(`tweak.${key}`), axis: { tag: key, min: r.min, default: NO_TWEAK[key], max: r.max, synthetic: "drawn" as const }, unit: key === "size" || key === "width" ? "%" : "", showRange: true,
+      onInput: (v) => {
+        tweakDraft = { ...tweakDraft, [key]: Math.round(v) };
+        tweakSliders.find((x) => x.key === key)!.s.set(tweakDraft[key]);
+        // Each change makes the font again, so a drag waits for a pause.
+        clearTimeout(tweakTimer);
+        const c = tweakChar, d = tweakDraft;
+        tweakTimer = window.setTimeout(() => store.update((s) => setTweak(s, c, d)), 200);
+      } }) };
+  });
+  tweakRulers.append(...tweakSliders.map((x) => x.s.el));
+  const pickTweak = (c: string) => {
+    clearTimeout(tweakTimer);
+    tweakChar = MIXABLE.test(c) ? c : "";
+    tweakDraft = (tweakChar && store.get().settings.tweaks[tweakChar]) || NO_TWEAK;
+    for (const { key, s } of tweakSliders) s.set(tweakDraft[key]);
+    tweakRulers.hidden = !tweakChar;
+    if (tweakLetter.value !== tweakChar) tweakLetter.value = tweakChar;
+  };
+  tweakLetter.addEventListener("input", () => pickTweak([...tweakLetter.value].filter((c) => MIXABLE.test(c)).pop() ?? ""));
+  const buildTweaks = () => {
+    const tweaks = store.get().settings.tweaks;
+    tweakList.replaceChildren(...Object.keys(tweaks).map((c) => h("div", { class: "mix-row" },
+      h("button", { class: "text-button tweak-pick", type: "button", onclick: () => pickTweak(c) }, t("tweak.row", { char: c })),
+      h("button", { class: "icon-button", type: "button", "aria-label": t("tweak.remove", { char: c }),
+        onclick: () => { store.update((st) => setTweak(st, c, null)); if (tweakChar === c) pickTweak(c); } }, h("span", { class: "icon icon-close", "aria-hidden": "true" })))));
+  };
+  const tweakBox = h("div", { class: "mixing tweaking" },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("tweak.title"))),
+    h("p", { class: "meta options-note" }, t("tweak.note")),
+    h("div", { class: "mix-add" }, tweakLetter), tweakRulers, tweakList);
   let mixFor: object | null = null;
   const buildMix = () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
@@ -195,7 +235,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, ...head),
     italicRow,
-    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, axesHead, expert);
+    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, tweakBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -277,6 +317,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   buildOptions();
   buildSpacing();
   buildMix();
+  buildTweaks();
   buildDots();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
@@ -300,6 +341,10 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     if (now.font !== before.font) fillKept();
     if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
     if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();
+    if (now.settings.tweaks !== before.settings.tweaks) {
+      buildTweaks();
+      if (tweakChar && now.settings.tweaks[tweakChar] !== tweakDraft) pickTweak(tweakChar);
+    }
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.

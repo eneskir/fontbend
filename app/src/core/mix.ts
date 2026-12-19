@@ -4,7 +4,8 @@
  * when either font lacks them), so it sits in a line of this font's letters. Where the donor has an axis of the same tag, the letter follows it:
  * the donor is drawn at this font's default and at each end of that axis (clamped to the donor's
  * range), and the differences become this font's tuples on that axis. An axis only one of them
- * has leaves the letter as the donor's default draws it.
+ * has leaves the letter as the donor's default draws it. Where both have a weight axis, the donor is drawn
+ * that many units heavier or lighter so its l's stem, scaled, matches this font's l at the default.
  *
  * The letter keeps the donor's advance, except in a monospaced font or a glyph past the font's
  * own advances, where it is centred in the old one. Composites that use the glyph (á on a) follow
@@ -17,7 +18,8 @@ import { widenGvar, type Written } from "./gvar";
 import { advanceOffset, fvarTags, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
-import { deltasFor, normalizer, scalar, type Tuple } from "./variation";
+import { stemAt } from "./stem";
+import { deltasFor, normalizer, scalar, variableGlyph, type Tuple } from "./variation";
 
 const ONE = 16384;
 
@@ -49,6 +51,38 @@ function phantom(t: Tuple, n: number, which: 0 | 1): number {
   return i < 0 ? 0 : t.dx[i]!;
 }
 
+/** The l's stem at mid x-height of `font`, times `scale`, as a function of axis values; null without an l or an x-height. */
+function lStem(font: Uint8Array, xHeight: number | undefined, scale: number): ((values: Readonly<Record<string, number>>) => number | null) | null {
+  const l = xHeight ? variableGlyph(font, 0x6c) : null;
+  if (!l) return null;
+  return (values) => {
+    const w = stemAt(l(values), xHeight! / 2);
+    return w === null ? null : w * scale;
+  };
+}
+
+/**
+ * How many weight units the donor is drawn off this font's value so the strokes match: the donor weight whose
+ * scaled l stem is nearest this font's at its default, less that default. 0 when either has no weight axis or l.
+ */
+function weightOffset(target: Uint8Array, axes: readonly Axis[], own: { x: number } | null, donor: Uint8Array, daxes: readonly Axis[], theirs: { x: number } | null, scale: number): number {
+  const w = axes.find((a) => a.tag === "wght"), dw = daxes.find((a) => a.tag === "wght");
+  if (!w || !dw) return 0;
+  const goal = lStem(target, own?.x, 1)?.({}) ?? null, stem = lStem(donor, theirs?.x, scale);
+  if (goal === null || !stem) return 0;
+  const at = (v: number) => stem({ wght: v });
+  let lo = dw.min, hi = dw.max;
+  const low = at(lo), high = at(hi);
+  if (low === null || high === null || high <= low) return 0;
+  if (goal <= low || goal >= high) return (goal <= low ? lo : hi) - w.def;
+  for (let k = 0; k < 14; k++) {
+    const mid = (lo + hi) / 2, s = at(mid);
+    if (s === null) return 0;
+    if (s < goal) lo = mid; else hi = mid;
+  }
+  return Math.round((lo + hi) / 2) - w.def;
+}
+
 /** The donor's letter at some axis values: its points from its origin, and its advance. */
 type Drawn = { xs: number[]; ys: number[]; advance: number };
 
@@ -68,6 +102,7 @@ export function mixLetters(target: Uint8Array, donors: readonly Donor[]): Uint8A
     if (!dfvar || !dgvar || !dcmap || !dhead || !dhmtx || !dhhea) continue;
     const dmap = glyphMap(dcmap), daxes = axesOf(dfvar), norm = normalizer(d);
     const byEm = em / view(dhead).getUint16(18), theirs = heights(d);
+    const heavier = weightOffset(target, axes, own, donor.bytes, daxes, theirs, own && theirs ? own.x / theirs.x : byEm);
     for (const c of new Set(donor.chars)) {
       const kind = caseOf(c);
       const scale = own && theirs && kind ? own[kind] / theirs[kind] : byEm;
@@ -80,7 +115,7 @@ export function mixLetters(target: Uint8Array, donors: readonly Donor[]): Uint8A
       const width = view(dhmtx).getUint16(advanceOffset(dhhea, dg));
       /** The donor at this font's values, each clamped to the donor's range. */
       const at = (values: Readonly<Record<string, number>>): Drawn => {
-        const coords = norm(Object.fromEntries(daxes.map((a) => [a.tag, Math.min(a.max, Math.max(a.min, values[a.tag] ?? a.def))])));
+        const coords = norm(Object.fromEntries(daxes.map((a) => [a.tag, Math.min(a.max, Math.max(a.min, a.tag in values ? values[a.tag]! + (a.tag === "wght" ? heavier : 0) : a.def))])));
         const xs = f.glyph.points.map((p) => p.x), ys = f.glyph.points.map((p) => p.y);
         let left = 0, right = width;
         f.tuples.forEach((t, k) => {

@@ -1,6 +1,7 @@
 import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
-import { MIXABLE, baseFont, mixedFont, withBase } from "./mixing";
+import { MIXABLE, baseFont, mixedFont, withBase, withTweaks } from "./mixing";
+import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
 import { LEADING, TRACKING } from "./spacing";
@@ -38,6 +39,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   subset: "all",
   subsetText: "",
   italic: false,
+  tweaks: {},
   formats: FORMATS,
 });
 
@@ -54,7 +56,7 @@ export function setMix(state: EditorState, char: string, from: string | null, fo
   if (!MIXABLE.test(char) || (state.settings.mix[char] ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
   const { [char]: _old, ...rest } = state.settings.mix;
   const mix = from === null ? rest : { ...rest, [char]: from };
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts), settings: { ...state.settings, mix } };
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings.tweaks), settings: { ...state.settings, mix } };
 }
 
 /** The font's own italic on or off, its mixed letters kept; nothing for a font without an italic file. */
@@ -63,6 +65,15 @@ export function setItalic(state: EditorState, on: boolean): EditorState {
   const styled = on ? italicFont(upright) : upright;
   if (!styled || on === state.settings.italic) return state;
   return { ...state, font: withBase(state.font, styled), settings: { ...state.settings, italic: on } };
+}
+
+/** `char` drawn with `tweak` (core/tweak), or as the font draws it with null or no change. */
+export function setTweak(state: EditorState, char: string, tweak: Tweak | null): EditorState {
+  if (!MIXABLE.test(char)) return state;
+  const { [char]: old, ...rest } = state.settings.tweaks;
+  if (!old && (!tweak || isPlain(tweak))) return state;
+  const tweaks = tweak && !isPlain(tweak) ? { ...rest, [char]: tweak } : rest;
+  return { ...state, font: withTweaks(state.font, tweaks), settings: { ...state.settings, tweaks } };
 }
 
 /** A value equal to the default is dropped, so "changed" means "has an entry". */
@@ -100,7 +111,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false } };
+  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {} } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

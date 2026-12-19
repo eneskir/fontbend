@@ -68,8 +68,10 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
   const by = new Map<string, string[]>();
   for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
   const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "" }));
+  const tweaked = Object.keys(state.settings.tweaks).map((c) => ({ label: t("tweak.row", { char: c }), from: null, to: "" }));
   return [
     ...mixed,
+    ...tweaked,
     ...axes.map(row),
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
     ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),

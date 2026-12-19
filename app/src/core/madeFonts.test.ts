@@ -13,6 +13,7 @@ import { catalogFiles } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
 import { mixLetters } from "./mix";
+import { tweakLetters } from "./tweak";
 import { letterOptions } from "./options";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
@@ -57,7 +58,7 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("drawing-min", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.min])), names).bytes);
     write("drawing-max", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 300, leading: 300 }).bytes);
     const next = fonts[(k + 1) % fonts.length]!, donor = catalogFiles.find(([f]) => f.startsWith(`${next.id}.`))![1];
-    const mixed = mixLetters(file, [{ bytes: donor, chars: "agR7" }]), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
+    const mixed = tweakLetters(mixLetters(file, [{ bytes: donor, chars: "agR7" }]), { a: { size: 130, width: 80, up: -40, left: 20, right: 60 }, n: { size: 90, width: 120, up: 30, left: -20, right: 0 } }), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
     write("mix-preview", previewFont(mixed, font.axes, font.category, false));
     write("mix-min", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("mix-max", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);

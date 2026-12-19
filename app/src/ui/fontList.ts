@@ -1,5 +1,6 @@
 import type { Catalog, CatalogFont, Category } from "../core/catalog";
 import { selectFont } from "../core/editor";
+import { FONT_FILTERS, fontFilters, type FontFilter } from "../core/fontFilter";
 import { baseFont } from "../core/mixing";
 import { fold, t, type Key } from "../i18n";
 import type { Store } from "../store";
@@ -16,13 +17,22 @@ const CATEGORIES: readonly Category[] = ["sans", "serif", "slab", "display", "mo
 export function fontList(store: Store, catalog: Catalog, open: () => void): HTMLElement {
   const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: catalog.fonts.length }), "aria-label": t("fonts.searchLabel") });
   const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
+  // One axis filter at a time, with the search; pressed again, it lets go.
+  let filter: FontFilter | null = null;
+  const FILTER_NAME: Readonly<Record<FontFilter, Key>> = { wdth: "axis.wdth", opsz: "axis.opsz", slnt: "axis.slnt", own: "fonts.ownAxes" };
+  const chips = FONT_FILTERS.map((f) => h("button", { class: "chip", type: "button", "aria-pressed": "false", "data-filter": f, onclick: () => {
+    filter = filter === f ? null : f;
+    for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.filter === filter));
+    narrow();
+  } }, t(FILTER_NAME[f])));
+  const filters = h("div", { class: "chips", role: "group", "aria-label": t("fonts.filter") }, ...chips);
   const list = h("div", { class: "font-groups" });
   const emptyText = h("p", { class: "label" });
   const empty = h("div", { class: "empty", hidden: true }, emptyText, h("button", { class: "text-button", type: "button", onclick: open }, t("fonts.openFile")));
 
   const buttons = new Map<string, HTMLButtonElement>();
   const item = (font: CatalogFont) => {
-    const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), onclick: () => store.update((s) => selectFont(s, font)) }, font.family);
+    const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) }, font.family);
     buttons.set(font.id, button);
     // The name shows in the interface font until its own few kilobytes arrive.
     loadName(font).then(() => { button.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
@@ -49,13 +59,13 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
     mark();
   });
 
-  search.addEventListener("input", () => {
+  const narrow = () => {
     const q = fold(search.value.trim());
     let shown = 0;
     for (const group of list.children as HTMLCollectionOf<HTMLElement>) {
       let inGroup = 0;
       for (const button of group.querySelectorAll<HTMLButtonElement>(".font-item")) {
-        const match = button.dataset.family!.includes(q);
+        const match = button.dataset.family!.includes(q) && (filter === null || button.dataset.filters!.split(" ").includes(filter));
         button.parentElement!.hidden = !match;
         inGroup += Number(match);
       }
@@ -64,8 +74,9 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
     }
     empty.hidden = shown > 0;
     rove();
-    emptyText.textContent = t("fonts.noMatch", { query: search.value.trim() });
-  });
+    emptyText.textContent = search.value.trim() ? t("fonts.noMatch", { query: search.value.trim() }) : t("fonts.noFilterMatch");
+  };
+  search.addEventListener("input", narrow);
 
   // The list is one Tab stop and the arrow keys move inside it, so the next Tab is past every font.
   // The stop is `to`, else the font in use, else the first font a search leaves.
@@ -94,5 +105,5 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
   mark();
   store.subscribe((now, before) => { if (now.font !== before.font) mark(); });
 
-  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, keys, list, empty);
+  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, keys, list, empty);
 }

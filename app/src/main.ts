@@ -77,11 +77,19 @@ const tabs = drawerTabs([
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
 ], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
 
-const { canvas, toolbar, status } = preview(store, links.banner);
+const { canvas, toolbar, status, guides } = preview(store, links.banner);
 toolbar.append(loupe(store));
 dropFiles(canvas, (file) => void opener.openFile(file));
-// With the drawer folded, a handle at the canvas's edge brings it back.
-canvas.prepend(h("button", { class: "drawer-grip", type: "button", title: t("drawer.show"), "aria-label": t("drawer.show"), onclick: () => tabs.unfold() }));
+// One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).
+const grip = h("button", { class: "drawer-grip", type: "button", onclick: () => (tabs.bar.dataset.open === "false" ? tabs.unfold() : tabs.fold()) });
+const gripLabel = () => {
+  const label = t(tabs.bar.dataset.open === "false" ? "drawer.show" : "drawer.hide");
+  grip.title = label;
+  grip.setAttribute("aria-label", label);
+};
+gripLabel();
+new MutationObserver(gripLabel).observe(tabs.bar, { attributes: true, attributeFilter: ["data-open"] });
+canvas.prepend(grip);
 
 // Undo starts after the page opened its font, so the opened state is where it stops.
 const adjust = adjustPanel(store, catalog.fonts);
@@ -98,11 +106,17 @@ place();
 for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
   if (narrow.matches && (e.target as Element).closest(".font-item, .mine-item")) tabs.fold();
 });
-const closeDrawer = h("button", { class: "text-button drawer-close", type: "button", title: t("drawer.hide"), "aria-label": t("drawer.hide"), onclick: () => tabs.fold() });
 // One bar over the canvas and the panel: the document's tab, which the canvas grows out of, the sample's
 // controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.
-const bar = h("header", { class: "app-bar" }, docName, toolbar, h("span", { class: "history" }, undo, redo), h("span", { class: "bar-end" }, copyLinkButton(store), dl.button));
-compactBar(bar);
+// Undo and Redo sit over the panel, beside sharing and Download, leaving the canvas's part of the bar to the sample's controls.
+const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, undo, redo), copyLinkButton(store), dl.button);
+const bar = h("header", { class: "app-bar" }, docName, toolbar, barEnd);
+// How strongly the metric guides show sits in the bar over the canvas's top right corner; where the bar has no room, in the corner itself.
+compactBar(bar, (inBar) => {
+  if (inBar) bar.insertBefore(guides, barEnd);
+  else canvas.append(guides);
+  bar.classList.toggle("has-guides", inBar);
+});
 // On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.
 const tabsEnd = () => document.documentElement.style.setProperty("--tabs-end", `${Math.round(tabs.bar.getBoundingClientRect().bottom + scrollY)}px`);
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(tabsEnd).observe(bar);
@@ -110,7 +124,7 @@ document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
-    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title, closeDrawer), mine.view, fonts, storeBadge()),
+    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, storeBadge()),
     bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el),
   dl.panel,
 );

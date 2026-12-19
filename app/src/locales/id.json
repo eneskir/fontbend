@@ -196,6 +196,8 @@
   "download.filesHint": "Pasang TTF di komputermu. Pakai WOFF2 di situs web.",
   "download.copyCss": "Salin CSS untuk situs web",
   "download.copied": "Tersalin",
+  "download.saveProject": "Simpan proyek",
+  "download.projectHint": "Berkas .fontbend berisi semua pengaturan, dan berkas fon Anda sendiri jika Anda membukanya. Buka dari Fon saya untuk melanjutkan.",
   "download.variable": "Pertahankan sebagai penggeser di berkas",
   "download.variableHint": "Sumbu yang dipertahankan mencakup seluruh rentangnya di fon, dan situs web atau program yang memilih nilainya.",
   "download.family": "Keluarga",

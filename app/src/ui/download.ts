@@ -3,6 +3,10 @@ import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNa
 import { familyMember, familyOffers, familySettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import { webCss } from "../core/webcode";
+import { PROJECT_EXTENSION, writeProject } from "../core/project";
+import { linkText } from "../core/link";
+import { baseFont } from "../core/mixing";
+import { uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { CatalogFont } from "../core/catalog";
 import { featureSettings, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
@@ -17,7 +21,7 @@ import type { Store } from "../store";
 import { currentLang, num, t, tn, type Key } from "../i18n";
 import { h } from "./dom";
 import { characterCheck, subsetLabel } from "./charcheck";
-import { fetchBytes, firstLookFamily, fontChars, sampleFamilies, startedLoad } from "./faces";
+import { fetchBytes, firstLookFamily, fontBytes, fontChars, sampleFamilies, startedLoad } from "./faces";
 import { MakeError, makeFont, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -198,6 +202,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       copiedTimer = window.setTimeout(() => { copyCss.textContent = t("download.copyCss"); }, 2000);
     }, () => { /* the browser refused the clipboard: nothing was copied, and the button stays as it was */ });
   } }, t("download.copyCss"));
+  // The whole project as a file (core/project), with the user's own font file in it, to go on later or elsewhere.
+  const saveProject = h("button", { class: "text-button", type: "button", onclick: async () => {
+    const s = store.get(), base = uprightFont(baseFont(s.font));
+    const font = base.local ? { fileName: base.local.fileName, bytes: await fontBytes(base.files.upright) } : null;
+    const text = writeProject(s, linkText(s), font);
+    saveBlob(new Blob([text], { type: "application/json" }), `${fileStem(names ?? madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes))}${PROJECT_EXTENSION}`);
+  } }, t("download.saveProject"));
   const licenseSize = h("span", { class: "file-size" });
   const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
   const licenseTitle = h("summary", { class: "label" });
@@ -243,7 +254,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("ul", { class: "files" },
         ttfRow.el, woff2Row.el,
         licenseRow),
-      h("p", { class: "meta" }, t("download.filesHint")), copyCss),
+      h("p", { class: "meta" }, t("download.filesHint")), copyCss, saveProject,
+      h("p", { class: "meta" }, t("download.projectHint"))),
     variableField,
     familyField,
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect), subsetTextField),

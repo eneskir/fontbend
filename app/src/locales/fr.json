@@ -196,6 +196,8 @@
   "download.filesHint": "Installe le TTF sur ton ordinateur. Utilise le WOFF2 sur les sites web.",
   "download.copyCss": "Copier le CSS pour un site web",
   "download.copied": "Copié",
+  "download.saveProject": "Enregistrer le projet",
+  "download.projectHint": "Un fichier .fontbend avec tous les réglages, et votre propre fichier de police si vous en avez ouvert un. Ouvrez-le depuis Mes polices pour continuer.",
   "download.variable": "Garder comme curseurs dans le fichier",
   "download.variableHint": "Un axe gardé couvre toute sa plage dans la police, et le site ou le logiciel choisit la valeur.",
   "download.family": "Famille",

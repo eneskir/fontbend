@@ -13,6 +13,9 @@ import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
 import { myFonts } from "./ui/myFonts";
 import { dropFiles, fileOpener } from "./ui/open";
+import { allFonts } from "./ui/opened";
+import { openLink } from "./core/link";
+import { withLocalFont } from "./core/project";
 import { setDonors } from "./ui/faces";
 import { preview } from "./ui/preview";
 import { copyLinkButton, sharedLinks } from "./ui/share";
@@ -31,7 +34,13 @@ const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLan
 const opener = fileOpener(catalog, (font) => {
   if (mine.openFor(font.local!.sha256)) tabs.select("mine");
   else { store.update((s) => selectFont(s, font)); tabs.select("fonts"); }
-}, () => tabs.select("mine"));
+}, () => tabs.select("mine"), (p, font) => {
+  // A project goes on as a new entry in My fonts, with its own name, sample, text and size.
+  const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
+  mine.detach();
+  store.update(() => ({ ...state, name: p.name, sample: p.sample, text: p.text, size: p.size }));
+  tabs.select("fonts");
+});
 const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), opener.status);
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was before a language change, else the latest font in My

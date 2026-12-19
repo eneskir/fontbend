@@ -167,6 +167,8 @@
   "download.urlBad": "Comece com https://.",
   "download.files": "Arquivos",
   "download.filesHint": "Instale o TTF no seu computador. Use o WOFF2 em sites.",
+  "download.copyCss": "Copiar o CSS para um site",
+  "download.copied": "Copiado",
   "download.family": "Família",
   "download.familyWeights": "Também Thin, Regular, Bold e Black",
   "download.familyItalics": "Também itálicos",

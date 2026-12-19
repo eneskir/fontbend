@@ -19,7 +19,7 @@ export function helpMenu(): HTMLElement {
 
 /**
  * Microsoft's Store badge, unaltered (public/store-badge-*.svg), in the interface's colours: its dark artwork on the
- * dark theme, its light one on the light theme, lifted off the ground by a faint shadow (styles.css).
+ * dark theme, its light one on the light theme, with a faint shadow under the pointer (styles.css).
  */
 export function storeBadge(): HTMLElement {
   const art = (file: string, cls: string) => h("img", { class: cls, src: `/store-badge-${file}.svg`, width: "160", alt: "Download from the Microsoft Store" });

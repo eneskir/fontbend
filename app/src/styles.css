@@ -137,8 +137,8 @@ hr.menu-rule { margin: 4px 0; }
 .store-badge img { display: block; height: auto; }
 .store-badge .on-light, :root[data-theme="light"] .store-badge .on-dark { display: none; }
 :root[data-theme="light"] .store-badge .on-light { display: block; }
-.store-badge img { filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.1)); }
-:root[data-theme="light"] .store-badge img { filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.14)); }
+.store-badge:is(:hover, :focus-visible) img { filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.06)); }
+:root[data-theme="light"] .store-badge:is(:hover, :focus-visible) img { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.08)); }
 @media (display-mode: standalone) { .store-link { display: none; } }
 .menu-action { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--control); padding: 0 8px; border-radius: var(--radius); font-weight: 500; text-align: left; }
 .menu-action:hover, .menu-action:focus-visible { background: var(--surface); }

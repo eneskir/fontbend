@@ -63,12 +63,16 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
  */
 export const fileStem = (names: MadeNames) => stemOf(names.family.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]/gu, ""), names.style, names.code);
 
-/** The ZIP's files: the formats the user kept, TTF first, then the license, which always goes with an OFL font (null for another license). */
-export function downloadFiles(names: MadeNames, fonts: { readonly ttf?: Uint8Array; readonly woff2?: Uint8Array }, license: Uint8Array | null): ZipEntry[] {
-  const stem = fileStem(names);
+/** One font of the download: its names and the formats made of it. */
+export type MadeFile = { readonly names: MadeNames; readonly ttf?: Uint8Array; readonly woff2?: Uint8Array };
+
+/** The ZIP's files: each font in the formats the user kept, TTF first, then the license, which always goes with an OFL font (null for another license). */
+export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | null): ZipEntry[] {
   return [
-    ...(fonts.ttf ? [{ name: `${stem}.ttf`, bytes: fonts.ttf }] : []),
-    ...(fonts.woff2 ? [{ name: `${stem}.woff2`, bytes: fonts.woff2 }] : []),
+    ...fonts.flatMap((f) => {
+      const stem = fileStem(f.names);
+      return [...(f.ttf ? [{ name: `${stem}.ttf`, bytes: f.ttf }] : []), ...(f.woff2 ? [{ name: `${stem}.woff2`, bytes: f.woff2 }] : [])];
+    }),
     ...(license ? [{ name: "OFL.txt", bytes: license }] : []),
   ];
 }

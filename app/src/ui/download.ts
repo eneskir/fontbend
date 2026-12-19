@@ -1,5 +1,6 @@
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeNames } from "../core/download";
+import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeFile, type MadeNames } from "../core/download";
+import { familyOffers, familySettings, type FamilyChoice } from "../core/family";
 import type { CatalogFont } from "../core/catalog";
 import { featureSettings, setAxis, setFormat, setSubset, type Format } from "../core/editor";
 import { ADDRESS, VERSION, type FontInfo } from "../core/names";
@@ -28,7 +29,17 @@ function failText(e: MakeError, family: string): string {
   return t("build.other");
 }
 
-type Made = { ttf: Uint8Array; license: Uint8Array | null; woff2?: Uint8Array };
+/** The download's fonts, the user's own first, and the license that goes with them. */
+type Made = { fonts: { names: MadeNames; ttf: Uint8Array; woff2?: Uint8Array }[]; license: Uint8Array | null };
+
+// Whether the download holds the weights and italics too, kept in this browser for every font.
+const FAMILY_KEY = "fontbend.family";
+const savedFamily = (): FamilyChoice => {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAMILY_KEY) ?? "{}") as Partial<Record<keyof FamilyChoice, unknown>>;
+    return { weights: v.weights === true, italics: v.italics === true };
+  } catch { return { weights: false, italics: false }; }
+};
 
 const LETTERS_AT_MOST = 12;
 
@@ -84,6 +95,25 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     return { box, name, meta, el: h("li", {}, h("label", { class: "file" }, box, name, meta)) };
   };
   const ttfRow = row("ttf"), woff2Row = row("woff2");
+  let family = savedFamily();
+  const familyRow = (key: keyof FamilyChoice, label: Key) => {
+    const box = h("input", { type: "checkbox", class: "check", onchange: () => {
+      family = { ...family, [key]: box.checked };
+      try { localStorage.setItem(FAMILY_KEY, JSON.stringify(family)); } catch { /* kept until the page closes */ }
+      show();
+      if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
+    } }) as HTMLInputElement;
+    box.checked = family[key];
+    return { box, el: h("li", {}, h("label", { class: "file" }, box, h("span", { class: "file-name" }, t(label)))) };
+  };
+  const weightsRow = familyRow("weights", "download.familyWeights"), italicsRow = familyRow("italics", "download.familyItalics");
+  const familyCount = h("p", { class: "meta" });
+  const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("ul", { class: "files" }, weightsRow.el, italicsRow.el), familyCount);
+  /** The settings of each font the download holds, the user's own first. */
+  const members = () => {
+    const s = store.get(), offers = familyOffers(s.font.axes, s.settings.axes);
+    return familySettings(s.font.axes, s.settings.axes, { weights: family.weights && offers.weights, italics: family.italics && offers.italics });
+  };
   let info = savedInfo();
   const infoField = (key: keyof InfoText, label: Key, attrs: Record<string, string>, bad?: { test: RegExp; text: Key }) => {
     const id = `font-${key}`;
@@ -168,6 +198,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
         ttfRow.el, woff2Row.el,
         licenseRow),
       h("p", { class: "meta" }, t("download.filesHint"))),
+    familyField,
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
     check.row,
     infoBox,
@@ -248,6 +279,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       // The last format left can't be turned off: a ZIP with only the license is no download.
       r.box.disabled = r.box.checked && s.settings.formats.length === 1;
     }
+    const offers = familyOffers(s.font.axes, s.settings.axes);
+    weightsRow.el.hidden = !offers.weights;
+    italicsRow.el.hidden = !offers.italics;
+    familyField.hidden = !offers.weights && !offers.italics;
+    const fonts = familyField.hidden ? 1 : members().length;
+    familyCount.hidden = fonts === 1;
+    familyCount.textContent = tn("download.familyCount", fonts);
   };
 
   type Now = "making" | "woff2" | "ready" | "failed" | "woff2-failed";
@@ -275,23 +313,33 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     state(now);
   };
 
-  /** Makes the TTF (and the license), then whatever the chosen formats still need. */
+  /** Makes each font's TTF (and the license), then whatever the chosen formats still need. */
   async function make() {
     const id = ++job;
     const s = store.get();
-    const n = names!;
+    const own = names!;
+    const look = lookOf(s.settings);
+    const all = members();
     stopWoff2();
     made = zip = null;
     state("making");
     try {
-      const [{ bytes: ttf, turkishFix }, license] = await Promise.all([
-        makeFont(s.font, s.settings.axes, lookOf(s.settings), n, s.settings.subset),
-        licenseFor(s.font).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); }),
-      ]);
+      const licensed = licenseFor(s.font).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); });
+      const fonts: Made["fonts"] = [];
+      // One at a time: each build holds the whole font in the worker, and the first file is the one the check reads.
+      for (const [i, settings] of all.entries()) {
+        if (all.length > 1) progressText.textContent = t("download.makingFamily", { n: i + 1, total: all.length });
+        const n = i === 0 ? own : madeNames(s.font, s.name ?? "", s.font.axes, settings, look, fontInfo(info));
+        const { bytes, turkishFix } = await makeFont(s.font, settings, look, n, s.settings.subset);
+        if (id !== job) return;
+        fonts.push({ names: n, ttf: bytes });
+        if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
+      }
+      const license = await licensed;
       if (id !== job) return;
-      made = { ttf, license };
-      ttfRow.meta.textContent = size(ttf.length);
-      check.update(ttf, `${fileStem(n)}.ttf`, turkishFix);
+      made = { fonts, license };
+      // The rows name the user's own font, so they give its size; the family line counts the rest.
+      ttfRow.meta.textContent = size(fonts[0]!.ttf.length);
       licenseSize.textContent = license ? size(license.length) : "";
     } catch (err) {
       if (id === job) fail("failed", err instanceof MakeError ? err : new MakeError("INSTANCE_FAILED", String(err)));
@@ -300,24 +348,27 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     await pack(id);
   }
 
-  /** Makes the WOFF2 when it is chosen and missing, then the ZIP of the chosen files. */
+  /** Makes the WOFF2 files when they are chosen and missing, then the ZIP of the chosen files. */
   async function pack(id = job) {
-    if (!made || !names) return;
-    const m = made, n = names;
-    if (formats().includes("woff2") && !m.woff2) {
+    if (!made) return;
+    const m = made;
+    if (formats().includes("woff2") && m.fonts.some((f) => !f.woff2)) {
       state("woff2");
       try {
-        m.woff2 = await makeWoff2(m.ttf);
+        for (const f of m.fonts) {
+          if (!f.woff2) f.woff2 = await makeWoff2(f.ttf);
+          if (id !== job) return;
+        }
       } catch (err) {
         const e = err instanceof MakeError ? err : new MakeError("WOFF2_FAILED", String(err));
         if (id === job && e.code !== "CANCELLED") fail("woff2-failed", e);
         return;
       }
-      if (id !== job) return;
     }
-    if (m.woff2) woff2Row.meta.textContent = size(m.woff2.length);
+    if (m.fonts[0]?.woff2) woff2Row.meta.textContent = size(m.fonts[0].woff2.length);
     const chosen = formats();
-    const bytes = await makeZip(downloadFiles(n, { ...(chosen.includes("ttf") ? { ttf: m.ttf } : {}), ...(chosen.includes("woff2") ? { woff2: m.woff2! } : {}) }, m.license));
+    const files: MadeFile[] = m.fonts.map((f) => ({ names: f.names, ...(chosen.includes("ttf") ? { ttf: f.ttf } : {}), ...(chosen.includes("woff2") ? { woff2: f.woff2! } : {}) }));
+    const bytes = await makeZip(downloadFiles(files, m.license));
     if (id !== job) return;
     zip = new Blob([bytes as BlobPart], { type: "application/zip" });
     zipSize.textContent = size(bytes.length);
@@ -332,7 +383,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const saveZip = () => { if (zip && names) saveBlob(zip, `${fileStem(names)}.zip`); };
   async function saveTtfOnly() {
     if (!made || !names) return;
-    const bytes = await makeZip(downloadFiles(names, { ttf: made.ttf }, made.license));
+    const bytes = await makeZip(downloadFiles(made.fonts.map((f) => ({ names: f.names, ttf: f.ttf })), made.license));
     saveBlob(new Blob([bytes as BlobPart], { type: "application/zip" }), `${fileStem(names)}.zip`);
   }
 

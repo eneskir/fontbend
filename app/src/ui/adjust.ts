@@ -1,10 +1,13 @@
 import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { surprise, surpriseAxes } from "../core/surprise";
+import { exploreMenu } from "./explore";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setMix, setOption, setTracking, setTweak } from "../core/editor";
-import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName } from "../core/draw";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setKern, setMix, setOption, setTracking, setTweak } from "../core/editor";
+import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
+import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { fitOutline } from "../core/svg";
+import { KERN_RANGE, pairChars } from "../core/kern";
 import { heightsOf } from "../core/metrics";
 import { NO_TWEAK, TWEAK_RANGE, type Tweak } from "../core/tweak";
 import { MIXABLE, baseFont } from "../core/mixing";
@@ -13,7 +16,7 @@ import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
-import { t, type Key } from "../i18n";
+import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
@@ -47,6 +50,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   const surpriseMenu = menuButton("surprise-menu", t("adjust.surpriseMoves"),
     [h("span", { class: "visually-hidden" }, t("adjust.surpriseMoves"))], [keptList], "text-button has-caret is-caret-only");
   surpriseMenu.querySelector(".menu")!.addEventListener("beforetoggle", fillKept);
+  const explore = exploreMenu(store, () => kept, () => document.querySelector<HTMLElement>(".line.is-main"));
   // The font's own italic file, for the fonts that ship one (core/italic).
   const italicBox = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => setItalic(s, italicBox.checked)) }) as HTMLInputElement;
   const italicRow = h("label", { class: "option-row italic-row" }, italicBox, h("span", { class: "option-name" }, t("adjust.ownItalic")));
@@ -213,9 +217,40 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("tweak.title"))),
     h("p", { class: "meta options-note" }, t("tweak.note")),
     h("div", { class: "mix-add" }, tweakLetter), tweakRulers, tweakList);
+  // Pair spacing (core/kern): two characters and the room between them; the preview sets it too, with Alt and the arrows.
+  const kernPair = h("input", { class: "input tweak-letter", id: "kern-pair", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("kern.pair"), "aria-label": t("kern.pair") }) as HTMLInputElement;
+  const kernList = h("div", { class: "mix-list" });
+  let kernNow = "", kernTimer = 0;
+  const kernSlider = slider({ label: t("kern.room"), axis: { tag: "kern", min: KERN_RANGE.min, default: 0, max: KERN_RANGE.max, synthetic: "drawn" as const }, unit: "", showRange: true,
+    onInput: (v) => {
+      const room = Math.round(v), pair = kernNow;
+      kernSlider.set(room);
+      clearTimeout(kernTimer);
+      kernTimer = window.setTimeout(() => store.update((s) => setKern(s, pair, room)), 200);
+    } });
+  const kernRuler = h("div", { class: "axis-list", hidden: true }, kernSlider.el);
+  const pickKern = (pair: string) => {
+    clearTimeout(kernTimer);
+    kernNow = pairChars(pair) ? pair : "";
+    kernSlider.set((kernNow && store.get().settings.kerns[kernNow]) || 0);
+    kernRuler.hidden = !kernNow;
+    if (kernNow && kernPair.value !== kernNow) kernPair.value = kernNow;
+  };
+  kernPair.addEventListener("input", () => pickKern([...kernPair.value].slice(-2).join("")));
+  const buildKerns = () => {
+    const kerns = store.get().settings.kerns;
+    kernList.replaceChildren(...Object.entries(kerns).map(([pair, room]) => h("div", { class: "mix-row" },
+      h("button", { class: "text-button tweak-pick", type: "button", onclick: () => pickKern(pair) }, t("kern.row", { pair, room: num(room) })),
+      h("button", { class: "icon-button", type: "button", "aria-label": t("kern.remove", { pair }),
+        onclick: () => { store.update((st) => setKern(st, pair, 0)); if (kernNow === pair) pickKern(pair); } }, h("span", { class: "icon icon-close", "aria-hidden": "true" })))));
+  };
+  const kernBox = h("div", { class: "mixing kerning" },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kern.title"))),
+    h("p", { class: "meta options-note" }, t("kern.note")),
+    h("div", { class: "mix-add" }, kernPair), kernRuler, kernList);
   // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
   const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
-  const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", hidden: true }) as HTMLInputElement;
+  const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
   const drawNote = h("p", { class: "meta", role: "status", hidden: true });
   const drawList = h("div", { class: "mix-list" });
   const drawTarget = () => [...drawChar.value].find((c) => DRAWABLE.test(c)) ?? "";
@@ -226,21 +261,42 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     drawChar.value = String.fromCodePoint(code);
     drawChar.dispatchEvent(new Event("input"));
   } }, t("draw.slot"));
-  const chooseSvg = h("button", { class: "text-button", type: "button", disabled: true, onclick: () => { drawFile.value = ""; drawFile.click(); } }, t("draw.choose"));
-  drawChar.addEventListener("input", () => { chooseSvg.disabled = !drawTarget(); });
+  const pickSvg = () => { drawFile.value = ""; drawFile.click(); };
+  const chooseSvg = h("button", { class: "text-button", type: "button", onclick: pickSvg }, t("draw.choose"));
   const say = (text: string) => { drawNote.textContent = text; drawNote.hidden = !text; };
-  const takeSvg = async (file: File) => {
-    const c = drawTarget();
-    if (!c) return say(t("draw.needChar"));
+  // One file goes to the character typed; several, or one with none typed, each to the character its name is (A.svg, U+0061.svg).
+  const takeSvgs = async (files: readonly File[]) => {
+    const typed = files.length === 1 ? drawTarget() : "";
     const s = store.get(), bytes = await fontBytes(baseFont(s.font).files.upright);
     const heights = heightsOf(bytes)?.({});
     const cap = heights?.capHeight ? (heights.capHeight * 1000) / heights.em : 700;
-    const fit = fitOutline(await file.text(), cap);
-    if (!fit) return say(t("draw.nothing", { file: file.name }));
-    store.update((st) => setDrawing(st, c, fit.outline));
-    say(fit.skipped ? t("draw.skipped", { n: fit.skipped }) : "");
+    const drawn: Record<string, Drawings[string]> = {}, notes: string[] = [];
+    let unnamed = 0, skipped = 0;
+    for (const file of files) {
+      const c = typed || charOfFile(file.name);
+      if (!c) { unnamed++; continue; }
+      const fit = fitOutline(await file.text(), cap);
+      if (!fit) { notes.push(t("draw.nothing", { file: file.name })); continue; }
+      drawn[c] = fit.outline;
+      skipped += fit.skipped;
+    }
+    if (unnamed) notes.push(t(files.length === 1 ? "draw.needChar" : "draw.unnamed", { n: unnamed }));
+    if (skipped) notes.push(t("draw.skipped", { n: skipped }));
+    say(notes.join(" "));
+    if (Object.keys(drawn).length) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
   };
-  drawFile.addEventListener("change", () => { const f = drawFile.files?.[0]; if (f) void takeSvg(f); });
+  drawFile.addEventListener("change", () => { const f = [...(drawFile.files ?? [])]; if (f.length) void takeSvgs(f); });
+  // The blank alphabet's slots: the drawn ones solid; a click picks the character and asks for its SVG.
+  const slots = h("div", { class: "draw-slots", role: "group", "aria-label": t("draw.slots"), hidden: true });
+  const buildSlots = () => {
+    const s = store.get();
+    slots.hidden = baseFont(s.font).local?.sha256 !== BLANK_SHA256;
+    if (slots.hidden) return slots.replaceChildren();
+    slots.replaceChildren(...[...BLANK_CHARS].map((c) => h("button", {
+      class: c in s.settings.drawings ? "draw-slot is-drawn" : "draw-slot", type: "button", "aria-pressed": String(c in s.settings.drawings),
+      onclick: () => { drawChar.value = c; pickSvg(); },
+    }, c)));
+  };
   const buildDrawings = () => {
     const drawings = store.get().settings.drawings;
     drawList.replaceChildren(...Object.keys(drawings).map((c) => {
@@ -256,14 +312,15 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   const drawBox = h("div", { class: "mixing drawing" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("draw.title"))),
     h("p", { class: "meta options-note" }, t("draw.note")),
-    h("div", { class: "mix-add draw-add" }, drawChar, chooseSvg), freeSlot, drawFile, drawNote, drawList);
+    h("div", { class: "mix-add draw-add" }, drawChar, chooseSvg), freeSlot, slots, drawFile, drawNote, drawList);
   // An SVG dropped on the box goes to the character typed there.
   drawBox.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.stopPropagation(); } });
   drawBox.addEventListener("drop", (e) => {
     const f = e.dataTransfer?.files[0];
-    if (!f || !/\.svg$/i.test(f.name)) return;
+    const svgs = [...(e.dataTransfer?.files ?? [])].filter((x) => /\.svg$/i.test(x.name));
+    if (!f || !svgs.length) return;
     e.preventDefault(); e.stopPropagation();
-    void takeSvg(f);
+    void takeSvgs(svgs);
   });
   let mixFor: object | null = null;
   const buildMix = () => {
@@ -288,9 +345,9 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, ...head),
+    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore, ...head),
     italicRow,
-    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, drawBox, tweakBox, axesHead, expert);
+    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, drawBox, tweakBox, kernBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -374,6 +431,8 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   buildMix();
   buildTweaks();
   buildDrawings();
+  buildSlots();
+  buildKerns();
   buildDots();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
@@ -398,6 +457,13 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
     if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();
     if (now.settings.drawings !== before.settings.drawings) buildDrawings();
+    if (now.font !== before.font || now.settings.drawings !== before.settings.drawings) buildSlots();
+    if (now.settings.kerns !== before.settings.kerns) {
+      buildKerns();
+      // The pair the preview's keys moved last shows on the ruler.
+      const moved = Object.keys({ ...now.settings.kerns, ...before.settings.kerns }).find((p) => now.settings.kerns[p] !== before.settings.kerns[p]);
+      if (moved) pickKern(moved);
+    }
     if (now.settings.tweaks !== before.settings.tweaks) {
       buildTweaks();
       if (tweakChar && now.settings.tweaks[tweakChar] !== tweakDraft) pickTweak(tweakChar);

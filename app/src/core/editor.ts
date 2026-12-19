@@ -2,6 +2,7 @@ import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
 import { DRAWABLE } from "./draw";
+import { KERN_RANGE, pairChars } from "./kern";
 import type { Outline } from "./svg";
 import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
@@ -43,6 +44,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   italic: false,
   tweaks: {},
   drawings: {},
+  kerns: {},
   formats: FORMATS,
 });
 
@@ -88,6 +90,16 @@ export function setDrawing(state: EditorState, char: string, outline: Outline | 
   return { ...state, font: withOwn(state.font, { drawings }), settings: { ...state.settings, drawings } };
 }
 
+/** The room between the two characters of `pair` (core/kern), held inside its range; 0 gives the font's own back. */
+export function setKern(state: EditorState, pair: string, room: number): EditorState {
+  if (!pairChars(pair)) return state;
+  const value = Math.round(Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)));
+  const { [pair]: old = 0, ...rest } = state.settings.kerns;
+  if (old === value) return state;
+  const kerns = value ? { ...rest, [pair]: value } : rest;
+  return { ...state, font: withOwn(state.font, { kerns }), settings: { ...state.settings, kerns } };
+}
+
 /** A value equal to the default is dropped, so "changed" means "has an entry". */
 export function setAxis(state: EditorState, tag: string, value: number): EditorState {
   const axis = state.font.axes.find((a) => a.tag === tag);
@@ -123,7 +135,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {} } };
+  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {} } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

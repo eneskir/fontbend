@@ -14,6 +14,7 @@ const fraunces: FontSettings = {
   italic: false,
   tweaks: {},
   drawings: {},
+  kerns: {},
   formats: ["ttf", "woff2"],
 };
 

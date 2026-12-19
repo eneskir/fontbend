@@ -15,6 +15,9 @@ import { readFontFile } from "./open";
 import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
 import { drawLetters } from "./draw";
+import { kernLetters } from "./kern";
+import { followAccents } from "./accents";
+import { blankFont } from "./blank";
 import { fitOutline } from "./svg";
 import { letterOptions } from "./options";
 import { previewFont } from "./previewFont";
@@ -63,10 +66,18 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("drawing-min", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.min])), names).bytes);
     write("drawing-max", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 300, leading: 300 }).bytes);
     const next = fonts[(k + 1) % fonts.length]!, donor = catalogFiles.find(([f]) => f.startsWith(`${next.id}.`))![1];
-    const mixed = tweakLetters(drawLetters(mixLetters(file, [{ bytes: donor, chars: "agR7" }]), DRAWN), { a: { size: 130, width: 80, up: -40, left: 20, right: 60 }, n: { size: 90, width: 120, up: 30, left: -20, right: 0 } }), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
+    const mixed = kernLetters(followAccents(tweakLetters(drawLetters(mixLetters(file, [{ bytes: donor, chars: "agR7" }]), DRAWN), { a: { size: 130, width: 80, up: -40, left: 20, right: 60 }, n: { size: 90, width: 120, up: 30, left: -20, right: 0 } }), new Set(["a", "g", "R", "7", "b", "n"])), { AV: -60, To: 40, "a\u{E000}": 100 }), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
     write("mix-preview", previewFont(mixed, font.axes, font.category, false));
     write("mix-min", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("mix-max", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
     if (own.length) write("mix-variable", mixMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }
+  // The blank alphabet (core/blank) with a drawn letter, a drawn symbol and a pair spaced, and downloads at its axes' ends.
+  const blank = await readFontFile(blankFont(), async (b) => b);
+  if (!blank.ok) throw new Error(`the blank alphabet: ${blank.problem.kind}`);
+  const blankAxes = withSynthetic(blank.file.axes, false), filled = kernLetters(drawLetters(blank.file.bytes, DRAWN), { bA: -40 });
+  const blankMaker = fontMaker(hb, { original: filled, category: null, axes: blankAxes });
+  writeFileSync(`${dir}/blank--preview.ttf`, previewFont(filled, blankAxes, null, true));
+  writeFileSync(`${dir}/blank--min.ttf`, blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.min])), names).bytes);
+  writeFileSync(`${dir}/blank--max.ttf`, blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names, "basic").bytes);
 }, 600000);

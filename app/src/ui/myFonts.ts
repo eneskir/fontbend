@@ -52,13 +52,15 @@ export type MyFonts = {
   openId(id: string): boolean;
   /** How many entries the list shows. */
   count(): number;
+  /** Whether an entry was made from the font file with this SHA-256. */
+  uses(sha256: string): boolean;
 };
 
 /**
- * `browse` shows the font list; `choose` asks for a font file. `status` is the box that follows a
- * font file being opened (ui/open), shown under New font.
+ * `browse` shows the font list; `choose` asks for a font file; `blank` starts a blank alphabet (core/blank).
+ * `status` is the box that follows a font file being opened (ui/open), shown under New font.
  */
-export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, status: HTMLElement): MyFonts {
+export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, blank: () => void, status: HTMLElement): MyFonts {
   let storage = kept();
   const stored = parseRecent(storage?.read() ?? null);
   // A later version's list stays as it is: this one neither shows nor writes it.
@@ -162,6 +164,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const newFont = menuButton("new-font-menu", t("mine.new"), [h("span", { class: "icon icon-plus", "aria-hidden": "true" }), t("mine.new")], [
     h("button", { class: "menu-action", type: "button", onclick: pick(browse) }, h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), t("mine.fromList")),
     h("button", { class: "menu-action", type: "button", onclick: pick(choose) }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("mine.fromFile")),
+    h("button", { class: "menu-action", type: "button", onclick: pick(blank) }, h("span", { class: "icon-text icon-blank", "aria-hidden": "true" }, "A"), t("mine.blank")),
     h("hr", { class: "menu-rule" }),
     h("p", { class: "meta menu-note" }, `${t("open.formats", { size: MB(OPEN_MAX) })} ${t("open.orDrop")}`),
     h("p", { class: "meta menu-note" }, t("open.allowedOnly")),
@@ -241,6 +244,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
     openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
     detach() { setCurrent(null); },
+    uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,
     openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
     count: () => (storage ? listed().length : 0),

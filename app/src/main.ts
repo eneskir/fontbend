@@ -24,6 +24,7 @@ import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
 import { helpMenu, storeBadge } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
+import { BLANK_SHA256 } from "./core/blank";
 import { currentLang, t } from "./i18n";
 
 const catalog = parseCatalog(data, drawnBreaks);
@@ -41,11 +42,16 @@ const opener = fileOpener(catalog, (font) => {
   store.update(() => ({ ...state, name: p.name, sample: p.sample, text: p.text, size: p.size }));
   tabs.select("fonts");
 });
-const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), opener.status);
+// A blank alphabet starts as a new entry of My fonts.
+const startBlank = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); });
+const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), startBlank, opener.status);
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was before a language change, else the latest font in My
 // fonts comes back; all before anything is drawn, so no font is fetched for nothing.
-if (!links.open() && !carryOver(store, catalog, mine)) mine.openLatest();
+const start = () => { if (!links.open() && !carryOver(store, catalog, mine)) mine.openLatest(); };
+// The blank alphabet is made again first when an entry or the link was made from it, which takes a moment.
+if (mine.uses(BLANK_SHA256) || location.href.includes(BLANK_SHA256)) void opener.addBlank().then(start, start);
+else start();
 
 // The same name the Download panel writes into the font; a phone shows only the font's (or the given) name, as
 // «My Roboto Flex» did not fit (design S8 V5), and the whole name stays in the title.

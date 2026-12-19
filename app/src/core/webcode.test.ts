@@ -3,7 +3,7 @@ import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { madeNames } from "./download";
 import { familySettings } from "./family";
-import { webCss } from "./webcode";
+import { specimenHtml, webCss } from "./webcode";
 
 const fonts = parseCatalog(catalog).fonts;
 const font = (id: string) => fonts.find((f) => f.id === id)!;
@@ -45,5 +45,20 @@ body {
     expect(webCss(faces("fraunces", { wght: 1300 }), font("fraunces").axes, "serif", true)).toContain("font-weight: 1000;");
     expect(webCss(faces("inter", { wght: [300, 700] }), font("inter").axes, "sans", true)).toContain("font-weight: 300 700;");
     expect(webCss(faces("inter", {}, undefined, 'My "Big" Sans'), font("inter").axes, "sans", true)).toContain('font-family: "My \\"Big\\" Sans", sans-serif;');
+  });
+});
+
+describe("specimen page", () => {
+  it("links the CSS beside it, shows the words at five sizes, and escapes what HTML would read", () => {
+    const page = specimenHtml(faces("inter", { wght: 640 }), font("inter").axes, "Firstname.css", `<b>"Tom & Jerry"</b>`);
+    expect(page).toContain(`<link rel="stylesheet" href="Firstname.css">`);
+    expect(page.match(/&#60;b&#62;&#34;Tom &#38; Jerry&#34;&#60;\/b&#62;/g)).toHaveLength(5);
+    expect(page).not.toContain("<b>");
+    expect(page).not.toMatch(/https?:/);
+  });
+
+  it("shows every face of a family by the weight and style its @font-face answers to", () => {
+    const page = specimenHtml(faces("inter", {}, { weights: true, italics: true }), font("inter").axes, "Firstname.css", "Hi");
+    expect([...page.matchAll(/class="face" style="font-weight: (\d+); font-style: (\w+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toContain("700 italic");
   });
 });

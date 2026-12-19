@@ -110,6 +110,12 @@ ul { list-style: none; }
 .icon-globe { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Ccircle cx='8' cy='8' r='5.25'/%3E%3Cellipse cx='8' cy='8' rx='2.25' ry='5.25'/%3E%3Cpath d='M2.75 8h10.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 /* Menu as the design draws it: a heading, then choices with a tick on the chosen one (radios underneath for keyboard and screen readers). */
 .menu { position: fixed; inset: auto auto 0 0; margin: 0; width: 248px; padding: 4px; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.menu.explore { width: min(528px, calc(100vw - 16px)); overflow-y: auto; }
+.explore-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 4px 0; }
+.explore-tile { height: 64px; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: clip; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: 24px; cursor: pointer; }
+.explore-tile:hover { border-color: var(--line-strong); }
+.explore-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (max-width: 560px) { .explore-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .menu-options { display: flex; flex-direction: column; border: 0; }
 .menu-options legend { padding: 0 8px 0 32px; line-height: 24px; }
 .menu-option { position: relative; display: flex; align-items: center; gap: 8px; height: var(--control); padding: 0 8px; border-radius: var(--radius); font-weight: 500; cursor: pointer; }
@@ -188,6 +194,11 @@ hr.menu-rule { margin: 4px 0; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
 .draw-add { grid-template-columns: 72px auto; justify-content: start; }
+.draw-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; margin-top: 8px; }
+.draw-slots[hidden] { display: none; }
+.draw-slot { height: 32px; border: 1px dashed var(--ink-muted); border-radius: var(--radius); background: none; color: var(--ink-muted); font: inherit; cursor: pointer; }
+.draw-slot.is-drawn { border-style: solid; border-color: var(--ink); color: var(--ink); }
+.draw-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .draw-row { grid-template-columns: minmax(0, 1fr) auto auto; }
 .draw-row .icon-button { grid-column: 3; }
 .mix-list { display: flex; flex-direction: column; margin-top: 8px; }
@@ -376,7 +387,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 32px; }
 .panel-head > .label { white-space: nowrap; }
 /* Surprise, Undo and Redo, under the Adjust title; the first one's text lines up with the title. */
-.panel-tools { display: flex; flex-wrap: wrap; column-gap: 4px; margin-top: -4px; }
+.panel-tools { display: flex; flex-wrap: wrap; column-gap: 0; margin-top: -4px; } /* the buttons' own padding keeps them apart */
 .panel-tools > :first-child { margin-left: -8px; } /* a text button's own padding */
 .panel-head.is-sub { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .count { margin-left: 8px; font-family: var(--mono); color: var(--ink-muted); font-weight: 400; }

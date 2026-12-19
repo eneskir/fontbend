@@ -1,0 +1,104 @@
+/**
+ * Accented letters that follow their letter. A font builds most accented letters from their letter and
+ * an accent (composites), and those follow a changed letter by themselves; a font that draws one whole
+ * (often ç and ş, in some fonts every one) would keep the old letter under the accent. Each of those is
+ * built again from the changed letter and the font's own combining accent: centred over the letter's top,
+ * or under its foot (an ogonek at its right). The accent rides on the letter across the axes: in each of
+ * the letter's variations it moves with the letter's centre, and an accent above with its top.
+ */
+import { glyphMap } from "./cmap";
+import { flatten } from "./flatten";
+import { glyphData, type Glyph } from "./glyf";
+import { widenGvar, type Written } from "./gvar";
+import { advanceOffset, writeGlyphs } from "./newaxes";
+import { readTables, view, writeFont } from "./sfnt";
+import { encodeSimple } from "./transform";
+
+const BELOW = new Set([0x323, 0x324, 0x325, 0x326, 0x327, 0x328, 0x32d, 0x32e, 0x330, 0x331]);
+const OGONEK = 0x328;
+const COMBINING = /^[\u0300-\u036f]$/;
+// Accents joined to the letter, the horn of ư and the strokes through ø or đ, have no place a rule can find.
+const JOINED = new Set([0x31b, 0x334, 0x335, 0x336, 0x337, 0x338]);
+
+/** A letter and its one accent, as Unicode decomposes the character; null for any other character. */
+export function accentOf(c: string): { base: string; mark: number } | null {
+  const parts = [...c.normalize("NFD")];
+  if (parts.length !== 2 || !COMBINING.test(parts[1]!) || JOINED.has(parts[1]!.codePointAt(0)!)) return null;
+  // An accent above i or j sits on the dotless letter.
+  const mark = parts[1]!.codePointAt(0)!;
+  const base = !BELOW.has(mark) && (parts[0] === "i" || parts[0] === "j") ? (parts[0] === "i" ? "ı" : "ȷ") : parts[0]!;
+  return { base, mark };
+}
+
+/** The glyphs a composite glyph uses, at any depth. */
+function uses(tables: Map<string, Uint8Array>, gid: number, depth = 0): Set<number> {
+  const out = new Set<number>();
+  const data = glyphData(tables, gid);
+  if (!data || data.length < 10 || depth > 8) return out;
+  const v = view(data);
+  if (v.getInt16(0) >= 0) return out;
+  for (let at = 10; ; ) {
+    const flags = v.getUint16(at), g = v.getUint16(at + 2);
+    out.add(g);
+    for (const inner of uses(tables, g, depth + 1)) out.add(inner);
+    at += 4 + (flags & 1 ? 4 : 2) + (flags & 0x80 ? 8 : flags & 0x40 ? 4 : flags & 0x8 ? 2 : 0);
+    if (!(flags & 0x20)) break;
+  }
+  return out;
+}
+
+/** `font` with the accented letters of the `changed` letters that don't follow them built again; `kept` are left as they are. */
+export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, kept: ReadonlySet<string> = changed): Uint8Array {
+  if (!changed.size) return font;
+  const tables = readTables(font);
+  const gvar = tables.get("gvar"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), cmap = tables.get("cmap"), os2 = tables.get("OS/2");
+  if (!gvar || !hhea || !hmtx || !cmap) return font;
+  const map = glyphMap(cmap);
+  const xHeight = os2 && view(os2).getUint16(0) >= 2 ? view(os2).getInt16(86) : 0;
+  const gid = (c: string) => map.get(c.codePointAt(0)!);
+  const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), tuples = new Map<number, Written[]>(), advances = new Map<number, number>();
+
+  for (const code of map.keys()) {
+    const c = String.fromCodePoint(code), a = accentOf(c);
+    if (!a || kept.has(c) || !changed.has(a.base)) continue;
+    const g = gid(c), b = gid(a.base), m = map.get(a.mark);
+    if (g === undefined || b === undefined || m === undefined || replaced.has(g) || uses(tables, g).has(b)) continue;
+    const base = flatten(tables, gvar, b), mark = flatten(tables, gvar, m);
+    if (!base || !mark || !base.glyph.points.length || !mark.glyph.points.length) continue;
+    const nb = base.glyph.points.length, nm = mark.glyph.points.length;
+    const xs = (p: Glyph) => p.points.map((q) => q.x), ys = (p: Glyph) => p.points.map((q) => q.y);
+    const left = base.glyph.points.reduce((k, p, i, all) => (p.x < all[k]!.x ? i : k), 0);
+    const right = base.glyph.points.reduce((k, p, i, all) => (p.x > all[k]!.x ? i : k), 0);
+    const top = base.glyph.points.reduce((k, p, i, all) => (p.y > all[k]!.y ? i : k), 0);
+    const below = BELOW.has(a.mark);
+    const markMid = (Math.min(...xs(mark.glyph)) + Math.max(...xs(mark.glyph))) / 2;
+    const dx = Math.round(a.mark === OGONEK ? Math.max(...xs(base.glyph)) - Math.max(...xs(mark.glyph))
+      : (base.glyph.points[left]!.x + base.glyph.points[right]!.x) / 2 - markMid);
+    const dy = below ? 0 : Math.round(Math.max(...ys(base.glyph)) - (xHeight || Math.max(...ys(base.glyph))));
+    const glyph: Glyph = {
+      points: [...base.glyph.points, ...mark.glyph.points.map((p) => ({ x: p.x + dx, y: p.y + dy, on: p.on }))],
+      ends: [...base.glyph.ends, ...mark.glyph.ends.map((e) => e + nb)],
+    };
+    const zeros = (n: number) => Array<number>(n).fill(0);
+    tuples.set(g, [
+      // The letter's variations, the accent carried along with the letter's centre (an ogonek with its right) and top.
+      ...base.tuples.map((t) => {
+        const ax = Math.round(a.mark === OGONEK ? t.dx[right]! : (t.dx[left]! + t.dx[right]!) / 2), ay = below ? 0 : t.dy[top]!;
+        return { peak: t.peak, start: t.start, end: t.end, points: null, dx: [...t.dx.slice(0, nb), ...Array<number>(nm).fill(ax), ...t.dx.slice(nb)], dy: [...t.dy.slice(0, nb), ...Array<number>(nm).fill(ay), ...t.dy.slice(nb)] };
+      }),
+      // The accent's own, with the letter's metrics left alone.
+      ...mark.tuples.map((t) => ({ peak: t.peak, start: t.start, end: t.end, points: null, dx: [...zeros(nb), ...t.dx.slice(0, nm), ...zeros(4)], dy: [...zeros(nb), ...t.dy.slice(0, nm), ...zeros(4)] })),
+    ]);
+    const data = encodeSimple(glyph, true);
+    replaced.set(g, { data, lsb: view(data).getInt16(2) });
+    advances.set(g, view(hmtx).getUint16(advanceOffset(hhea, b)));
+  }
+  if (!replaced.size) return font;
+  const out = new Map(tables);
+  writeGlyphs(tables, out, replaced);
+  const metrics = out.get("hmtx")!;
+  for (const [g, adv] of advances) view(metrics).setUint16(advanceOffset(hhea, g), adv);
+  out.set("gvar", widenGvar(gvar, 0, new Map(), tuples));
+  for (const tag of ["HVAR", "VVAR"]) out.delete(tag);
+  return writeFont(font, out);
+}

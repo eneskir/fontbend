@@ -68,7 +68,7 @@ describe("line height", () => {
 });
 
 describe("spacing in links and names", () => {
-  const base: FontSettings = { schemaVersion: 1, source: { kind: "catalog", id: "inter" }, axes: {}, options: [], tracking: 20, leading: 140, mix: {}, italic: false, tweaks: {}, drawings: {}, subset: "all", subsetText: "", formats: ["ttf"] };
+  const base: FontSettings = { schemaVersion: 1, source: { kind: "catalog", id: "inter" }, axes: {}, options: [], tracking: 20, leading: 140, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, subset: "all", subsetText: "", formats: ["ttf"] };
 
   it("round-trips through a link", () => {
     expect(encodeSettings(base)).toBe("v=1&f=inter&trk=20&lh=140&sub=all&out=ttf");

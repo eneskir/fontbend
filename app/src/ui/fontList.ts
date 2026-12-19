@@ -1,3 +1,4 @@
+import { BLANK_SHA256 } from "../core/blank";
 import type { Catalog, CatalogFont, Category } from "../core/catalog";
 import { selectFont } from "../core/editor";
 import { FONT_FILTERS, fontFilters, type FontFilter } from "../core/fontFilter";
@@ -39,7 +40,8 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
     const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) }, font.family);
     buttons.set(font.id, button);
     // The name shows in the interface font until its own few kilobytes arrive.
-    loadName(font).then(() => { button.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
+    // The blank alphabet would write its name in empty boxes.
+    if (font.local?.sha256 !== BLANK_SHA256) loadName(font).then(() => { button.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
     return h("li", {}, button);
   };
   for (const category of CATEGORIES) {

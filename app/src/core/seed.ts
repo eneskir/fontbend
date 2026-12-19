@@ -49,7 +49,7 @@ function emptyStore(): Uint8Array {
  * GDEF 1.3 with an empty store after its data. An older header is lengthened to 18 bytes, its
  * subtables moved by as much; a missing GDEF is a header with no subtables.
  */
-function withEmptyStore(gdef: Uint8Array | null): Uint8Array {
+export function withEmptyStore(gdef: Uint8Array | null): Uint8Array {
   const g = gdef ? view(gdef) : null;
   const minor = g ? g.getUint16(2) : 3;
   if (g && (g.getUint16(0) !== 1 || minor > 3)) throw new Error("seedVariable: unknown GDEF version");

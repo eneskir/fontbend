@@ -2,7 +2,7 @@ import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { drawnMoved, featureSettings, movesDrawn, sizeFor, spacingStyle } from "../core/editor";
-import { breakNotice, breakText, changeList, measuredLabels, stemWidth } from "../core/summary";
+import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t } from "../i18n";
 import type { Store } from "../store";
@@ -62,7 +62,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     if (comparing()) { status.textContent = t("preview.comparing", { family: s.font.family }); return; }
     const broken = breakNotice(s);
     labels.replaceChildren();
-    if (Object.keys(s.settings.axes).length === 0) result.textContent = t("preview.asDesigned", { family: s.font.family });
+    if (!hasChanges(s)) result.textContent = t("preview.asDesigned", { family: s.font.family });
     else {
       result.textContent = changeList(s);
       original.style.fontVariationSettings = s.font.axes.map((a) => `"${a.tag}" ${a.default}`).join(", ");
@@ -74,7 +74,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     }
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
-    const hint = Object.keys(s.settings.axes).length > 0 && !compareLearned();
+    const hint = hasChanges(s) && !compareLearned();
     status.replaceChildren(result, ...(hint ? [" ", compareHint] : [labels]), breaks, fallbackNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.

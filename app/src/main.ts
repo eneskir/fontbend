@@ -89,7 +89,6 @@ const gripLabel = () => {
 };
 gripLabel();
 new MutationObserver(gripLabel).observe(tabs.bar, { attributes: true, attributeFilter: ["data-open"] });
-canvas.prepend(grip);
 
 // Undo starts after the page opened its font, so the opened state is where it stops.
 const adjust = adjustPanel(store, catalog.fonts);
@@ -110,7 +109,7 @@ for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
 // controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.
 // Undo and Redo sit over the panel, beside sharing and Download, leaving the canvas's part of the bar to the sample's controls.
 const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, undo, redo), copyLinkButton(store), dl.button);
-const bar = h("header", { class: "app-bar" }, docName, toolbar, barEnd);
+const bar = h("header", { class: "app-bar" }, grip, docName, toolbar, barEnd);
 // How strongly the metric guides show sits in the bar over the canvas's top right corner; where the bar has no room, in the corner itself.
 compactBar(bar, (inBar) => {
   // Moved only when its place changes, so fitting the bar again moves nothing.

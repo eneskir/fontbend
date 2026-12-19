@@ -218,7 +218,21 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
       drawGuides();
     } }) as HTMLInputElement;
   guides.style.opacity = String(opacity / 100);
-  const guidesControl = h("label", { class: "guide-control", title: t("preview.guidesOpacity") }, h("span", { class: "meta" }, t("preview.guides")), opacityInput);
+  // The line names have a switch of their own beside the slider, kept between visits too (design 20.12).
+  const NAMES_KEY = "fontbend.guideNames";
+  let named = (() => { try { return localStorage.getItem(NAMES_KEY) !== "off"; } catch { return true; } })();
+  const namesButton = h("button", { class: "chip guide-names", type: "button", "aria-pressed": String(named),
+    onclick: () => {
+      named = !named;
+      namesButton.setAttribute("aria-pressed", String(named));
+      try { localStorage.setItem(NAMES_KEY, named ? "on" : "off"); } catch { /* kept until the page closes */ }
+      drawGuides();
+    } }, t("preview.guideNames"));
+  const guidesControl = h("div", { class: "guide-control" },
+    h("label", { class: "guide-strength", title: t("preview.guidesOpacity") }, h("span", { class: "meta" }, t("preview.guides")), opacityInput), namesButton);
+  // Every name always shows at the right end over its line, behind the text: a letter covers a name, never the
+  // other way round. Names of lines closer than a name's height are pushed apart, in line order.
+  const NAME = 16;
   const drawGuides = () => {
     const s = store.get(), at = heights.get(s.font.id);
     guides.hidden = opacity === 0 || !at || view !== "sample";
@@ -227,27 +241,16 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     const row = mainRow.getBoundingClientRect(), base = baselineMark.getBoundingClientRect().bottom - row.top;
     const box = main.getBoundingClientRect();
     guides.style.left = `${box.left - row.left}px`;
-    guides.style.width = `${box.width}px`;
-    // Top to bottom; a name sits over its line, under it when the name above is in the way, and is left out
-    // when neither has room (the line stays).
-    const NAME = 16;
-    let taken = -Infinity;
-    guides.replaceChildren(...GUIDES.flatMap(([key, label]) => {
+    const levels = GUIDES.flatMap(([key, label]) => {
       const units = key === "baseline" ? 0 : hs[key];
-      if (units === null) return [];
-      const y = base - (units / hs.em) * px;
-      const place = y - NAME >= taken ? "is-over" : y >= taken ? "is-under" : null;
-      if (place) taken = place === "is-over" ? y : y + NAME + 2;
-      const line = h("div", { class: "guide", style: `top: ${y.toFixed(1)}px` });
-      if (place) line.append(h("span", { class: `guide-name meta ${place}` }, t(label)));
-      return [line];
-    }));
-    // A name never covers a letter: one that reaches back over the first line's text is taken out.
-    const range = document.createRange();
-    range.selectNodeContents(main);
-    const first = [...range.getClientRects()], top = first[0]?.bottom ?? 0;
-    const textEnd = Math.max(box.left, ...first.filter((r) => r.top < top).map((r) => r.right));
-    for (const name of guides.querySelectorAll(".guide-name")) if (name.getBoundingClientRect().left < textEnd + 8) name.remove();
+      return units === null ? [] : [{ y: base - (units / hs.em) * px, label }];
+    }).sort((a, b) => a.y - b.y);
+    let taken = -Infinity;
+    const names = named ? levels.map(({ y, label }) => {
+      taken = Math.max(y, taken + NAME);
+      return h("span", { class: "guide-name meta", style: `top: ${(taken - NAME).toFixed(1)}px` }, t(label));
+    }) : [];
+    guides.replaceChildren(...levels.map(({ y }) => h("div", { class: "guide", style: `top: ${y.toFixed(1)}px` })), ...names);
   };
   const guideFont = (font: CatalogFont) => {
     if (heights.has(font.id)) return drawGuides();

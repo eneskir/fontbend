@@ -122,7 +122,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     });
   };
   // Letters from another catalog font (core/mixing): typed letters, a font to take them from, and what is taken so far.
-  const mixLetters = h("input", { class: "input mix-letters", id: "mix-letters", type: "text", maxlength: 24, autocomplete: "off", spellcheck: "false", "aria-label": t("mix.letters") }) as HTMLInputElement;
+  const mixLetters = h("input", { class: "input mix-letters", id: "mix-letters", type: "text", maxlength: 24, autocomplete: "off", spellcheck: "false", placeholder: t("mix.letters"), "aria-label": t("mix.letters") }) as HTMLInputElement;
   const mixFrom = h("select", { class: "input", id: "mix-from", "aria-label": t("mix.from") }) as HTMLSelectElement;
   const take = () => {
     const chars = [...new Set([...mixLetters.value].filter((c) => MIXABLE.test(c)))];

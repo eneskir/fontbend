@@ -177,6 +177,7 @@ hr.menu-rule { margin: 4px 0; }
 .dot-sliders[hidden] { display: none; }
 .options, .spacing, .mixing { margin-top: 24px; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.mixing .input { background: var(--paper); }
 .mix-list { display: flex; flex-direction: column; margin-top: 8px; }
 .mix-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: var(--control); }
 .spacing[hidden] { display: none; }

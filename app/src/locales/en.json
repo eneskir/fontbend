@@ -196,6 +196,8 @@
   "download.filesHint": "Install the TTF on your computer. Use the WOFF2 on websites.",
   "download.copyCss": "Copy CSS for a website",
   "download.copied": "Copied",
+  "download.saveProject": "Save the project",
+  "download.projectHint": "A .fontbend file with every setting, and your own font file if you opened one. Open it from My fonts to go on.",
   "download.variable": "Keep as sliders in the file",
   "download.variableHint": "A kept axis spans its whole range in the font, and the website or program picks the value.",
   "download.family": "Family",

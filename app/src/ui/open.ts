@@ -4,6 +4,7 @@
  * says they may change it.
  */
 import type { Catalog, CatalogFont } from "../core/catalog";
+import { PROJECT_EXTENSION, readProject, type Project } from "../core/project";
 import { OPEN_MAX, type OpenProblem } from "../core/open";
 import { t } from "../i18n";
 import { h } from "./dom";
@@ -25,8 +26,8 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
  * and why, or the license question; it is empty and hidden otherwise. `show` brings My fonts, where
  * `status` sits, forward for a file dropped on the canvas while the font list is showing.
  */
-export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void) {
-  const input = h("input", { type: "file", accept: ".ttf,.otf,.woff,.woff2", hidden: true });
+export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void) {
+  const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,${PROJECT_EXTENSION}`, hidden: true });
   const status = h("div", { class: "open-status", hidden: true });
   const choose = () => { input.value = ""; input.click(); };
   const chooseButton = (label: string, primary: boolean) =>
@@ -52,9 +53,9 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
   };
 
   // Fontbend can't tell the license: the user says they may change the font before it opens.
-  const ask = (read: Extract<ReadFile, { ok: true }>) => {
+  const ask = (read: Extract<ReadFile, { ok: true }>, then: (font: CatalogFont) => void) => {
     const allowed = h("input", { type: "checkbox", class: "check", onchange: () => { open.disabled = !allowed.checked; } });
-    const open = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => finish(read) }, t("open.open"));
+    const open = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => finish(read, then) }, t("open.open"));
     say(read.fileName, true,
       h("div", { class: "open-question" }, h("p", { class: "label" }, t("open.question")),
         h("p", { class: "meta" }, t("open.questionBody", { file: read.fileName }))),
@@ -62,19 +63,27 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
       open, chooseButton(t("open.chooseAnother"), false));
   };
 
-  const finish = (read: Extract<ReadFile, { ok: true }>) => {
+  const finish = (read: Extract<ReadFile, { ok: true }>, then: (font: CatalogFont) => void) => {
     clear();
-    opened(addFont(read, catalog));
+    then(addFont(read, catalog));
   };
 
-  const openFile = async (file: File) => {
+  /** Opens a font file, then hands the font to `then`; a project file opens its own font file first, if it has one. */
+  const openFile = async (file: File, then: (font: CatalogFont) => void = opened) => {
     const id = ++job;
     say(file.name, false, h("p", { class: "meta", role: "status" }, t("open.reading")));
+    if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) {
+      const p = readProject(await file.text());
+      if (id !== job) return;
+      if (!p) return failed({ kind: "broken", why: "not a Fontbend project file" }, file.name);
+      if (!p.font) { clear(); return project(p, null); }
+      return void openFile(new File([p.font.bytes as BlobPart], p.font.fileName), (font) => project(p, font));
+    }
     const read = await readFile(file);
     if (id !== job) return;
     if (!read.ok) failed(read.problem, read.fileName);
-    else if (read.file.license === "unknown") ask(read);
-    else finish(read);
+    else if (read.file.license === "unknown") ask(read, then);
+    else finish(read, then);
   };
   input.addEventListener("change", () => { const f = input.files?.[0]; if (f) void openFile(f); });
 

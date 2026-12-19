@@ -196,6 +196,8 @@
   "download.filesHint": "TTF'yi bilgisayarına kur, WOFF2'yi web sitelerinde kullan.",
   "download.copyCss": "Web sitesi için CSS'i kopyala",
   "download.copied": "Kopyalandı",
+  "download.saveProject": "Projeyi kaydet",
+  "download.projectHint": "Bütün ayarların, açtıysan kendi font dosyan da içinde olan bir .fontbend dosyası. Devam etmek için Fontlarım'dan aç.",
   "download.variable": "Dosyada sürgü olarak kalsın",
   "download.variableHint": "Seçtiğin eksen fontta bütün aralığıyla kalır; değeri site ya da program seçer.",
   "download.family": "Aile",

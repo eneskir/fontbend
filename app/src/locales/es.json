@@ -196,6 +196,8 @@
   "download.filesHint": "Instala el TTF en tu ordenador. Usa el WOFF2 en sitios web.",
   "download.copyCss": "Copiar el CSS para un sitio web",
   "download.copied": "Copiado",
+  "download.saveProject": "Guardar el proyecto",
+  "download.projectHint": "Un archivo .fontbend con todos los ajustes y tu propio archivo de fuente si abriste uno. Ábrelo desde Mis fuentes para seguir.",
   "download.variable": "Mantener como deslizadores en el archivo",
   "download.variableHint": "Un eje conservado abarca todo su rango en la fuente, y el sitio web o el programa elige el valor.",
   "download.family": "Familia",

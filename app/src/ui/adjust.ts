@@ -1,5 +1,7 @@
 import { DOTP } from "../core/axis";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setOption } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setOption, setTracking } from "../core/editor";
+import { LEADING, TRACKING, fontLeading } from "../core/spacing";
+import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { t, type Key } from "../i18n";
@@ -76,9 +78,36 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
       sync();
     });
   };
+  // Spacing and line height (core/spacing): ruled sliders that stop at their ends, the font's own line height its mark.
+  const spacingList = h("div", { class: "axis-list" });
+  const spacingBox = h("div", { class: "spacing", hidden: true },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.spacing"))),
+    h("p", { class: "meta options-note" }, t("adjust.spacingNote")), spacingList);
+  let spacing: { tracking: Slider; leading: Slider; own: number } | null = null;
+  let spacingFor: object | null = null;
+  const buildSpacing = () => {
+    const font = store.get().font;
+    if (spacingFor === font) return;
+    spacingFor = font;
+    spacing = null;
+    spacingList.replaceChildren();
+    spacingBox.hidden = true;
+    fontBytes(font.files.upright).then((b) => fontLeading(readTables(b)), () => null).then((own) => {
+      if (store.get().font !== font || own === null) return;
+      const ruler = (tag: string, min: number, def: number, max: number) => ({ tag, min, default: def, max, synthetic: "drawn" as const });
+      const tracking = slider({ label: t("adjust.tracking"), axis: ruler("trk", TRACKING.min, 0, TRACKING.max), showRange: true,
+        onInput: (v) => store.update((s) => setTracking(s, v)) });
+      const leading = slider({ label: t("adjust.leading"), axis: ruler("lh", Math.min(LEADING.min, own), own, Math.max(LEADING.max, own)), unit: "%", showRange: true,
+        onInput: (v) => store.update((s) => setLeading(s, v, own)) });
+      spacing = { tracking, leading, own };
+      spacingList.append(tracking.el, leading.el);
+      spacingBox.hidden = false;
+      sync();
+    });
+  };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, keys, legend, dots, loupe(store), optionsBox, axesHead, expert);
+    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -144,7 +173,8 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   const sync = () => {
     const state = store.get();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
-    reset.disabled = Object.keys(state.settings.axes).length === 0 && state.settings.options.length === 0;
+    reset.disabled = Object.keys(state.settings.axes).length === 0 && state.settings.options.length === 0 && state.settings.tracking === 0 && state.settings.leading === null;
+    if (spacing) { spacing.tracking.set(state.settings.tracking); spacing.leading.set(state.settings.leading ?? spacing.own); }
     const family = sampleFamilies(state.font), axes = drawnSettings(state);
     for (const { tag, box, letters } of optionRows) {
       box.checked = state.settings.options.includes(tag);
@@ -156,6 +186,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
 
   build();
   buildOptions();
+  buildSpacing();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
     if (hit) last = hit.tag;
@@ -172,7 +203,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   }).observe(big);
   sync();
   store.subscribe((now, before) => {
-    if (now.font !== before.font) { build(); buildOptions(); }
+    if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); }
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.

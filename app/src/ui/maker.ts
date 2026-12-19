@@ -1,7 +1,7 @@
 import type { BuiltFont } from "../core/build";
 import type { CatalogFont } from "../core/catalog";
 import type { MadeNames } from "../core/download";
-import type { AxisSetting } from "../core/settings";
+import type { AxisSetting, Look } from "../core/settings";
 import type { Subset } from "../core/subsets";
 import type { BuildReply, BuildRequest } from "./build.worker";
 import type { Woff2Reply, Woff2Request } from "./woff2.worker";
@@ -23,14 +23,14 @@ const build = jobWorker<BuildReply, BuiltFont>(
 );
 
 /** Makes the font file in a worker, from the file as it ships. */
-export async function makeFont(font: CatalogFont, settings: Readonly<Record<string, AxisSetting>>, options: readonly string[], names: MadeNames, subset: Subset): Promise<BuiltFont> {
+export async function makeFont(font: CatalogFont, settings: Readonly<Record<string, AxisSetting>>, look: Look, names: MadeNames, subset: Subset): Promise<BuiltFont> {
   const original = await fontBytes(font.files.upright).catch(() => {
     throw new MakeError("FONT_FAILED", `${font.family} didn't load`);
   });
   // Drawn as the download draws it: both once either moves (core/build).
   const drawn = font.axes.some((a) => a.synthetic === "drawn" && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
   const dotted = await dottedFonts(font, drawn);
-  return build({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, options: [...options], names, subset } satisfies Omit<BuildRequest, "id">);
+  return build({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset } satisfies Omit<BuildRequest, "id">);
 }
 
 let woff2: { worker: Worker; id: number; no: (e: MakeError) => void } | null = null;

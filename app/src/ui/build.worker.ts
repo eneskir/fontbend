@@ -5,7 +5,7 @@ import { BuildError, fontMaker, type BuildSource, type FontMaker } from "../core
 import type { Category } from "../core/catalog";
 import { loadInstancer, type Instancer } from "../core/harfbuzz";
 import type { MadeNames } from "../core/download";
-import type { AxisSetting } from "../core/settings";
+import type { AxisSetting, Look } from "../core/settings";
 import type { Subset } from "../core/subsets";
 
 export type BuildRequest = {
@@ -16,7 +16,7 @@ export type BuildRequest = {
   /** The preview's stretched fonts with dots kept clear (core/build). */
   dotted: NonNullable<BuildSource["dotted"]>;
   settings: Record<string, AxisSetting>;
-  options: readonly string[];
+  look: Look;
   names: MadeNames;
   subset: Subset;
 };
@@ -54,7 +54,7 @@ const makerOf = (harfbuzz: Instancer, original: Uint8Array, axes: readonly Axis[
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
-  const { id, original, axes, category, dotted, settings, options, names, subset } = e.data;
+  const { id, original, axes, category, dotted, settings, look, names, subset } = e.data;
   let harfbuzz: Instancer;
   try {
     harfbuzz = await instancer();
@@ -64,7 +64,7 @@ scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
     return;
   }
   try {
-    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category, dotted)(settings, names, subset, options);
+    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category, dotted)(settings, names, subset, look);
     scope.postMessage({ id, bytes, turkishFix } satisfies BuildReply, [bytes.buffer]);
   } catch (err) {
     const reply: BuildReply = err instanceof BuildError

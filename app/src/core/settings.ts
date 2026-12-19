@@ -4,6 +4,7 @@
  */
 import { ID, TAG } from "./catalog";
 import { OPTION } from "./options";
+import { LEADING, TRACKING } from "./spacing";
 import { SUBSETS, type Subset } from "./subsets";
 
 export type AxisSetting = number | readonly [min: number, max: number];
@@ -16,18 +17,27 @@ export type FontSettings = {
   readonly axes: Readonly<Record<string, AxisSetting>>;
   /** The letter options made the default (core/options), by feature tag, sorted. */
   readonly options: readonly string[];
+  /** Letter spacing in thousandths of an em, 0 for the font's own (core/spacing). */
+  readonly tracking: number;
+  /** Line height in hundredths of an em, null for the font's own. */
+  readonly leading: number | null;
   readonly subset: Subset;
   readonly formats: readonly ("ttf" | "woff2")[];
 };
+
+/** How the letters sit beside the axes: options, spacing and line height, which the download writes in. */
+export type Look = Pick<FontSettings, "options" | "tracking" | "leading">;
+export const lookOf = (s: FontSettings): Look => ({ options: s.options, tracking: s.tracking, leading: s.leading });
 
 export type Decoded = { readonly ok: true; readonly settings: FontSettings } | { readonly ok: false; readonly error: string };
 
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2"] as const;
-const RESERVED = new Set(["v", "f", "opt", "sub", "out"]);
+const RESERVED = new Set(["v", "f", "opt", "trk", "lh", "sub", "out"]);
+const WHOLE = /^-?\d+$/;
 
-/** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&sub=western&out=ttf%2Cwoff2 */
+/** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&sub=western&out=ttf%2Cwoff2 */
 export function encodeSettings(s: FontSettings): string {
   const p = new URLSearchParams();
   p.set("v", String(s.schemaVersion));
@@ -37,6 +47,8 @@ export function encodeSettings(s: FontSettings): string {
     p.set(tag, typeof v === "number" ? String(v) : `${v[0]}..${v[1]}`);
   }
   if (s.options.length) p.set("opt", s.options.join(","));
+  if (s.tracking) p.set("trk", String(s.tracking));
+  if (s.leading !== null) p.set("lh", String(s.leading));
   p.set("sub", s.subset);
   p.set("out", s.formats.join(","));
   return p.toString();
@@ -69,11 +81,23 @@ export function decodeSettings(text: string): Decoded {
   const options = opt === null ? [] : opt.split(",");
   if (!options.every((o) => OPTION.test(o)) || new Set(options).size !== options.length) return err(`bad options ${opt}`);
 
+  const whole = (key: string, range: { min: number; max: number }) => {
+    const raw = p.get(key);
+    if (raw === null) return null;
+    const n = Number(raw);
+    return WHOLE.test(raw) && n >= range.min && n <= range.max ? n : undefined;
+  };
+  const tracking = whole("trk", TRACKING), leading = whole("lh", LEADING);
+  if (tracking === undefined || tracking === 0) {
+    if (tracking !== null) return err(`bad spacing ${p.get("trk")}`);
+  }
+  if (leading === undefined) return err(`bad line height ${p.get("lh")}`);
+
   const subset = p.get("sub");
   if (!SUBSETS.includes(subset as Subset)) return err(`bad subset ${subset ?? "(none)"}`);
   const formats = (p.get("out") ?? "").split(",");
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), subset: subset as Subset, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, subset: subset as Subset, formats } };
 }

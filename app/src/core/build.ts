@@ -9,6 +9,8 @@ import { DOTP, isBeyond, STRETCH, type Axis } from "./axis";
 import { balanceSettings } from "./balance";
 import { protectDots } from "./dots";
 import { keepOptions } from "./options";
+import { applySpacing } from "./spacing";
+import type { Look } from "./settings";
 import type { Category } from "./catalog";
 import type { Instancer } from "./harfbuzz";
 import { pruneStat, writeNames, writeRevision, writeStyleBits, type FontInfo, type Style } from "./names";
@@ -108,7 +110,7 @@ export type BuildNames = { family: string; style: Style; code?: string; signed?:
 
 /** Makes a font file of one source for any settings. */
 /** `options`: the letter options made the default (core/options). */
-export type FontMaker = (settings: Readonly<Record<string, AxisSetting>>, names: BuildNames, subset?: Subset, options?: readonly string[]) => BuiltFont;
+export type FontMaker = (settings: Readonly<Record<string, AxisSetting>>, names: BuildNames, subset?: Subset, look?: Partial<Look>) => BuiltFont;
 
 /**
  * The maker of a source's font files. Drawing Serifs and Softness and stretching the font take up
@@ -120,7 +122,8 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   const drawnAxes = source.axes.filter((a) => a.synthetic === "drawn");
   /** The font to pin, by whether Serifs and Softness are drawn on it, and the same stretched once needed. */
   const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined }>();
-  return (settings, names, subset = "all", options = []) => {
+  return (settings, names, subset = "all", look = {}) => {
+    const options = look.options ?? [];
     for (const a of source.axes) {
       if (a.synthetic && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
     }
@@ -181,6 +184,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     // Before the Turkish fix, which looks at the ligatures the options bring in too.
     const optioned = options.length && tables.get("GSUB") ? keepOptions(tables.get("GSUB")!, options) : null;
     if (optioned) tables.set("GSUB", optioned);
+    applySpacing(tables, look.tracking ?? 0, look.leading ?? null);
     const turkish = turkishFix(tables);
     if (turkish) tables.set("GSUB", turkish);
     return { bytes: writeFont(instance, tables), turkishFix: turkish !== null };

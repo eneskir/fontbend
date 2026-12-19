@@ -11,7 +11,7 @@ import { DOTP } from "./axis";
 import { protectDots } from "./dots";
 import { catalogFiles } from "./fixtures";
 import type { Glyph } from "./glyf";
-import { drawAxes } from "./previewFont";
+import { drawAxes, previewParts } from "./previewFont";
 import { readTables, view } from "./sfnt";
 import { stretchFont } from "./stretch";
 import { variableGlyph } from "./variation";
@@ -103,5 +103,9 @@ describe("letter dots", () => {
     expect(dotGap(iOf(make(HEAVY, names).bytes))).toBeGreaterThan(0);
     expect(dotGap(iOf(make({ ...HEAVY, DOTP: 0 }, names).bytes))).toBeLessThan(0);
     expect(dotGap(iOf(make(SAVED, names).bytes))).toBeGreaterThan(0);
+    // Given the preview's font with its dots kept clear, the download makes the same file from it.
+    const { dotted } = previewParts(robotoFile, roboto.axes, roboto.category, false);
+    const given = fontMaker(await loadInstancer(await initWasm({})), { original: robotoFile, category: roboto.category, axes: roboto.axes, dotted: { plain: dotted } });
+    for (const at of [HEAVY, SAVED, {}]) expect(given(at, names).bytes).toEqual(make(at, names).bytes);
   });
 });

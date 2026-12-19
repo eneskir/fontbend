@@ -75,10 +75,11 @@ const weights = (font: CatalogFont): FontFaceDescriptors => {
   return w ? { weight: `${Math.max(1, w.min)} ${Math.min(1000, w.max)}` } : {};
 };
 
-type StretchReply = { id: number; bytes: Uint8Array } | { id: number; error: string };
-const stretchWorker = () => jobWorker<StretchReply, ArrayBuffer>(
+type StretchReply = { id: number; bytes: Uint8Array; dotted: Uint8Array | null } | { id: number; error: string };
+type Stretched = { font: ArrayBuffer; dotted: Uint8Array | null };
+const stretchWorker = () => jobWorker<StretchReply, Stretched>(
   () => new Worker(new URL("./stretch.worker.ts", import.meta.url), { type: "module" }),
-  (r) => ("bytes" in r ? (r.bytes.buffer as ArrayBuffer) : new StretchError(r.error)),
+  (r) => ("bytes" in r ? { font: r.bytes.buffer as ArrayBuffer, dotted: r.dotted } : new StretchError(r.error)),
   () => new StretchError("the stretching worker stopped"),
 );
 // Two workers, so drawing Serifs and Softness for one font never holds up stretching the next.
@@ -95,10 +96,20 @@ export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } 
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;
 export const loadPreview = (font: CatalogFont) => load(previewFamily(font), () => fontBytes(font.files.upright), false, weights(font));
 
-const stretchedBytes = new Map<string, Promise<ArrayBuffer>>();
+const stretchedBytes = new Map<string, Promise<Stretched>>(), drawnBytes = new Map<string, Promise<Stretched>>();
 
 /** The stretched font's bytes, made once per font, for the preview. */
-export const stretchedFont = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, false));
+export const stretchedFont = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, false)).then((s) => s.font);
+
+/**
+ * The stretched font with dots kept clear that the preview made or is making, with Serifs and
+ * Softness drawn or not, for the download to pin instead of making it again (core/build); empty
+ * when the preview never asked for it.
+ */
+export const dottedFonts = async (font: CatalogFont, drawn: boolean): Promise<{ plain?: Uint8Array | null; drawn?: Uint8Array | null }> => {
+  const dotted = await (drawn ? drawnBytes : stretchedBytes).get(font.id)?.then((s) => s.dotted, () => undefined);
+  return dotted === undefined ? {} : { [drawn ? "drawn" : "plain"]: dotted };
+};
 
 /** The same font rewritten so its axes reach past their own ends, with Width and Slant added where it lacks them (core/previewFont). */
 export const stretchedFamily = (font: CatalogFont) => `fb-x-${font.id}`;
@@ -106,7 +117,7 @@ export const loadStretched = (font: CatalogFont) => load(stretchedFamily(font), 
 
 /** The stretched font with Serifs and Softness drawn too, made once one of them moves. */
 export const drawnFamily = (font: CatalogFont) => `fb-xd-${font.id}`;
-export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => job(font, true), true, weights(font));
+export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => once(drawnBytes, font.id, () => job(font, true)).then((s) => s.font), true, weights(font));
 
 /**
  * The families a small sample of the font asks for, best first; the browser draws with the first

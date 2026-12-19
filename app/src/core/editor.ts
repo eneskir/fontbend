@@ -105,6 +105,8 @@ export function setAxis(state: EditorState, tag: string, value: number): EditorS
   const axis = state.font.axes.find((a) => a.tag === tag);
   if (!axis) return state;
   const v = clampToReach(axis, value);
+  // The same value again changes nothing, so it makes no step to undo.
+  if ((state.settings.axes[tag] ?? axis.default) === v) return state;
   const { [tag]: _old, ...rest } = state.settings.axes;
   const axes = v === axis.default ? rest : { ...rest, [tag]: v };
   return { ...state, settings: { ...state.settings, axes } };

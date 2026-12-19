@@ -17,6 +17,12 @@
   "drawer.mine": "Мои шрифты",
   "drawer.show": "Показать боковую панель",
   "drawer.hide": "Скрыть боковую панель",
+  "drawer.history": "История",
+  "history.hint": "Щелчок по шагу возвращает шрифт к нему.",
+  "history.start": "Открыт: {family}",
+  "history.font": "Шрифт: {family}",
+  "history.reset": "{label}: исходное",
+  "history.other": "Изменение",
 
   "fonts.search": "Поиск по шрифтам: {n}",
   "fonts.searchLabel": "Поиск шрифтов",

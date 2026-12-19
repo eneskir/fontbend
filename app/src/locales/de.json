@@ -17,6 +17,12 @@
   "drawer.mine": "Meine Schriften",
   "drawer.show": "Seitenleiste zeigen",
   "drawer.hide": "Seitenleiste ausblenden",
+  "drawer.history": "Verlauf",
+  "history.hint": "Ein Klick auf einen Schritt bringt die Schrift dorthin zurück.",
+  "history.start": "Geöffnet: {family}",
+  "history.font": "Schrift: {family}",
+  "history.reset": "{label}: Original",
+  "history.other": "Änderung",
 
   "fonts.search": "{n} Schriften durchsuchen",
   "fonts.searchLabel": "Schriften durchsuchen",

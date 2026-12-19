@@ -92,6 +92,20 @@ export function changeList(state: EditorState): string {
   return movedAxes(state).map((r) => (r.from === null ? `${r.label} ${r.to}`.trim() : `${r.label} ${r.from} → ${r.to}`)).join(", ") + ".";
 }
 
+/** What one step of the history changed, from `before` to `now`: "Weight 400 → 700", "Font: Inter". */
+export function stepChange(before: EditorState, now: EditorState): string {
+  if (now.font !== before.font) return t("history.font", { family: now.font.family });
+  const was = new Map(movedAxes(before).map((r) => [r.label, r]));
+  const rows = movedAxes(now);
+  const changed = rows.filter((r) => was.get(r.label)?.to !== r.to || !was.has(r.label)).map((r) => {
+    const from = was.has(r.label) ? was.get(r.label)!.to : r.from;
+    return from === null || from === "" ? `${r.label} ${r.to}`.trim() : `${r.label} ${from} → ${r.to}`;
+  });
+  const back = [...was.keys()].filter((label) => !rows.some((r) => r.label === label)).map((label) => t("history.reset", { label }));
+  const all = [...changed, ...back];
+  return all.length > 0 ? all.join(", ") : t("history.other");
+}
+
 /** How many axes a My fonts card names before it counts the rest. */
 const SUMMARY_AT_MOST = 3;
 

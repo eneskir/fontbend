@@ -17,6 +17,12 @@
   "drawer.mine": "Fontlarım",
   "drawer.show": "Çekmeceyi göster",
   "drawer.hide": "Çekmeceyi gizle",
+  "drawer.history": "Geçmiş",
+  "history.hint": "Bir adıma tıklayınca font o hâline döner.",
+  "history.start": "Açıldı: {family}",
+  "history.font": "Font: {family}",
+  "history.reset": "{label}: asıl değer",
+  "history.other": "Değişiklik",
 
   "fonts.search": "{n} fontta ara",
   "fonts.searchLabel": "Fontlarda ara",

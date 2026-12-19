@@ -1,10 +1,12 @@
 /**
  * Undo and Redo: two buttons for the app's top bar, and Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (⌘ on a
- * Mac) anywhere but a text field, which keeps its own undo.
+ * Mac) anywhere but a text field, which keeps its own undo. The History view lists the same steps,
+ * newest first, and a click on one takes the font there.
  */
 import { createHistory } from "../core/undo";
 import type { EditorState } from "../core/editor";
-import { t } from "../i18n";
+import { stepChange } from "../core/summary";
+import { currentLang, t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 
@@ -12,8 +14,8 @@ import { h } from "./dom";
 export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
 /** Starts keeping steps from now: what the page opened with is the first state, not a step. */
-export function undoControls(store: Store): readonly [HTMLButtonElement, HTMLButtonElement] {
-  const history = createHistory();
+export function undoControls(store: Store): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void } {
+  const history = createHistory(Date.now());
   let stepping = false;
   const go = (step: (s: EditorState) => EditorState | null) => {
     const next = step(store.get());
@@ -21,13 +23,34 @@ export function undoControls(store: Store): readonly [HTMLButtonElement, HTMLBut
     stepping = true;
     try { store.update(() => next); } finally { stepping = false; }
     show();
+    render();
   };
   const undo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Z", title: t("adjust.undo"), onclick: () => go(history.undo) }, h("span", { class: "icon icon-undo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.undo")));
   const redo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Shift+Z", title: t("adjust.redo"), onclick: () => go(history.redo) }, h("span", { class: "icon icon-redo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.redo")));
-  const show = () => { undo.disabled = !history.canUndo; redo.disabled = !history.canRedo; };
+  const list = h("ol", { class: "history-list" });
+  const view = h("div", { class: "drawer history-view", id: "drawer-history", role: "tabpanel", "aria-label": t("drawer.history"), hidden: true },
+    h("p", { class: "meta history-hint" }, t("history.hint")), list);
+  const time = new Intl.DateTimeFormat(currentLang(), { hour: "2-digit", minute: "2-digit" });
+  const render = () => {
+    if (view.hidden) return;
+    const current = store.get(), { list: entries, here } = history.entries(current);
+    const states = entries.map((e) => ({ ...current, ...e.step }));
+    list.replaceChildren(...entries.map((e, i) => {
+      const what = i === 0 ? t("history.start", { family: e.step.font.family }) : stepChange(states[i - 1]!, states[i]!);
+      return h("li", {}, h("button", { class: `history-item${i > here ? " is-undone" : ""}`, type: "button", "aria-current": i === here ? "step" : "false", onclick: () => go((s) => history.goTo(i, s)) },
+        h("span", { class: "history-what" }, what), h("span", { class: "history-time" }, time.format(e.at))));
+    }).reverse());
+  };
+  let queued = false;
+  const show = () => {
+    undo.disabled = !history.canUndo; redo.disabled = !history.canRedo;
+    if (queued || view.hidden) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; render(); });
+  };
   store.subscribe((now, before) => {
     if (stepping) return;
-    history.record(now, before, performance.now());
+    history.record(now, before, Date.now());
     show();
   });
   document.addEventListener("keydown", (e) => {
@@ -39,5 +62,5 @@ export function undoControls(store: Store): readonly [HTMLButtonElement, HTMLBut
     go(back ? history.undo : history.redo);
   });
   show();
-  return [undo, redo] as const;
+  return { undo, redo, view, render };
 }

@@ -6,7 +6,7 @@ import { parseCatalog, type CatalogFont } from "./catalog";
 import { setAxis, setLeading, setTracking, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
-import { breakNotice, breakText, changeList, hasChanges, measuredLabels, settingsSummary, stemWidth } from "./summary";
+import { breakNotice, breakText, changeList, hasChanges, measuredLabels, settingsSummary, stemWidth, stepChange } from "./summary";
 import { variableGlyph } from "./variation";
 
 const H = 0x48;
@@ -34,6 +34,14 @@ describe("what changed", () => {
   const interFont = fonts.find((f) => f.id === "inter")!;
   const moved = (font: CatalogFont, values: Record<string, number>) =>
     Object.entries(values).reduce((s, [tag, v]) => setAxis(s, tag, v), startEditing(font));
+
+  it("names what one history step changed: a slider from where it was, one put back, a new font", () => {
+    const a = moved(robotoFlex, { wght: 500 });
+    expect(stepChange(a, setAxis(a, "wght", 700))).toBe("Weight 500 → 700");
+    expect(stepChange(startEditing(robotoFlex), a)).toBe("Weight 400 → 500");
+    expect(stepChange(a, startEditing(robotoFlex))).toBe("Weight: original");
+    expect(stepChange(a, startEditing(interFont))).toBe("Font: Inter");
+  });
 
   // Persona round 4, #5: "Overall 3% wider" while the Width slider said -25%.
   it("lists every moved slider as its card shows it, so the two never disagree", () => {

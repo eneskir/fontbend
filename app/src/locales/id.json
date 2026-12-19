@@ -17,6 +17,12 @@
   "drawer.mine": "Font saya",
   "drawer.show": "Tampilkan panel samping",
   "drawer.hide": "Sembunyikan panel samping",
+  "drawer.history": "Riwayat",
+  "history.hint": "Klik sebuah langkah untuk mengembalikan font ke sana.",
+  "history.start": "Dibuka: {family}",
+  "history.font": "Font: {family}",
+  "history.reset": "{label}: asli",
+  "history.other": "Perubahan",
 
   "fonts.search": "Cari di antara {n} font",
   "fonts.searchLabel": "Cari font",

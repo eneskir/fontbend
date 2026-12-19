@@ -2,8 +2,9 @@ import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setMix, setOption, setTracking } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setMix, setOption, setTracking } from "../core/editor";
 import { MIXABLE, baseFont } from "../core/mixing";
+import { uprightFont } from "../core/italic";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
@@ -42,6 +43,14 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   const surpriseMenu = menuButton("surprise-menu", t("adjust.surpriseMoves"),
     [h("span", { class: "visually-hidden" }, t("adjust.surpriseMoves"))], [keptList], "text-button has-caret is-caret-only");
   surpriseMenu.querySelector(".menu")!.addEventListener("beforetoggle", fillKept);
+  // The font's own italic file, for the fonts that ship one (core/italic).
+  const italicBox = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => setItalic(s, italicBox.checked)) }) as HTMLInputElement;
+  const italicRow = h("label", { class: "option-row italic-row" }, italicBox, h("span", { class: "option-name" }, t("adjust.ownItalic")));
+  const showItalic = () => {
+    const s = store.get();
+    italicRow.hidden = !uprightFont(baseFont(s.font)).files.italic;
+    italicBox.checked = s.settings.italic;
+  };
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
   const axesOwner = h("span", { class: "owner" });
@@ -163,7 +172,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     mixList);
   let mixFor: object | null = null;
   const buildMix = () => {
-    const s = store.get(), base = baseFont(s.font);
+    const s = store.get(), base = uprightFont(baseFont(s.font));
     if (mixFor !== base) {
       mixFor = base;
       const keep = mixFrom.value;
@@ -185,6 +194,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, ...head),
+    italicRow,
     big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
@@ -284,7 +294,9 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   }).observe(big);
   sync();
   fillKept();
+  showItalic();
   store.subscribe((now, before) => {
+    if (now.font !== before.font || now.settings.italic !== before.settings.italic) showItalic();
     if (now.font !== before.font) fillKept();
     if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
     if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();

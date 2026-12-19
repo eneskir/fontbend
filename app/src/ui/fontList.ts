@@ -2,6 +2,7 @@ import type { Catalog, CatalogFont, Category } from "../core/catalog";
 import { selectFont } from "../core/editor";
 import { FONT_FILTERS, fontFilters, type FontFilter } from "../core/fontFilter";
 import { baseFont } from "../core/mixing";
+import { uprightFont } from "../core/italic";
 import { fold, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { h, listStep, tabArrows } from "./dom";
@@ -100,7 +101,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
 
   const mark = () => {
     for (const [id, button] of buttons) {
-      if (id === baseFont(store.get().font).id) button.setAttribute("aria-current", "true");
+      if (id === uprightFont(baseFont(store.get().font)).id) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");
     }
     rove();

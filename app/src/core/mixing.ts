@@ -56,5 +56,13 @@ export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFo
   return font;
 }
 
+/** `font`'s mixed letters on another base: the base itself when `font` mixes nothing. */
+export function withBase(font: CatalogFont, base: CatalogFont): CatalogFont {
+  if (!font.mixed) return base;
+  // The donors' family names are already known; mixedFont reads only those.
+  const donors = Object.entries(font.mixed.families).map(([id, family]) => ({ id, family }) as CatalogFont);
+  return mixedFont(base, font.mixed.mix, donors);
+}
+
 /** The mixed font whose file is at `path` (a `mix:` path), once mixedFont made it. */
 export const mixedAt = (path: string): CatalogFont | undefined => made.get(path);

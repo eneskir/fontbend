@@ -6,7 +6,6 @@ import type { Axis } from "./axis";
 import type { Category } from "./catalog";
 import { fileStem, type MadeNames } from "./download";
 import type { AxisSetting } from "./settings";
-import { isSloped } from "./settingsCode";
 
 export type WebFace = { readonly names: MadeNames; readonly settings: Readonly<Record<string, AxisSetting>> };
 
@@ -38,7 +37,7 @@ export function webCss(faces: readonly WebFace[], axes: readonly Axis[], categor
     `  font-family: ${family};`,
     `  src: url(${quoted(`${fileStem(f.names)}.${woff2 ? "woff2" : "ttf"}`)}) format(${woff2 ? '"woff2"' : '"truetype"'});`,
     `  font-weight: ${weightOf(axes, f.settings)};`,
-    `  font-style: ${isSloped(axes, f.settings) ? "italic" : "normal"};`,
+    `  font-style: ${f.names.style === "Italic" ? "italic" : "normal"};`,
     "  font-display: swap;",
     "}",
   ].join("\n"));

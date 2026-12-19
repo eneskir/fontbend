@@ -42,6 +42,12 @@ jobs:
           npm test
           npm run build
 
+      # Browsers load web fonts through OpenType Sanitizer; every font Fontbend makes must pass it without a warning.
+      - name: Made fonts pass OpenType Sanitizer
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r tools/requirements-ots.txt
+          python3 tools/check_made_fonts.py
+
       # fontbend.com serves the built app with site/ on top, as the deploy puts them together.
       - name: Cache-safe file names, links and the assembled site
         run: |

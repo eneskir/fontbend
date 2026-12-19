@@ -1,0 +1,5 @@
+# OpenType Sanitizer for tools/check_made_fonts.py (BSD-3-Clause, googlefonts/ots-python).
+# Install: python3 -m pip install --require-hashes --only-binary=:all: -r tools/requirements-ots.txt
+opentype-sanitizer==9.2.0 \
+    --hash=sha256:e291475c692286a0dc952dbfb1fd7d21b41b1f2d9298986fd9c0297aa0c31c52 \
+    --hash=sha256:4638a4ba50fb1211004cbb2d620cfc0cc8aa936c42fef64efec8f07987c3210f

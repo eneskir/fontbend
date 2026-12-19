@@ -13,6 +13,8 @@
  * the ones the sliders reach. Only glyphs whose dot is a contour of its own: i, j and the copies of
  * them Fontbend draws for Turkish (core/turkish). An i built of a dotless i and a dot accent is
  * flattened into one outline first (core/flatten), its variations kept, so its dot moves alone.
+ * The marks above the Turkish letters and their capitals (MARKED) are kept clear the same way:
+ * such a letter is flattened only where its mark needs lifting, so the rest stay composites.
  *
  * The same font carries DOTG and DOTZ, which move only those dots: a tuple at each end of each axis,
  * DOTG lifting the dot's points by the same amount, DOTZ scaling them from the middle of the dot's
@@ -29,13 +31,25 @@ import { DOTG, DOTP, DOTS, DOTZ } from "./axis";
 import { ONE, STRAIGHT, fvarTags, grown, lsbOffset, sideSpan, withNewAxes, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple, pointCount, readSource } from "./transform";
-import { deltasFor, readTuples, scalar, type Tuple } from "./variation";
+import { deltasFor, normalizer, readTuples, scalar, type Tuple } from "./variation";
+
+/** Each axis's min, default and max, in the font's order. */
+function axisEnds(fvar: Uint8Array): [number, number, number][] {
+  const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
+  return Array.from({ length: v.getUint16(8) }, (_, k) => [v.getInt32(at + k * size + 4) / 65536, v.getInt32(at + k * size + 8) / 65536, v.getInt32(at + k * size + 12) / 65536]);
+}
 
 
 /** The gap kept, as a share of the gap at the default. */
 const KEEP = 0.5;
+/** The most a mark above a Turkish letter is lifted by one tuple, as a share of the em. */
+const MOST_LIFT = 0.25;
 /** The most points of the design space checked for one glyph. */
 const MOST = 200_000;
+/** The most points of the design space checked for one mark: past it the mark is left as drawn. */
+const MOST_MARK = 1_500;
+/** The most sums one mark's check may take (places × tuples × points): past it the mark is left as drawn. */
+const MARK_WORK = 10_000_000;
 
 type Parts = { readonly dot: readonly number[]; readonly body: readonly number[] };
 
@@ -62,14 +76,22 @@ function gap(glyph: Glyph, parts: Parts): number {
   return Math.min(...parts.dot.map((i) => glyph.points[i]!.y)) - Math.max(...under.map((i) => glyph.points[i]!.y));
 }
 
-/** Points of the design space to check: on every axis some tuple uses, its ends, the default and its tuples' region edges. */
-function places(tuples: readonly Tuple[], axes: number): number[][] {
+/**
+ * Points of the design space to check: on every axis some tuple uses, its ends, the default and its
+ * tuples' region edges, and with `halves` (each axis's values halfway along its slider, normalized)
+ * the points between, where a mark wider than a stem can meet another part of its letter.
+ */
+function places(tuples: readonly Tuple[], axes: number, halves: readonly (readonly number[])[] | null = null): number[][] {
   const values = Array.from({ length: axes }, () => new Set<number>());
   for (const t of tuples) t.peak.forEach((p, k) => {
     if (p === 0) return;
-    for (const v of [-ONE, 0, ONE, p, t.start?.[k], t.end?.[k]]) if (v !== undefined) values[k]!.add(v);
+    for (const v of [-ONE, 0, ONE, p, t.start?.[k], t.end?.[k], ...(halves?.[k] ?? [])]) if (v !== undefined) values[k]!.add(v);
   });
   const lists = values.map((s) => (s.size ? [...s] : [0]));
+  if (halves) {
+    if (lists.reduce((n, l) => n * l.length, 1) > MOST_MARK) return [];
+    return lists.reduce<number[][]>((acc, l) => acc.flatMap((c) => l.map((v) => [...c, v])), [[]]);
+  }
   if (lists.reduce((n, l) => n * l.length, 1) > MOST) for (let k = 0; k < axes; k++) if (lists[k]!.length > 3) lists[k] = [-ONE, 0, ONE];
   return lists.reduce<number[][]>((acc, l) => acc.flatMap((c) => l.map((v) => [...c, v])), [[]]);
 }
@@ -78,11 +100,9 @@ function places(tuples: readonly Tuple[], axes: number): number[][] {
  * The lift for one glyph: how much each tuple's deltas grow on the dot's points along y, or null
  * when the dot keeps clear everywhere. Throws nothing: a dot it cannot keep clear is left as drawn.
  */
-function lifts(glyph: Glyph, tuples: readonly Tuple[], axes: number): number[] | null {
-  const parts = dotOf(glyph);
-  if (!parts) return null;
+function lifts(glyph: Glyph, tuples: readonly Tuple[], axes: number, parts: Parts, halves: readonly (readonly number[])[] | null = null): number[] | null {
   const want = KEEP * gap(glyph, parts);
-  const dy = tuples.map((t) => deltasFor(t, glyph)[1]);
+  const deltas = tuples.map((t) => deltasFor(t, glyph)), dy = deltas.map((d) => d[1]);
   const low = parts.dot.reduce((a, b) => (glyph.points[b]!.y < glyph.points[a]!.y ? b : a));
   const xs = parts.dot.map((i) => glyph.points[i]!.x);
   const under = parts.body.filter((i) => glyph.points[i]!.x >= Math.min(...xs) && glyph.points[i]!.x <= Math.max(...xs));
@@ -91,17 +111,70 @@ function lifts(glyph: Glyph, tuples: readonly Tuple[], axes: number): number[] |
   const taken = dy.map((d) => Math.max(0, d[top]! - d[low]!));
   if (taken.every((t) => t === 0)) return null;
   // Only the tuples that move the dot or what lies under it count, and only their axes are walked.
-  const watched = [...parts.dot, ...under];
-  const moving = tuples.flatMap((_, k) => (watched.some((i) => dy[k]![i] !== 0) ? [k] : []));
+  // With `halves` (a mark) what lies under it is found again at each place, as the mark and its
+  // letter slide past each other; a dot over a stem keeps the stem's top.
+  const upper = halves ? parts.body : under;
+  const watched = [...parts.dot, ...upper];
+  const dx = halves ? deltas.map((d) => d[0]) : [];
+  const moving = tuples.flatMap((_, k) => (watched.some((i) => dy[k]![i] !== 0 || (halves && dx[k]![i] !== 0)) ? [k] : []));
   const y = (i: number, s: readonly number[]) => moving.reduce((n, k, m) => n + s[m]! * dy[k]![i]!, glyph.points[i]!.y);
+  const x = (i: number, s: readonly number[]) => moving.reduce((n, k, m) => n + s[m]! * dx[k]![i]!, glyph.points[i]!.x);
+  const below = (s: readonly number[]) => {
+    if (!halves) return under;
+    const xs = parts.dot.map((i) => x(i, s)), left = Math.min(...xs), right = Math.max(...xs);
+    return upper.filter((i) => { const v = x(i, s); return v >= left && v <= right; });
+  };
   let f = 0;
-  for (const at of places(moving.map((k) => tuples[k]!), axes)) {
+  const where = places(moving.map((k) => tuples[k]!), axes, halves);
+  if (!where.length || (halves && where.length * moving.length * watched.length > MARK_WORK)) return null;
+  for (const at of where) {
     const s = moving.map((k) => scalar(tuples[k]!, at));
     const back = moving.reduce((n, k, m) => n + s[m]! * taken[k]!, 0);
-    const short = want - (Math.min(...parts.dot.map((i) => y(i, s))) - Math.max(...under.map((i) => y(i, s))));
+    const there = below(s);
+    if (!there.length) continue;
+    const short = want - (Math.min(...parts.dot.map((i) => y(i, s))) - Math.max(...there.map((i) => y(i, s))));
     if (short > 0 && back > 0) f = Math.max(f, short / back);
+    else if (short > 0 && halves) return null; // a mark no tuple narrowed at its default: no share of the lifts keeps it clear
   }
   return f > 0 ? taken.map((t) => Math.ceil(f * t)) : null;
+}
+
+/** Letters whose mark above is kept clear with the dots of i and j: the Turkish ones and their capitals. */
+const MARKED = "öüğİÖÜĞâîûÂÎÛ";
+
+/** The glyphs of MARKED's letters that `font` draws, by character. */
+function markedGlyphs(tables: Map<string, Uint8Array>): number[] {
+  const cmap = tables.get("cmap");
+  if (!cmap) return [];
+  const map = glyphMap(cmap);
+  return [...new Set([...MARKED].flatMap((c) => map.get(c.codePointAt(0)!) ?? []))];
+}
+
+/** How many contours a glyph draws, its parts' included; null when it can't be read. */
+function contourCount(tables: Map<string, Uint8Array>, gvar: Uint8Array, gid: number): number | null {
+  const source = readSource(glyphData(tables, gid));
+  if (source.kind === "empty") return 0;
+  if (source.kind === "simple") return source.glyph.ends.length;
+  return flatten(tables, gvar, gid)?.glyph.ends.length ?? null;
+}
+
+/**
+ * The DOTP tuples that keep a mark clear: each narrowing tuple's region lifts the mark (DOTP at 1,
+ * its default); a companion on DOTP's other end takes the lift off again. Only the mark's points
+ * are listed, so the rest stays.
+ */
+function keepClear(tuples: readonly Tuple[], lift: readonly number[], mark: readonly number[], axes: number, total: number): Written[] {
+  const [lo, pk, hi] = sideSpan(-1);
+  const zeros = mark.map(() => 0);
+  return tuples.flatMap((t, k): Written[] => {
+    if (!lift[k]) return [];
+    const span = (s: number[] | null, d: number) => s ?? t.peak.map((p) => (d < 0 ? Math.min(p, 0) : Math.max(p, 0)));
+    const up = mark.map(() => lift[k]!);
+    return [
+      { peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total), points: mark, dx: zeros, dy: up },
+      { peak: grown(t.peak, total, axes, pk), start: grown(span(t.start, -1), total, axes, lo), end: grown(span(t.end, 1), total, axes, hi), points: mark, dx: zeros, dy: up.map((u) => -u) },
+    ];
+  });
 }
 
 /** The glyphs of i and j, and the copies with the same outline, that `font` draws. */
@@ -114,14 +187,14 @@ function dottedGlyphs(tables: Map<string, Uint8Array>): number[] {
   return Array.from({ length: view(maxp).getUint16(4) }, (_, g) => g).filter((g) => isDotted(glyphData(tables, g)));
 }
 
-/** Whether DOTP lifts any dot of the font letterDots made: some dot would come near its letter. */
+/** Whether DOTP lifts any dot or mark of the font letterDots made: some would come near its letter. */
 export function dotsLift(font: Uint8Array): boolean {
   const tables = readTables(font);
   const fvar = tables.get("fvar"), gvar = tables.get("gvar");
   if (!fvar || !gvar) return false;
   const k = fvarTags(fvar).indexOf(DOTP.tag);
   if (k < 0) return false;
-  return dottedGlyphs(tables).some((g) => {
+  return [...dottedGlyphs(tables), ...markedGlyphs(tables)].some((g) => {
     const source = readSource(glyphData(tables, g));
     return source.kind === "simple" && readTuples(gvar, g, pointCount(source) + 4).some((t) => t.peak[k] !== 0);
   });
@@ -138,11 +211,21 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
   const axes = view(fvar).getUint16(8), total = axes + 4;
   const em = view(head).getUint16(18);
   const added = new Map<number, Written[]>();
-  const [lo, pk, hi] = sideSpan(-1);
   const at = (axis: number, x: number) => grown(new Array<number>(axes).fill(0), total, axis, x);
   const flattened = new Map<number, { data: Uint8Array; lsb: number }>(), replaced = new Map<number, Written[]>();
   const hhea = tables.get("hhea"), hmtx = tables.get("hmtx");
-  for (const g of dottedGlyphs(tables)) {
+  // The origin stays where it was, so the side bearing follows the new bounds.
+  const writeFlat = (g: number, data: Uint8Array, glyph: Glyph, tuples: readonly Tuple[]) => {
+    const origin = view(data).getInt16(2) - view(hmtx!).getInt16(lsbOffset(hhea!, g));
+    const encoded = encodeSimple(glyph, true);
+    flattened.set(g, { data: encoded, lsb: view(encoded).getInt16(2) - origin });
+    replaced.set(g, tuples.map((t) => ({ peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total), points: t.points, dx: t.dx, dy: t.dy })));
+  };
+  const dotted = dottedGlyphs(tables);
+  // Each axis's slider halfway to either end, normalized as the font maps it: where a mark is checked between the corners.
+  const norm = normalizer(tables), tags = fvarTags(fvar), ends = axisEnds(fvar);
+  const halfway = tags.map((tag, k) => [ends[k]![0], ends[k]![2]].map((end) => norm({ [tag]: (end + ends[k]![1]) / 2 })[k]!));
+  for (const g of dotted) {
     const data = glyphData(tables, g);
     let source = readSource(data);
     let tuples = source.kind === "simple" ? readTuples(gvar, g, pointCount(source) + 4) : [];
@@ -158,17 +241,11 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
     const glyph = source.glyph;
     const parts = dotOf(glyph);
     if (!parts) continue;
-    if (flat) {
-      // The origin stays where it was, so the side bearing follows the new bounds.
-      const origin = view(data!).getInt16(2) - view(hmtx!).getInt16(lsbOffset(hhea!, g));
-      const encoded = encodeSimple(glyph, true);
-      flattened.set(g, { data: encoded, lsb: view(encoded).getInt16(2) - origin });
-      replaced.set(g, tuples.map((t) => ({ peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total), points: t.points, dx: t.dx, dy: t.dy })));
-    }
+    if (flat) writeFlat(g, data!, glyph, tuples);
     const dot = parts.dot, points = dot.map((i) => glyph.points[i]!);
     const zeros = dot.map(() => 0);
     // DOTG at each end: the dot moves by the end's value; DOTZ: its points move away from the middle of its bottom.
-    const lift = (value: number) => dot.map(() => Math.round((value / 1000) * em));
+    const raise = (value: number) => dot.map(() => Math.round((value / 1000) * em));
     const cx = (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2, bottom = Math.min(...points.map((p) => p.y));
     const grow = (share: number) => [points.map((p) => Math.round((p.x - cx) * share)), points.map((p) => Math.round((p.y - bottom) * share))] as const;
     const [gx, gy] = grow(DOTZ.max / DOTZ.default - 1), [sx, sy] = grow(DOTZ.min / DOTZ.default - 1);
@@ -183,8 +260,8 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
       return { x: Math.round(cx + tu * hw - p.x), y: Math.round(cy + tv * hh - p.y) };
     });
     const moves: Written[] = [
-      { peak: at(axes + 1, ONE), start: null, end: null, points: dot, dx: zeros, dy: lift(DOTG.max) },
-      { peak: at(axes + 1, -ONE), start: null, end: null, points: dot, dx: zeros, dy: lift(-DOTG.min).map((v) => -v) },
+      { peak: at(axes + 1, ONE), start: null, end: null, points: dot, dx: zeros, dy: raise(DOTG.max) },
+      { peak: at(axes + 1, -ONE), start: null, end: null, points: dot, dx: zeros, dy: raise(-DOTG.min).map((v) => -v) },
       { peak: at(axes + 2, ONE), start: null, end: null, points: dot, dx: gx, dy: gy },
       { peak: at(axes + 2, -ONE), start: null, end: null, points: dot, dx: sx, dy: sy },
       { peak: at(axes + 3, ONE), start: null, end: null, points: dot, dx: out.map((d) => d.x), dy: out.map((d) => d.y) },
@@ -196,21 +273,26 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
         return { peak, start: null, end: null, points: dot, dx: out.map((d) => Math.round(d.x * share)), dy: out.map((d) => Math.round(d.y * share)) };
       }),
     ];
-    const lift0 = lifts(glyph, tuples, axes);
-    if (!lift0) { added.set(g, moves); continue; }
-    // Each narrowing tuple's region lifts the dot (DOTP at 1, its default); a companion on DOTP's
-    // other end takes the lift off again. Only the dot's points are listed, so the rest stays.
-    added.set(g, [...moves, ...tuples.flatMap((t, k): Written[] => {
-      if (!lift0[k]) return [];
-      const span = (s: number[] | null, d: number) => s ?? t.peak.map((p) => (d < 0 ? Math.min(p, 0) : Math.max(p, 0)));
-      const up = dot.map(() => lift0[k]!);
-      return [
-        { peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total), points: dot, dx: zeros, dy: up },
-        { peak: grown(t.peak, total, axes, pk), start: grown(span(t.start, -1), total, axes, lo), end: grown(span(t.end, 1), total, axes, hi), points: dot, dx: zeros, dy: up.map((u) => -u) },
-      ];
-    })]);
+    const lift = lifts(glyph, tuples, axes, parts);
+    added.set(g, lift ? [...moves, ...keepClear(tuples, lift, dot, axes, total)] : moves);
   }
   if (!added.size) return null;
+  // A letter with a mark above, drawn of a base and the mark: the mark is every contour after the base's.
+  for (const g of markedGlyphs(tables)) {
+    const data = glyphData(tables, g), source = readSource(data);
+    if (source.kind !== "composite" || source.parts.length < 2 || dotted.includes(g) || !hhea || !hmtx || !data) continue;
+    const base = contourCount(tables, gvar, source.parts[0]!.gid), f = flatten(tables, gvar, g);
+    if (!f || !base || base >= f.glyph.ends.length) continue;
+    const ends = f.glyph.ends, from = ends[base - 1]! + 1;
+    const parts = { dot: Array.from({ length: ends.at(-1)! + 1 - from }, (_, i) => from + i), body: Array.from({ length: from }, (_, i) => i) };
+    const g0 = gap(f.glyph, parts);
+    if (!(g0 > 0 && g0 < Infinity)) continue;
+    // A mark that would have to fly off its letter to stay clear somewhere is left as drawn.
+    const lift = lifts(f.glyph, f.tuples, axes, parts, halfway);
+    if (!lift || Math.max(...lift) > MOST_LIFT * em) continue;
+    writeFlat(g, data, f.glyph, f.tuples);
+    added.set(g, keepClear(f.tuples, lift, parts.dot, axes, total));
+  }
 
   const out = withNewAxes(tables, [DOTP, DOTG, DOTZ, DOTS], [STRAIGHT, STRAIGHT, STRAIGHT, STRAIGHT]);
   out.set("gvar", widenGvar(gvar, 4, added, replaced));

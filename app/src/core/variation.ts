@@ -23,20 +23,23 @@ export function variableGlyph(font: Uint8Array, char: number): ((values: Readonl
   const data = glyphData(t, gid);
   const glyph = data && parseGlyph(data);
   if (!glyph) return null;
-  const axes = readFvar(fvar);
-  const avar = t.get("avar") ? readAvar(t.get("avar")!) : null;
   const gvar = t.get("gvar");
   const tuples = gvar ? readTuples(gvar, gid, glyph.points.length + 4) : [];
-  return (values) => {
-    const coords = axes.map((a, k) => {
-      const v = values[a.tag] ?? a.def;
-      let n = v < a.def ? (v - a.def) / (a.def - a.min) : v > a.def ? (v - a.def) / (a.max - a.def) : 0;
-      n = Math.max(-1, Math.min(1, n));
-      if (avar?.[k]) n = mapAvar(avar[k]!, n);
-      return Math.round(n * ONE);
-    });
-    return outlineAt(glyph, tuples, coords);
-  };
+  const coords = normalizer(t);
+  return (values) => outlineAt(glyph, tuples, coords(values));
+}
+
+/** Axis values (user units, by tag) to the font's normalized coordinates (F2Dot14, after avar). */
+export function normalizer(t: Map<string, Uint8Array>): (values: Readonly<Record<string, number>>) => number[] {
+  const axes = readFvar(t.get("fvar")!);
+  const avar = t.get("avar") ? readAvar(t.get("avar")!) : null;
+  return (values) => axes.map((a, k) => {
+    const v = values[a.tag] ?? a.def;
+    let n = v < a.def ? (v - a.def) / (a.def - a.min) : v > a.def ? (v - a.def) / (a.max - a.def) : 0;
+    n = Math.max(-1, Math.min(1, n));
+    if (avar?.[k]) n = mapAvar(avar[k]!, n);
+    return Math.round(n * ONE);
+  });
 }
 
 /** A simple glyph's outline at normalized coordinates (F2Dot14, after avar), as a renderer draws it. */

@@ -69,6 +69,11 @@ ul { list-style: none; }
   overflow: hidden;
   white-space: nowrap;
 }
+/* Every field and button in the bar is as tall as the document's tab and stands on the same line. */
+@media (width > 760px) {
+  .app-bar { --control: 34px; align-items: flex-end; }
+  .app-bar :is(.toolbar, .bar-end, .history) { align-items: flex-end; }
+}
 /* How strongly the metric guides show (ui/preview.ts): in the status bar, ending where the canvas ends. */
 .guide-control { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 calc(400px - 16px) 0 auto; }
 .guide-opacity { width: 72px; accent-color: var(--ink-muted); }

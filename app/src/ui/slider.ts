@@ -78,9 +78,9 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
       h("span", { class: "slider-label", id: `${id}-name` }, opts.label, ...(opts.tag ? [" ", h("span", { class: "slider-tag" }, opts.tag)] : [])),
       delta, zone),
     value);
-  const range = opts.big
-    ? h("div", { class: "slider-range", "aria-hidden": "true" }, h("span", {}, shownValue(lo, axis, unit)), h("span", {}, shownValue(hi, axis, unit)))
-    : h("div", { class: "slider-range is-own", "aria-hidden": "true" },
+  // The ends row names the font's own range where it sits on the ruler, so the experiment past it shows no
+  // numbers below the font's least (a weight of -300 read as broken to first-time users, persona round 20.12).
+  const range = h("div", { class: "slider-range is-own", "aria-hidden": "true" },
       h("span", { style: "--at: var(--own-min)" }, shownValue(axis.min, axis, unit)), h("span", { style: "--at: var(--own-max)" }, shownValue(axis.max, axis, unit)));
   const el = h("div", { class: opts.big ? "slider is-big card" : "slider" }, head, track, ...(opts.showRange ? [range] : []));
   el.style.setProperty("--own-min", at(axis.min));

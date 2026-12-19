@@ -124,7 +124,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   // The font's own axes kept as sliders in the file, by tag, kept in this browser for every font (core/family).
   const kept = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(VARIABLE_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
   const variableList = h("div", { class: "option-list" });
-  const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableList, h("p", { class: "meta" }, t("download.variableHint")));
+  const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), h("p", { class: "meta" }, t("download.variableHint")), variableList);
   let variableFor: CatalogFont | null = null;
   // The range each kept axis spans in the file, by tag, until the page closes; the whole axis when none is set.
   const ranges: Record<string, readonly [number, number]> = {};
@@ -219,6 +219,9 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       copiedTimer = window.setTimeout(() => { copyCss.textContent = t("download.copyCss"); }, 2000);
     }, () => { /* the browser refused the clipboard: nothing was copied, and the button stays as it was */ });
   } }, t("download.copyCss"));
+  // The CSS itself, folded, so a developer sees what is copied (persona round 20.12).
+  const cssCode = h("pre", { class: "css-code" });
+  const cssView = h("details", { class: "use-help" }, h("summary", {}, t("download.cssShow")), cssCode);
   // The whole project as a file (core/project), with the user's own font file in it, to go on later or elsewhere.
   const saveProject = h("button", { class: "text-button", type: "button", onclick: async () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
@@ -274,7 +277,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       // Where the files go next, per program, for a first-time user (persona round 20.12).
       h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")),
         h("ul", { class: "meta" }, ...(["word", "mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
-      copyCss, saveProject,
+      h("p", { class: "meta license-line" }, t("download.licenseLine")),
+      copyCss, cssView, saveProject,
       h("p", { class: "meta" }, t("download.projectHint"))),
     variableField,
     familyField,
@@ -381,6 +385,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     ttfOnly.hidden = now !== "woff2-failed";
     save.hidden = now === "woff2-failed";
     save.disabled = copyCss.disabled = now !== "ready";
+    if (made && now === "ready") { const st = store.get(); cssCode.textContent = webCss(made.fonts, st.font.axes, st.font.category, formats().includes("woff2")); }
+    cssView.hidden = now !== "ready";
     woff2Row.meta.classList.toggle("is-failed", now === "woff2-failed");
     if (now !== "ready") zipSize.textContent = "";
     if (now === "making") { ttfRow.meta.textContent = woff2Row.meta.textContent = licenseSize.textContent = ""; check.update(null, "", false); }

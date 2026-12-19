@@ -433,7 +433,10 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const names: HTMLElement = h("div", { class: "slider-tabs", role: "tablist", "aria-label": t("adjust.title"),
     onkeydown: tabArrows(() => [...names.children] as HTMLElement[], (tab) => choose(tab.dataset.tag!, true)) });
   // «Compare with original» at the end of the names, beside the thumb that moves the slider.
-  const tabRow = h("div", { class: "slider-tab-row" }, names, compareButton(store));
+  // On a phone the other settings sit far below in the page; the strip ends in a way to them (persona round 20.12).
+  const more = h("button", { class: "foot-button slider-more", type: "button",
+    onclick: () => document.querySelector(".panel .section")?.scrollIntoView({ block: "start", behavior: "smooth" }) }, t("adjust.more"));
+  const tabRow = h("div", { class: "slider-tab-row" }, names, more, compareButton(store));
   // `picked`: the user chose it, so the arrow keys move it from then on.
   const choose = (tag: string, picked = false) => {
     chosen = tag;

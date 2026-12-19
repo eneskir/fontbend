@@ -8,9 +8,9 @@ first 8 hex digits of its SHA-256, so a changed font gets a new name and a long 
 never serves the old one. Each font folder also gets the font's own OFL.txt, which the
 download bundles with every font made from it.
 
-The font list shows each name in its own font. Loading the 20 upright fonts for that would
-cost about 16 MB, so each font also gets <id>-name.<hash>.woff2: its default instance cut down to the
-letters of its own name, a few kilobytes.
+The font list shows each font as a cell with "Ag" in it. Loading the 20 upright fonts for that would
+cost about 16 MB, so each font also gets <id>-name.<hash>.woff2: its default instance cut down to
+the cell's letters, a few kilobytes.
 
 A whole font takes about twenty seconds on a slow line, so each font also gets <id>-first.<hash>.woff2: the
 whole font with every axis, cut down to the letters of the Latin preview samples (app/src/core/samples.ts),
@@ -178,6 +178,10 @@ def describe(path: str) -> dict:
     }
 
 
+# The letters of a font's cell in the font list (app/src/ui/fontList.ts).
+CELL_TEXT = "Ag"
+
+
 def name_preview(path: str, text: str) -> bytes:
     """The default instance, cut down to the letters of text, as WOFF2."""
     font = TTFont(path, recalcTimestamp=False)
@@ -283,7 +287,7 @@ def main() -> None:
             kept = {side: {c: m[c] for c in named if c in m} for side, m in by_side.items() if m}
             if kept:
                 axis["letters"] = kept
-        data = name_preview(os.path.join(src, upright), facts["family"])
+        data = name_preview(os.path.join(src, upright), CELL_TEXT)
         target = f"{font_id}-name.{hashlib.sha256(data).hexdigest()[:8]}.woff2"
         write_if_changed(os.path.join(out_dir, target), data)
         name_file = f"catalog/{font_id}/{target}"

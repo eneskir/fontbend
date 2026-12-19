@@ -19,6 +19,7 @@ export type BuildRequest = {
   look: Look;
   names: MadeNames;
   subset: Subset;
+  subsetText: string;
 };
 export type BuildReply = { id: number; bytes: Uint8Array; turkishFix: boolean } | { id: number; error: string; message: string };
 
@@ -54,7 +55,7 @@ const makerOf = (harfbuzz: Instancer, original: Uint8Array, axes: readonly Axis[
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
-  const { id, original, axes, category, dotted, settings, look, names, subset } = e.data;
+  const { id, original, axes, category, dotted, settings, look, names, subset, subsetText } = e.data;
   let harfbuzz: Instancer;
   try {
     harfbuzz = await instancer();
@@ -64,7 +65,7 @@ scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
     return;
   }
   try {
-    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category, dotted)(settings, names, subset, look);
+    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category, dotted)(settings, names, subset, look, subsetText);
     scope.postMessage({ id, bytes, turkishFix } satisfies BuildReply, [bytes.buffer]);
   } catch (err) {
     const reply: BuildReply = err instanceof BuildError

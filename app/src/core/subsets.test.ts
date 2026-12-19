@@ -17,7 +17,7 @@ const axes = [
   { tag: "WONK", min: 0, default: 1, max: 1 },
 ];
 const names = { family: "Fraunces Fontbend", style: "Regular" as const };
-const make = (subset: Subset) => fontMaker(hb, { original: fraunces, category: null, axes })({ wght: 500 }, names, subset).bytes;
+const make = (subset: Subset, text = "") => fontMaker(hb, { original: fraunces, category: null, axes })({ wght: 500 }, names, subset, {}, text).bytes;
 const chars = (font: Uint8Array) => codePoints(readTables(font).get("cmap")!);
 const glyphCount = (font: Uint8Array) => view(readTables(font).get("maxp")!).getUint16(4);
 const has = (font: Uint8Array, text: string) => [...text].map((ch) => chars(font).has(ch.codePointAt(0)!));
@@ -55,6 +55,14 @@ describe("Characters", () => {
     expect(checksumOk(turkish)).toBe(true);
   });
 
+  it("keeps only a text's own characters and the space in a text set", () => {
+    const logo = make("text", "Çay Ocağı");
+    expect(chars(logo)).toEqual(new Set([..."Çay Ocağı"].map((ch) => ch.codePointAt(0)!)));
+    expect(has(logo, "bÇ")).toEqual([false, true]);
+    expect(checksumOk(logo)).toBe(true);
+    expect(logo.length).toBeLessThan(make("basic").length);
+  });
+
   it("makes smaller, valid files", () => {
     expect(glyphCount(basic)).toBeLessThan(glyphCount(western));
     expect(glyphCount(western)).toBeLessThan(glyphCount(all));
@@ -68,14 +76,14 @@ describe("letters a character set leaves out", () => {
   const everything = new Set(Array.from({ length: 0x2000 }, (_, i) => i));
   const TURKISH = "Ç ç Ğ ğ İ ı Ö ö Ş ş Ü ü".split(" ");
   const expected: Record<Lang, Record<Subset, number>> = {
-    en: { all: 0, "western-turkish": 0, western: 0, basic: 0 },
-    id: { all: 0, "western-turkish": 0, western: 0, basic: 0 },
-    tr: { all: 0, "western-turkish": 0, western: 6, basic: 12 },
-    de: { all: 0, "western-turkish": 0, western: 0, basic: 7 },
-    es: { all: 0, "western-turkish": 0, western: 0, basic: 14 },
-    fr: { all: 0, "western-turkish": 0, western: 0, basic: 32 },
-    pt: { all: 0, "western-turkish": 0, western: 0, basic: 24 },
-    ru: { all: 0, "western-turkish": 66, western: 66, basic: 66 },
+    en: { all: 0, "western-turkish": 0, western: 0, basic: 0, text: 0 },
+    id: { all: 0, "western-turkish": 0, western: 0, basic: 0, text: 0 },
+    tr: { all: 0, "western-turkish": 0, western: 6, basic: 12, text: 0 },
+    de: { all: 0, "western-turkish": 0, western: 0, basic: 7, text: 0 },
+    es: { all: 0, "western-turkish": 0, western: 0, basic: 14, text: 0 },
+    fr: { all: 0, "western-turkish": 0, western: 0, basic: 32, text: 0 },
+    pt: { all: 0, "western-turkish": 0, western: 0, basic: 24, text: 0 },
+    ru: { all: 0, "western-turkish": 66, western: 66, basic: 66, text: 0 },
   };
 
   it("counts, for each interface language and set, the letters the set drops", () => {

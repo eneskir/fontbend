@@ -79,6 +79,14 @@ describe("share link", () => {
     }
   });
 
+  it("opens a text set with its text, and refuses one without", () => {
+    const { state } = openLink(fonts, `v=1&f=inter&sub=text&subt=${encodeURIComponent("Çay & Ocağı")}&out=ttf`);
+    expect([state.settings.subset, state.settings.subsetText]).toEqual(["text", "Çay & Ocağı"]);
+    for (const bad of ["sub=text", "sub=text&subt=%20", "sub=all&subt=abc", `sub=text&subt=${"a".repeat(201)}`]) {
+      expect(openLink(fonts, `v=1&f=inter&${bad}&out=ttf`).opened.kind, bad).toBe("damaged");
+    }
+  });
+
   it("still opens a link made by this version", () => {
     // Kept as written on 23.11; a later version must open it the same way.
     const { state, opened } = openLink(fonts, "v=1&f=fraunces&slnt=-8&wdth=90&wght=820&sub=western&out=ttf%2Cwoff2");

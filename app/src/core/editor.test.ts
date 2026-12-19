@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
-import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
+import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, setSubset, setSubsetText, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
 import { decodeSettings, encodeSettings } from "./settings";
 import data from "../catalog.json";
 
@@ -110,5 +110,21 @@ describe("editor state", () => {
   it("writes settings a link can carry back", () => {
     const s = setAxis(setAxis(startEditing(fraunces), "wght", 640), "SOFT", 50.5);
     expect(decodeSettings(encodeSettings(s.settings))).toEqual({ ok: true, settings: s.settings });
+  });
+});
+
+describe("text set", () => {
+  const fonts = parseCatalog(data).fonts;
+
+  it("starts from the preview's line, keeps the last text when emptied, and clears on leaving", () => {
+    const start = startEditing(fonts[0]!, "turkish");
+    const text = setSubset(start, "text");
+    expect(text.settings.subsetText).toBe("Pijamalı hasta yağız şoföre çabucak güvendi.");
+    expect(setSubset({ ...start, text: "Kahve" }, "text").settings.subsetText).toBe("Kahve");
+    const logo = setSubsetText(text, "Çay");
+    expect(logo.settings.subsetText).toBe("Çay");
+    expect(setSubsetText(logo, "  ")).toBe(logo);
+    expect(setSubset(logo, "basic").settings.subsetText).toBe("");
+    expect(setSubsetText(start, "Çay")).toBe(start);
   });
 });

@@ -2,8 +2,11 @@
 import { LANGS, type Key, type Lang } from "../i18n";
 import { GROUPS } from "./charcheck";
 
-/** Largest first, the order of the Characters list; a link and a saved font name a set by these words. */
-export const SUBSETS = ["all", "western-turkish", "western", "basic"] as const;
+/**
+ * Largest first, the order of the Characters list; a link and a saved font name a set by these words.
+ * "text" keeps only the characters of a text the user gives (`FontSettings.subsetText`), as for a logo.
+ */
+export const SUBSETS = ["all", "western-turkish", "western", "basic", "text"] as const;
 export type Subset = (typeof SUBSETS)[number];
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -24,14 +27,20 @@ const WESTERN = codePage("windows-1252");
 /** Western European and Turkish: Windows-1252 and Windows-1254 together, which adds Ğ ğ İ ı Ş ş. */
 const WESTERN_TURKISH = [...new Set([...WESTERN, ...codePage("windows-1254")])];
 
-const KEPT: Readonly<Record<Subset, readonly number[] | null>> = { all: null, "western-turkish": WESTERN_TURKISH, western: WESTERN, basic: BASIC };
+const KEPT: Readonly<Record<Exclude<Subset, "text">, readonly number[] | null>> = { all: null, "western-turkish": WESTERN_TURKISH, western: WESTERN, basic: BASIC };
 
-/** The code points to keep; null keeps every glyph of the font. */
-export function subsetCodePoints(subset: Subset): readonly number[] | null {
-  return KEPT[subset];
+/** The most characters a text set holds: a logo or a headline, not a page. */
+export const SUBSET_TEXT_MAX = 200;
+
+/** The characters of a text set: each once, and the space, which a line of the text needs. */
+const textCodePoints = (text: string) => [...new Set([0x20, ...[...text.normalize("NFC")].map((ch) => ch.codePointAt(0)!).filter((c) => !isControl(c))])];
+
+/** The code points to keep; null keeps every glyph of the font. `text` is the text set's text. */
+export function subsetCodePoints(subset: Subset, text = ""): readonly number[] | null {
+  return subset === "text" ? textCodePoints(text) : KEPT[subset];
 }
 
-const keeps = (subset: Subset, letter: string) => KEPT[subset]?.includes(letter.codePointAt(0)!) ?? true;
+const keeps = (subset: Exclude<Subset, "text">, letter: string) => KEPT[subset]?.includes(letter.codePointAt(0)!) ?? true;
 const group = (name: string) => GROUPS.find((g) => g.name === name)!.letters.filter((l) => /\p{L}/u.test(l));
 
 /**
@@ -48,8 +57,12 @@ export const LANGUAGE_LETTERS: Readonly<Partial<Record<Lang, { readonly name: Ke
   ru: { name: "group.Russian", letters: [..."АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"] },
 };
 
-/** Letters of a language that the font draws and the set leaves out of the made file. */
+/**
+ * Letters of a language that the font draws and the set leaves out of the made file. None for a text set:
+ * the user chose its letters.
+ */
 export function droppedLetters(subset: Subset, lang: Lang, fontChars: ReadonlySet<number>): string[] {
+  if (subset === "text") return [];
   return (LANGUAGE_LETTERS[lang]?.letters ?? []).filter((l) => fontChars.has(l.codePointAt(0)!) && !keeps(subset, l));
 }
 
@@ -67,7 +80,7 @@ export function warnedLanguages(ui: Lang, sample: Lang, browser: readonly string
   return out;
 }
 
-/** The smallest set that keeps every one of the letters. */
+/** The smallest named set that keeps every one of the letters. */
 export function keepingSubset(letters: readonly string[]): Subset {
-  return [...SUBSETS].reverse().find((s) => letters.every((l) => keeps(s, l)))!;
+  return SUBSETS.filter((s): s is Exclude<Subset, "text"> => s !== "text").reverse().find((s) => letters.every((l) => keeps(s, l)))!;
 }

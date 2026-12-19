@@ -1,6 +1,7 @@
 import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
-import { surprise } from "../core/surprise";
+import { surprise, surpriseAxes } from "../core/surprise";
+import { menuButton } from "./menu";
 import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setMix, setOption, setTracking } from "../core/editor";
 import { MIXABLE, baseFont } from "../core/mixing";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
@@ -21,7 +22,26 @@ import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } 
 export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head: readonly HTMLElement[] = []): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
   // New values inside the range where no letter breaks (core/surprise); Undo takes them back.
-  const surpriseButton = h("button", { class: "text-button", type: "button", onclick: () => store.update((s) => surprise(s)) }, t("adjust.surprise"));
+  // The sliders Surprise leaves where they are, by tag, kept across fonts and visits; chosen in a menu beside it.
+  const KEPT_KEY = "fontbend.surpriseKept";
+  const kept = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(KEPT_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
+  const surpriseButton = h("button", { class: "text-button", type: "button", onclick: () => store.update((s) => surprise(s, Math.random, kept)) }, t("adjust.surprise"));
+  const keptList = h("fieldset", { class: "menu-options" });
+  const fillKept = () => {
+    const s = store.get(), axes = surpriseAxes(s);
+    surpriseButton.disabled = axes.every((a) => kept.has(a.tag));
+    keptList.replaceChildren(h("legend", { class: "menu-legend meta" }, t("adjust.surpriseMoves")),
+      ...axes.map((a) => h("label", { class: "menu-option" },
+        h("input", { type: "checkbox", checked: !kept.has(a.tag), onchange: (e) => {
+          if ((e.currentTarget as HTMLInputElement).checked) kept.delete(a.tag); else kept.add(a.tag);
+          try { localStorage.setItem(KEPT_KEY, JSON.stringify([...kept])); } catch { /* kept until the page closes */ }
+          surpriseButton.disabled = axes.every((x) => kept.has(x.tag));
+        } }),
+        h("span", { class: "menu-name" }, axisLabel(a.tag)))));
+  };
+  const surpriseMenu = menuButton("surprise-menu", t("adjust.surpriseMoves"),
+    [h("span", { class: "visually-hidden" }, t("adjust.surpriseMoves"))], [keptList], "text-button has-caret is-caret-only");
+  surpriseMenu.querySelector(".menu")!.addEventListener("beforetoggle", fillKept);
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
   const axesOwner = h("span", { class: "owner" });
@@ -164,7 +184,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    h("div", { class: "panel-tools" }, surpriseButton, ...head),
+    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, ...head),
     big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
@@ -263,7 +283,9 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     document.documentElement.style.setProperty("--strip", fixed ? `${big.offsetHeight}px` : "0px");
   }).observe(big);
   sync();
+  fillKept();
   store.subscribe((now, before) => {
+    if (now.font !== before.font) fillKept();
     if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
     if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();
     if (now.font !== before.font || now.settings !== before.settings) sync();

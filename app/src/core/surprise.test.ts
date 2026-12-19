@@ -16,6 +16,24 @@ function seeded(seed: number) {
   };
 }
 
+describe("surprise with kept axes", () => {
+  it("leaves a kept axis where it was and moves the others", () => {
+    const font = fonts.find((f) => f.axes.some((a) => a.tag === "wght") && f.axes.filter((a) => a.synthetic !== "switch" && a.synthetic !== "dot").length > 2)!;
+    const start = setAxis(startEditing(font), "wght", font.axes.find((a) => a.tag === "wght")!.min);
+    for (let seed = 1; seed <= 20; seed++) {
+      const next = surprise(start, seeded(seed), new Set(["wght"]));
+      expect(next.settings.axes.wght).toBe(start.settings.axes.wght);
+      expect(next.settings.axes).not.toEqual(start.settings.axes);
+    }
+  });
+
+  it("changes nothing when every axis is kept", () => {
+    const font = fonts[0]!;
+    const state = startEditing(font);
+    expect(surprise(state, seeded(1), new Set(font.axes.map((a) => a.tag)))).toBe(state);
+  });
+});
+
 describe("surprise", () => {
   it("moves at least one slider of every font, never past where a letter breaks or an axis ends", () => {
     for (const font of fonts) {

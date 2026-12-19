@@ -15,6 +15,8 @@
   "drawer.tabs": "Seitenleiste",
   "drawer.fonts": "Schriften",
   "drawer.mine": "Meine Schriften",
+  "drawer.show": "Seitenleiste zeigen",
+  "drawer.hide": "Seitenleiste ausblenden",
 
   "fonts.search": "{n} Schriften durchsuchen",
   "fonts.searchLabel": "Schriften durchsuchen",

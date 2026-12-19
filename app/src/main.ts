@@ -22,6 +22,7 @@ import { copyLinkButton, sharedLinks } from "./ui/share";
 import { carryOver, languageMenu } from "./ui/language";
 import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
+import { compactBar } from "./ui/appBar";
 import { helpMenu, storeBadge } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { BLANK_SHA256 } from "./core/blank";
@@ -68,32 +69,44 @@ const dl = download(store);
 
 const fonts = fontList(store, catalog, () => opener.choose());
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
+// Below 1100 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
+const narrow = matchMedia("(max-width: 1100px)");
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
-], mine.count() > 0 ? "mine" : "fonts");
+], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
 
-const canvas = preview(store, links.banner);
+const { canvas, toolbar, status } = preview(store, links.banner);
 dropFiles(canvas, (file) => void opener.openFile(file));
+// With the drawer folded, a handle at the canvas's edge brings it back.
+canvas.prepend(h("button", { class: "drawer-grip", type: "button", title: t("drawer.show"), "aria-label": t("drawer.show"), onclick: () => tabs.unfold() }));
 
 // Undo starts after the page opened its font, so the opened state is where it stops.
-const adjust = adjustPanel(store, catalog.fonts, undoControls(store));
+const adjust = adjustPanel(store, catalog.fonts);
+const [undo, redo] = undoControls(store);
 watchKeys();
-// Theme and language sit at the drawer's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
+// Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);
 const foot = h("div", { class: "drawer-foot" }, helpMenu(), theme, language), tools = h("div", { class: "drawer-tools" });
 const phone = matchMedia("(max-width: 760px)");
 const place = () => (phone.matches ? tools : foot).append(theme, language);
 phone.addEventListener("change", place);
 place();
-// On a phone the list covers most of the screen, so picking a font folds it and the sample shows.
+// Where the list covers the sample (a phone, a window under 1100 px), picking a font folds it and the sample shows.
 for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
-  if ((e.target as Element).closest(".font-item, .mine-item")) tabs.fold();
+  if (narrow.matches && (e.target as Element).closest(".font-item, .mine-item")) tabs.fold();
 });
+const closeDrawer = h("button", { class: "text-button drawer-close", type: "button", title: t("drawer.hide"), "aria-label": t("drawer.hide"), onclick: () => tabs.fold() });
+// One bar over the canvas and the panel: the document's tab, which the canvas grows out of, the sample's
+// controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.
+const bar = h("header", { class: "app-bar" }, docName, toolbar, h("span", { class: "history" }, undo, redo), h("span", { class: "bar-end" }, copyLinkButton(store), dl.button));
+compactBar(bar);
 document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
-  h("header", { class: "app-bar" }, docName, h("span", { class: "bar-end" }, copyLinkButton(store), dl.button)),
-  h("div", { class: "workspace" }, h("div", { class: "drawer-column" }, h("div", { class: "drawer-head" }, tabs.bar, tools), mine.view, fonts, storeBadge(), foot), canvas, adjust.el),
+  h("div", { class: "workspace" },
+    h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
+    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title, closeDrawer), mine.view, fonts, storeBadge()),
+    bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el),
   dl.panel,
 );
 

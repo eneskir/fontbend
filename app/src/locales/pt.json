@@ -15,6 +15,8 @@
   "drawer.tabs": "Painel lateral",
   "drawer.fonts": "Fontes",
   "drawer.mine": "Minhas fontes",
+  "drawer.show": "Mostrar o painel lateral",
+  "drawer.hide": "Ocultar o painel lateral",
 
   "fonts.search": "Buscar entre {n} fontes",
   "fonts.searchLabel": "Buscar fontes",

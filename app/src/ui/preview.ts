@@ -16,7 +16,8 @@ import { stretchedFont } from "./faces";
 import { drawnFamily, firstLookFamily, fontChars, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
-export function preview(store: Store, banner: HTMLElement): HTMLElement {
+/** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
+export function preview(store: Store, banner: HTMLElement): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement } {
   // The sample the font could not draw, named in the status line until the user picks a sample or a font has its letters.
   let fellBack: SampleId | null = null;
   // The characters of the font on show, once read.
@@ -266,18 +267,12 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     usageBox,
     measure);
 
-  // The controls and the sentence sit on a band of their own; the stage under it holds only the sample.
-  const canvas = h("main", { class: "canvas" },
-    h("div", { class: "canvas-bar" },
-      h("div", { class: "toolbar" },
-        h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
-        h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
-        compareButton(store),
-        glyphsButton,
-        usageButton),
-      statusRow),
-    banner,
-    h("div", { class: "stage" }, bar, sample));
+  const toolbar = h("div", { class: "toolbar" },
+    h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
+    h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
+    h("span", { class: "view-group" }, glyphsButton, usageButton),
+    compareButton(store));
+  const canvas = h("main", { class: "canvas" }, banner, h("div", { class: "stage" }, bar, sample));
 
   const lineText = () => store.get().text ?? SAMPLES[store.get().sample].line;
   const sampleText = () => lineText() + SAMPLES[store.get().sample].paragraph;
@@ -482,5 +477,5 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     // The poster's word fits again once the letters change width.
     if (view === "usage" && (now.font !== before.font || now.settings !== before.settings)) fillUsage();
   });
-  return canvas;
+  return { canvas, toolbar, status: statusRow };
 }

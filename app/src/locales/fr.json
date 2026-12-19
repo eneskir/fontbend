@@ -15,6 +15,8 @@
   "drawer.tabs": "Panneau latéral",
   "drawer.fonts": "Polices",
   "drawer.mine": "Mes polices",
+  "drawer.show": "Afficher le panneau latéral",
+  "drawer.hide": "Masquer le panneau latéral",
 
   "fonts.search": "Chercher parmi {n} polices",
   "fonts.searchLabel": "Chercher des polices",

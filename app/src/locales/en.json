@@ -281,8 +281,6 @@
   "open.tooBigBody": "Fontbend opens fonts up to {max}. Most font sites also offer a smaller, Latin-only file.",
   "open.broken": "Can't read {file}",
   "open.brokenBody": "It isn't a font file, or it's damaged. If it is a font, download it again.",
-  "open.noAxes": "{file} has no axes",
-  "open.noAxesBody": "Fontbend changes variable fonts, whose weight or width can move. Their files often have “Variable” or “[wght]” in the name.",
   "open.outlines": "{file} uses PostScript outlines",
   "open.outlinesBody": "Fontbend changes fonts with TrueType outlines. The same font is often offered as a TTF too."
 }

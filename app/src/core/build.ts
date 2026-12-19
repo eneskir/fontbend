@@ -173,6 +173,8 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
 
     const instance = attempt(() => hb.instance(font, pins, ranges, subsetCodePoints(subset)));
     const read = readTables(instance);
+    // A font of one drawing (core/seed) left as drawn keeps its empty variation tables; they go.
+    if (read.has("fvar") && view(read.get("fvar")!).getUint16(8) === 0) for (const tag of ["fvar", "gvar", "avar", "STAT"]) read.delete(tag);
     // A variable download keeps them: points on each other at one weight may part at another.
     const tables = drawn.length && !read.has("fvar") ? mergeStacked(read) : new Map(read);
     const need = (tag: string) => tables.get(tag) ?? (() => { throw new BuildError("INSTANCE_FAILED", `The new font file has no ${tag} table.`); })();

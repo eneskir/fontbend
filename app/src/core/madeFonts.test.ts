@@ -8,8 +8,10 @@ import { it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
+import { withSynthetic } from "./axis";
 import { catalogFiles } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
+import { readFontFile } from "./open";
 import { letterOptions } from "./options";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
@@ -21,7 +23,8 @@ const { mkdirSync, writeFileSync } = (await import(/* @vite-ignore */ `node:${"f
 const dir = process.env.MADE_FONTS_DIR;
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable,
-// with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, and with the maker's details.
+// with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
+// and the same of the font as one drawing with no axes.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
   mkdirSync(dir!, { recursive: true });
   const hb = await loadInstancer(await initWasm({}));
@@ -43,5 +46,13 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     if (own.length) write("variable-dots", maker({ ...Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), DOTG: 120, DOTZ: 140 }, names).bytes);
     write("info", maker({}, { ...names, info: { designer: "Firstname Lastname", url: "https://example.com", version: "2.5" } }).bytes);
     if (own.length) write("variable", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    // The same font as one drawing with no axes, as a font editor exports it (core/seed).
+    const opened = await readFontFile(hb.instance(file, Object.fromEntries(own.map((a) => [a.tag, a.default])), {}, null), async (b) => b);
+    if (!opened.ok) throw new Error(`${font.id} as one drawing: ${opened.problem.kind}`);
+    const axes = withSynthetic(opened.file.axes, false), drawing = fontMaker(hb, { original: opened.file.bytes, category: null, axes });
+    write("drawing-preview", previewFont(opened.file.bytes, axes, null, true));
+    write("drawing", drawing({}, names).bytes);
+    write("drawing-min", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.min])), names).bytes);
+    write("drawing-max", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 300, leading: 300 }).bytes);
   }
 }, 600000);

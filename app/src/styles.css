@@ -120,6 +120,10 @@ ul { list-style: none; }
 .menu-option:has(:focus-visible) { background: var(--surface); box-shadow: inset var(--focus-shadow); }
 /* Language menu: each language in its own name, its code at the right; then a link to suggest a translation. */
 .foot-item { display: contents; }
+/* The caret beside Surprise (ui/adjust.ts) opens the list of sliders it moves. */
+.text-button.is-caret-only { display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; margin-left: -4px; }
+.text-button.has-caret::after { content: ""; width: 10px; height: 10px; background: currentColor; mask: var(--tri) center / 8px no-repeat; }
+.menu-legend { padding: 4px 8px; }
 .foot-code { flex: none; width: 16px; font-family: var(--mono); font-size: 11px; line-height: 16px; text-align: center; font-weight: 600; }
 .menu-name { flex: 1; }
 .menu-code { font-family: var(--mono); font-size: 12px; color: var(--ink-muted); }

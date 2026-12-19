@@ -17,16 +17,23 @@ function safeRange(a: Axis): [number, number] {
 /** A value with the steps a slider shows: whole numbers, or tenths for an axis narrower than 10. */
 const stepped = (v: number, span: number) => (span < 10 ? Math.round(v * 10) / 10 : Math.round(v));
 
-/** `random` returns numbers in [0, 1), as Math.random; a test passes a seeded one. A pick that lands on the font as it was is picked again. */
-export function surprise(state: EditorState, random: () => number = Math.random): EditorState {
+/** The axes a surprise may move: every slider but the dots and their switch. */
+export const surpriseAxes = (state: EditorState): readonly Axis[] => state.font.axes.filter((a) => a.synthetic !== "switch" && a.synthetic !== "dot");
+
+/**
+ * `random` returns numbers in [0, 1), as Math.random; a test passes a seeded one. A pick that lands on the font as it
+ * was is picked again. `kept`: tags of axes that keep their values; with every axis kept the state comes back as it was.
+ */
+export function surprise(state: EditorState, random: () => number = Math.random, kept: ReadonlySet<string> = new Set()): EditorState {
+  const axes = surpriseAxes(state).filter((a) => !kept.has(a.tag));
+  if (!axes.length) return state;
   const same = (s: EditorState) => JSON.stringify(s.settings.axes) === JSON.stringify(state.settings.axes);
-  let next = pick(state, random);
-  for (let i = 0; i < 10 && same(next); i++) next = pick(state, random);
+  let next = pick(state, axes, random);
+  for (let i = 0; i < 10 && same(next); i++) next = pick(state, axes, random);
   return next;
 }
 
-function pick(state: EditorState, random: () => number): EditorState {
-  const axes = state.font.axes.filter((a) => a.synthetic !== "switch" && a.synthetic !== "dot");
+function pick(state: EditorState, axes: readonly Axis[], random: () => number): EditorState {
   let next: EditorState = { ...state, settings: { ...state.settings, axes: Object.fromEntries(Object.entries(state.settings.axes).filter(([tag]) => !axes.some((a) => a.tag === tag))) } };
   // At least one axis moves, so a click always changes the font.
   const sure = Math.floor(random() * axes.length);

@@ -1,0 +1,16 @@
+/**
+ * The axis filters of the font list: what a font can do beyond Weight, which every catalog font has.
+ * A font's own axes are the ones with a tag of capitals (Softness, Grade, Casual...), outside the
+ * registered five; Fontbend's synthetic axes don't count, as every font gets them.
+ */
+import type { CatalogFont } from "./catalog";
+
+export const FONT_FILTERS = ["wdth", "opsz", "slnt", "own"] as const;
+export type FontFilter = (typeof FONT_FILTERS)[number];
+
+const REGISTERED = new Set(["wght", "wdth", "slnt", "ital", "opsz"]);
+
+export function fontFilters(font: CatalogFont): FontFilter[] {
+  const tags = font.axes.filter((a) => !a.synthetic).map((a) => a.tag);
+  return FONT_FILTERS.filter((f) => (f === "own" ? tags.some((t) => !REGISTERED.has(t)) : f === "slnt" ? tags.includes("slnt") || tags.includes("ital") : tags.includes(f)));
+}

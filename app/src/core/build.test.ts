@@ -54,6 +54,23 @@ describe("fontMaker", () => {
     expect(readNames(readTables(regular).get("name")!).filter((r) => r.id === 1).map((r) => r.text)).toEqual(["Fraunces Fontbend"]);
   });
 
+  it("writes the maker's details beside the original copyright and license", () => {
+    const info = { designer: "Firstname Lastname", url: "https://example.com", version: "1.2", year: 2027 };
+    const made = fontMaker(hb, { original, category: null, axes })({ wght: 500 }, { ...names, info }).bytes;
+    const all = readNames(readTables(made).get("name")!);
+    expect(winName(made, 0)).toBe(`${winName(original, 0)}\nCopyright 2027 Firstname Lastname\nModified with Fontbend (fontbend.com).`);
+    expect(winName(made, 13)).toBe(winName(original, 13));
+    // Every platform's record says the same: no Mac record keeps the original's designer or version.
+    for (const [id, text] of [[5, "Version 1.2"], [9, "Firstname Lastname"], [12, "https://example.com"]] as const) {
+      expect(new Set(all.filter((r) => r.id === id).map((r) => r.text))).toEqual(new Set([text]));
+    }
+    expect(view(readTables(made).get("head")!).getInt32(4)).toBe(Math.round(1.2 * 65536));
+    expect(checksumOk(made)).toBe(true);
+    // Without details the original's version and designer stay.
+    expect(winName(regular, 5)).toBe(winName(original, 5));
+    expect(winName(regular, 9)).toBe(winName(original, 9));
+  });
+
   it("leaves a font of unknown license unsigned, its own description kept", () => {
     const unsigned = fontMaker(hb, { original, category: null, axes })({ wght: 500 }, { ...names, signed: false }).bytes;
     expect(winName(unsigned, 10)).not.toBe(SIGNATURE);

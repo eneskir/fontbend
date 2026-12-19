@@ -144,6 +144,13 @@
 
   "download.title": "Herunterladen",
   "download.fontName": "Name der Schrift",
+  "download.info": "Schriftangaben",
+  "download.infoNote": "Optional. Das ursprüngliche Copyright und die OFL bleiben; dein Name kommt dazu. Dieser Browser merkt sich deine Eingaben.",
+  "download.designer": "Gestaltung",
+  "download.url": "Webadresse",
+  "download.version": "Version",
+  "download.versionBad": "Schreib sie als 1.0 oder 2.015.",
+  "download.urlBad": "Beginne mit https://.",
   "download.files": "Dateien",
   "download.filesHint": "Installiere die TTF auf deinem Computer. Nutze die WOFF2 auf Websites.",
   "download.required": "Von der Lizenz verlangt",

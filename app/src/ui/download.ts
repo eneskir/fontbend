@@ -1,6 +1,7 @@
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeNames } from "../core/download";
 import type { CatalogFont } from "../core/catalog";
 import { featureSettings, setAxis, setFormat, setSubset, type Format } from "../core/editor";
+import { ADDRESS, VERSION, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
@@ -48,6 +49,23 @@ async function licenseFor(font: CatalogFont): Promise<Uint8Array | null> {
   return font.local ? new TextEncoder().encode(oflText(font.copyright, new TextDecoder().decode(bytes))) : bytes;
 }
 
+// The maker's details, kept in this browser for every font they make; nothing leaves the device.
+const INFO_KEY = "fontbend.info";
+type InfoText = { designer: string; url: string; version: string };
+const savedInfo = (): InfoText => {
+  try {
+    const v = JSON.parse(localStorage.getItem(INFO_KEY) ?? "{}") as Partial<Record<keyof InfoText, unknown>>;
+    const text = (x: unknown) => (typeof x === "string" ? x : "");
+    return { designer: text(v.designer), url: text(v.url), version: text(v.version) };
+  } catch { return { designer: "", url: "", version: "" }; }
+};
+/** The details that go into the font: empty and malformed fields are left out. */
+const fontInfo = (t: InfoText): FontInfo => ({
+  ...(t.designer.trim() ? { designer: t.designer.trim() } : {}),
+  ...(ADDRESS.test(t.url.trim()) ? { url: t.url.trim() } : {}),
+  ...(VERSION.test(t.version.trim()) ? { version: t.version.trim() } : {}),
+});
+
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
 export function download(store: Store): { button: HTMLElement; panel: HTMLElement } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog" }, t("app.download"));
@@ -65,6 +83,34 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     return { box, name, meta, el: h("li", {}, h("label", { class: "file" }, box, name, meta)) };
   };
   const ttfRow = row("ttf"), woff2Row = row("woff2");
+  let info = savedInfo();
+  const infoField = (key: keyof InfoText, label: Key, attrs: Record<string, string>, bad?: { test: RegExp; text: Key }) => {
+    const id = `font-${key}`;
+    const input = h("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", ...attrs }) as HTMLInputElement;
+    const error = h("p", { class: "meta field-error", id: `${id}-error`, hidden: true }, bad ? t(bad.text) : "");
+    input.value = info[key];
+    const check = () => {
+      const wrong = !!bad && input.value.trim() !== "" && !bad.test.test(input.value.trim());
+      error.hidden = !wrong;
+      if (wrong) { input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", error.id); }
+      else { input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); }
+    };
+    check();
+    input.addEventListener("input", () => {
+      info = { ...info, [key]: input.value };
+      try { localStorage.setItem(INFO_KEY, JSON.stringify(info)); } catch { /* kept until the page closes */ }
+      check();
+      show();
+      if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
+    });
+    return h("div", { class: "info-field" }, h("label", { class: "meta", for: id }, t(label)), input, error);
+  };
+  const infoBox = h("details", { class: "license font-info" },
+    h("summary", { class: "label" }, t("download.info")),
+    h("p", { class: "meta" }, t("download.infoNote")),
+    infoField("designer", "download.designer", { maxlength: "80" }),
+    infoField("url", "download.url", { maxlength: "200", inputmode: "url", placeholder: "https://" }, { test: ADDRESS, text: "download.urlBad" }),
+    infoField("version", "download.version", { maxlength: "8", inputmode: "decimal", placeholder: "1.0" }, { test: VERSION, text: "download.versionBad" }));
   // Details swaps the panel for the Character check view; Back and closing the panel swap it back.
   const showCheck = (on: boolean) => {
     main.hidden = on;
@@ -123,6 +169,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("p", { class: "meta" }, t("download.filesHint"))),
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
     check.row,
+    infoBox,
     h("details", { class: "license" }, licenseTitle, licenseBody, signature, fullLicense));
   const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
   const main = h("div", { class: "download-main" }, body, foot);
@@ -159,7 +206,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
 
   const show = () => {
     const s = store.get();
-    names = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, s.settings.options);
+    names = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, s.settings.options, fontInfo(info));
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;

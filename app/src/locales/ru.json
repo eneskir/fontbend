@@ -144,6 +144,13 @@
 
   "download.title": "Скачать",
   "download.fontName": "Название шрифта",
+  "download.info": "Сведения о шрифте",
+  "download.infoNote": "Необязательно. Исходный копирайт и OFL остаются, ваше имя добавляется рядом. Этот браузер запомнит введённое.",
+  "download.designer": "Дизайнер",
+  "download.url": "Веб-адрес",
+  "download.version": "Версия",
+  "download.versionBad": "Пишите как 1.0 или 2.015.",
+  "download.urlBad": "Начните с https://.",
   "download.files": "Файлы",
   "download.filesHint": "Установите TTF на компьютер. Используйте WOFF2 на сайтах.",
   "download.required": "Требуется лицензией",

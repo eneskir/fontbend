@@ -144,6 +144,13 @@
 
   "download.title": "İndir",
   "download.fontName": "Font adı",
+  "download.info": "Font bilgileri",
+  "download.infoNote": "İsteğe bağlı. Asıl fontun telif satırı ve OFL lisansı kalır; senin adın yanlarına eklenir. Yazdıklarını bu tarayıcı hatırlar.",
+  "download.designer": "Tasarımcı",
+  "download.url": "Web adresi",
+  "download.version": "Sürüm",
+  "download.versionBad": "1.0 ya da 2.015 gibi yaz.",
+  "download.urlBad": "https:// ile başlat.",
   "download.files": "Dosyalar",
   "download.filesHint": "TTF'yi bilgisayarına kur, WOFF2'yi web sitelerinde kullan.",
   "download.required": "Lisans gereği",

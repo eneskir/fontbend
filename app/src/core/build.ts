@@ -11,7 +11,7 @@ import { protectDots } from "./dots";
 import { keepOptions } from "./options";
 import type { Category } from "./catalog";
 import type { Instancer } from "./harfbuzz";
-import { pruneStat, writeNames, writeStyleBits, type Style } from "./names";
+import { pruneStat, writeNames, writeRevision, writeStyleBits, type FontInfo, type Style } from "./names";
 import { drawAxes } from "./previewFont";
 import type { AxisSetting } from "./settings";
 import { stretchFont } from "./stretch";
@@ -104,7 +104,7 @@ function attempt<T>(step: () => T): T {
 }
 
 /** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by. */
-export type BuildNames = { family: string; style: Style; code?: string; signed?: boolean };
+export type BuildNames = { family: string; style: Style; code?: string; signed?: boolean; info?: FontInfo };
 
 /** Makes a font file of one source for any settings. */
 /** `options`: the letter options made the default (core/options). */
@@ -172,7 +172,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
     const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);
     tables.set("OS/2", os2);
-    tables.set("head", head);
+    tables.set("head", names.info?.version ? writeRevision(head, names.info.version) : head);
     const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));
     if (stat) tables.set("STAT", stat);
     else tables.delete("STAT");

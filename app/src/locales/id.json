@@ -144,6 +144,13 @@
 
   "download.title": "Unduh",
   "download.fontName": "Nama font",
+  "download.info": "Detail font",
+  "download.infoNote": "Opsional. Hak cipta asli dan OFL tetap ada; namamu ditambahkan di sampingnya. Browser ini mengingat yang kamu ketik.",
+  "download.designer": "Desainer",
+  "download.url": "Alamat web",
+  "download.version": "Versi",
+  "download.versionBad": "Tulis seperti 1.0 atau 2.015.",
+  "download.urlBad": "Awali dengan https://.",
   "download.files": "File",
   "download.filesHint": "Pasang TTF di komputermu. Pakai WOFF2 di situs web.",
   "download.required": "Diwajibkan lisensi",

@@ -2,7 +2,8 @@
  * The GSUB table: its scripts, language systems, features and lookups, read as lists, and written
  * again with language systems, features and lookups added. The old table is kept whole at the
  * back of the new one: every old lookup becomes a small Extension lookup that points into it,
- * so old subtables and feature variations are never rewritten and their lookup indices stay.
+ * so old subtables are never rewritten and their lookup indices stay. Features are written
+ * sorted by tag, as OpenType requires, so the indices that point to them are renumbered.
  */
 import { tagAt, view } from "./sfnt";
 
@@ -14,6 +15,10 @@ export type Lookup = { readonly type: number; readonly flag: number; readonly ma
 export type Gsub = { readonly bytes: Uint8Array; readonly minor: number; readonly variations: number; readonly scripts: readonly Script[]; readonly features: readonly Feature[]; readonly lookups: readonly Lookup[] };
 
 const SINGLE = 1, ALTERNATE = 3, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
+
+function fail(why: string): never {
+  throw new Error(`GSUB: ${why}`);
+}
 
 /** Size of a feature's parameters, which only some features have; null when the format is unknown. */
 function paramsSize(tag: string, v: DataView, at: number): number | null {
@@ -125,12 +130,17 @@ export function writeGsub(g: Gsub): Uint8Array {
   const variationsSlot = g.variations ? w.length : -1;
   if (g.variations) w.u32(0);
 
+  // Features sorted by tag, a feature's old index first among equal tags; `index` renumbers the old indices.
+  const order = g.features.map((_, i) => i).sort((a, b) => (g.features[a]!.tag < g.features[b]!.tag ? -1 : g.features[a]!.tag > g.features[b]!.tag ? 1 : a - b));
+  const index = new Map(order.map((old, k) => [old, k]));
+  const renumber = (old: number) => index.get(old) ?? fail(`a language system or variation points to feature ${old}, which does not exist`);
+
   // Scripts, each with its language systems sorted by tag (shapers search them).
   const scriptList = w.length;
   w.fill(scriptSlot, scriptList);
   w.u16(g.scripts.length);
   const scriptSlots = g.scripts.map((s) => { w.tag(s.tag); return w.slot(); });
-  const langSys = (sys: LangSys) => { w.u16(0); w.u16(sys.required); w.u16(sys.features.length); for (const f of sys.features) w.u16(f); };
+  const langSys = (sys: LangSys) => { w.u16(0); w.u16(sys.required === 0xffff ? 0xffff : renumber(sys.required)); w.u16(sys.features.length); for (const f of sys.features) w.u16(renumber(f)); };
   g.scripts.forEach((s, i) => {
     const at = w.length;
     w.fill(scriptSlots[i]!, at - scriptList);
@@ -142,12 +152,12 @@ export function writeGsub(g: Gsub): Uint8Array {
     langs.forEach((l, k) => { w.fill(slots[k]!, w.length - at); langSys(l.sys); });
   });
 
-  // Features, in their old order (language systems and feature variations point to them by index).
   const featureList = w.length;
   w.fill(featureSlot, featureList);
   w.u16(g.features.length);
-  const featureSlots = g.features.map((f) => { w.tag(f.tag); return w.slot(); });
-  g.features.forEach((f, i) => {
+  const sorted = order.map((i) => g.features[i]!);
+  const featureSlots = sorted.map((f) => { w.tag(f.tag); return w.slot(); });
+  sorted.forEach((f, i) => {
     const at = w.length;
     w.fill(featureSlots[i]!, at - featureList);
     w.u16(f.params ? 4 + f.lookups.length * 2 : 0);
@@ -180,10 +190,43 @@ export function writeGsub(g: Gsub): Uint8Array {
     });
   });
 
+  // The renumbered feature variations come just before the old table: their offsets reach forward into it.
+  const variationsAt = g.variations ? renumberedVariations(w, g.bytes, g.variations, renumber) : 0;
   const old = w.length;
   w.bytes(g.bytes);
   const freshAt = fresh.map((d) => { const at = w.length; w.bytes(d); return at; });
   for (const t of targets) w.fill32(t.slot, (t.old !== undefined ? old + t.old : freshAt[t.fresh!]!) - t.ext);
-  if (g.variations) w.fill32(variationsSlot, old + g.variations);
+  if (g.variations) w.fill32(variationsSlot, variationsAt);
   return w.done();
+}
+
+/**
+ * Writes the feature variations again with the feature indices they swap renumbered, and returns
+ * where. Their condition sets and alternate feature tables stay in the old table, which the
+ * caller writes right after.
+ */
+function renumberedVariations(w: Writer, bytes: Uint8Array, at: number, renumber: (i: number) => number): number {
+  const v = view(bytes), count = v.getUint32(at + 4), start = w.length;
+  const records = Array.from({ length: count }, (_, r) => at + v.getUint32(at + 8 + r * 8 + 4));
+  const old = start + 8 + count * 8 + records.reduce((n, fts) => n + 6 + v.getUint16(fts + 4) * 6, 0);
+  w.u16(v.getUint16(at)); w.u16(v.getUint16(at + 2)); w.u32(count);
+  const slots = Array.from({ length: count }, (_, r) => {
+    const conditions = v.getUint32(at + 8 + r * 8);
+    w.u32(conditions ? old + at + conditions - start : 0);
+    const slot = w.length;
+    w.u32(0);
+    return slot;
+  });
+  slots.forEach((slot, r) => {
+    const fts = records[r]!, here = w.length;
+    w.fill32(slot, here - start);
+    const n = v.getUint16(fts + 4);
+    const swaps = Array.from({ length: n }, (_, k) => ({ feature: renumber(v.getUint16(fts + 6 + k * 6)), table: old + fts + v.getUint32(fts + 6 + k * 6 + 2) }));
+    // Records are searched by feature index, so they stay in its order.
+    swaps.sort((a, b) => a.feature - b.feature);
+    w.u16(v.getUint16(fts)); w.u16(v.getUint16(fts + 2)); w.u16(n);
+    for (const s of swaps) { w.u16(s.feature); w.u32(s.table - here); }
+  });
+  if (w.length !== old) fail("the feature variations came out a different size than counted");
+  return start;
 }

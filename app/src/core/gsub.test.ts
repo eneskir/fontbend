@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogFiles, shaper } from "./fixtures";
+import { catalogFiles, places, shaper } from "./fixtures";
 import { glyphMap } from "./cmap";
 import { readGsub, substitutes, writeGsub } from "./gsub";
 import { readTables, writeFont } from "./sfnt";
@@ -25,6 +25,32 @@ describe("GSUB written again unchanged", () => {
       const on = f ? [f] : [];
       expect(after(line, lang, on), `${lang} ${f ?? "default"}`).toBe(before(line, lang, on));
     }
+  });
+});
+
+/** HarfBuzz's glyphs and positions for a text in a language at some axis values. */
+async function shapeAt(font: Uint8Array) {
+  const hb = await import("harfbuzzjs"), f = new hb.Font(new hb.Face(new hb.Blob(font))), buf = new hb.Buffer();
+  return (text: string, lang: string, at: Record<string, number>) => {
+    f.setVariations(Object.entries(at).map(([tag, value]) => hb.Variation.fromString(`${tag}=${value}`)!));
+    buf.reset();
+    buf.addText(text); buf.setLanguage(lang); buf.guessSegmentProperties();
+    hb.shape(f, buf);
+    return buf.getGlyphInfos().map((g, i) => `${g.codepoint}@${buf.getGlyphPositions()[i]!.xAdvance}`).join(" ");
+  };
+}
+
+describe("GSUB written with a feature added", () => {
+  // A feature no shaper applies, with a tag that sorts first: every other feature moves up one
+  // place, so each index that points to a feature, feature variations' included, is renumbered.
+  it.each(catalogFiles)("%s lists its features by tag and shapes as before on every axis", async (_, font) => {
+    const tables = new Map(readTables(font)), g = readGsub(tables.get("GSUB")!);
+    tables.set("GSUB", writeGsub({ ...g, features: [...g.features, { tag: "aaaa", lookups: [], params: null }] }));
+    const written = readGsub(tables.get("GSUB")!), tags = written.features.map((f) => f.tag);
+    expect(tags).toEqual([...tags].sort());
+    expect(tags[0]).toBe("aaaa");
+    const before = await shapeAt(font), after = await shapeAt(writeFont(font, tables));
+    for (const at of places(font, 2)) for (const lang of ["en", "tr"]) for (const line of LINES) expect(after(line, lang, at), `${lang} ${JSON.stringify(at)}`).toBe(before(line, lang, at));
   });
 });
 

@@ -17,8 +17,11 @@ export function helpMenu(): HTMLElement {
     [...githubLink(REPORT, t("help.report"), "help-report-note"), link(ABOUT, "help.about"), link(STORE, "help.store", " store-link")]);
 }
 
-/** Microsoft's Store badge, unaltered (public/store-badge-*.svg): its light artwork on the dark theme, its dark one on the light theme. */
+/**
+ * Microsoft's Store badge, unaltered (public/store-badge-*.svg), in the interface's colours: its dark artwork on the
+ * dark theme, its light one on the light theme, lifted off the ground by a faint shadow (styles.css).
+ */
 export function storeBadge(): HTMLElement {
   const art = (file: string, cls: string) => h("img", { class: cls, src: `/store-badge-${file}.svg`, width: "160", alt: "Download from the Microsoft Store" });
-  return h("a", { class: "store-badge store-link", href: STORE, target: "_blank", rel: "noopener noreferrer" }, art("light", "on-dark"), art("dark", "on-light"));
+  return h("a", { class: "store-badge store-link", href: STORE, target: "_blank", rel: "noopener noreferrer" }, art("dark", "on-dark"), art("light", "on-light"));
 }

@@ -129,6 +129,7 @@
   "slider.pastBreaks": "{where}, fuera del rango propio de la fuente, algunas letras se rompen",
   "slider.past": "{where}, fuera del rango propio de la fuente",
   "adjust.legendOriginal": "Valor original",
+  "adjust.legendTitle": "Qué significan las marcas",
   "adjust.legendBeyond": "Experimento: fuera del rango propio de la fuente",
   "adjust.legendBreaks": "Algunas letras empiezan a romperse",
   "closeUp.title": "De cerca",

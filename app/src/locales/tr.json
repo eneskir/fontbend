@@ -129,6 +129,7 @@
   "slider.pastBreaks": "{where}, fontun kendi aralığının dışında, bazı harfler bozuluyor",
   "slider.past": "{where}, fontun kendi aralığının dışında",
   "adjust.legendOriginal": "Asıl değer",
+  "adjust.legendTitle": "İşaretler ne anlama geliyor",
   "adjust.legendBeyond": "Deneysel: fontun kendi aralığının dışı",
   "adjust.legendBreaks": "Bazı harfler bozulmaya başlar",
   "closeUp.title": "Yakın plan",

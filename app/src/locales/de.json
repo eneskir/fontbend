@@ -129,6 +129,7 @@
   "slider.pastBreaks": "{where}, außerhalb des Bereichs der Schrift, einige Buchstaben brechen",
   "slider.past": "{where}, außerhalb des Bereichs der Schrift",
   "adjust.legendOriginal": "Originalwert",
+  "adjust.legendTitle": "Was die Zeichen bedeuten",
   "adjust.legendBeyond": "Experiment: außerhalb des Bereichs der Schrift",
   "adjust.legendBreaks": "Einige Buchstaben beginnen zu brechen",
   "closeUp.title": "Nahaufnahme",

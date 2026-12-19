@@ -129,6 +129,7 @@
   "slider.pastBreaks": "{where}, hors de la plage de la police, certaines lettres se cassent",
   "slider.past": "{where}, hors de la plage de la police",
   "adjust.legendOriginal": "Valeur d’origine",
+  "adjust.legendTitle": "Ce que signifient les repères",
   "adjust.legendBeyond": "Expérience, hors de la plage de la police",
   "adjust.legendBreaks": "Certaines lettres commencent à se casser",
   "closeUp.title": "Gros plan",

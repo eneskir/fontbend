@@ -129,6 +129,7 @@
   "slider.pastBreaks": "{where}, past the font's own range, some letters break",
   "slider.past": "{where}, past the font's own range",
   "adjust.legendOriginal": "Original value",
+  "adjust.legendTitle": "What the marks mean",
   "adjust.legendBeyond": "Experiment: past the font's own range",
   "adjust.legendBreaks": "Some letters start to break",
   "closeUp.title": "Close up",

@@ -50,7 +50,7 @@ describe("a font file the user opened", () => {
     expect(madeNames(opened("reserved"), "", roboto, {}).signed).toBe(true);
     const unknown = madeNames(opened("unknown"), "", roboto, {});
     expect(unknown.signed).toBe(false);
-    expect(downloadFiles(unknown, { ttf: one }, null).map((f) => f.name)).toEqual([`${fileStem(unknown)}.ttf`]);
+    expect(downloadFiles([{ names: unknown, ttf: one }], null).map((f) => f.name)).toEqual([`${fileStem(unknown)}.ttf`]);
   });
   it("says whether the made font can carry the font's name; a trademark is said at the name field instead", () => {
     const rights = "You can use and change this font in any project, logos and games included. Keep the copyright lines in the font, and don't sell the font file on its own.";
@@ -105,8 +105,8 @@ describe("madeNames", () => {
     expect(fileStem(n)).toBe("MyRobotoFlex-wght700wdth75slnt-10");
     expect(fileStem(madeNames(font, "My Roboto Flex", roboto, {}))).toBe("MyRobotoFlex-Regular");
     const one = new Uint8Array(1);
-    expect(downloadFiles(n, { ttf: one, woff2: one }, one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.ttf", "MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
-    expect(downloadFiles(n, { woff2: one }, one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
+    expect(downloadFiles([{ names: n, ttf: one, woff2: one }], one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.ttf", "MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
+    expect(downloadFiles([{ names: n, woff2: one }], one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
   });
   it("keeps the letters of the name in the file's name, in any script", () => {
     const stem = (typed: string, settings = {}) => fileStem(madeNames(font, typed, roboto, settings));
@@ -116,7 +116,7 @@ describe("madeNames", () => {
     expect(stem("Señor Łódź")).toBe("SeñorŁódź-Regular");
     expect(stem("Cag" + String.fromCharCode(0x306) + "ri")).toBe("Cağri-Regular");
     const one = new Uint8Array(1);
-    expect(downloadFiles(madeNames(font, "Çığ Sans", roboto, { wght: 700 }), { ttf: one, woff2: one }, null).map((f) => f.name)).toEqual(["ÇığSans-wght700.ttf", "ÇığSans-wght700.woff2"]);
+    expect(downloadFiles([{ names: madeNames(font, "Çığ Sans", roboto, { wght: 700 }), ttf: one, woff2: one }], null).map((f) => f.name)).toEqual(["ÇığSans-wght700.ttf", "ÇığSans-wght700.woff2"]);
   });
   it("drops what a file name may not hold, and names a file with no letters Fontbend", () => {
     const stem = (typed: string) => fileStem(madeNames(font, typed, roboto, {}));

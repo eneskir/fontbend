@@ -1,0 +1,57 @@
+/**
+ * A family download: the font as made, then the same settings at Thin, Regular, Bold and Black,
+ * each upright and leaning when italics are asked for. Every member is a font of its own whose
+ * name carries its settings (core/settingsCode), so the members install side by side and apps
+ * that read typographic names list them under one family (core/names).
+ */
+import type { Axis } from "./axis";
+import type { AxisSetting } from "./settings";
+import { isSloped, settingsCode } from "./settingsCode";
+
+/** Thin, Regular, Bold and Black, as OpenType numbers weights. */
+export const FAMILY_WEIGHTS: readonly number[] = [100, 400, 700, 900];
+
+export type FamilyChoice = { readonly weights: boolean; readonly italics: boolean };
+
+type Settings = Readonly<Record<string, AxisSetting>>;
+
+/**
+ * How the letters lean and stand up: the italic axis at 1 and 0, or else Slant at the user's own
+ * lean (or the far end of its range) and at its default. Null when the font cannot lean.
+ */
+function slopes(axes: readonly Axis[], settings: Settings): { upright: Settings; lean: Settings } | null {
+  const ital = axes.find((a) => a.tag === "ital");
+  if (ital) return { upright: { ital: 0 }, lean: { ital: 1 } };
+  const slnt = axes.find((a) => a.tag === "slnt");
+  if (!slnt) return null;
+  const own = settings.slnt;
+  const far = Math.abs(slnt.min - slnt.default) >= Math.abs(slnt.max - slnt.default) ? slnt.min : slnt.max;
+  const lean = typeof own === "number" && own !== slnt.default ? own : far;
+  return lean === slnt.default ? null : { upright: { slnt: slnt.default }, lean: { slnt: lean } };
+}
+
+/** Whether a choice can add anything: Weight that is one value, a font that can lean. */
+export function familyOffers(axes: readonly Axis[], settings: Settings): FamilyChoice {
+  const wght = axes.find((a) => a.tag === "wght");
+  return { weights: !!wght && wght.min < wght.max && typeof (settings.wght ?? wght.default) === "number", italics: slopes(axes, settings) !== null };
+}
+
+/**
+ * The settings of each font the download holds, the user's own first; a member that would carry
+ * the same name as an earlier one (core/settingsCode) is the same font and goes.
+ */
+export function familySettings(axes: readonly Axis[], settings: Settings, choice: FamilyChoice): Settings[] {
+  const offers = familyOffers(axes, settings);
+  const wght = axes.find((a) => a.tag === "wght");
+  const weights = choice.weights && offers.weights && wght ? FAMILY_WEIGHTS.map((w) => Math.min(wght.max, Math.max(wght.min, w))) : [null];
+  const slope = choice.italics ? slopes(axes, settings) : null;
+  const leans = slope ? [slope.upright, slope.lean] : [{}];
+  const all = [settings, ...weights.flatMap((w) => leans.map((l) => ({ ...settings, ...(w === null ? {} : { wght: w }), ...l })))];
+  const seen = new Set<string>();
+  return all.filter((s) => {
+    const key = `${settingsCode(axes, s)}|${isSloped(axes, s)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

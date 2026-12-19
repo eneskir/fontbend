@@ -6,12 +6,13 @@
 /* Declared on the stage too, so its colours follow its own color-scheme (the build turns light-dark() into variables resolved where declared).
    Only the stage takes the canvas theme; the band with Sample and Size above it is interface. */
 :root, .stage {
-  --paper: light-dark(#FAFAFA, #1A1A1A);
-  --surface: light-dark(#EEEEEE, #232323);
-  --line: light-dark(#E0E0E0, #333333);
+  /* Redesign 19.12 (plan 10): the canvas is a white or near-black sheet set into a cool grey chrome. */
+  --paper: light-dark(#FFFFFF, #1A1B1C);
+  --surface: light-dark(#EBEDEF, #26282A);
+  --line: light-dark(#D9DDE0, #3A3D40);
   --line-strong: light-dark(#808080, #7B7B7B);
-  --ink: light-dark(#161616, #EAEAEA);
-  --ink-muted: light-dark(#5D5D5D, #A4A4A4);
+  --ink: light-dark(#1D2125, #E6E8EA);
+  --ink-muted: light-dark(#555C62, #B0B6BB);
   --red: light-dark(#C0261F, #F0675C);
   --changed: light-dark(#0062E6, #3D8EFF);
   --mono: "Recursive Mono", ui-monospace, monospace;

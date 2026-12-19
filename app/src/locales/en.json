@@ -182,7 +182,7 @@
   "draw.row": "{char}: your drawing",
   "draw.copy": "Copy",
   "draw.remove": "Remove your drawing of {char}",
-  "explore.note": "Nine surprises in the sample's words. Pick one to take its values; the sliders “Surprise me” keeps, and Serifs and Softness, stay as they are.",
+  "explore.note": "Nine variations of your sample. Pick one to use its values. Serifs, Softness and the sliders you keep in “Surprise me” stay as they are.",
   "explore.again": "Nine more",
   "explore.pick": "Option {n}",
   "kern.title": "Pair spacing",

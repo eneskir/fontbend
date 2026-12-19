@@ -1,5 +1,6 @@
 import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
+import { MIXABLE, baseFont, mixedFont } from "./mixing";
 import { FORMATS, type FontSettings } from "./settings";
 import { LEADING, TRACKING } from "./spacing";
 import type { Subset } from "./subsets";
@@ -28,6 +29,7 @@ export const sizeFor = (size: number | null, shortWindow: boolean): number => si
 const freshSettings = (font: CatalogFont): FontSettings => ({
   schemaVersion: 1,
   source: font.local ? { kind: "local", sha256: font.local.sha256 } : { kind: "catalog", id: font.id },
+  mix: {},
   axes: {},
   options: [],
   tracking: 0,
@@ -38,7 +40,18 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
 
 /** Switching fonts starts from the new font's defaults and name, and keeps the text and size. */
 export function selectFont(state: EditorState, font: CatalogFont): EditorState {
-  return font.id === state.font.id ? state : { ...state, font, settings: freshSettings(font), name: null };
+  return font.id === baseFont(state.font).id ? state : { ...state, font, settings: freshSettings(font), name: null };
+}
+
+/**
+ * Takes `char` from the catalog font `from`, or back to the font's own with null; the font becomes
+ * the mixed one (core/mixing). `fonts`: the catalog, for the donors' names.
+ */
+export function setMix(state: EditorState, char: string, from: string | null, fonts: readonly CatalogFont[]): EditorState {
+  if (!MIXABLE.test(char) || (state.settings.mix[char] ?? null) === from || from === baseFont(state.font).id) return state;
+  const { [char]: _old, ...rest } = state.settings.mix;
+  const mix = from === null ? rest : { ...rest, [char]: from };
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts), settings: { ...state.settings, mix } };
 }
 
 /** A value equal to the default is dropped, so "changed" means "has an entry". */
@@ -67,7 +80,7 @@ export function setSubset(state: EditorState, subset: Subset): EditorState {
 
 /** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null } };
+  return { ...state, font: baseFont(state.font), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {} } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

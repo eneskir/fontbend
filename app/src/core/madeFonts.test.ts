@@ -12,6 +12,7 @@ import { withSynthetic } from "./axis";
 import { catalogFiles } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
+import { mixLetters } from "./mix";
 import { letterOptions } from "./options";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
@@ -24,12 +25,13 @@ const dir = process.env.MADE_FONTS_DIR;
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable,
 // with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
-// and the same of the font as one drawing with no axes.
+// the same of the font as one drawing with no axes, and with letters of the next catalog font drawn in.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
   mkdirSync(dir!, { recursive: true });
   const hb = await loadInstancer(await initWasm({}));
   const names = { family: "Test Fontbend", style: "Regular" as const };
-  for (const font of parseCatalog(data).fonts) {
+  const fonts = parseCatalog(data).fonts;
+  for (const [k, font] of fonts.entries()) {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
     const maker = fontMaker(hb, { original: file, category: font.category, axes: font.axes });
     const own = font.axes.filter((a) => !a.synthetic);
@@ -54,5 +56,11 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("drawing", drawing({}, names).bytes);
     write("drawing-min", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.min])), names).bytes);
     write("drawing-max", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 300, leading: 300 }).bytes);
+    const next = fonts[(k + 1) % fonts.length]!, donor = catalogFiles.find(([f]) => f.startsWith(`${next.id}.`))![1];
+    const mixed = mixLetters(file, [{ bytes: donor, chars: "agR7" }]), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
+    write("mix-preview", previewFont(mixed, font.axes, font.category, false));
+    write("mix-min", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
+    write("mix-max", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
+    if (own.length) write("mix-variable", mixMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }
 }, 600000);

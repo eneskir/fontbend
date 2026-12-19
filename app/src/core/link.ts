@@ -5,6 +5,7 @@
 import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { startEditing, type EditorState } from "./editor";
+import { mixedFont } from "./mixing";
 import { decodeSettings, encodeSettings, type AxisSetting } from "./settings";
 
 export type Opened =
@@ -46,6 +47,9 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
     // As setAxis does: a value at the default is no change.
     if (v !== axis.default) axes[tag] = v;
   }
-  const state = { ...startEditing(font), settings: { ...s, axes } };
-  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) } };
+  // Letters from a font no longer in the catalog stay the font's own.
+  const mix = Object.fromEntries(Object.entries(s.mix).filter(([, from]) => fonts.some((f) => !f.local && f.id === from)));
+  for (const [c, from] of Object.entries(s.mix)) if (!(c in mix)) skipped.push(`${c}:${from}`);
+  const state = { ...startEditing(mixedFont(font, mix, fonts)), settings: { ...s, axes, mix } };
+  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length } };
 }

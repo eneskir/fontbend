@@ -65,7 +65,11 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     label: r.label, from: shownValue(r.axis.default, r.axis, r.unit), to: shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit),
   });
   const { tracking, leading } = state.settings;
+  const by = new Map<string, string[]>();
+  for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
+  const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "" }));
   return [
+    ...mixed,
     ...axes.map(row),
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
     ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),
@@ -78,7 +82,7 @@ export const hasChanges = (state: EditorState): boolean => movedAxes(state).leng
 
 /** "Weight 400 → 700, Width 100% → 75%, Line height 150%." */
 export function changeList(state: EditorState): string {
-  return movedAxes(state).map((r) => (r.from === null ? `${r.label} ${r.to}` : `${r.label} ${r.from} → ${r.to}`)).join(", ") + ".";
+  return movedAxes(state).map((r) => (r.from === null ? `${r.label} ${r.to}`.trim() : `${r.label} ${r.from} → ${r.to}`)).join(", ") + ".";
 }
 
 /** How many axes a My fonts card names before it counts the rest. */
@@ -86,7 +90,7 @@ const SUMMARY_AT_MOST = 3;
 
 /** "Weight 700, Width 75%": where the moved sliders stand, for a My fonts card; "+2" counts axes past the third. */
 export function settingsSummary(state: EditorState): string {
-  const rows = movedAxes(state).map((r) => `${r.label} ${r.to}`);
+  const rows = movedAxes(state).map((r) => `${r.label} ${r.to}`.trim());
   return [...rows.slice(0, SUMMARY_AT_MOST), ...(rows.length > SUMMARY_AT_MOST ? [`+${rows.length - SUMMARY_AT_MOST}`] : [])].join(", ");
 }
 

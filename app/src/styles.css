@@ -143,7 +143,7 @@ ul { list-style: none; }
 .text-button:disabled { color: var(--ink-muted); cursor: default; }
 
 /* Left: fonts */
-.drawer-column { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; width: 224px; min-height: 0; background: var(--surface); }
+.drawer-column { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; width: 240px; min-height: 0; background: var(--surface); }
 .drawer { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 /* Foot of the drawer (design: Help, Theme, language); Theme opens a menu of three choices. */
 .drawer-foot { flex: none; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; }
@@ -218,10 +218,10 @@ hr.menu-rule { margin: 4px 0; }
 .chip:hover { color: var(--ink); }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .font-groups { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
-.font-group h3 { padding: 0 8px 4px; }
+.font-group h3 { padding: 0 0 4px; }
 /* Fonts as cells of a type case, two to a row, hairlines between them (design 19.12, Kasa). */
-/* Cells as many to a row as fit (two in the drawer); an empty end of a row stays blank. */
-.font-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); margin: 0 -8px; border-top: 1px solid var(--line); }
+/* Cells as many to a row as fit (two in the drawer); an empty end of a row stays blank. The grid's edges line up with the search field's. */
+.font-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .font-group li { display: flex; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .font-item {
   display: flex;
@@ -230,7 +230,7 @@ hr.menu-rule { margin: 4px 0; }
   width: 100%;
   min-height: 86px; /* room for a name on two lines, so every row is the same height */
   gap: 6px;
-  padding: 8px 10px;
+  padding: 8px;
   text-align: left;
 }
 .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); font-weight: 500; }
@@ -647,24 +647,26 @@ label.file:has(:disabled) { cursor: default; }
 /* Below 900 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
 @media (max-width: 900px) {
   .workspace { position: relative; grid-template-columns: 48px 0 minmax(0, 1fr) 320px; }
-  .drawer-column { position: absolute; z-index: 4; top: 0; bottom: 0; left: 48px; width: 224px; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
+  .drawer-column { position: absolute; z-index: 4; top: 0; bottom: 0; left: 48px; width: 240px; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
 }
 @media (max-width: 760px) {
   .status-row { min-height: 32px; }
   :root { --control: 44px; }
   .foot-button { min-width: var(--control); justify-content: center; }
   /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */
-  .app-bar { order: -1; flex-wrap: wrap; align-content: flex-start; height: auto; min-height: calc(var(--control) + 1px); padding: 0 8px; gap: 1px 8px; /* the 1 px keeps the toolbar row off the buttons' 44 px */ overflow: visible; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .doc-name { order: 0; flex: 1 1 0; min-width: 0; align-self: center; height: auto; margin: 0; padding: 0 8px; background: none; }
+  .app-bar { order: -1; flex-wrap: wrap; align-content: flex-start; height: auto; min-height: calc(var(--control) + 1px); padding: 0 16px; gap: 1px 8px; /* the 1 px keeps the toolbar row off the buttons' 44 px */ overflow: visible; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .doc-name { order: 0; flex: 1 1 0; min-width: 0; align-self: center; height: auto; margin: 0; padding: 0; background: none; }
   .doc-name::before, .doc-name::after { display: none; }
   .app-bar > .history { order: 1; }
   .app-bar > .bar-end { order: 2; margin-left: 0; }
-  .app-bar > .toolbar { order: 3; flex-basis: 100%; flex-wrap: wrap; margin: 0 -8px; padding: 8px 16px; border-top: 1px solid var(--line); }
+  .app-bar > .toolbar { order: 3; flex-basis: calc(100% + 32px); flex-wrap: wrap; margin: 0 -16px; padding: 8px 16px; border-top: 1px solid var(--line); }
   .history .bar-word, .copy-link .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .status-bar { order: 0; padding: 0 16px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .strip { display: contents; }
-  .strip .drawer-head, .strip .drawer-tabs, .strip .drawer-foot { flex-direction: row; gap: 4px; padding: 0 8px; min-height: 40px; }
+  /* Every box on a phone starts 16 px from the edge, so tabs, fields, the list and the slider card line up (design 19.12). */
+  .strip .drawer-head, .strip .drawer-tabs, .strip .drawer-foot { flex-direction: row; gap: 4px; padding: 0 16px; min-height: 40px; }
   .strip .drawer-head { padding: 0; }
+  .strip .drawer-tools { padding-right: 16px; }
   .strip .drawer-tab, .strip .drawer-foot .foot-button { width: auto; height: var(--control); padding: 0 8px 0 4px; }
   .strip .tab-label, .strip .foot-label { display: inline; }
   .strip .foot-code { display: block; }
@@ -691,6 +693,7 @@ label.file:has(:disabled) { cursor: default; }
   #app:has(.drawer-tabs[data-open="false"]) .drawer { display: none; }
   .drawer-tabs[data-open="false"] .drawer-tab[aria-selected="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
   /* The open list fills the screen between the tab row (--tabs-end, main.ts) and the slider strip; picking a font folds it. */
+  .drawer { padding: 8px 16px; }
   .drawer { order: 0; flex: none; max-height: calc(100dvh - var(--tabs-end, 90px) - var(--strip, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); }
   .drawer-foot { order: 3; background: var(--surface); border-top: 1px solid var(--line); }
   .canvas { order: 1; }
@@ -703,7 +706,7 @@ label.file:has(:disabled) { cursor: default; }
      shows where the font ends. */
   .slider-tab-row { display: flex; align-items: center; min-width: 0; margin: 0 -16px; padding-right: 10px; }
   .toolbar .compare-button { display: none; }
-  .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 10px; }
+  .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 10px 0 16px; }
   .slider-tabs::-webkit-scrollbar { display: none; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
   .slider-tab { flex: none; padding: 0 6px; }

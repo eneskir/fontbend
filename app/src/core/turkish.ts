@@ -10,7 +10,7 @@
  */
 import { glyphMap } from "./cmap";
 import { glyphData, outline, segments, type Glyph } from "./glyf";
-import { coverage, readGsub, singleTarget, writeGsub, type Feature, type Gsub, type LangSys, type Lookup, type Script } from "./gsub";
+import { called, coverage, featureAlternates, readGsub, singleTarget, writeGsub, type Feature, type Gsub, type LangSys, type Lookup, type Script } from "./gsub";
 import { lsbOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { readSource } from "./transform";
@@ -37,20 +37,6 @@ function single(v: DataView, lookup: Lookup, gid: number): number {
     if (k >= 0) return singleTarget(v, at, gid, k);
   }
   return gid;
-}
-
-/** The features that feature variations swap, each with the lookups of one alternate. */
-function alternates(v: DataView, at: number): { feature: number; lookups: number[] }[] {
-  if (!at) return [];
-  const out: { feature: number; lookups: number[] }[] = [];
-  for (let r = 0; r < v.getUint32(at + 4); r++) {
-    const fts = at + v.getUint32(at + 8 + r * 8 + 4);
-    for (let k = 0; k < v.getUint16(fts + 4); k++) {
-      const ft = fts + v.getUint32(fts + 6 + k * 6 + 2);
-      out.push({ feature: v.getUint16(fts + 6 + k * 6), lookups: Array.from({ length: v.getUint16(ft + 2) }, (_, j) => v.getUint16(ft + 4 + j * 2)) });
-    }
-  }
-  return out;
 }
 
 export type Lig = { readonly glyph: number; readonly parts: readonly number[] };
@@ -205,7 +191,7 @@ export function fixTurkish(tables: Map<string, Uint8Array>): TurkishFix {
   }
   // Feature variations swap a feature's lookups by index at some axis values; a copy made here would
   // miss those swaps, so a font whose varied ligature features would need the fix is left as it is.
-  for (const alt of alternates(v, g.variations)) {
+  for (const alt of featureAlternates(v, g.variations)) {
     if (!LIGATURE_FEATURES.has(features[alt.feature]!.tag)) continue;
     for (const [key, copy] of featureCopies) if (key.startsWith(`${alt.feature} `) && copy !== alt.feature) throw new Error("feature variations change a ligature feature that needs the fix");
     for (const iGid of iGids) if (alt.lookups.some((l) => filtered(l, iGid) !== l)) throw new Error("feature variations bring in ligatures that need the fix");
@@ -214,40 +200,6 @@ export function fixTurkish(tables: Map<string, Uint8Array>): TurkishFix {
   if (lookups.length === g.lookups.length) return { gsub: null, ligatures: ligs };
   const scripts: Script[] = g.scripts.map((s, n) => (n === si ? { ...s, langs } : s));
   return { gsub: writeGsub({ ...g, scripts, features, lookups }), ligatures: ligs };
-}
-
-/** The lookups the subtables of a contextual or chained contextual lookup call, in any rule. */
-function called(v: DataView, lookup: Lookup): number[] {
-  if (!("at" in lookup)) return [];
-  const out: number[] = [], u16 = (at: number) => v.getUint16(at);
-  const records = (at: number, count: number) => { for (let k = 0; k < count; k++) out.push(u16(at + k * 4 + 2)); };
-  // A rule: [backtrack count, glyphs,] input count, input glyphs after the first, [lookahead count, glyphs,] then its records.
-  const rule = (at: number) => {
-    if (lookup.type === CONTEXT) return records(at + 4 + (u16(at) - 1) * 2, u16(at + 2));
-    let p = at + 2 + u16(at) * 2;
-    p += 2 + (u16(p) - 1) * 2;
-    p += 2 + u16(p) * 2;
-    records(p + 2, u16(p));
-  };
-  const sets = (at: number, list: number) => {
-    for (let k = 0; k < u16(at + list); k++) {
-      const set = u16(at + list + 2 + k * 2);
-      if (set) for (let r = 0; r < u16(at + set); r++) rule(at + set + u16(at + set + 2 + r * 2));
-    }
-  };
-  for (const at of lookup.at) {
-    const format = u16(at);
-    if (format === 1) sets(at, 4);
-    else if (format === 2) sets(at, lookup.type === CONTEXT ? 6 : 10);
-    else if (format === 3 && lookup.type === CONTEXT) records(at + 6 + u16(at + 2) * 2, u16(at + 4));
-    else if (format === 3) {
-      let p = at + 2 + u16(at + 2) * 2;
-      p += 2 + u16(p) * 2;
-      p += 2 + u16(p) * 2;
-      records(p + 2, u16(p));
-    }
-  }
-  return out;
 }
 
 /** What a language system's locl feature turns i into, by single substitutions or those its contextual lookups call. */

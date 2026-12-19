@@ -28,6 +28,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   schemaVersion: 1,
   source: font.local ? { kind: "local", sha256: font.local.sha256 } : { kind: "catalog", id: font.id },
   axes: {},
+  options: [],
   subset: "all",
   formats: FORMATS,
 });
@@ -61,9 +62,28 @@ export function setSubset(state: EditorState, subset: Subset): EditorState {
   return state.settings.subset === subset ? state : { ...state, settings: { ...state.settings, subset } };
 }
 
+/** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, settings: { ...state.settings, axes: {} } };
+  return { ...state, settings: { ...state.settings, axes: {}, options: [] } };
 }
+
+/** Turns a letter option (core/options) on or off; the list stays sorted. */
+export function setOption(state: EditorState, tag: string, on: boolean): EditorState {
+  const now = state.settings.options;
+  if (now.includes(tag) === on) return state;
+  const options = on ? [...now, tag].sort() : now.filter((o) => o !== tag);
+  return { ...state, settings: { ...state.settings, options } };
+}
+
+/** Only the letter options among `tags`, the ones the font has; the same state when nothing goes. */
+export function keepFontOptions(state: EditorState, tags: readonly string[]): EditorState {
+  const options = state.settings.options.filter((o) => tags.includes(o));
+  return options.length === state.settings.options.length ? state : { ...state, settings: { ...state.settings, options } };
+}
+
+/** CSS font-feature-settings for the letter options turned on. */
+export const featureSettings = (state: EditorState): string =>
+  state.settings.options.length ? state.settings.options.map((o) => `"${o}" 1`).join(", ") : "normal";
 
 /** The value an axis shows: the user's when set (the low end of a range), else the default. */
 export function axisValue(state: EditorState, tag: string): number {

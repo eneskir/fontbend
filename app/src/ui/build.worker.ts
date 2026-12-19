@@ -16,6 +16,7 @@ export type BuildRequest = {
   /** The preview's stretched fonts with dots kept clear (core/build). */
   dotted: NonNullable<BuildSource["dotted"]>;
   settings: Record<string, AxisSetting>;
+  options: readonly string[];
   names: MadeNames;
   subset: Subset;
 };
@@ -53,7 +54,7 @@ const makerOf = (harfbuzz: Instancer, original: Uint8Array, axes: readonly Axis[
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
-  const { id, original, axes, category, dotted, settings, names, subset } = e.data;
+  const { id, original, axes, category, dotted, settings, options, names, subset } = e.data;
   let harfbuzz: Instancer;
   try {
     harfbuzz = await instancer();
@@ -63,7 +64,7 @@ scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
     return;
   }
   try {
-    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category, dotted)(settings, names, subset);
+    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category, dotted)(settings, names, subset, options);
     scope.postMessage({ id, bytes, turkishFix } satisfies BuildReply, [bytes.buffer]);
   } catch (err) {
     const reply: BuildReply = err instanceof BuildError

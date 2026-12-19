@@ -5,6 +5,7 @@ const fraunces: FontSettings = {
   schemaVersion: 1,
   source: { kind: "catalog", id: "fraunces" },
   axes: { wght: 640, opsz: [9, 72], SOFT: 50.5 },
+  options: [],
   subset: "western",
   formats: ["ttf", "woff2"],
 };
@@ -12,11 +13,13 @@ const fraunces: FontSettings = {
 describe("settings text", () => {
   it("comes back unchanged after encoding and decoding", () => {
     const own: FontSettings = { ...fraunces, source: { kind: "local", sha256: "ab".repeat(32) }, axes: { YTDE: -203 }, formats: ["woff2"] };
-    for (const s of [fraunces, own]) expect(decodeSettings(encodeSettings(s))).toEqual({ ok: true, settings: s });
+    const options: FontSettings = { ...fraunces, options: ["cv11", "ss01", "zero"] };
+    for (const s of [fraunces, own, options]) expect(decodeSettings(encodeSettings(s))).toEqual({ ok: true, settings: s });
   });
 
   it("stays short and readable in a link", () => {
     expect(encodeSettings(fraunces)).toBe("v=1&f=fraunces&SOFT=50.5&opsz=9..72&wght=640&sub=western&out=ttf%2Cwoff2");
+    expect(encodeSettings({ ...fraunces, options: ["ss01", "zero"] })).toBe("v=1&f=fraunces&SOFT=50.5&opsz=9..72&wght=640&opt=ss01%2Czero&sub=western&out=ttf%2Cwoff2");
   });
 
   it("refuses text it does not understand", () => {
@@ -28,6 +31,8 @@ describe("settings text", () => {
       "v=1&f=fraunces&wght=700..400&sub=all&out=ttf",
       "v=1&f=fraunces&wght=400&wght=500&sub=all&out=ttf",
       "v=1&f=fraunces&sub=cyrillic&out=ttf",
+      "v=1&f=fraunces&opt=liga&sub=all&out=ttf", // not a letter option
+      "v=1&f=fraunces&opt=ss01,ss01&sub=all&out=ttf",
       "v=1&f=fraunces&sub=all&out=otf",
     ]) expect(decodeSettings(bad).ok, bad).toBe(false);
   });

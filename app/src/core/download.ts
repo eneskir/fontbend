@@ -50,9 +50,9 @@ export const FAMILY_MAX = 31;
 export type MadeNames = { readonly family: string; readonly style: Style; readonly code: string; readonly signed: boolean };
 
 /** The names a made font carries; an empty name falls back to the suggestion. */
-export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>): MadeNames {
+export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, options: readonly string[] = []): MadeNames {
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
-  return { family, style: isSloped(axes, settings) ? "Italic" : "Regular", code: settingsCode(axes, settings), signed: font.local?.license !== "unknown" };
+  return { family, style: isSloped(axes, settings) ? "Italic" : "Regular", code: [settingsCode(axes, settings), ...options].filter(Boolean).join(" "), signed: font.local?.license !== "unknown" };
 }
 
 /**

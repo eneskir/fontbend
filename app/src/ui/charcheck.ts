@@ -1,6 +1,6 @@
 import { GROUPS, SAMPLE, checkCharacters, type GroupResult } from "../core/charcheck";
 import { codePoints } from "../core/cmap";
-import { setSubset } from "../core/editor";
+import { featureSettings, setSubset } from "../core/editor";
 import { drawnSettings } from "./drawn";
 import { readNotdef, type Notdef } from "../core/notdef";
 import { readTables, view } from "../core/sfnt";
@@ -86,6 +86,7 @@ export function characterCheck(store: Store, back: () => void) {
     const s = store.get();
     into.style.fontFamily = sampleFamilies(s.font);
     into.style.fontVariationSettings = drawnSettings(s);
+    into.style.fontFeatureSettings = featureSettings(s);
     into.replaceChildren(...letters.map((l) => (r.chars.has(l.codePointAt(0)!) ? l : box(r.notdef))));
     into.setAttribute("aria-label", letters.filter((l) => r.chars.has(l.codePointAt(0)!)).join(" ") || t("check.noLetters"));
   };

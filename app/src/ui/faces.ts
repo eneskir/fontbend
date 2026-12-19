@@ -1,5 +1,7 @@
 import type { CatalogFont, FontFile } from "../core/catalog";
 import { codePoints } from "../core/cmap";
+import { mixLetters } from "../core/mix";
+import { mixedAt } from "../core/mixing";
 import { readTables } from "../core/sfnt";
 import { readAll } from "../core/stream";
 import { jobWorker, once } from "./jobs";
@@ -40,7 +42,26 @@ const fontFiles = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  * A font's file, asked for once however many parts of the app want it. Each caller gets bytes of
  * its own, as bytes handed to a worker are taken from everyone else.
  */
-export const fontBytes = (file: FontFile) => once(fontFiles, file.path, () => readFile(file.path, file.bytes)).then((b) => b.slice());
+export const fontBytes = (file: FontFile): Promise<Uint8Array<ArrayBuffer>> => once(fontFiles, file.path, () => (file.path.startsWith("mix:") ? mixedBytes(file.path) : readFile(file.path, file.bytes))).then((b) => b.slice());
+
+let catalogFonts: readonly CatalogFont[] = [];
+/** The catalog fonts letters may come from (core/mixing). */
+export const setDonors = (fonts: readonly CatalogFont[]) => { catalogFonts = fonts; };
+
+/** A mixed font's file: its base with the letters of each donor drawn in (core/mix). */
+async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
+  const font = mixedAt(path);
+  if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
+  const { base, mix } = font.mixed;
+  const by = new Map<string, string>();
+  for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
+  const donors = await Promise.all([...by].map(async ([from, chars]) => {
+    const donor = catalogFonts.find((f) => f.id === from);
+    if (!donor) throw new Error(`no font ${from} to take ${chars} from`);
+    return { bytes: await fontBytes(donor.files.upright), chars };
+  }));
+  return mixLetters(await fontBytes(base.files.upright), donors).slice();
+}
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */
 export const onArrival = (path: string, heard: Heard) => {

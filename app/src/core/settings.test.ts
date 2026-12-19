@@ -8,6 +8,7 @@ const fraunces: FontSettings = {
   options: [],
   tracking: 0,
   leading: null,
+  mix: {},
   subset: "western",
   formats: ["ttf", "woff2"],
 };

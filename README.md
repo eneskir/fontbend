@@ -33,7 +33,7 @@ fontbend.com serves two files at its root: `/llms.txt` and `/catalog.json`. Ever
 | `fonts[].axes[].reach` | `{ "min", "max" }` numbers: how far Fontbend moves the axis, half its span past each end, or only to its ends on Serifs and Softness |
 | `fonts[].axes[].addedByFontbend` | `true` on Width, Slant, Serifs (`SERF`) or Softness (`SOFT`) when the font lacks it and Fontbend adds it, absent otherwise |
 
-A settings link is the app's address followed by `#v=1&f=<id>`, one `&<tag>=<value>` for each axis moved from its default, an optional `&opt=` with the letter options turned on (the font's own `ss01` to `ss20`, `cv01` to `cv99`, `zero`, `onum`, `tnum`, comma-separated), then two required parts:
+A settings link is the app's address followed by `#v=1&f=<id>`, one `&<tag>=<value>` for each axis moved from its default, an optional `&opt=` with the letter options turned on (the font's own `ss01` to `ss20`, `cv01` to `cv99`, `zero`, `onum`, `tnum`, comma-separated), an optional `&mix=` with the letters taken from other catalog fonts (`<id>.<letters>`, comma-separated, as in `fraunces.ag,playfair.R`; a letter from a font no longer in the catalog stays the font's own), then two required parts:
 
 - `&sub=`: the characters kept, `all` (every glyph), `western` (what Windows-1252 draws) or `basic` (printable ASCII).
 - `&out=`: the files, `ttf`, `woff2` or both comma-separated in any order.

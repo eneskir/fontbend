@@ -13,6 +13,7 @@ import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
 import { myFonts } from "./ui/myFonts";
 import { dropFiles, fileOpener } from "./ui/open";
+import { setDonors } from "./ui/faces";
 import { preview } from "./ui/preview";
 import { copyLinkButton, sharedLinks } from "./ui/share";
 import { carryOver, languageMenu } from "./ui/language";
@@ -22,6 +23,7 @@ import { LANG_SAMPLE } from "./core/samples";
 import { currentLang, t } from "./i18n";
 
 const catalog = parseCatalog(data, drawnBreaks);
+setDonors(catalog.fonts);
 const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLang()]));
 // An opened file goes on where its latest entry in My fonts left off, shown there; else it starts
 // fresh, shown in the font list.
@@ -58,7 +60,7 @@ const tabs = drawerTabs([
 const canvas = preview(store, links.banner);
 dropFiles(canvas, (file) => void opener.openFile(file));
 
-const adjust = adjustPanel(store);
+const adjust = adjustPanel(store, catalog.fonts);
 watchKeys();
 // Theme and language sit at the drawer's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);

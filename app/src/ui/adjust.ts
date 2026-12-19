@@ -1,5 +1,7 @@
 import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setOption, setTracking } from "../core/editor";
+import type { CatalogFont } from "../core/catalog";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setMix, setOption, setTracking } from "../core/editor";
+import { MIXABLE, baseFont } from "../core/mixing";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
@@ -11,10 +13,10 @@ import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 import { loupe } from "./loupe";
 import { drawnSettings } from "./drawn";
-import { fontBytes, hasLetterDots, sampleFamilies } from "./faces";
+import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () => void } {
+export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
@@ -119,9 +121,46 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
       sync();
     });
   };
+  // Letters from another catalog font (core/mixing): typed letters, a font to take them from, and what is taken so far.
+  const mixLetters = h("input", { class: "input mix-letters", id: "mix-letters", type: "text", maxlength: 24, autocomplete: "off", spellcheck: "false", "aria-label": t("mix.letters") }) as HTMLInputElement;
+  const mixFrom = h("select", { class: "input", id: "mix-from", "aria-label": t("mix.from") }) as HTMLSelectElement;
+  const take = () => {
+    const chars = [...new Set([...mixLetters.value].filter((c) => MIXABLE.test(c)))];
+    if (!chars.length || !mixFrom.value) return;
+    store.update((s) => chars.reduce((st, c) => setMix(st, c, mixFrom.value, catalog), s));
+    mixLetters.value = "";
+  };
+  mixLetters.addEventListener("keydown", (e) => { if (e.key === "Enter") take(); });
+  const mixList = h("div", { class: "mix-list" });
+  const mixBox = h("div", { class: "mixing" },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("mix.title"))),
+    h("p", { class: "meta options-note" }, t("mix.note")),
+    h("div", { class: "mix-add" }, mixLetters, h("span", { class: "select-field" }, mixFrom), h("button", { class: "text-button", type: "button", onclick: take }, t("mix.take"))),
+    mixList);
+  let mixFor: object | null = null;
+  const buildMix = () => {
+    const s = store.get(), base = baseFont(s.font);
+    if (mixFor !== base) {
+      mixFor = base;
+      const keep = mixFrom.value;
+      mixFrom.replaceChildren(...catalog.filter((f) => f.id !== base.id).map((f) => h("option", { value: f.id }, f.family)));
+      if (keep && keep !== base.id) mixFrom.value = keep;
+    }
+    const by = new Map<string, string[]>();
+    for (const [c, from] of Object.entries(s.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
+    mixList.replaceChildren(...[...by].map(([from, cs]) => {
+      const donor = catalog.find((f) => f.id === from);
+      const letters = h("span", { class: "option-letters mix-sample", "aria-hidden": "true" }, cs.join(" "));
+      if (donor) loadPreview(donor).then(() => { letters.style.fontFamily = `"${previewFamily(donor)}"`; }, () => { /* the letters show in the interface font */ });
+      const family = donor?.family ?? from;
+      return h("div", { class: "mix-row" }, letters, h("span", { class: "option-name" }, t("mix.row", { chars: cs.join(" "), family })),
+        h("button", { class: "icon-button", type: "button", "aria-label": t("mix.remove", { chars: cs.join(" "), family }),
+          onclick: () => store.update((st) => cs.reduce((x, c) => setMix(x, c, null, catalog), st)) }, h("span", { class: "icon icon-close", "aria-hidden": "true" })));
+    }));
+  };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, axesHead, expert);
+    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -202,6 +241,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   build();
   buildOptions();
   buildSpacing();
+  buildMix();
   buildDots();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
@@ -220,6 +260,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   sync();
   store.subscribe((now, before) => {
     if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
+    if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.

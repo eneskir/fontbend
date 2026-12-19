@@ -29,6 +29,8 @@ export type CatalogFont = {
   readonly firstLook?: { readonly path: string; readonly text: string };
   /** Set for a font file the user opened (core/open); it is never stored or sent anywhere. */
   readonly local?: { readonly sha256: string; readonly fileName: string; readonly license: License };
+  /** Set for a font with letters of other fonts (core/mixing): the font it was made from and which letters came from where. */
+  readonly mixed?: { readonly base: CatalogFont; readonly mix: Readonly<Record<string, string>>; readonly families: Readonly<Record<string, string>> };
 };
 
 export type Catalog = { readonly source: { readonly repository: string; readonly commit: string }; readonly fonts: readonly CatalogFont[] };

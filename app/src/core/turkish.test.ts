@@ -2,10 +2,14 @@
 import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { fontMaker } from "./build";
-import { catalogFiles, shaper } from "./fixtures";
+import { glyphMap } from "./cmap";
+import { catalogFiles, places, shaper } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
+import { parseCatalog } from "./catalog";
+import { previewFont } from "./previewFont";
+import data from "../catalog.json";
 import { readTables, writeFont } from "./sfnt";
-import { dotOf, fixTurkish } from "./turkish";
+import { dotOf, drawTurkishIAsI, fixTurkish } from "./turkish";
 
 const LINES = [
   "Sphinx of black quartz, judge my vow. The five boxing wizards jump quickly; fluffy affix office!",
@@ -95,5 +99,62 @@ describe("Turkish ligatures", () => {
     expect([count(was("fi", "tr")), count(was("ffi", "tr"))]).toEqual([1, 1]);
     expect([count(is("fi", "tr")), count(is("ffi", "tr"))]).toEqual([2, 2]); // f + i, and the ff ligature + i
     expect(is("fi ffi", "en")).toBe(was("fi ffi", "en"));
+  });
+});
+
+/** The glyph a font shapes "i" into in a language, and the outline and advance of a glyph at some axis values. */
+async function drawsI(font: Uint8Array) {
+  const hb = await import("harfbuzzjs"), f = new hb.Font(new hb.Face(new hb.Blob(font))), buf = new hb.Buffer();
+  return {
+    own: glyphMap(readTables(font).get("cmap")!).get(0x69)!,
+    glyph(lang: string, at: Record<string, number>) {
+      f.setVariations(Object.entries(at).map(([tag, value]) => hb.Variation.fromString(`${tag}=${value}`)!));
+      buf.reset();
+      buf.addText("i"); buf.setLanguage(lang); buf.guessSegmentProperties();
+      hb.shape(f, buf);
+      return buf.getGlyphInfos()[0]!.codepoint;
+    },
+    drawing(gid: number) {
+      return `${f.glyphToPath(gid)} ${f.glyphHAdvance(gid)}`;
+    },
+  };
+}
+
+describe("Turkish i", () => {
+  // Compared with the font's own i, not with English text: Shantell Sans's calt swaps English i for
+  // a bouncing alternate, Recursive's feature variations swap it in every language alike.
+  it.each(catalogFiles)("%s: where Turkish, Azerbaijani or Crimean Tatar gets an i of its own, it draws as the font's own i on every axis", async (file, font) => {
+    const hb = await drawsI(drawTurkishIAsI(font));
+    let own = 0;
+    for (const at of places(font, 3)) {
+      const english = hb.glyph("en", at);
+      for (const lang of ["tr", "az", "crh"]) {
+        const gid = hb.glyph(lang, at);
+        if (gid === english) continue;
+        own++;
+        expect(hb.drawing(gid), `${lang} ${JSON.stringify(at)}`).toBe(hb.drawing(hb.own));
+      }
+    }
+    // The fonts whose locl gives these languages an i of their own (fontTools, 19.12).
+    expect(own > 0, name(file)).toBe(!["caveat", "fraunces", "fraunces-italic", "inter", "inter-italic", "newsreader", "newsreader-italic", "recursive", "science-gothic"].includes(name(file)));
+  });
+
+  // The settings of the report (18.12): with the interface in Turkish the page is lang="tr", and
+  // Roboto Flex's Turkish i put its dot inside the raised lowercase stem.
+  const settings = { wght: 578, wdth: 66, opsz: 121, GRAD: -300, XOPQ: 141, YOPQ: 101, XTRA: 629, YTUC: 784, YTLC: 598, YTAS: 906, YTDE: -46, YTFI: 781 };
+  const roboto = parseCatalog(data).fonts.find((f) => f.id === "roboto-flex")!;
+  const robotoFile = catalogFiles.find(([f]) => f.startsWith("roboto-flex."))![1];
+
+  it("draws Roboto Flex's Turkish i as i in the preview, past the axes' own ends", async () => {
+    const hb = await drawsI(previewFont(robotoFile, roboto.axes, roboto.category, false));
+    const gid = hb.glyph("tr", settings);
+    expect(gid).not.toBe(hb.own);
+    expect(hb.drawing(gid)).toBe(hb.drawing(hb.own));
+  });
+
+  it("draws it as i in the downloaded font", async () => {
+    const maker = fontMaker(await loadInstancer(await initWasm({})), { original: robotoFile, category: roboto.category, axes: roboto.axes });
+    const hb = await drawsI(maker(settings, { family: "Test Fontbend", style: "Regular" }).bytes);
+    expect(hb.drawing(hb.glyph("tr", {}))).toBe(hb.drawing(hb.own));
   });
 });

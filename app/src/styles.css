@@ -77,7 +77,7 @@ ul { list-style: none; }
 .guide-strength { display: flex; align-items: center; gap: 6px; }
 .guide-names { height: 20px; padding: 0 6px; }
 /* The document's tab: the canvas grows up into it, with concave corners where the two meet. */
-.doc-name { position: relative; flex: none; align-self: flex-end; display: flex; max-width: 240px; height: 34px; align-items: center; margin-left: 10px; padding: 0 14px; background: var(--paper); border-radius: 6px 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+.doc-name { position: relative; flex: none; align-self: flex-end; display: flex; max-width: 240px; height: 34px; align-items: center; margin-left: 0; padding: 0 14px 6px; /* its words on the line of the fields' words, its curve in the bar's gap */ background: var(--paper); border-radius: 6px 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
 .doc-name::before, .doc-name::after { content: ""; position: absolute; bottom: 0; width: 8px; height: 8px; }
 .doc-name::before { left: -8px; background: radial-gradient(circle at 0 0, transparent 7.5px, var(--paper) 8px); }
 .doc-name::after { right: -8px; background: radial-gradient(circle at 100% 0, transparent 7.5px, var(--paper) 8px); }
@@ -126,7 +126,7 @@ ul { list-style: none; }
 #app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
 /* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
 /* The drawer's handle stands in the bar, just before the document's tab. */
-.drawer-grip { display: grid; place-items: center; flex: none; align-self: flex-end; width: 20px; height: 34px; margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
+.drawer-grip { display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: 28px; margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
 .drawer-grip::before { content: ""; display: block; width: 10px; height: 10px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .drawer-grip:hover, .drawer-grip:focus-visible { color: var(--ink); }
 #app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before { transform: scaleX(-1); }

@@ -43,8 +43,6 @@
   "theme.canvas": "Canvas",
   "theme.same": "Same as interface",
   "language.title": "Language",
-  "language.checked": "Checked by people",
-  "language.unchecked": "Not checked by people yet",
   "language.beta": "beta",
   "language.soon": "soon",
   "language.suggest": "Fix or add a translation",

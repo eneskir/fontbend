@@ -49,11 +49,10 @@ export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">): HT
   const soon = SOON.map(({ code, name, dir }) =>
     h("div", { class: "menu-option is-soon" },
       h("span", { class: "menu-name", lang: code, ...(dir ? { dir } : {}) }, name), h("span", { class: "menu-tag" }, t("language.soon"))));
-  const group = (legend: string, langs: typeof LANGS) =>
-    h("fieldset", { class: "menu-options" }, h("legend", { class: "meta" }, legend), ...langs.map(option));
   const item = menuButton("language-menu", t("language.title"), [h("span", { class: "icon icon-globe", "aria-hidden": "true" }), h("span", { class: "foot-code", "aria-hidden": "true" }, currentLang().toUpperCase()), h("span", { class: "visually-hidden" }, t("language.title"))], [
-    group(t("language.checked"), LANGS.filter((l) => l.checked)),
-    group(t("language.unchecked"), LANGS.filter((l) => !l.checked)),
+    // Languages people checked come first; the rest carry the beta tag.
+    h("fieldset", { class: "menu-options" }, h("legend", { class: "visually-hidden" }, t("language.title")),
+      ...[...LANGS.filter((l) => l.checked), ...LANGS.filter((l) => !l.checked)].map(option)),
     ...soon,
     h("hr", { class: "rule menu-rule" }),
     ...githubLink(TRANSLATE, t("language.suggest"), "language-suggest-note"),

@@ -32,7 +32,7 @@ const DRAWN = { b: RING, "\u{E000}": RING };
 const { mkdirSync, writeFileSync } = (await import(/* @vite-ignore */ `node:${"fs"}`)) as Files;
 const dir = process.env.MADE_FONTS_DIR;
 
-// The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable,
+// The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable (Serifs and Softness too),
 // with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
 // the same of the font as one drawing with no axes, and with letters of the next catalog font drawn in.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
@@ -57,6 +57,9 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     if (own.length) write("variable-dots", maker({ ...Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), DOTG: 120, DOTZ: 140 }, names).bytes);
     write("info", maker({}, { ...names, info: { designer: "Firstname Lastname", url: "https://example.com", version: "2.5" } }).bytes);
     if (own.length) write("variable", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    // Serifs and Softness kept as sliders over their whole range, the font's own axes over their lower half.
+    const drawnAxes = font.axes.filter((a) => a.synthetic === "drawn");
+    if (drawnAxes.length) write("variable-drawn", maker(Object.fromEntries([...own.map((a) => [a.tag, [a.min, (a.min + a.max) / 2] as [number, number]]), ...drawnAxes.map((a) => [a.tag, [a.min, a.max] as [number, number]])]), names).bytes);
     // The same font as one drawing with no axes, as a font editor exports it (core/seed).
     const opened = await readFontFile(hb.instance(file, Object.fromEntries(own.map((a) => [a.tag, a.default])), {}, null), async (b) => b);
     if (!opened.ok) throw new Error(`${font.id} as one drawing: ${opened.problem.kind}`);

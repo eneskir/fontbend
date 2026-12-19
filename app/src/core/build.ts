@@ -128,7 +128,8 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   return (settings, names, subset = "all", look = {}, subsetText = "", drawnChars = "") => {
     const options = look.options ?? [];
     for (const a of source.axes) {
-      if (a.synthetic && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
+      // Serifs and Softness are drawn as real axes (core/synth), so they can stay sliders; the other added axes cannot.
+      if (a.synthetic && a.synthetic !== "drawn" && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
     }
     // Once Serifs or Softness moves, both are drawn, as in the preview: Softness rounds a corner by
     // the edges beside it, which Serifs' points shorten.
@@ -169,7 +170,11 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
         else ranges[tag] = s;
       }
     }
-    for (const tag of drawn) pins[tag] = (balanced[tag] as number | undefined) ?? source.axes.find((a) => a.tag === tag)!.default;
+    for (const tag of drawn) {
+      const s = balanced[tag] ?? source.axes.find((a) => a.tag === tag)!.default;
+      if (typeof s === "number") pins[tag] = s;
+      else ranges[tag] = s;
+    }
     if (dotted) for (const a of DOT_AXES) pins[a.tag] = (balanced[a.tag] as number | undefined) ?? a.default;
     const map = drawnMap(base, mapped);
     const font = map ? attempt(() => transformFont(base, map)) : base;

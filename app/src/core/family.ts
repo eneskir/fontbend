@@ -59,13 +59,25 @@ export function familySettings(axes: readonly Axis[], settings: Settings, choice
   });
 }
 
-/** The font's own axes a download can keep as sliders: Fontbend's added axes are drawn at one value. */
-export const variableOffers = (axes: readonly Axis[]): readonly Axis[] => axes.filter((a) => a.synthetic === undefined && a.min < a.max);
+/**
+ * The axes a download can keep as sliders: the font's own, and Serifs and Softness, which Fontbend draws as
+ * real axes. The other added axes (a Width the font lacks, the dots) are drawn at one value.
+ */
+export const variableOffers = (axes: readonly Axis[]): readonly Axis[] => axes.filter((a) => (a.synthetic === undefined || a.synthetic === "drawn") && a.min < a.max);
 
-/** The settings a download is made at: each kept axis as its whole own range, so the file keeps it as a slider. */
-export function keptVariable(axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, kept: ReadonlySet<string>): Readonly<Record<string, AxisSetting>> {
+/**
+ * The settings a download is made at: each kept axis as a range, so the file keeps it as a slider. The range
+ * is the one chosen in `ranges`, held inside the axis's own, or the whole axis when none is chosen or the
+ * chosen one is empty.
+ */
+export function keptVariable(axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, kept: ReadonlySet<string>, ranges: Readonly<Record<string, readonly [number, number]>> = {}): Readonly<Record<string, AxisSetting>> {
   const offered = variableOffers(axes).filter((a) => kept.has(a.tag));
-  return offered.length ? { ...settings, ...Object.fromEntries(offered.map((a) => [a.tag, [a.min, a.max] as const])) } : settings;
+  const rangeOf = (a: Axis): readonly [number, number] => {
+    const [lo, hi] = ranges[a.tag] ?? [a.min, a.max];
+    const from = Math.max(a.min, Math.min(lo, hi)), to = Math.min(a.max, Math.max(lo, hi));
+    return from < to ? [from, to] : [a.min, a.max];
+  };
+  return offered.length ? { ...settings, ...Object.fromEntries(offered.map((a) => [a.tag, rangeOf(a)])) } : settings;
 }
 
 /**

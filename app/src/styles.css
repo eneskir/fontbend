@@ -194,6 +194,19 @@ hr.menu-rule { margin: 4px 0; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
 .draw-add { grid-template-columns: 72px auto; justify-content: start; }
+.variable-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.range-ends { display: flex; align-items: center; gap: 4px; }
+.range-ends .range-end { flex: none; width: 64px; text-align: right; }
+.variable-row .option-row { flex: 1; min-width: 0; }
+.draw-hand { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.draw-hand-buttons { display: flex; flex-wrap: wrap; margin-left: -8px; }
+.print-sheet { display: none; }
+@media print {
+  @page { margin: 0; }
+  body > :not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; }
+  .print-page { display: flex; align-items: center; justify-content: center; height: 100vh; break-after: page; }
+}
 .draw-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; margin-top: 8px; }
 .draw-slots[hidden] { display: none; }
 .draw-slot { height: 32px; border: 1px dashed var(--ink-muted); border-radius: var(--radius); background: none; color: var(--ink-muted); font: inherit; cursor: pointer; }

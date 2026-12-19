@@ -126,6 +126,9 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const variableList = h("div", { class: "option-list" });
   const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableList, h("p", { class: "meta" }, t("download.variableHint")));
   let variableFor: CatalogFont | null = null;
+  // The range each kept axis spans in the file, by tag, until the page closes; the whole axis when none is set.
+  const ranges: Record<string, readonly [number, number]> = {};
+  const remake = () => { show(); if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); } };
   const fillVariable = (font: CatalogFont) => {
     if (variableFor === font) return;
     variableFor = font;
@@ -135,14 +138,26 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       const box = h("input", { type: "checkbox", class: "check", checked: kept.has(a.tag), onchange: () => {
         if (box.checked) kept.add(a.tag); else kept.delete(a.tag);
         try { localStorage.setItem(VARIABLE_KEY, JSON.stringify([...kept])); } catch { /* kept until the page closes */ }
-        show();
-        if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
+        span.hidden = !box.checked;
+        remake();
       } }) as HTMLInputElement;
-      return h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, axisLabel(a.tag)));
+      // The two ends of the range, held inside the axis by core/family when the file is made.
+      const end = (k: 0 | 1, label: string) => {
+        const input = h("input", { class: "input range-end", type: "number", min: a.min, max: a.max, step: "any", "aria-label": label, value: String((ranges[a.tag] ?? [a.min, a.max])[k]), onchange: () => {
+          const v = Number(input.value), now = ranges[a.tag] ?? [a.min, a.max];
+          if (!Number.isFinite(v)) { input.value = String(now[k]); return; }
+          ranges[a.tag] = k === 0 ? [v, now[1]] : [now[0], v];
+          remake();
+        } }) as HTMLInputElement;
+        return input;
+      };
+      const span = h("span", { class: "range-ends", hidden: !kept.has(a.tag) },
+        end(0, t("download.rangeFrom", { axis: axisLabel(a.tag) })), h("span", { class: "meta", "aria-hidden": "true" }, "–"), end(1, t("download.rangeTo", { axis: axisLabel(a.tag) })));
+      return h("div", { class: "variable-row" }, h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, axisLabel(a.tag))), span);
     }));
   };
-  /** The axis settings the download is made at: the sliders', with the axes kept as sliders at their whole range. */
-  const downloadAxes = () => { const s = store.get(); return keptVariable(s.font.axes, s.settings.axes, kept); };
+  /** The axis settings the download is made at: the sliders', with the axes kept as sliders over their ranges. */
+  const downloadAxes = () => { const s = store.get(); return keptVariable(s.font.axes, s.settings.axes, kept, ranges); };
   /** The settings of each font the download holds, the user's own first. */
   const members = () => {
     const s = store.get(), axes = downloadAxes(), offers = familyOffers(s.font.axes, axes);

@@ -278,14 +278,17 @@ describe("fontMaker with Serifs and Softness", () => {
     expect(stacked(fraunces.make({ SERF: -100, wght: 900 }))).toBe(stacked(fraunces.make({ wght: 900 })));
   });
 
-  it("pins Serifs and Softness, and leaves them out at their defaults", () => {
+  it("pins Serifs and Softness, leaves them out at their defaults, and keeps them as sliders over a range", () => {
     const fvarTags = (bytes: Uint8Array) => {
       const fvar = readTables(bytes).get("fvar");
       return fvar ? Array.from({ length: view(fvar).getUint16(8) }, (_, k) => tagAt(fvar, view(fvar).getUint16(4) + k * view(fvar).getUint16(10))) : [];
     };
     expect(fvarTags(instrument.make({ SERF: 60, SOFT: 40, wght: [400, 600] }))).toEqual(["wght"]);
     expect(instrument.make({ SERF: 0, SOFT: 0, wght: 600 })).toEqual(instrument.make({ wght: 600 }));
-    expect(() => instrument.make({ SERF: [0, 50] })).toThrow(/only be set to one value/);
+    // Kept as a slider, Serifs stays in the file over the range chosen.
+    const kept = fvarTags(instrument.make({ SERF: [0, 50], wght: 600 }));
+    expect(kept).toContain("SERF");
+    expect(kept).not.toContain("SOFT");
   });
 });
 

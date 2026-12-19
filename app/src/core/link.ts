@@ -54,6 +54,6 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
   // The font's own italic, where it still has one.
   const italic = s.italic ? italicFont(font) : null;
   if (s.italic && !italic) skipped.push("it");
-  const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, s.tweaks)), settings: { ...s, axes, mix, italic: italic !== null } };
+  const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, s)), settings: { ...s, axes, mix, italic: italic !== null } };
   return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length } };
 }

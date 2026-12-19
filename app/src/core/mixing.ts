@@ -5,6 +5,7 @@
  */
 import { ID, type CatalogFont } from "./catalog";
 import { tweakText, type Tweaks } from "./tweak";
+import { drawingsKey, type Drawings } from "./draw";
 
 /** Character → the catalog id of the font it comes from. */
 export type Mix = Readonly<Record<string, string>>;
@@ -42,28 +43,34 @@ export const baseFont = (font: CatalogFont): CatalogFont => font.mixed?.base ?? 
 
 const made = new Map<string, CatalogFont>();
 
+/** The user's own letters: single-letter changes (core/tweak) and drawings (core/draw). */
+export type Own = { readonly tweaks: Tweaks; readonly drawings: Drawings };
+const NONE: Own = { tweaks: {}, drawings: {} };
+
 /**
- * `base` with `mix`'s letters and `tweaks`' changed letters (core/tweak), as a font of its own; `base` itself
- * when nothing is mixed or changed. The same object for the same mix. `fonts`: where the donors' family names are found.
+ * `base` with `mix`'s letters and the user's `own` ones, as a font of its own; `base` itself when there are
+ * none. The same object for the same letters. `fonts`: where the donors' family names are found.
  */
-export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFont[], tweaks: Tweaks = {}): CatalogFont {
-  const text = mixText(mix), changed = tweakText(tweaks);
-  if (!text && !changed) return base;
-  const id = `${base.id}~${text}${changed ? `~${changed}` : ""}`, path = `mix:${id}`;
+export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFont[], own: Own = NONE): CatalogFont {
+  const { tweaks, drawings } = own;
+  const text = mixText(mix), changed = tweakText(tweaks), drawn = Object.keys(drawings).length ? drawingsKey(drawings) : "";
+  if (!text && !changed && !drawn) return base;
+  const id = `${base.id}~${text}${changed ? `~${changed}` : ""}${drawn ? `~d${drawn}` : ""}`, path = `mix:${id}`;
   const { firstLook: _drawsOldLetters, ...rest } = base;
   const families = Object.fromEntries([...new Set(Object.values(mix))].map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.family ?? from]));
-  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, mixed: { base, mix, families, tweaks } };
+  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, mixed: { base, mix, families, tweaks, drawings } };
   made.set(path, font);
   return font;
 }
 
 /** `font`'s mixed letters on another base: the base itself when `font` mixes nothing. */
 export function withBase(font: CatalogFont, base: CatalogFont): CatalogFont {
-  return font.mixed ? mixedFont(base, font.mixed.mix, donorsOf(font), font.mixed.tweaks) : base;
+  return font.mixed ? mixedFont(base, font.mixed.mix, donorsOf(font), font.mixed) : base;
 }
 
-/** `font` with `tweaks` in place of its own, its mixed letters kept. */
-export const withTweaks = (font: CatalogFont, tweaks: Tweaks): CatalogFont => mixedFont(baseFont(font), font.mixed?.mix ?? {}, donorsOf(font), tweaks);
+/** `font` with the user's letters in `own` in place of its own, the rest kept. */
+export const withOwn = (font: CatalogFont, own: Partial<Own>): CatalogFont =>
+  mixedFont(baseFont(font), font.mixed?.mix ?? {}, donorsOf(font), { tweaks: own.tweaks ?? font.mixed?.tweaks ?? {}, drawings: own.drawings ?? font.mixed?.drawings ?? {} });
 
 // The donors' family names are already known; mixedFont reads only those.
 const donorsOf = (font: CatalogFont): CatalogFont[] => Object.entries(font.mixed?.families ?? {}).map(([id, family]) => ({ id, family }) as CatalogFont);

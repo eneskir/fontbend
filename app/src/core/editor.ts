@@ -1,6 +1,8 @@
 import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
-import { MIXABLE, baseFont, mixedFont, withBase, withTweaks } from "./mixing";
+import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
+import { DRAWABLE } from "./draw";
+import type { Outline } from "./svg";
 import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
@@ -40,6 +42,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   subsetText: "",
   italic: false,
   tweaks: {},
+  drawings: {},
   formats: FORMATS,
 });
 
@@ -56,7 +59,7 @@ export function setMix(state: EditorState, char: string, from: string | null, fo
   if (!MIXABLE.test(char) || (state.settings.mix[char] ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
   const { [char]: _old, ...rest } = state.settings.mix;
   const mix = from === null ? rest : { ...rest, [char]: from };
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings.tweaks), settings: { ...state.settings, mix } };
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings), settings: { ...state.settings, mix } };
 }
 
 /** The font's own italic on or off, its mixed letters kept; nothing for a font without an italic file. */
@@ -73,7 +76,16 @@ export function setTweak(state: EditorState, char: string, tweak: Tweak | null):
   const { [char]: old, ...rest } = state.settings.tweaks;
   if (!old && (!tweak || isPlain(tweak))) return state;
   const tweaks = tweak && !isPlain(tweak) ? { ...rest, [char]: tweak } : rest;
-  return { ...state, font: withTweaks(state.font, tweaks), settings: { ...state.settings, tweaks } };
+  return { ...state, font: withOwn(state.font, { tweaks }), settings: { ...state.settings, tweaks } };
+}
+
+/** `char` drawn as `outline` (core/draw), or back to the font's own with null. */
+export function setDrawing(state: EditorState, char: string, outline: Outline | null): EditorState {
+  if (!DRAWABLE.test(char)) return state;
+  const { [char]: old, ...rest } = state.settings.drawings;
+  if (!old && !outline) return state;
+  const drawings = outline ? { ...rest, [char]: outline } : rest;
+  return { ...state, font: withOwn(state.font, { drawings }), settings: { ...state.settings, drawings } };
 }
 
 /** A value equal to the default is dropped, so "changed" means "has an entry". */
@@ -111,7 +123,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {} } };
+  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {} } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

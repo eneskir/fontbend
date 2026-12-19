@@ -30,7 +30,7 @@ export async function makeFont(font: CatalogFont, settings: Readonly<Record<stri
   // Drawn as the download draws it: both once either moves (core/build).
   const drawn = font.axes.some((a) => a.synthetic === "drawn" && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
   const dotted = await dottedFonts(font, drawn);
-  return build({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText } satisfies Omit<BuildRequest, "id">);
+  return build({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") } satisfies Omit<BuildRequest, "id">);
 }
 
 let woff2: { worker: Worker; id: number; no: (e: MakeError) => void } | null = null;

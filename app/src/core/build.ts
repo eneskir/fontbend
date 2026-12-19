@@ -109,8 +109,11 @@ function attempt<T>(step: () => T): T {
 export type BuildNames = { family: string; style: Style; code?: string; signed?: boolean; info?: FontInfo };
 
 /** Makes a font file of one source for any settings. */
-/** `options`: the letter options made the default (core/options); `subsetText`: the text a "text" set keeps (core/subsets). */
-export type FontMaker = (settings: Readonly<Record<string, AxisSetting>>, names: BuildNames, subset?: Subset, look?: Partial<Look>, subsetText?: string) => BuiltFont;
+/**
+ * `options`: the letter options made the default (core/options); `subsetText`: the text a "text" set keeps, and `drawn`
+ * the user's drawn characters every set keeps (core/subsets).
+ */
+export type FontMaker = (settings: Readonly<Record<string, AxisSetting>>, names: BuildNames, subset?: Subset, look?: Partial<Look>, subsetText?: string, drawn?: string) => BuiltFont;
 
 /**
  * The maker of a source's font files. Drawing Serifs and Softness and stretching the font take up
@@ -122,7 +125,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   const drawnAxes = source.axes.filter((a) => a.synthetic === "drawn");
   /** The font to pin, by whether Serifs and Softness are drawn on it, and the same stretched once needed. */
   const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined; lifts?: boolean }>();
-  return (settings, names, subset = "all", look = {}, subsetText = "") => {
+  return (settings, names, subset = "all", look = {}, subsetText = "", drawnChars = "") => {
     const options = look.options ?? [];
     for (const a of source.axes) {
       if (a.synthetic && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
@@ -171,7 +174,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const map = drawnMap(base, mapped);
     const font = map ? attempt(() => transformFont(base, map)) : base;
 
-    const instance = attempt(() => hb.instance(font, pins, ranges, subsetCodePoints(subset, subsetText)));
+    const instance = attempt(() => hb.instance(font, pins, ranges, subsetCodePoints(subset, subsetText, drawnChars)));
     const read = readTables(instance);
     // A font of one drawing (core/seed) left as drawn keeps its empty variation tables; they go.
     if (read.has("fvar") && view(read.get("fvar")!).getUint16(8) === 0) for (const tag of ["fvar", "gvar", "avar", "STAT"]) read.delete(tag);

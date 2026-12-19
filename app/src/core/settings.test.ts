@@ -13,6 +13,7 @@ const fraunces: FontSettings = {
   subsetText: "",
   italic: false,
   tweaks: {},
+  drawings: {},
   formats: ["ttf", "woff2"],
 };
 

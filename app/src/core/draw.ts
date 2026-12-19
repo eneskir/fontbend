@@ -1,0 +1,171 @@
+/**
+ * The user's own drawings as letters (core/svg): each replaces the glyph of its character, or is added
+ * as a new glyph when the font has none, a Private Use Area symbol for one. A drawing has no variations,
+ * so it stays as drawn at every axis value; single-letter changes (core/tweak) apply to it like any letter.
+ *
+ * Adding glyphs grows every table that counts them: maxp, hmtx (all advances written out), gvar, cmap
+ * (written anew, its variation sequences kept), post (version 3, without glyph names). Tables that list
+ * every glyph and would be one short are dropped: hdmx, LTSH, the vertical metrics, and HVAR, whose advances
+ * the drawings change anyway.
+ */
+import { glyphMap } from "./cmap";
+import type { Written } from "./gvar";
+import { widenGvar } from "./gvar";
+import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
+import { readTables, view, writeFont } from "./sfnt";
+import { readOutline, type Outline } from "./svg";
+import { encodeSimple } from "./transform";
+
+/** Character → the outline drawn for it. */
+export type Drawings = Readonly<Record<string, Outline>>;
+
+/** The first Private Use Area code point, where new symbols go. */
+export const PRIVATE_USE = 0xe000;
+export const PRIVATE_USE_END = 0xf8ff;
+
+/** A character a drawing may stand for: one code point, not a space or a control character. */
+export const DRAWABLE = /^[^\p{Z}\p{C}]$|^[\u{E000}-\u{F8FF}]$/u;
+
+/** How a drawn character is named: itself, or its code point for a Private Use Area symbol, which only the font draws. */
+export const charName = (c: string): string => {
+  const code = c.codePointAt(0)!;
+  return code >= PRIVATE_USE && code <= PRIVATE_USE_END ? `U+${code.toString(16).toUpperCase()}` : c;
+};
+
+/** "e000.600.M50 0L…Z|61.540.M…": each drawing's code point (hex), advance and outline, in code order; "" for none. */
+export const drawingsText = (drawings: Drawings): string =>
+  Object.keys(drawings).sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)
+    .map((c) => `${c.codePointAt(0)!.toString(16)}.${drawings[c]!.advance}.${drawings[c]!.d}`).join("|");
+
+/** The drawings in `text`, or null when any part is not a drawable character with a whole advance and an outline fitOutline writes. */
+export function readDrawings(text: string): Drawings | null {
+  if (text === "") return {};
+  const out: Record<string, Outline> = {};
+  for (const part of text.split("|")) {
+    const m = /^([0-9a-f]{1,6})\.(\d{1,5})\.(.+)$/.exec(part);
+    const code = m ? parseInt(m[1]!, 16) : -1;
+    const c = code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+    if (!m || !DRAWABLE.test(c) || c in out || !readOutline(m[3]!, 1000)) return null;
+    out[c] = { advance: Number(m[2]), d: m[3]! };
+  }
+  return out;
+}
+
+/** A short fingerprint of the drawings, for names: the same text gives the same one. */
+export function drawingsKey(drawings: Drawings): string {
+  let h = 0x811c9dc5;
+  for (const ch of drawingsText(drawings)) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+
+/** cmap with Unicode subtables for `map` (format 4, and 12 past the BMP); a variation sequence subtable is kept. */
+function writeCmap(old: Uint8Array, map: ReadonlyMap<number, number>): Uint8Array {
+  const codes = [...map.keys()].sort((a, b) => a - b);
+  // Runs of consecutive code points on consecutive glyphs.
+  const runs: { start: number; end: number; glyph: number }[] = [];
+  for (const c of codes) {
+    const g = map.get(c)!, last = runs[runs.length - 1];
+    if (last && c === last.end + 1 && g === last.glyph + (c - last.start)) last.end = c;
+    else runs.push({ start: c, end: c, glyph: g });
+  }
+  const bmp = runs.filter((r) => r.start <= 0xffff).map((r) => ({ ...r, end: Math.min(r.end, 0xffff) }));
+  if (bmp[bmp.length - 1]?.end === 0xffff) throw new Error("drawLetters: U+FFFF is mapped");
+  const segs = [...bmp, { start: 0xffff, end: 0xffff, glyph: 1 }];
+  const n = segs.length, f4 = new Uint8Array(16 + n * 8), w4 = view(f4);
+  w4.setUint16(0, 4); w4.setUint16(2, f4.length);
+  const pow = 2 ** Math.floor(Math.log2(n));
+  w4.setUint16(6, n * 2); w4.setUint16(8, pow * 2); w4.setUint16(10, Math.log2(pow)); w4.setUint16(12, (n - pow) * 2);
+  segs.forEach((s, i) => {
+    w4.setUint16(14 + i * 2, s.end);
+    w4.setUint16(16 + n * 2 + i * 2, s.start);
+    w4.setUint16(16 + n * 4 + i * 2, (s.glyph - s.start) & 0xffff);
+  });
+  const wide = runs.some((r) => r.end > 0xffff);
+  let f12: Uint8Array | null = null;
+  if (wide) {
+    f12 = new Uint8Array(16 + runs.length * 12);
+    const w = view(f12);
+    w.setUint16(0, 12); w.setUint32(4, f12.length); w.setUint32(12, runs.length);
+    runs.forEach((r, i) => { w.setUint32(16 + i * 12, r.start); w.setUint32(20 + i * 12, r.end); w.setUint32(24 + i * 12, r.glyph); });
+  }
+  // A format 14 subtable (variation sequences) is copied as it is.
+  const v = view(old);
+  let f14: Uint8Array | null = null;
+  for (let i = 0; i < v.getUint16(2); i++) {
+    const at = v.getUint32(8 + i * 8);
+    if (v.getUint16(4 + i * 8) === 0 && v.getUint16(6 + i * 8) === 5 && v.getUint16(at) === 14) f14 = old.slice(at, at + v.getUint32(at + 2));
+  }
+  const subs: [number, number, Uint8Array][] = [[0, 3, f4], ...(f12 ? [[0, 4, f12] as [number, number, Uint8Array]] : []), ...(f14 ? [[0, 5, f14] as [number, number, Uint8Array]] : []),
+    [3, 1, f4], ...(f12 ? [[3, 10, f12] as [number, number, Uint8Array]] : [])];
+  const bodies = [...new Set(subs.map((s) => s[2]))];
+  const head = 4 + subs.length * 8;
+  const out = new Uint8Array(head + bodies.reduce((a, b) => a + b.length, 0)), w = view(out);
+  w.setUint16(2, subs.length);
+  const at = new Map<Uint8Array, number>();
+  let pos = head;
+  for (const b of bodies) { at.set(b, pos); out.set(b, pos); pos += b.length; }
+  subs.forEach(([p, e, b], i) => { w.setUint16(4 + i * 8, p); w.setUint16(6 + i * 8, e); w.setUint32(8 + i * 8, at.get(b)!); });
+  return out;
+}
+
+/** `font` with each drawing as its character's glyph; the same bytes when there are none. */
+export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
+  const chars = Object.keys(drawings);
+  if (!chars.length) return font;
+  const tables = readTables(font);
+  const need = (tag: string) => tables.get(tag) ?? (() => { throw new Error(`drawLetters: no ${tag} table`); })();
+  const em = view(need("head")).getUint16(18), map = glyphMap(need("cmap")), count = view(need("maxp")).getUint16(4);
+  const added = chars.filter((c) => !map.has(c.codePointAt(0)!));
+  if (count + added.length > 0xffff) throw new Error("drawLetters: too many glyphs");
+  const total = count + added.length;
+  const gids = new Map(chars.map((c) => [c, map.get(c.codePointAt(0)!) ?? count + added.indexOf(c)]));
+
+  // The tables that count glyphs, grown first, so the glyphs below are written into them.
+  const grown = new Map(tables), out = new Map(tables);
+  if (added.length) {
+    const hhea = need("hhea").slice(), hmtx = need("hmtx");
+    const full = new Uint8Array(total * 4), fv = view(full);
+    for (let g = 0; g < count; g++) {
+      fv.setUint16(g * 4, view(hmtx).getUint16(advanceOffset(need("hhea"), g)));
+      fv.setInt16(g * 4 + 2, view(hmtx).getInt16(lsbOffset(need("hhea"), g)));
+    }
+    view(hhea).setUint16(34, total);
+    const maxp = need("maxp").slice();
+    view(maxp).setUint16(4, total);
+    grown.set("hhea", hhea).set("hmtx", full).set("maxp", maxp);
+    const cmap = new Map(map);
+    for (const c of added) cmap.set(c.codePointAt(0)!, gids.get(c)!);
+    out.set("cmap", writeCmap(need("cmap"), cmap)).set("hhea", hhea);
+    if (tables.has("post")) {
+      const post = need("post").slice(0, 32);
+      view(post).setUint32(0, 0x00030000);
+      out.set("post", post);
+    }
+    // OS/2 names the lowest and highest character the font maps.
+    const os2 = tables.get("OS/2");
+    if (os2 && os2.length >= 68) {
+      const o = os2.slice(), codes = [...cmap.keys()].filter((c) => c <= 0xffff);
+      view(o).setUint16(64, Math.min(...codes)); view(o).setUint16(66, Math.max(...codes));
+      out.set("OS/2", o);
+    }
+    for (const tag of ["hdmx", "LTSH", "vhea", "vmtx", "VVAR", "VORG", "DSIG"]) out.delete(tag);
+  }
+  const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), advances = new Map<number, number>();
+  for (const c of chars) {
+    const outline = readOutline(drawings[c]!.d, em)!;
+    const data = encodeSimple({ points: outline.points, ends: outline.ends }, true);
+    const g = gids.get(c)!;
+    replaced.set(g, { data, lsb: view(data).getInt16(2) });
+    advances.set(g, Math.round((drawings[c]!.advance * em) / 1000));
+  }
+  writeGlyphs(grown, out, replaced);
+  const hmtxOut = out.get("hmtx")!, hheaOut = added.length ? grown.get("hhea")! : need("hhea").slice();
+  let widest = view(hheaOut).getUint16(10);
+  for (const [g, adv] of advances) { view(hmtxOut).setUint16(advanceOffset(hheaOut, g), adv); widest = Math.max(widest, adv); }
+  view(hheaOut).setUint16(10, widest);
+  out.set("hhea", hheaOut);
+  const gvar = tables.get("gvar");
+  if (gvar) out.set("gvar", widenGvar(gvar, 0, new Map(), new Map([...replaced.keys()].map((g) => [g, [] as Written[]])), total));
+  out.delete("HVAR");
+  return writeFont(font, out);
+}

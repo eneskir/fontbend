@@ -9,9 +9,9 @@
  * TrueType draws quadratic curves: a short text a share link can carry, read back by `readOutline`.
  */
 
-type Pt = { x: number; y: number };
+export type Pt = { x: number; y: number };
 /** A closed contour: a start point, then lines (one point) and quadratic curves (control point, end point). */
-type Contour = { start: Pt; segs: ({ kind: "L"; to: Pt } | { kind: "Q"; c: Pt; to: Pt })[] };
+export type Contour = { start: Pt; segs: ({ kind: "L"; to: Pt } | { kind: "Q"; c: Pt; to: Pt })[] };
 type Matrix = [number, number, number, number, number, number];
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
@@ -285,13 +285,20 @@ export function fitOutline(svg: string, capHeight: number): { outline: Outline; 
   const scale = maxY > minY ? capHeight / (maxY - minY) : 1;
   const to = (p: Pt): Pt => ({ x: Math.round((p.x - minX) * scale + SIDE), y: Math.round((p.y - minY) * scale) });
   const placed = flipped.map((c) => ({ start: to(c.start), segs: c.segs.map((s) => (s.kind === "L" ? { kind: "L" as const, to: to(s.to) } : { kind: "Q" as const, c: to(s.c), to: to(s.to) })) }));
-  const oriented = placed.map((c, k) => {
-    const depth = placed.filter((o, j) => j !== k && inside(c.start, o)).length;
+  return { outline: { d: inkPath(placed), advance: Math.round((maxX - minX) * scale) + 2 * SIDE }, skipped };
+}
+
+/**
+ * Contours in thousandths of an em, y up, as an Outline's path: clockwise for ink and counterclockwise
+ * for holes, by how deep each sits inside the others, as TrueType fills them.
+ */
+export function inkPath(contours: readonly Contour[]): string {
+  const oriented = contours.map((c, k) => {
+    const depth = contours.filter((o, j) => j !== k && inside(c.start, o)).length;
     const clockwise = area(c) < 0;
     return clockwise === (depth % 2 === 0) ? c : reverse(c);
   });
-  const d = oriented.map((c) => `M${c.start.x} ${c.start.y}` + c.segs.map((s) => (s.kind === "L" ? `L${s.to.x} ${s.to.y}` : `Q${s.c.x} ${s.c.y} ${s.to.x} ${s.to.y}`)).join("") + "Z").join("");
-  return { outline: { d, advance: Math.round((maxX - minX) * scale) + 2 * SIDE }, skipped };
+  return oriented.map((c) => `M${c.start.x} ${c.start.y}` + c.segs.map((s) => (s.kind === "L" ? `L${s.to.x} ${s.to.y}` : `Q${s.c.x} ${s.c.y} ${s.to.x} ${s.to.y}`)).join("") + "Z").join("");
 }
 
 /** An outline's contours as TrueType points (on and off the curve), scaled from thousandths to `em`; null when `d` is not one fitOutline writes. */

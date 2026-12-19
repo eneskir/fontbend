@@ -11,15 +11,25 @@ const stems = (id: string, settings: Parameters<typeof familySettings>[1], choic
   familySettings(font(id).axes, settings, choice).map((s) => fileStem(madeNames(font(id), "Firstname", font(id).axes, s)));
 
 describe("keptVariable", () => {
-  it("keeps a chosen own axis as its whole range and leaves Fontbend's added axes at their values", () => {
+  it("keeps a chosen axis as its whole range, Serifs and Softness too, and leaves the other added axes at their values", () => {
     const axes = [
       { tag: "wght", min: 100, max: 900, default: 400 },
       { tag: "SERF", min: -100, max: 100, default: 0, synthetic: "drawn" },
+      { tag: "wdth", min: 50, max: 150, default: 100, synthetic: "map" },
     ] as unknown as Axis[];
-    expect(variableOffers(axes).map((a) => a.tag)).toEqual(["wght"]);
-    expect(keptVariable(axes, { wght: 700, SERF: 40 }, new Set(["wght", "SERF"]))).toEqual({ wght: [100, 900], SERF: 40 });
+    expect(variableOffers(axes).map((a) => a.tag)).toEqual(["wght", "SERF"]);
+    expect(keptVariable(axes, { wght: 700, SERF: 40, wdth: 80 }, new Set(["wght", "SERF", "wdth"]))).toEqual({ wght: [100, 900], SERF: [-100, 100], wdth: 80 });
     const same = { wght: 700 };
     expect(keptVariable(axes, same, new Set())).toBe(same);
+  });
+
+  it("keeps the range chosen, held inside the axis, and the whole axis for an empty one", () => {
+    const axes = [{ tag: "wght", min: 100, max: 900, default: 400 }] as unknown as Axis[];
+    const kept = new Set(["wght"]);
+    expect(keptVariable(axes, {}, kept, { wght: [300, 700] })).toEqual({ wght: [300, 700] });
+    expect(keptVariable(axes, {}, kept, { wght: [700, 300] })).toEqual({ wght: [300, 700] });
+    expect(keptVariable(axes, {}, kept, { wght: [0, 2000] })).toEqual({ wght: [100, 900] });
+    expect(keptVariable(axes, {}, kept, { wght: [500, 500] })).toEqual({ wght: [100, 900] });
   });
 });
 

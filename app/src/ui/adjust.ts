@@ -2,6 +2,7 @@ import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
+import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
 import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setKern, setMix, setOption, setTracking, setTweak } from "../core/editor";
 import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
@@ -265,11 +266,14 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   const chooseSvg = h("button", { class: "text-button", type: "button", onclick: pickSvg }, t("draw.choose"));
   const say = (text: string) => { drawNote.textContent = text; drawNote.hidden = !text; };
   // One file goes to the character typed; several, or one with none typed, each to the character its name is (A.svg, U+0061.svg).
+  /** The font's cap height in thousandths of an em, which drawings are fitted to. */
+  const capOf = async () => {
+    const heights = heightsOf(await fontBytes(baseFont(store.get().font).files.upright))?.({});
+    return heights?.capHeight ? (heights.capHeight * 1000) / heights.em : 700;
+  };
   const takeSvgs = async (files: readonly File[]) => {
     const typed = files.length === 1 ? drawTarget() : "";
-    const s = store.get(), bytes = await fontBytes(baseFont(s.font).files.upright);
-    const heights = heightsOf(bytes)?.({});
-    const cap = heights?.capHeight ? (heights.capHeight * 1000) / heights.em : 700;
+    const cap = await capOf();
     const drawn: Record<string, Drawings[string]> = {}, notes: string[] = [];
     let unnamed = 0, skipped = 0;
     for (const file of files) {
@@ -286,6 +290,34 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     if (Object.keys(drawn).length) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
   };
   drawFile.addEventListener("change", () => { const f = [...(drawFile.files ?? [])]; if (f.length) void takeSvgs(f); });
+  // Handwriting (core/handwriting): the template to print, then photos of its pages, each character to its slot.
+  const handFile = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true }) as HTMLInputElement;
+  const takePhotos = async (files: readonly File[]) => {
+    const cap = await capOf(), drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], touching: string[] = [];
+    for (const file of files) {
+      say(t("hand.reading", { file: file.name }));
+      try {
+        const read = await readPhoto(file, cap);
+        if (!read.ok) { notes.push(t(`hand.${read.problem}`, { file: file.name })); continue; }
+        Object.assign(drawn, read.outlines);
+        touching.push(...read.touching);
+      } catch {
+        notes.push(t("hand.failed", { file: file.name }));
+      }
+    }
+    const n = Object.keys(drawn).length;
+    if (n || !notes.length) notes.unshift(t("hand.done", { n: num(n) }));
+    if (touching.length) notes.push(t("hand.touching", { chars: touching.join(" ") }));
+    say(notes.join(" "));
+    if (n) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
+  };
+  handFile.addEventListener("change", () => { const f = [...(handFile.files ?? [])]; if (f.length) void takePhotos(f); });
+  const handRow = h("div", { class: "draw-hand" },
+    h("p", { class: "meta" }, t("hand.note")),
+    h("div", { class: "draw-hand-buttons" },
+      h("button", { class: "text-button", type: "button", onclick: printTemplate }, t("hand.print")),
+      h("button", { class: "text-button", type: "button", onclick: () => { handFile.value = ""; handFile.click(); } }, t("hand.photo"))),
+    handFile);
   // The blank alphabet's slots: the drawn ones solid; a click picks the character and asks for its SVG.
   const slots = h("div", { class: "draw-slots", role: "group", "aria-label": t("draw.slots"), hidden: true });
   const buildSlots = () => {
@@ -312,7 +344,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   const drawBox = h("div", { class: "mixing drawing" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("draw.title"))),
     h("p", { class: "meta options-note" }, t("draw.note")),
-    h("div", { class: "mix-add draw-add" }, drawChar, chooseSvg), freeSlot, slots, drawFile, drawNote, drawList);
+    h("div", { class: "mix-add draw-add" }, drawChar, chooseSvg), freeSlot, handRow, slots, drawFile, drawNote, drawList);
   // An SVG dropped on the box goes to the character typed there.
   drawBox.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.stopPropagation(); } });
   drawBox.addEventListener("drop", (e) => {

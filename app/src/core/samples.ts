@@ -57,6 +57,13 @@ export const SAMPLES = {
     source: "",
     lang: "tr",
   },
+  // Letters that a font can make alike, side by side; the smaller lines show them at reading sizes.
+  legibility: {
+    line: "Il1 O0o rn m cl d vv w",
+    paragraph: "Ill 1l1 lIl, O0O 0o0, modern mo rn, clad cl d, vvv w, 8B 5S 2Z 6G 9g, İIıi, minimum illicit 1101 lO0.",
+    source: "",
+    lang: "en",
+  },
 } as const;
 
 export type SampleId = keyof typeof SAMPLES;

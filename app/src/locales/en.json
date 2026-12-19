@@ -95,6 +95,7 @@
   "sample.indonesian": "Indonesian",
   "sample.russian": "Russian",
   "sample.alphabet": "Alphabet",
+  "sample.legibility": "Legibility",
   "summary.line": "Line length {change}",
   "summary.strokesTimes": "Strokes {ratio}× thicker",
   "summary.strokesLess": "Strokes {change} thinner",

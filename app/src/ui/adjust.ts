@@ -31,7 +31,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
     h("p", { class: "meta dots-note", id: "dots-note" }, t("adjust.dotsNote")));
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, dots, keys, legend, loupe(store), axesHead, expert);
+    big, keys, legend, dots, loupe(store), axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.

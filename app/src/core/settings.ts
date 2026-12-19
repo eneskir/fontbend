@@ -3,6 +3,7 @@
  * text carries a version: a link made today must still open after the model grows.
  */
 import { ID, TAG } from "./catalog";
+import { OPTION } from "./options";
 import { SUBSETS, type Subset } from "./subsets";
 
 export type AxisSetting = number | readonly [min: number, max: number];
@@ -13,6 +14,8 @@ export type FontSettings = {
   readonly source: { readonly kind: "catalog"; readonly id: string } | { readonly kind: "local"; readonly sha256: string };
   /** Axes left out keep the font's default. A range keeps the axis variable. */
   readonly axes: Readonly<Record<string, AxisSetting>>;
+  /** The letter options made the default (core/options), by feature tag, sorted. */
+  readonly options: readonly string[];
   readonly subset: Subset;
   readonly formats: readonly ("ttf" | "woff2")[];
 };
@@ -22,9 +25,9 @@ export type Decoded = { readonly ok: true; readonly settings: FontSettings } | {
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2"] as const;
-const RESERVED = new Set(["v", "f", "sub", "out"]);
+const RESERVED = new Set(["v", "f", "opt", "sub", "out"]);
 
-/** Short, readable text for a link, keys sorted: v=1&f=fraunces&wdth=75..120&wght=640&sub=western&out=ttf%2Cwoff2 */
+/** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&sub=western&out=ttf%2Cwoff2 */
 export function encodeSettings(s: FontSettings): string {
   const p = new URLSearchParams();
   p.set("v", String(s.schemaVersion));
@@ -33,6 +36,7 @@ export function encodeSettings(s: FontSettings): string {
     const v = s.axes[tag]!;
     p.set(tag, typeof v === "number" ? String(v) : `${v[0]}..${v[1]}`);
   }
+  if (s.options.length) p.set("opt", s.options.join(","));
   p.set("sub", s.subset);
   p.set("out", s.formats.join(","));
   return p.toString();
@@ -61,11 +65,15 @@ export function decodeSettings(text: string): Decoded {
     axes[key] = hi === undefined ? lo : [lo, hi];
   }
 
+  const opt = p.get("opt");
+  const options = opt === null ? [] : opt.split(",");
+  if (!options.every((o) => OPTION.test(o)) || new Set(options).size !== options.length) return err(`bad options ${opt}`);
+
   const subset = p.get("sub");
   if (!SUBSETS.includes(subset as Subset)) return err(`bad subset ${subset ?? "(none)"}`);
   const formats = (p.get("out") ?? "").split(",");
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, subset: subset as Subset, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), subset: subset as Subset, formats } };
 }

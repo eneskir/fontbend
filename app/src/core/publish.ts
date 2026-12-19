@@ -30,7 +30,7 @@ export function publicCatalog(catalog: Catalog) {
   return {
     schemaVersion: 1,
     source: catalog.source,
-    link: "#v=1&f={id}&{tag}={value}&sub={all|western-turkish|western|basic}&out={ttf,woff2}",
+    link: "#v=1&f={id}&{tag}={value}&opt={ss01,cv11,zero,...}&sub={all|western-turkish|western|basic}&out={ttf,woff2}",
     fonts: catalog.fonts.map((f) => ({
       id: f.id,
       family: f.family,

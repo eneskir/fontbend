@@ -1,6 +1,6 @@
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeNames } from "../core/download";
 import type { CatalogFont } from "../core/catalog";
-import { setAxis, setFormat, setSubset, type Format } from "../core/editor";
+import { featureSettings, setAxis, setFormat, setSubset, type Format } from "../core/editor";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
@@ -159,12 +159,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
 
   const show = () => {
     const s = store.get();
-    names = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes);
+    names = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, s.settings.options);
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
     preview.style.fontFamily = sampleFamilies(s.font);
     preview.style.fontVariationSettings = drawnSettings(s);
+    preview.style.fontFeatureSettings = featureSettings(s);
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;
     woff2Row.name.textContent = `${stem}.woff2`;
@@ -236,7 +237,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     state("making");
     try {
       const [{ bytes: ttf, turkishFix }, license] = await Promise.all([
-        makeFont(s.font, s.settings.axes, n, s.settings.subset),
+        makeFont(s.font, s.settings.axes, s.settings.options, n, s.settings.subset),
         licenseFor(s.font).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); }),
       ]);
       if (id !== job) return;

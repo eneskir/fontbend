@@ -1,5 +1,6 @@
 import { DOTP } from "../core/axis";
-import { axisValue, resetAxes, setAxis } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setOption } from "../core/editor";
+import { letterOptions, type LetterOption } from "../core/options";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { t, type Key } from "../i18n";
 import type { Store } from "../store";
@@ -7,6 +8,8 @@ import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 import { loupe } from "./loupe";
+import { drawnSettings } from "./drawn";
+import { fontBytes, sampleFamilies } from "./faces";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
 export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () => void } {
@@ -29,9 +32,53 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   const dots = h("div", { class: "card dots" },
     h("label", { class: "dots-label" }, dotsBox, h("span", {}, t("adjust.dots"))),
     h("p", { class: "meta dots-note", id: "dots-note" }, t("adjust.dotsNote")));
+  // The font's own alternate letters (core/options), each row showing the letters it changes, before and after.
+  const optionsCount = h("span", { class: "count" });
+  const optionsTitle = h("h3", { class: "label" }, t("adjust.options"), optionsCount);
+  const optionList = h("div", { class: "option-list" });
+  const optionsBox = h("div", { class: "options", hidden: true },
+    h("div", { class: "panel-head is-sub" }, optionsTitle),
+    h("p", { class: "meta options-note" }, t("adjust.optionsNote")), optionList);
+  let optionRows: { tag: string; box: HTMLInputElement; letters: HTMLElement[] }[] = [];
+  const optionName = (o: LetterOption) => {
+    if (o.tag === "zero" || o.tag === "onum" || o.tag === "tnum") return t(`option.${o.tag}`);
+    return o.name ?? t(o.tag.startsWith("ss") ? "option.set" : "option.variant", { n: String(Number(o.tag.slice(2))) });
+  };
+  // Three of its characters: plain Latin letters and digits show the change best, then plain punctuation, then the rest.
+  const shownChars = (o: LetterOption) => {
+    const rank = (c: number) => (/[A-Za-z0-9]/.test(String.fromCodePoint(c)) ? 0 : c < 0x7f ? 1 : /[\p{L}\p{N}]/u.test(String.fromCodePoint(c)) ? 2 : 3);
+    return [...o.chars].sort((x, y) => rank(x) - rank(y) || x - y).slice(0, 3).map((c) => String.fromCodePoint(c)).join(" ");
+  };
+  let optionsFor: object | null = null;
+  const buildOptions = () => {
+    const font = store.get().font;
+    if (optionsFor === font) return;
+    optionsFor = font;
+    optionRows = [];
+    optionList.replaceChildren();
+    optionsBox.hidden = true;
+    fontBytes(font.files.upright).then(letterOptions, () => []).then((list) => {
+      if (store.get().font !== font) return;
+      store.update((s) => keepFontOptions(s, list.map((o) => o.tag)));
+      optionRows = list.map((o) => {
+        const box = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => setOption(s, o.tag, box.checked)) }) as HTMLInputElement;
+        const text = shownChars(o);
+        const before = h("span", { class: "option-letters", "aria-hidden": "true" }, text);
+        const after = h("span", { class: "option-letters", "aria-hidden": "true" }, text);
+        after.style.fontFeatureSettings = `"${o.tag}" 1`;
+        optionList.append(h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, optionName(o)),
+          h("span", { class: "option-sample" }, before, h("span", { class: "option-arrow", "aria-hidden": "true" }), after)));
+        return { tag: o.tag, box, letters: [before, after] };
+      });
+      optionsCount.textContent = String(list.length);
+      optionsTitle.setAttribute("aria-label", `${t("adjust.options")}, ${list.length}`);
+      optionsBox.hidden = list.length === 0;
+      sync();
+    });
+  };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, keys, legend, dots, loupe(store), axesHead, expert);
+    big, keys, legend, dots, loupe(store), optionsBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -97,12 +144,18 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   const sync = () => {
     const state = store.get();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
-    reset.disabled = Object.keys(state.settings.axes).length === 0;
+    reset.disabled = Object.keys(state.settings.axes).length === 0 && state.settings.options.length === 0;
+    const family = sampleFamilies(state.font), axes = drawnSettings(state);
+    for (const { tag, box, letters } of optionRows) {
+      box.checked = state.settings.options.includes(tag);
+      for (const l of letters) { l.style.fontFamily = family; l.style.fontVariationSettings = axes; }
+    }
     dots.hidden = !state.font.axes.some((a) => a.tag === DOTP.tag);
     dotsBox.checked = axisValue(state, DOTP.tag) >= 0.5;
   };
 
   build();
+  buildOptions();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
     if (hit) last = hit.tag;
@@ -119,7 +172,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   }).observe(big);
   sync();
   store.subscribe((now, before) => {
-    if (now.font !== before.font) build();
+    if (now.font !== before.font) { build(); buildOptions(); }
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.

@@ -14,7 +14,7 @@ export type Feature = { readonly tag: string; readonly lookups: readonly number[
 export type Lookup = { readonly type: number; readonly flag: number; readonly markSet: number | null } & ({ readonly at: readonly number[] } | { readonly data: readonly Uint8Array[] });
 export type Gsub = { readonly bytes: Uint8Array; readonly minor: number; readonly variations: number; readonly scripts: readonly Script[]; readonly features: readonly Feature[]; readonly lookups: readonly Lookup[] };
 
-const SINGLE = 1, ALTERNATE = 3, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
+const SINGLE = 1, ALTERNATE = 3, CONTEXT_SUB = 5, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
 
 function fail(why: string): never {
   throw new Error(`GSUB: ${why}`);
@@ -103,6 +103,54 @@ export function substitutes(g: Gsub, from: Iterable<number>): Set<number> {
         out.add(b);
         grew = true;
       }
+    }
+  }
+  return out;
+}
+
+/** The lookups the subtables of a contextual or chained contextual lookup call, in any rule. */
+export function called(v: DataView, lookup: Lookup): number[] {
+  if (!("at" in lookup)) return [];
+  const out: number[] = [], u16 = (at: number) => v.getUint16(at);
+  const records = (at: number, count: number) => { for (let k = 0; k < count; k++) out.push(u16(at + k * 4 + 2)); };
+  // A rule: [backtrack count, glyphs,] input count, input glyphs after the first, [lookahead count, glyphs,] then its records.
+  const rule = (at: number) => {
+    if (lookup.type === CONTEXT_SUB) return records(at + 4 + (u16(at) - 1) * 2, u16(at + 2));
+    let p = at + 2 + u16(at) * 2;
+    p += 2 + (u16(p) - 1) * 2;
+    p += 2 + u16(p) * 2;
+    records(p + 2, u16(p));
+  };
+  const sets = (at: number, list: number) => {
+    for (let k = 0; k < u16(at + list); k++) {
+      const set = u16(at + list + 2 + k * 2);
+      if (set) for (let r = 0; r < u16(at + set); r++) rule(at + set + u16(at + set + 2 + r * 2));
+    }
+  };
+  for (const at of lookup.at) {
+    const format = u16(at);
+    if (format === 1) sets(at, 4);
+    else if (format === 2) sets(at, lookup.type === CONTEXT_SUB ? 6 : 10);
+    else if (format === 3 && lookup.type === CONTEXT_SUB) records(at + 6 + u16(at + 2) * 2, u16(at + 4));
+    else if (format === 3) {
+      let p = at + 2 + u16(at + 2) * 2;
+      p += 2 + u16(p) * 2;
+      p += 2 + u16(p) * 2;
+      records(p + 2, u16(p));
+    }
+  }
+  return out;
+}
+
+/** The features that feature variations swap, each with the lookups of one alternate. */
+export function featureAlternates(v: DataView, at: number): { feature: number; lookups: number[] }[] {
+  if (!at) return [];
+  const out: { feature: number; lookups: number[] }[] = [];
+  for (let r = 0; r < v.getUint32(at + 4); r++) {
+    const fts = at + v.getUint32(at + 8 + r * 8 + 4);
+    for (let k = 0; k < v.getUint16(fts + 4); k++) {
+      const ft = fts + v.getUint32(fts + 6 + k * 6 + 2);
+      out.push({ feature: v.getUint16(fts + 6 + k * 6), lookups: Array.from({ length: v.getUint16(ft + 2) }, (_, j) => v.getUint16(ft + 4 + j * 2)) });
     }
   }
   return out;

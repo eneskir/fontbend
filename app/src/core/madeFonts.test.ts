@@ -10,6 +10,7 @@ import { fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
 import { catalogFiles } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
+import { letterOptions } from "./options";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
 
@@ -19,7 +20,8 @@ type Files = { mkdirSync(path: string, options: { recursive: true }): void; writ
 const { mkdirSync, writeFileSync } = (await import(/* @vite-ignore */ `node:${"fs"}`)) as Files;
 const dir = process.env.MADE_FONTS_DIR;
 
-// The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn) and with the font's own axes kept variable.
+// The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable,
+// and with every letter option made the default.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
   mkdirSync(dir!, { recursive: true });
   const hb = await loadInstancer(await initWasm({}));
@@ -32,6 +34,8 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("preview", previewFont(file, font.axes, font.category, false));
     write("min", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("max", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
+    const options = letterOptions(file).map((o) => o.tag);
+    if (options.length) write("options", maker({}, names, "all", options).bytes);
     if (own.length) write("variable", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }
 }, 600000);

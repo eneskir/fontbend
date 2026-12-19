@@ -5,7 +5,7 @@
  * font list or from a file.
  */
 import type { Catalog } from "../core/catalog";
-import { axisValue, movesDrawn, variationSettings, type EditorState } from "../core/editor";
+import { axisValue, featureSettings, movesDrawn, variationSettings, type EditorState } from "../core/editor";
 import { linkText } from "../core/link";
 import { breakNotice, settingsSummary } from "../core/summary";
 import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
@@ -124,6 +124,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     const sample = h("span", { class: "mine-sample", "aria-hidden": "true" }, "Ag");
     sample.style.fontFamily = `"${previewFamily(s.font)}"`;
     sample.style.fontVariationSettings = variationSettings(s);
+    sample.style.fontFeatureSettings = featureSettings(s);
     // Width and Slant Fontbend adds scale and slant the outlines; the shipped font draws them the same way.
     const synthetic = (tag: string) => s.font.axes.some((a) => a.tag === tag && a.synthetic === "map");
     const scale = synthetic("wdth") ? axisValue(s, "wdth") / 100 : 1, slant = synthetic("slnt") ? axisValue(s, "slnt") : 0;

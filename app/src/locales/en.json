@@ -185,6 +185,8 @@
   "download.filesHint": "Install the TTF on your computer. Use the WOFF2 on websites.",
   "download.copyCss": "Copy CSS for a website",
   "download.copied": "Copied",
+  "download.variable": "Keep as sliders in the file",
+  "download.variableHint": "A kept axis spans its whole range in the font, and the website or program picks the value.",
   "download.family": "Family",
   "download.familyWeights": "Thin, Regular, Bold and Black too",
   "download.familyItalics": "Italics too",

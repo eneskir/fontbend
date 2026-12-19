@@ -185,6 +185,8 @@
   "download.filesHint": "Instale o TTF no seu computador. Use o WOFF2 em sites.",
   "download.copyCss": "Copiar o CSS para um site",
   "download.copied": "Copiado",
+  "download.variable": "Manter como controles no arquivo",
+  "download.variableHint": "Um eixo mantido abrange todo o seu intervalo na fonte, e o site ou o programa escolhe o valor.",
   "download.family": "Família",
   "download.familyWeights": "Também Thin, Regular, Bold e Black",
   "download.familyItalics": "Também itálicos",

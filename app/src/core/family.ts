@@ -55,3 +55,12 @@ export function familySettings(axes: readonly Axis[], settings: Settings, choice
     return true;
   });
 }
+
+/** The font's own axes a download can keep as sliders: Fontbend's added axes are drawn at one value. */
+export const variableOffers = (axes: readonly Axis[]): readonly Axis[] => axes.filter((a) => a.synthetic === undefined && a.min < a.max);
+
+/** The settings a download is made at: each kept axis as its whole own range, so the file keeps it as a slider. */
+export function keptVariable(axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, kept: ReadonlySet<string>): Readonly<Record<string, AxisSetting>> {
+  const offered = variableOffers(axes).filter((a) => kept.has(a.tag));
+  return offered.length ? { ...settings, ...Object.fromEntries(offered.map((a) => [a.tag, [a.min, a.max] as const])) } : settings;
+}

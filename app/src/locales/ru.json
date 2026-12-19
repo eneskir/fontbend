@@ -122,7 +122,6 @@
   "adjust.legendOriginal": "Исходное значение",
   "adjust.legendBeyond": "Эксперимент: за пределами диапазона шрифта",
   "adjust.legendBreaks": "Некоторые буквы начинают ломаться",
-  "adjust.closeUp": "Окно крупного плана",
   "closeUp.title": "Крупно",
   "closeUp.note": "Синим: что ваши изменения сделали с этой буквой.",
   "closeUp.letter": "Показанная буква",

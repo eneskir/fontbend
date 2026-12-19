@@ -8,7 +8,8 @@ import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 
-const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
+/** Whether keys go into a text field, which keeps its own shortcuts. */
+export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
 /** Starts keeping steps from now: what the page opened with is the first state, not a step. */
 export function undoControls(store: Store): readonly [HTMLButtonElement, HTMLButtonElement] {

@@ -122,7 +122,6 @@
   "adjust.legendOriginal": "Valor original",
   "adjust.legendBeyond": "Experimento: fuera del rango propio de la fuente",
   "adjust.legendBreaks": "Algunas letras empiezan a romperse",
-  "adjust.closeUp": "Ventana de primer plano",
   "closeUp.title": "De cerca",
   "closeUp.note": "En azul: lo que tus cambios hicieron en esta letra.",
   "closeUp.letter": "Letra que se muestra",

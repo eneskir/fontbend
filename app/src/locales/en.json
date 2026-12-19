@@ -122,7 +122,6 @@
   "adjust.legendOriginal": "Original value",
   "adjust.legendBeyond": "Experiment: past the font's own range",
   "adjust.legendBreaks": "Some letters start to break",
-  "adjust.closeUp": "Close up window",
   "closeUp.title": "Close up",
   "closeUp.note": "Blue: what your changes did to this letter.",
   "closeUp.letter": "Letter to show",

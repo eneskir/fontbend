@@ -104,11 +104,11 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
     } }) as HTMLInputElement;
     box.checked = family[key];
-    return { box, el: h("li", {}, h("label", { class: "file" }, box, h("span", { class: "file-name" }, t(label)))) };
+    return { box, el: h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, t(label))) };
   };
   const weightsRow = familyRow("weights", "download.familyWeights"), italicsRow = familyRow("italics", "download.familyItalics");
   const familyCount = h("p", { class: "meta" });
-  const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("ul", { class: "files" }, weightsRow.el, italicsRow.el), familyCount);
+  const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("div", { class: "option-list" }, weightsRow.el, italicsRow.el), familyCount);
   /** The settings of each font the download holds, the user's own first. */
   const members = () => {
     const s = store.get(), offers = familyOffers(s.font.axes, s.settings.axes);

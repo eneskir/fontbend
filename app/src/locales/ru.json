@@ -167,6 +167,8 @@
   "download.urlBad": "Начните с https://.",
   "download.files": "Файлы",
   "download.filesHint": "Установите TTF на компьютер. Используйте WOFF2 на сайтах.",
+  "download.copyCss": "Скопировать CSS для сайта",
+  "download.copied": "Скопировано",
   "download.family": "Семейство",
   "download.familyWeights": "Также Thin, Regular, Bold и Black",
   "download.familyItalics": "Также курсив",

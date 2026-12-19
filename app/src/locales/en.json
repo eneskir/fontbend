@@ -105,7 +105,7 @@
   "adjust.closeUp": "Close up. Blue: what Serifs and Softness change.",
   "adjust.keys": "Arrows move 1 step, with Shift 10, with {key} 0.1. Home and End go to the ends.",
   "adjust.dots": "Adjust letter dots",
-  "adjust.dotsNote": "When on, the dot of i and j never touches the letter's stem.",
+  "adjust.dotsNote": "When on, the dot of i and j and the marks of letters like ö, ü and ğ never touch the letter.",
   "adjust.dotGap": "Dot height",
   "adjust.dotSize": "Dot size",
   "adjust.dotSquare": "Square dot",

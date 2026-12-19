@@ -105,7 +105,7 @@
   "adjust.closeUp": "Nahaufnahme. Blau: was Serifen und Weichheit ändern.",
   "adjust.keys": "Pfeiltasten gehen 1 Schritt, mit Umschalt 10, mit {key} 0,1. Pos1 und Ende springen an die Enden.",
   "adjust.dots": "Buchstabenpunkte anpassen",
-  "adjust.dotsNote": "Wenn aktiv, berührt der Punkt von i und j nie den Stamm des Buchstabens.",
+  "adjust.dotsNote": "Wenn aktiv, berühren der Punkt von i und j und die Zeichen von Buchstaben wie ö, ü und ğ nie den Buchstaben.",
   "adjust.dotGap": "Punkthöhe",
   "adjust.dotSize": "Punktgröße",
   "adjust.dotSquare": "Eckiger Punkt",

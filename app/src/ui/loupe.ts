@@ -58,10 +58,17 @@ function movedAxes(before: EditorState | null, now: EditorState): string[] {
   return [...moved, ...set.filter((tag) => !moved.includes(tag))];
 }
 
-/** The letter that shows the newest change best among those the font draws. */
+/**
+ * Two letters the font draws that show the newest changes best: the newest change's first choice, then the next
+ * letter in line, so one letter's blind spot is the other's view (design 20.12).
+ */
 export function letterFor(axes: readonly string[], draws: (char: string) => boolean): string {
-  for (const tag of axes) for (const c of SHOWS[tag] ?? "a") if (draws(c)) return c;
-  return "a";
+  const picked: string[] = [];
+  for (const c of [...axes.flatMap((tag) => [...(SHOWS[tag] ?? "a")]), ..."aHno"]) {
+    if (!picked.includes(c) && draws(c)) picked.push(c);
+    if (picked.length === 2) break;
+  }
+  return picked.join("") || "a";
 }
 
 /**
@@ -75,7 +82,7 @@ export function loupe(store: Store): HTMLButtonElement {
   const layers = [mine, original, mineMask, originalMask];
   const view = h("div", { class: "loupe-view", "aria-hidden": "true" }, mine, original, h("div", { class: "loupe-diff" }, mineMask, originalMask));
   const letter = h("input", { class: "loupe-letter", type: "text", maxlength: "3", spellcheck: "false", autocomplete: "off",
-    placeholder: t("closeUp.auto"), "aria-label": t("closeUp.letter"), oninput: () => fill() }) as HTMLInputElement;
+    placeholder: t("closeUp.auto"), "aria-label": t("closeUp.letter"), title: t("closeUp.letter"), oninput: () => fill() }) as HTMLInputElement;
   const close = h("button", { class: "icon-button", type: "button", "aria-label": t("closeUp.close"), onclick: () => setOpen(false) },
     h("span", { class: "icon icon-close", "aria-hidden": "true" }));
   const head = h("div", { class: "loupe-head" }, h("span", { class: "loupe-title" }, t("closeUp.title")), letter, close);
@@ -125,13 +132,15 @@ export function loupe(store: Store): HTMLButtonElement {
     if (!open) return;
     const s = store.get(), now = ++turn;
     const text = letter.value.trim() || auto;
+    // The field shows the letters on view, so it reads as the place to type others.
+    letter.placeholder = auto;
     view.style.fontFamily = sampleFamilies(s.font);
     view.style.fontFeatureSettings = featureSettings(s);
     for (const l of [mine, mineMask]) l.style.fontVariationSettings = drawnSettings(s);
     const shipped = variationSettings(s, Object.fromEntries(s.font.axes.map((a) => [a.tag, a.default])));
     for (const l of [original, originalMask]) { l.style.fontVariationSettings = shipped; l.style.fontFeatureSettings = "normal"; }
     for (const l of layers) { l.textContent = text; l.style.fontSize = ""; }
-    // The letters as large as the box holds them, the baseline 52 px above its foot, room for a descender.
+    // The letters as large as the box holds them, the baseline 72 px above its foot, room for a descender.
     requestAnimationFrame(() => {
       if (now !== turn) return;
       const room = view.clientWidth - 32, wide = Math.max(mine.offsetWidth, original.offsetWidth);
@@ -139,9 +148,12 @@ export function loupe(store: Store): HTMLButtonElement {
         const size = `${Math.floor(parseFloat(getComputedStyle(mine).fontSize) * room / wide)}px`;
         for (const l of layers) l.style.fontSize = size;
       }
+      // Centred across the box, so two narrow letters do not hug its left side.
+      const left = `${Math.max(16, (view.clientWidth - Math.max(mine.offsetWidth, original.offsetWidth)) / 2)}px`;
+      for (const l of layers) l.style.left = left;
       const probe = h("span", { class: "loupe-baseline" });
       mine.append(probe);
-      view.style.setProperty("--loupe-top", `${view.clientHeight - 52 - probe.offsetTop}px`);
+      view.style.setProperty("--loupe-top", `${view.clientHeight - 72 - probe.offsetTop}px`);
       probe.remove();
     });
   };

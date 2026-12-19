@@ -2,7 +2,9 @@ import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeFile, type MadeNames } from "../core/download";
 import { familyMember, familyOffers, familySettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
-import { webCss } from "../core/webcode";
+import { specimenHtml, webCss } from "../core/webcode";
+
+const WEB_CSS = "fonts.css";
 import { PROJECT_EXTENSION, writeProject } from "../core/project";
 import { linkText } from "../core/link";
 import { baseFont } from "../core/mixing";
@@ -434,7 +436,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     if (m.fonts[0]?.woff2) woff2Row.meta.textContent = size(m.fonts[0].woff2.length);
     const chosen = formats();
     const files: MadeFile[] = m.fonts.map((f) => ({ names: f.names, ...(chosen.includes("ttf") ? { ttf: f.ttf } : {}), ...(chosen.includes("woff2") ? { woff2: f.woff2! } : {}) }));
-    const bytes = await makeZip(downloadFiles(files, m.license));
+    // A web kit beside the fonts: the CSS that loads them and a page that shows them (core/webcode).
+    const s = store.get(), woff2 = chosen.includes("woff2"), encoder = new TextEncoder();
+    const kit = [
+      { name: WEB_CSS, bytes: encoder.encode(webCss(m.fonts, s.font.axes, s.font.category, woff2)) },
+      { name: "specimen.html", bytes: encoder.encode(specimenHtml(m.fonts, s.font.axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line)) },
+    ];
+    const bytes = await makeZip([...downloadFiles(files, m.license), ...kit]);
     if (id !== job) return;
     zip = new Blob([bytes as BlobPart], { type: "application/zip" });
     zipSize.textContent = size(bytes.length);

@@ -22,7 +22,7 @@ describe("SVG drawings as letters", () => {
   });
 
   it("keeps curves close to the cubic they came from", () => {
-    const [c] = parsePath("M0 0C0 552 448 1000 1000 1000", undefined, 0.5);
+    const [c] = parsePath("M0,0 C0,552 448,1000 1000,1000", undefined, 0.5);
     for (const s of c!.segs) {
       if (s.kind !== "Q") continue;
       // Every end point lies on the quarter circle's cubic, so within a unit or so of radius 1000 around (1000, 0).

@@ -3,6 +3,7 @@
  * on this computer (core/open); a font whose license Fontbend can't tell opens only after the user
  * says they may change it.
  */
+import { BLANK_FAMILY, blankFont } from "../core/blank";
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { PROJECT_EXTENSION, readProject, type Project } from "../core/project";
 import { OPEN_MAX, type OpenProblem } from "../core/open";
@@ -87,9 +88,16 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
   };
   input.addEventListener("change", () => { const f = input.files?.[0]; if (f) void openFile(f); });
 
+  /** The blank alphabet (core/blank), made and opened as a file of the user's own, so no license question. */
+  const addBlank = async (): Promise<CatalogFont> => {
+    const read = await readFile(new File([blankFont() as BlobPart], `${BLANK_FAMILY}.ttf`));
+    if (!read.ok) throw new Error(`the blank alphabet did not open: ${read.problem.kind}`);
+    return addFont(read, catalog);
+  };
+
   // Some browsers open the file picker only for an input in the page.
   document.body.append(input);
-  return { status, choose, openFile };
+  return { status, choose, openFile, addBlank };
 }
 
 /** Lets a font file be dropped on `target`, which shows "Drop to open" while one is over it. */

@@ -28,7 +28,8 @@ function paramsSize(tag: string, v: DataView, at: number): number | null {
   return null;
 }
 
-export function readGsub(bytes: Uint8Array): Gsub {
+/** `extension`: the Extension lookup type, 7 in GSUB and 9 in GPOS, whose tables are read and written the same way. */
+export function readGsub(bytes: Uint8Array, extension = EXTENSION): Gsub {
   const v = view(bytes), u16 = (at: number) => v.getUint16(at);
   const minor = u16(2), scriptList = u16(4), featureList = u16(6), lookupList = u16(8);
   const variations = minor >= 1 ? v.getUint32(10) : 0;
@@ -57,7 +58,7 @@ export function readGsub(bytes: Uint8Array): Gsub {
     const flag = u16(at + 2), count = u16(at + 4);
     const subs = Array.from({ length: count }, (_, k) => at + u16(at + 6 + k * 2));
     const markSet = flag & USE_MARK_FILTERING_SET ? u16(at + 6 + count * 2) : null;
-    if (type === EXTENSION) {
+    if (type === extension) {
       type = count ? u16(subs[0]! + 2) : 0;
       return { type, flag, markSet, at: subs.map((s) => s + v.getUint32(s + 4)) };
     }
@@ -171,7 +172,7 @@ class Writer {
 }
 
 /** The table again, with whatever was added to its lists. Throws RangeError when an offset doesn't fit. */
-export function writeGsub(g: Gsub): Uint8Array {
+export function writeGsub(g: Gsub, extension = EXTENSION): Uint8Array {
   const w = new Writer();
   w.u16(1); w.u16(g.variations ? 1 : 0);
   const scriptSlot = w.slot(), featureSlot = w.slot(), lookupSlot = w.slot();
@@ -226,7 +227,7 @@ export function writeGsub(g: Gsub): Uint8Array {
     const at = w.length;
     w.fill(lookupSlots[i]!, at - lookupList);
     const subs = "at" in l ? l.at.map((a) => ({ old: a })) : l.data.map((d) => ({ fresh: fresh.push(d) - 1 }));
-    w.u16(EXTENSION); w.u16(l.flag); w.u16(subs.length);
+    w.u16(extension); w.u16(l.flag); w.u16(subs.length);
     const subSlots = subs.map(() => w.slot());
     if (l.markSet !== null) w.u16(l.markSet);
     subs.forEach((s, k) => {

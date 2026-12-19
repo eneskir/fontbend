@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { accentOf, followAccents } from "./accents";
+import { drawLetters } from "./draw";
+import { catalogFiles, checksumOk, inter } from "./fixtures";
+import type { Glyph } from "./glyf";
+import { readTables, view } from "./sfnt";
+import { fitOutline } from "./svg";
+import { tweakLetters } from "./tweak";
+import { variableGlyph } from "./variation";
+
+const file = (id: string) => catalogFiles.find(([f]) => f.startsWith(`${id}.`))![1];
+const RING = fitOutline(`<svg viewBox="0 0 10 10"><path fill-rule="evenodd" d="M5 0A5 5 0 1 1 5 10A5 5 0 1 1 5 0ZM5 3A2 2 0 1 1 5 7A2 2 0 1 1 5 3Z"/></svg>`, 500)!.outline;
+const at = (font: Uint8Array, c: string, values: Record<string, number> = {}): Glyph => variableGlyph(font, c.codePointAt(0)!)!(values);
+const mid = (pts: Glyph["points"]) => (Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2;
+const top = (pts: Glyph["points"]) => Math.max(...pts.map((p) => p.y));
+const wghtMax = (font: Uint8Array) => {
+  const fvar = readTables(font).get("fvar")!, v = view(fvar);
+  for (let i = 0; i < v.getUint16(8); i++) {
+    const r = v.getUint16(4) + i * v.getUint16(10);
+    if (String.fromCharCode(...fvar.subarray(r, r + 4)) === "wght") return v.getInt32(r + 12) / 65536;
+  }
+  return null;
+};
+
+describe("Accented letters", () => {
+  it("decompose into a letter and one accent, an accent above i on the dotless i", () => {
+    expect(accentOf("ç")).toEqual({ base: "c", mark: 0x327 });
+    expect(accentOf("İ")).toEqual({ base: "I", mark: 0x307 });
+    expect(accentOf("í")).toEqual({ base: "ı", mark: 0x301 });
+    expect(accentOf("ı")).toBeNull();
+    expect(accentOf("ǘ")).toBeNull();
+  });
+
+  it("in a font that draws ç whole, ç is the drawn c with the font's cedilla under it, at every weight", () => {
+    const font = drawLetters(file("montagu-slab"), { c: RING }), followed = followAccents(font, new Set(["c"]));
+    expect(checksumOk(followed)).toBe(true);
+    const c = at(followed, "c"), cedilla = at(followed, "ç");
+    expect(cedilla.points.slice(0, c.points.length)).toEqual(c.points);
+    const accent = cedilla.points.slice(c.points.length);
+    expect(accent.length).toBeGreaterThan(0);
+    expect(Math.min(...accent.map((p) => p.y))).toBeLessThan(0);
+    expect(Math.abs(mid(accent) - mid(c.points))).toBeLessThan(40);
+    // Without following, ç keeps the font's own c.
+    expect(at(font, "ç").points.length).not.toBe(cedilla.points.length);
+  });
+
+  it("an accent above rides on a changed capital's top and centre as the weight moves", () => {
+    const font = tweakLetters(file("science-gothic"), { O: { size: 130, width: 100, up: 0, left: 0, right: 0 } });
+    const followed = followAccents(font, new Set(["O"])), max = wghtMax(followed)!;
+    for (const values of [{}, { wght: max }]) {
+      const o = at(followed, "O", values), umlaut = at(followed, "Ö", values), accent = umlaut.points.slice(o.points.length);
+      expect(Math.abs(mid(accent) - mid(o.points))).toBeLessThan(30);
+      expect(Math.min(...accent.map((p) => p.y))).toBeGreaterThan(top(o.points));
+    }
+  });
+
+  it("leaves composites, which follow by themselves", () => {
+    // Compared as a yes or no: a failing toBe would print the whole file.
+    expect(followAccents(inter, new Set(["u", "c", "S"])) === inter).toBe(true);
+    expect(accentOf("ư")).toBeNull();
+  });
+
+  it("leaves letters changed on their own", () => {
+    const font = drawLetters(file("montagu-slab"), { c: RING, "ç": RING });
+    expect(at(followAccents(font, new Set(["c", "ç"])), "ç")).toEqual(at(font, "ç"));
+  });
+});

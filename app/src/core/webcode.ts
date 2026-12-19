@@ -43,3 +43,47 @@ export function webCss(faces: readonly WebFace[], axes: readonly Axis[], categor
   ].join("\n"));
   return [...rules, `body {\n  font-family: ${family}, ${category ? FALLBACK[category] : "sans-serif"};\n}`].join("\n\n") + "\n";
 }
+
+/** Text for an HTML page: the five characters HTML reads as markup, written as entities. */
+const html = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.codePointAt(0)};`);
+
+/** The sizes the specimen shows the words at. */
+const SIZES = [72, 48, 32, 20, 14] as const;
+
+/**
+ * A page that shows the download in a browser from the ZIP's own folder: the user's words at five sizes,
+ * then every face of a family with its weight and style. It links the CSS beside it and loads nothing else.
+ */
+export function specimenHtml(faces: readonly WebFace[], axes: readonly Axis[], cssName: string, words: string): string {
+  const family = faces[0]?.names.family ?? "";
+  const text = html(words.trim() || "Hamburgefonstiv");
+  const lines = SIZES.map((s) => `<p style="font-size: ${s}px">${text}</p>`);
+  const shown = faces.length > 1 ? faces.map((f) => {
+    const weight = weightOf(axes, f.settings).split(" ")[0], style = f.names.style === "Italic" ? "italic" : "normal";
+    return `<p class="face" style="font-weight: ${weight}; font-style: ${style}"><small>${html(f.names.style)} ${weight}</small>${text}</p>`;
+  }) : [];
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${html(family)}</title>
+<link rel="stylesheet" href="${html(cssName)}">
+<style>
+body { margin: 32px; color: #111; background: #fff; }
+h1 { font-size: 16px; font-weight: 400; margin: 0 0 24px; }
+p { margin: 0 0 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.chars { font-size: 32px; letter-spacing: 0.04em; }
+.face { font-size: 32px; }
+small { display: block; font: 12px/1.4 system-ui, sans-serif; color: #666; }
+</style>
+</head>
+<body>
+<h1>${html(family)}</h1>
+${lines.join("\n")}
+<p class="chars">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 .,:;!?&amp;@()</p>
+${shown.join("\n")}
+</body>
+</html>
+`;
+}

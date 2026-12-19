@@ -32,6 +32,14 @@ export const charName = (c: string): string => {
   return code >= PRIVATE_USE && code <= PRIVATE_USE_END ? `U+${code.toString(16).toUpperCase()}` : c;
 };
 
+/** The character an SVG file is named after: "A.svg", "U+0061.svg" or "uni0061.svg"; "" for any other name. */
+export function charOfFile(name: string): string {
+  const stem = name.replace(/\.svg$/i, "");
+  const code = /^(?:U\+|uni)([0-9A-F]{4,6})$/i.exec(stem);
+  const c = code ? (parseInt(code[1]!, 16) <= 0x10ffff ? String.fromCodePoint(parseInt(code[1]!, 16)) : "") : stem;
+  return DRAWABLE.test(c) ? c : "";
+}
+
 /** "e000.600.M50 0L…Z|61.540.M…": each drawing's code point (hex), advance and outline, in code order; "" for none. */
 export const drawingsText = (drawings: Drawings): string =>
   Object.keys(drawings).sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)
@@ -58,8 +66,8 @@ export function drawingsKey(drawings: Drawings): string {
   return h.toString(36);
 }
 
-/** cmap with Unicode subtables for `map` (format 4, and 12 past the BMP); a variation sequence subtable is kept. */
-function writeCmap(old: Uint8Array, map: ReadonlyMap<number, number>): Uint8Array {
+/** cmap with Unicode subtables for `map` (format 4, and 12 past the BMP); `old`'s variation sequence subtable is kept. */
+export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, number>): Uint8Array {
   const codes = [...map.keys()].sort((a, b) => a - b);
   // Runs of consecutive code points on consecutive glyphs.
   const runs: { start: number; end: number; glyph: number }[] = [];
@@ -70,7 +78,8 @@ function writeCmap(old: Uint8Array, map: ReadonlyMap<number, number>): Uint8Arra
   }
   const bmp = runs.filter((r) => r.start <= 0xffff).map((r) => ({ ...r, end: Math.min(r.end, 0xffff) }));
   if (bmp[bmp.length - 1]?.end === 0xffff) throw new Error("drawLetters: U+FFFF is mapped");
-  const segs = [...bmp, { start: 0xffff, end: 0xffff, glyph: 1 }];
+  // The closing segment maps U+FFFF to glyph 0.
+  const segs = [...bmp, { start: 0xffff, end: 0xffff, glyph: 0 }];
   const n = segs.length, f4 = new Uint8Array(16 + n * 8), w4 = view(f4);
   w4.setUint16(0, 4); w4.setUint16(2, f4.length);
   const pow = 2 ** Math.floor(Math.log2(n));
@@ -89,9 +98,8 @@ function writeCmap(old: Uint8Array, map: ReadonlyMap<number, number>): Uint8Arra
     runs.forEach((r, i) => { w.setUint32(16 + i * 12, r.start); w.setUint32(20 + i * 12, r.end); w.setUint32(24 + i * 12, r.glyph); });
   }
   // A format 14 subtable (variation sequences) is copied as it is.
-  const v = view(old);
   let f14: Uint8Array | null = null;
-  for (let i = 0; i < v.getUint16(2); i++) {
+  for (let i = 0, v = old && view(old); old && v && i < v.getUint16(2); i++) {
     const at = v.getUint32(8 + i * 8);
     if (v.getUint16(4 + i * 8) === 0 && v.getUint16(6 + i * 8) === 5 && v.getUint16(at) === 14) f14 = old.slice(at, at + v.getUint32(at + 2));
   }

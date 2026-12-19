@@ -2,7 +2,8 @@ import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
-import { drawnMoved, featureSettings, movesDrawn, sizeFor, spacingStyle } from "../core/editor";
+import { drawnMoved, featureSettings, movesDrawn, setKern, sizeFor, spacingStyle } from "../core/editor";
+import { KERN_RANGE, pairChars } from "../core/kern";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
@@ -27,6 +28,27 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
 
   const main = h("p", { class: "line is-main", contenteditable: "true", spellcheck: "false", "aria-label": t("preview.textLabel") });
   main.addEventListener("input", () => store.update((s) => ({ ...s, text: main.textContent ?? "" })));
+  // Alt with ← or → at the caret between two characters: their room 10 units narrower or wider, 50 with Shift (core/kern).
+  let kernDraft: { pair: string; room: number } | null = null, kernTimer = 0;
+  main.addEventListener("keydown", (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    const sel = getSelection();
+    if (!sel?.isCollapsed || !sel.anchorNode || !main.contains(sel.anchorNode)) return;
+    const range = document.createRange();
+    range.setStart(main, 0);
+    range.setEnd(sel.anchorNode, sel.anchorOffset);
+    const before = [...range.toString()], after = [...(main.textContent ?? "").slice(range.toString().length)];
+    const pair = (before.at(-1) ?? "") + (after[0] ?? "");
+    if (!pairChars(pair)) return;
+    // Alt with an arrow is also the browser's Back and Forward.
+    e.preventDefault();
+    const step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 50 : 10);
+    const room = (kernDraft?.pair === pair ? kernDraft.room : store.get().settings.kerns[pair] ?? 0) + step;
+    kernDraft = { pair, room: Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)) };
+    clearTimeout(kernTimer);
+    const d = kernDraft;
+    kernTimer = window.setTimeout(() => { kernDraft = null; store.update((s) => setKern(s, d.pair, d.room)); }, 150);
+  });
   // The size's number, then a mark with no size of its own that sits on the main line's first baseline (the row
   // lines its cells up by baseline): where the metric guides are drawn from.
   const sizeNumber = h("span", {});

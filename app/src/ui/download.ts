@@ -105,7 +105,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     });
     return h("div", { class: "info-field" }, h("label", { class: "meta", for: id }, t(label)), input, error);
   };
-  const infoBox = h("details", { class: "license font-info" },
+  const infoBox = h("details", { class: "fold font-info" },
     h("summary", { class: "label" }, t("download.info")),
     h("p", { class: "meta" }, t("download.infoNote")),
     infoField("designer", "download.designer", { maxlength: "80" }),
@@ -170,7 +170,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
     check.row,
     infoBox,
-    h("details", { class: "license" }, licenseTitle, licenseBody, signature, fullLicense));
+    h("details", { class: "fold license" }, licenseTitle, licenseBody, signature, fullLicense));
   const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
   const main = h("div", { class: "download-main" }, body, foot);
   // A line over the foot while fields are hidden under it, so a cut field does not read as the window's end.

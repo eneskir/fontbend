@@ -5,7 +5,7 @@ import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawi
 import { drawnMoved, featureSettings, movesDrawn, sizeFor, spacingStyle } from "../core/editor";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
-import { num, t } from "../i18n";
+import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h } from "./dom";
@@ -124,20 +124,58 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       glyphNote.textContent = t("preview.glyphCopied", { char: cell.textContent ?? "", code: cell.title });
     }, () => { /* the browser refused the clipboard: nothing was copied */ });
   });
-  const glyphsButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => {
-    const on = glyphBox.hidden === true;
-    glyphBox.hidden = !on;
-    sample.classList.toggle("is-glyphs", on);
-    glyphsButton.setAttribute("aria-pressed", String(on));
+  // In use: the sample's line and paragraph set as a poster, an article and an interface, at sizes such work uses.
+  const posterWord = h("p", { class: "use-poster-word" });
+  const posterLine = h("p", { class: "use-poster-line" });
+  const articleTitle = h("p", { class: "use-article-title" });
+  const articleBody = h("p", { class: "use-article-body" });
+  const uiButton = h("span", { class: "use-ui-button" });
+  const uiLabel = h("span", { class: "use-ui-label" });
+  const uiText = h("p", { class: "use-ui-text" });
+  const useCard = (label: Key, ...body: HTMLElement[]) => h("figure", { class: "use-card" }, h("figcaption", { class: "meta" }, t(label)), ...body);
+  const usageBox = h("div", { class: "usage", hidden: true },
+    useCard("preview.usePoster", h("div", { class: "use-poster" }, posterWord, posterLine)),
+    useCard("preview.useArticle", articleTitle, articleBody),
+    useCard("preview.useInterface", h("div", { class: "use-ui" }, uiLabel, uiText, uiButton)));
+  const fillUsage = () => {
+    const line = lineText(), words = line.split(/\s+/).filter(Boolean), paragraph = SAMPLES[store.get().sample].paragraph;
+    posterWord.textContent = words[0] ?? line;
+    posterLine.textContent = line;
+    articleTitle.textContent = line;
+    articleBody.textContent = paragraph;
+    uiLabel.textContent = words.slice(0, 2).join(" ");
+    uiText.textContent = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
+    uiButton.textContent = words.at(-1)?.replace(/[.,:;!?¡¿]/g, "") ?? line;
+    // The poster's word stays whole: at most 72 px, as large as fits the poster's width.
+    posterWord.style.fontSize = "";
+    requestAnimationFrame(() => {
+      const room = posterWord.clientWidth, need = posterWord.scrollWidth;
+      if (need > room && room > 0) posterWord.style.fontSize = `${Math.floor((72 * room) / need)}px`;
+    });
+  };
+  // The sample, Glyphs or In use; a view's button pressed again goes back to the sample.
+  type View = "sample" | "glyphs" | "usage";
+  let view: View = "sample";
+  const setView = (next: View) => {
+    view = view === next ? "sample" : next;
+    glyphBox.hidden = view !== "glyphs";
+    usageBox.hidden = view !== "usage";
+    sample.classList.toggle("is-glyphs", view !== "sample");
+    glyphsButton.setAttribute("aria-pressed", String(view === "glyphs"));
+    usageButton.setAttribute("aria-pressed", String(view === "usage"));
     glyphNote.textContent = t("preview.glyphsHint");
     fillGlyphs();
-  } }, t("preview.glyphs"));
+    if (view === "usage") fillUsage();
+  };
+  const glyphsButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("glyphs") }, t("preview.glyphs"));
+  const usageButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("usage") }, t("preview.inUse"));
 
   const sample = h("div", { class: "sample" },
     h("div", { class: "row" }, mainSize, main),
     ...waterfall.map((line, i) => h("div", { class: "row" }, h("span", { class: "size meta" }, String(WATERFALL[i])), line)),
     h("div", { class: "row" }, h("span", { class: "size meta" }, "16"), h("div", {}, paragraph, source)),
     glyphBox,
+    usageBox,
     measure);
 
   // The controls and the sentence sit on a band of their own; the stage under it holds only the sample.
@@ -147,7 +185,8 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
         h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
         h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
         compareButton(store),
-        glyphsButton),
+        glyphsButton,
+        usageButton),
       statusRow),
     banner,
     h("div", { class: "stage" }, bar, sample));
@@ -166,6 +205,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     // The language picks the font's own Turkish rules (dotted i, fi without the ligature).
     sample.lang = SAMPLES[s.sample].lang;
     sampleSelect.value = s.sample;
+    if (view === "usage") fillUsage();
   };
   // Two lines of 96 px need 211 px under the bars (214 px, and the fixed slider strip's 127 px up to 760 px wide).
   const shortWindow = window.matchMedia("(max-width: 760px) and (max-height: 551px), (min-width: 761px) and (max-height: 375px)");
@@ -350,6 +390,8 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     if (now.font !== before.font) fillAxes(true);
     else if (now.settings !== before.settings) fillAxes(false);
     if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));
+    // The poster's word fits again once the letters change width.
+    if (view === "usage" && (now.font !== before.font || now.settings !== before.settings)) fillUsage();
   });
   return canvas;
 }

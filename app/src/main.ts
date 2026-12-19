@@ -81,7 +81,8 @@ const tabs = drawerTabs([
 ], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
 
 const { canvas, toolbar, status, guides } = preview(store, links.banner);
-toolbar.append(loupe(store));
+// Close up sits with the other ways of looking at the sample, under the canvas, right below the card it opens (design 20.12).
+guides.prepend(loupe(store));
 dropFiles(canvas, (file) => void opener.openFile(file));
 // One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).
 const grip = h("button", { class: "drawer-grip", type: "button", onclick: () => (tabs.bar.dataset.open === "false" ? tabs.unfold() : tabs.fold()) });

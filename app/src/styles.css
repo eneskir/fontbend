@@ -100,6 +100,7 @@ ul { list-style: none; }
 .icon-link { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 9.5 9.5 7M6.25 7.75 4.5 9.5a2.12 2.12 0 0 0 3 3l1.75-1.75M9.75 8.25 11.5 6.5a2.12 2.12 0 0 0-3-3L6.75 5.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon[hidden] { display: none; }
 .icon-loupe { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 2.75a4.25 4.25 0 1 0 0 8.5 4.25 4.25 0 1 0 0-8.5M10 10l3.5 3.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.loupe-toggle { height: 24px; padding: 0 8px; }
 .loupe-toggle[aria-pressed="true"] { background: var(--paper); }
 .text-button:disabled .icon { opacity: .45; }
 .status-bar { grid-column: 3 / 5; grid-row: 3; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 16px; }
@@ -743,7 +744,7 @@ label.file:has(:disabled) { cursor: default; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
   .slider-tab { flex: none; padding: 0 6px; }
   /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
-  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .loupe, .app-bar .loupe-toggle { display: none; }
+  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .loupe, .loupe-toggle { display: none; }
 }
 /* On a phone, and at 200% zoom, the big sliders stay at the foot of the screen, so the sample shows while
    they move; the page ends above them and focus never hides under them. One slider at a time takes about

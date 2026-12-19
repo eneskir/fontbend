@@ -15,7 +15,8 @@ import type { Glyph } from "./glyf";
 import { drawAxes, previewParts } from "./previewFont";
 import { readTables, view } from "./sfnt";
 import { stretchFont } from "./stretch";
-import { variableGlyph } from "./variation";
+import { readSource } from "./transform";
+import { normalizer, outlineAt, variableGlyph, type Tuple } from "./variation";
 
 /** The font the page draws with before Width and Slant are mapped: stretched past its ends. */
 const stretched = (file: Uint8Array) => stretchFont(drawAxes(file, [], null)).bytes;
@@ -38,6 +39,19 @@ function dotGap(g: Glyph): number {
   const under = contours.filter((c) => c !== dot).flat().filter((p) => p.x >= left && p.x <= right);
   return under.length ? low(dot) - Math.max(...under.map((p) => p.y)) : Infinity;
 }
+
+/** The gap between the contours from `from` on (the mark) and the letter under them; negative when they meet. */
+function markGap(g: Glyph, from: number): number {
+  const contours = g.ends.map((end, k) => g.points.slice(k ? g.ends[k - 1]! + 1 : 0, end + 1));
+  const mark = contours.slice(from).flat(), base = contours.slice(0, from).flat();
+  const left = Math.min(...mark.map((p) => p.x)), right = Math.max(...mark.map((p) => p.x));
+  const under = base.filter((p) => p.x >= left && p.x <= right);
+  return under.length ? Math.min(...mark.map((p) => p.y)) - Math.max(...under.map((p) => p.y)) : Infinity;
+}
+
+/** The flattened letter of the stretched font at these axis values, as the font draws it. */
+const atPlain = (font: Uint8Array, flat: { glyph: Glyph; tuples: Tuple[] }, values: Record<string, number>) =>
+  outlineAt(flat.glyph, flat.tuples, normalizer(readTables(font))(values)).points.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
 
 /** Seeded points of the design space: every axis at an end or the default, mixed at random. */
 function corners(axes: Record<string, [number, number]>, count: number): Record<string, number>[] {
@@ -90,6 +104,30 @@ describe("letter dots", () => {
     for (const at of corners(ranges(out), 300)) {
       expect(dotGap(g({ ...at, DOTP: 1 })), JSON.stringify(at)).toBeGreaterThan(0);
       expect(g({ ...at, DOTP: 0 }).points, JSON.stringify(at)).toEqual(b(at).points);
+    }
+  });
+
+  // Measured 19.12: in 21 of the 29 catalog files some Turkish letter's mark meets its letter past the font's own range.
+  it.each(catalogFiles)("%s keeps the marks of the Turkish letters clear, and draws them as before with the box off", (_, file) => {
+    const font = stretched(file), out = letterDots(font);
+    if (!out) return;
+    const t = readTables(font), map = glyphMap(t.get("cmap")!), axes = ranges(out);
+    for (const c of "öüğİÖÜĞâîûÂÎÛ") {
+      const made = variableGlyph(out, c.codePointAt(0)!);
+      const gid = map.get(c.codePointAt(0)!)!;
+      // Only a letter drawn of parts is kept clear (one drawn whole is left as it is); one left a composite has a mark that never comes near.
+      const source = readSource(glyphData(t, gid));
+      if (!made || source.kind !== "composite") continue;
+      const flat = flatten(t, t.get("gvar")!, gid)!;
+      // The mark is every contour after the base letter's.
+      const base = readSource(glyphData(t, source.parts[0]!.gid));
+      const markFrom = base.kind === "simple" ? base.glyph.ends.length : flatten(t, t.get("gvar")!, source.parts[0]!.gid)!.glyph.ends.length;
+      for (const at of corners(axes, 150)) {
+        expect(markGap(made({ ...at, DOTP: 1 }), markFrom), `${c} ${JSON.stringify(at)}`).toBeGreaterThan(0);
+        // Within a unit: the font sums the lift and its companion in another order than the plain outline.
+        const off = made({ ...at, DOTP: 0 }).points, plain = atPlain(font, flat, at);
+        expect(off.every((p, n) => Math.abs(p.x - plain[n]!.x) <= 1 && Math.abs(p.y - plain[n]!.y) <= 1), `${c} ${JSON.stringify(at)}`).toBe(true);
+      }
     }
   });
 

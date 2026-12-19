@@ -1,4 +1,4 @@
-import { DOTG, DOTP, DOTZ } from "../core/axis";
+import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setOption, setTracking } from "../core/editor";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
@@ -32,7 +32,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   const dotsBox = h("input", { type: "checkbox", class: "check", "aria-describedby": "dots-note",
     onchange: () => store.update((st) => setAxis(st, DOTP.tag, dotsBox.checked ? 1 : 0)) }) as HTMLInputElement;
   // Dot height and size (core/dots), shown once the font in hand is known to have dots of their own.
-  const dotSliders = [{ axis: DOTG, label: "adjust.dotGap" as const, unit: "" }, { axis: DOTZ, label: "adjust.dotSize" as const, unit: "%" }].map((d) =>
+  const dotSliders = [{ axis: DOTG, label: "adjust.dotGap" as const, unit: "" }, { axis: DOTZ, label: "adjust.dotSize" as const, unit: "%" }, { axis: DOTS, label: "adjust.dotSquare" as const, unit: "%" }].map((d) =>
     ({ tag: d.axis.tag, s: slider({ label: t(d.label), axis: d.axis, unit: d.unit, showRange: true, onInput: (v) => store.update((st) => setAxis(st, d.axis.tag, v)) }) }));
   const dotList = h("div", { class: "axis-list dot-sliders", hidden: true }, ...dotSliders.map((d) => d.s.el));
   const dots = h("div", { class: "card dots" },

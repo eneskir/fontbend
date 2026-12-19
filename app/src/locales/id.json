@@ -108,6 +108,7 @@
   "adjust.dotsNote": "Saat aktif, titik pada i dan j tidak pernah menyentuh batang huruf.",
   "adjust.dotGap": "Tinggi titik",
   "adjust.dotSize": "Ukuran titik",
+  "adjust.dotSquare": "Titik persegi",
   "adjust.options": "Pilihan huruf",
   "adjust.optionsNote": "Huruf alternatif milik font ini. Jika aktif, huruf ini menjadi bawaan pada font yang kamu unduh.",
   "adjust.spacing": "Spasi",

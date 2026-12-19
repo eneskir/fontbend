@@ -40,8 +40,10 @@ export const DOTP: Axis = { tag: "DOTP", min: 0, default: 1, max: 1, synthetic: 
 export const DOTG: Axis = { tag: "DOTG", min: -100, default: 0, max: 200, synthetic: "dot" };
 /** The size of the dots of i and j, in percent, grown or shrunk from their bottom so the gap holds (core/dots). */
 export const DOTZ: Axis = { tag: "DOTZ", min: 50, default: 100, max: 200, synthetic: "dot" };
+/** How square the dots of i and j are, in percent: each point pushed out to the dot's box (core/dots). */
+export const DOTS: Axis = { tag: "DOTS", min: 0, default: 0, max: 100, synthetic: "dot" };
 /** The axes that move only letter dots, which the download pins on the font with them (core/build). */
-export const DOT_AXES: readonly Axis[] = [DOTP, DOTG, DOTZ];
+export const DOT_AXES: readonly Axis[] = [DOTP, DOTG, DOTZ, DOTS];
 
 /**
  * The axes Fontbend adds to a font drawn without them. Width and Slant's own range is narrower or
@@ -55,6 +57,7 @@ export const SYNTHETIC_AXES: readonly Axis[] = [
   DOTP,
   DOTG,
   DOTZ,
+  DOTS,
 ];
 
 /**

@@ -173,6 +173,8 @@ hr.menu-rule { margin: 4px 0; }
 .field-error { color: var(--red); }
 .field-error[hidden] { display: none; }
 .dots-note { margin: 0 0 4px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.dot-sliders { margin-top: 16px; }
+.dot-sliders[hidden] { display: none; }
 .options, .spacing { margin-top: 24px; }
 .spacing[hidden] { display: none; }
 .options[hidden] { display: none; }

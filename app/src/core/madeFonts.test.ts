@@ -21,7 +21,7 @@ const { mkdirSync, writeFileSync } = (await import(/* @vite-ignore */ `node:${"f
 const dir = process.env.MADE_FONTS_DIR;
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable,
-// with every letter option made the default, with spacing and line height at their ends, and with the maker's details.
+// with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, and with the maker's details.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
   mkdirSync(dir!, { recursive: true });
   const hb = await loadInstancer(await initWasm({}));
@@ -38,6 +38,9 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     if (options.length) write("options", maker({}, names, "all", { options }).bytes);
     write("spacing", maker({}, names, "all", { tracking: -100, leading: 80 }).bytes);
     if (own.length) write("variable-spaced", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names, "all", { tracking: 300, leading: 300 }).bytes);
+    write("dots", maker({ DOTG: 200, DOTZ: 200, wght: 900 }, names).bytes);
+    write("dots-small", maker({ DOTG: -100, DOTZ: 50 }, names).bytes);
+    if (own.length) write("variable-dots", maker({ ...Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), DOTG: 120, DOTZ: 140 }, names).bytes);
     write("info", maker({}, { ...names, info: { designer: "Firstname Lastname", url: "https://example.com", version: "2.5" } }).bytes);
     if (own.length) write("variable", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }

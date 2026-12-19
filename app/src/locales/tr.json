@@ -106,6 +106,8 @@
   "adjust.keys": "Oklar 1 adım, Shift ile 10, {key} ile 0,1. Home ve End uçlara gider.",
   "adjust.dots": "Harf noktalarını ayarla",
   "adjust.dotsNote": "Açıkken i ve j'nin noktası harfin gövdesine değmez.",
+  "adjust.dotGap": "Nokta yüksekliği",
+  "adjust.dotSize": "Nokta boyutu",
   "adjust.options": "Harf seçenekleri",
   "adjust.optionsNote": "Fontun kendi alternatif harfleri. Açtıkların, indirdiğin fontta varsayılan olur.",
   "adjust.spacing": "Aralık",

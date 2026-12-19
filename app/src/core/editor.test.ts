@@ -83,7 +83,7 @@ describe("editor state", () => {
 
   it("names every axis in font-variation-settings, the added ones too", () => {
     const s = setAxis(startEditing(fraunces), "SOFT", 50);
-    expect(variationSettings(s)).toBe('"opsz" 9, "wght" 900, "SOFT" 50, "WONK" 1, "wdth" 100, "slnt" 0, "SERF" 0, "DOTP" 1');
+    expect(variationSettings(s)).toBe('"opsz" 9, "wght" 900, "SOFT" 50, "WONK" 1, "wdth" 100, "slnt" 0, "SERF" 0, "DOTP" 1, "DOTG" 0, "DOTZ" 100');
   });
 
   it("needs Serifs and Softness drawn only once an added one moves", () => {

@@ -216,7 +216,7 @@ describe("fontMaker with Serifs and Softness", () => {
     let stretched: Uint8Array | null = null;
     /** Every axis's value as the preview draws these settings, the weight balanced as ui/drawn balances it. */
     const values = (settings: Record<string, number>) => ({
-      ...Object.fromEntries(font.axes.filter((a) => a.synthetic !== "switch" || axesOf(readTables(preview).get("fvar")!).includes(a.tag)).map((a) => [a.tag, a.default])),
+      ...Object.fromEntries(font.axes.filter((a) => (a.synthetic !== "switch" && a.synthetic !== "dot") || axesOf(readTables(preview).get("fvar")!).includes(a.tag)).map((a) => [a.tag, a.default])),
       ...balanceSettings(font.axes, settings, () => (stretched ??= previewFont(shipped, font.axes, font.category, false))),
     }) as Record<string, number>;
     /** Each letter's largest gap between the made font and the preview font. */

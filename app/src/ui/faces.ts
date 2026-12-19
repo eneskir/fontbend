@@ -101,8 +101,11 @@ const stretchedBytes = new Map<string, Promise<Stretched>>(), drawnBytes = new M
 /** The stretched font's bytes, made once per font, for the preview. */
 export const stretchedFont = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, false)).then((s) => s.font);
 
+/** Whether the font has dots of its own that the dot sliders move (core/dots), from the stretched font the preview makes. */
+export const hasLetterDots = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, false)).then((s) => s.dotted !== null, () => false);
+
 /**
- * The stretched font with dots kept clear that the preview made or is making, with Serifs and
+ * The stretched font with the letter-dot axes that the preview made or is making, with Serifs and
  * Softness drawn or not, for the download to pin instead of making it again (core/build); empty
  * when the preview never asked for it.
  */

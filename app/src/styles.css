@@ -69,6 +69,14 @@ ul { list-style: none; }
   overflow: hidden;
   white-space: nowrap;
 }
+/* How strongly the metric guides show (ui/preview.ts), in the canvas's top right corner. */
+.guide-control { position: absolute; top: 8px; right: 16px; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 2px 8px; background: var(--paper); border-radius: var(--radius); }
+/* In the bar it ends where the canvas ends: Download's group takes the panel's width. */
+.app-bar > .guide-control { position: static; flex: none; margin-left: auto; padding: 0 8px 0 0; background: none; }
+@media (width > 760px) { .has-guides > .bar-end { flex: 0 0 calc(400px - 8px); margin-left: 0; }
+  .has-guides .history { margin-right: auto; padding-left: 8px; } }
+@media (760px < width <= 900px) { .has-guides > .bar-end { flex-basis: calc(320px - 8px); } }
+.guide-opacity { width: 72px; accent-color: var(--ink-muted); }
 /* The document's tab: the canvas grows up into it, with concave corners where the two meet. */
 .doc-name { position: relative; flex: none; align-self: flex-end; display: flex; max-width: 240px; height: 34px; align-items: center; margin-left: 10px; padding: 0 14px; background: var(--paper); border-radius: 6px 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
 .doc-name::before, .doc-name::after { content: ""; position: absolute; bottom: 0; width: 8px; height: 8px; }
@@ -114,15 +122,15 @@ ul { list-style: none; }
 .strip .drawer-tab[aria-expanded="true"] { background: var(--paper); color: var(--ink); }
 .strip .drawer-tab[aria-expanded="false"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
 .drawer-title { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 4px 0 16px; }
-.drawer-close::before { content: ""; display: block; width: 16px; height: 16px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10 3.5 5.5 8l4.5 4.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
-.drawer-close { width: var(--control); padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-muted); }
 #app:has(.drawer-tabs[data-open="false"]) .drawer-column { display: none; }
-/* Folded, the drawer leaves a handle that grows out of the canvas's left edge. */
-.drawer-grip { display: none; position: absolute; left: 0; top: 24px; z-index: 2; width: 14px; height: 40px; padding: 0; background: var(--surface); border-radius: 0 6px 6px 0; color: var(--ink-muted); }
+/* The line between the strip and the drawer comes and goes with the drawer. */
+#app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
+/* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
+.drawer-grip { display: block; position: absolute; left: 0; top: 24px; z-index: 2; width: 14px; height: 40px; padding: 0; background: var(--surface); border-radius: 0 6px 6px 0; color: var(--ink-muted); }
 .drawer-grip::before { content: ""; display: block; width: 10px; height: 10px; margin-left: 2px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .drawer-grip::after { content: ""; position: absolute; left: 0; top: -6px; bottom: -6px; width: 6px; background: radial-gradient(circle at 100% 0, transparent 5.5px, var(--surface) 6px) top / 6px 6px no-repeat, radial-gradient(circle at 100% 100%, transparent 5.5px, var(--surface) 6px) bottom / 6px 6px no-repeat; pointer-events: none; }
 .drawer-grip:hover, .drawer-grip:focus-visible { color: var(--ink); }
-#app:has(.drawer-tabs[data-open="false"]) .drawer-grip { display: block; }
+#app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before { transform: scaleX(-1); }
 .drawer, .stage, .panel { overflow: auto; }
 /* Scrollbars in the interface's colours: a thin bar with the controls' slight corner (1 px on the 4 px bar), no arrows. */
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -253,6 +261,17 @@ hr.menu-rule { margin: 4px 0; }
 .dot-sliders { margin-top: 16px; }
 .dot-sliders[hidden] { display: none; }
 .options, .spacing, .mixing { margin-top: 24px; }
+/* Folded sections (ui/adjust.ts): one row each, the title opening it, its count or state at the right. */
+.panel > .section { margin-top: 0; }
+.section > .panel-head.is-sub { margin-top: 0; padding-top: 0; }
+.section > .panel-head.is-sub > h3 { flex: 1; min-width: 0; }
+.fold-button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.fold-button::before { content: ""; flex: none; width: 0; height: 0; border-left: 5px solid var(--ink-muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform 0.12s; }
+.fold-button[aria-expanded="true"]::before { transform: rotate(90deg); }
+.fold-button > .count { margin-left: auto; }
+.fold-button:hover::before, .fold-button:focus-visible::before { border-left-color: var(--ink); }
+.fold-body { padding-bottom: 12px; }
+.panel > .section:first-of-type, .panel > .slider-legend + .section { margin-top: 12px; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
 .draw-add { grid-template-columns: 72px auto; justify-content: start; }
@@ -648,16 +667,19 @@ label.file:has(:disabled) { cursor: default; }
 @media (max-width: 900px) {
   .workspace { position: relative; grid-template-columns: 48px 0 minmax(0, 1fr) 320px; }
   .drawer-column { position: absolute; z-index: 4; top: 0; bottom: 0; left: 48px; width: 240px; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
+  /* Over the canvas the open drawer would cover the handle: it rides on the drawer's edge. */
+  #app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip { left: 240px; }
 }
 @media (max-width: 760px) {
   .status-row { min-height: 32px; }
   :root { --control: 44px; }
   .foot-button { min-width: var(--control); justify-content: center; }
   /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */
+  .guide-control { display: none; }
   .app-bar { order: -1; flex-wrap: wrap; align-content: flex-start; height: auto; min-height: calc(var(--control) + 1px); padding: 0 16px; gap: 1px 8px; /* the 1 px keeps the toolbar row off the buttons' 44 px */ overflow: visible; background: var(--surface); border-bottom: 1px solid var(--line); }
   .doc-name { order: 0; flex: 1 1 0; min-width: 0; align-self: center; height: auto; margin: 0; padding: 0; background: none; }
   .doc-name::before, .doc-name::after { display: none; }
-  .app-bar > .history { order: 1; }
+  .bar-end > .history { order: -1; }
   .app-bar > .bar-end { order: 2; margin-left: 0; }
   .app-bar > .toolbar { order: 3; flex-basis: calc(100% + 32px); flex-wrap: wrap; margin: 0 -16px; padding: 8px 16px; border-top: 1px solid var(--line); }
   .history .bar-word, .copy-link .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -17,7 +17,7 @@ import { drawnFamily, firstLookFamily, fontChars, loadDrawn, loadFirstLook, load
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 /** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
-export function preview(store: Store, banner: HTMLElement): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement } {
+export function preview(store: Store, banner: HTMLElement): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement } {
   // The sample the font could not draw, named in the status line until the user picks a sample or a font has its letters.
   let fellBack: SampleId | null = null;
   // The characters of the font on show, once read.
@@ -195,22 +195,33 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     glyphNote.textContent = t("preview.glyphsHint");
     fillGlyphs();
     if (view === "usage") fillUsage();
+    guidesControl.hidden = view !== "sample";
     drawGuides();
   };
   const glyphsButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("glyphs") }, t("preview.glyphs"));
   const usageButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("usage") }, t("preview.inUse"));
 
-  // Metric guides: while a slider is pointed at or focused, lines on the main line show where the letters reach
-  // (core/metrics), and follow the slider as it moves.
+  // Metric guides: lines on the main line where its letters reach (core/metrics), always there and following every
+  // change; how strongly they show is the user's (0 hides them), kept between visits (design 19.12).
   const guides = h("div", { class: "guides", "aria-hidden": "true", hidden: true });
   const heights = new Map<string, ((values: Readonly<Record<string, number>>) => Heights) | null>();
-  let guiding = false;
   const GUIDES = [
     ["ascender", "axis.YTAS"], ["capHeight", "axis.YTUC"], ["xHeight", "axis.YTLC"], ["baseline", "preview.baseline"], ["descender", "axis.YTDE"],
   ] as const;
+  const GUIDE_KEY = "fontbend.guideOpacity";
+  let opacity = (() => { try { const v = Number(localStorage.getItem(GUIDE_KEY) ?? 50); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 50; } catch { return 50; } })();
+  const opacityInput = h("input", { type: "range", class: "guide-opacity", min: "0", max: "100", step: "5", value: String(opacity), "aria-label": t("preview.guidesOpacity"),
+    oninput: () => {
+      opacity = Number(opacityInput.value);
+      guides.style.opacity = String(opacity / 100);
+      try { localStorage.setItem(GUIDE_KEY, String(opacity)); } catch { /* kept until the page closes */ }
+      drawGuides();
+    } }) as HTMLInputElement;
+  guides.style.opacity = String(opacity / 100);
+  const guidesControl = h("label", { class: "guide-control", title: t("preview.guidesOpacity") }, h("span", { class: "meta" }, t("preview.guides")), opacityInput);
   const drawGuides = () => {
     const s = store.get(), at = heights.get(s.font.id);
-    guides.hidden = !guiding || !at || view !== "sample";
+    guides.hidden = opacity === 0 || !at || view !== "sample";
     if (guides.hidden || !at) return;
     const hs = at(drawnValues(s)), px = parseFloat(getComputedStyle(main).fontSize);
     const row = mainRow.getBoundingClientRect(), base = baselineMark.getBoundingClientRect().bottom - row.top;
@@ -243,20 +254,6 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     heights.set(font.id, null);
     stretchedFont(font).then((b) => { heights.set(font.id, heightsOf(new Uint8Array(b))); drawGuides(); }, () => { /* no guides for a font that would not stretch */ });
   };
-  const onSlider = (e: Event) => (e.target instanceof Element ? e.target.closest(".slider") : null);
-  const setGuiding = (on: boolean) => {
-    if (on === guiding) return;
-    guiding = on;
-    if (on) guideFont(store.get().font);
-    else drawGuides();
-  };
-  document.addEventListener("pointerover", (e) => { if (onSlider(e)) setGuiding(true); });
-  document.addEventListener("pointerout", (e) => {
-    const to = (e as PointerEvent).relatedTarget;
-    if (onSlider(e) && !(to instanceof Element && to.closest(".slider")) && !document.activeElement?.closest(".slider")) setGuiding(false);
-  });
-  document.addEventListener("focusin", (e) => setGuiding(onSlider(e) !== null));
-  document.addEventListener("focusout", (e) => { if (onSlider(e) && !((e as FocusEvent).relatedTarget instanceof Element && ((e as FocusEvent).relatedTarget as Element).closest(".slider"))) setGuiding(false); });
   const mainRow = h("div", { class: "row is-main-row" }, mainSize, main, guides);
 
   const sample = h("div", { class: "sample" },
@@ -473,9 +470,11 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     if (now.font !== before.font) fillAxes(true);
     else if (now.settings !== before.settings) fillAxes(false);
     if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));
-    if (guiding) { if (now.font !== before.font) guideFont(now.font); else if (now.settings !== before.settings || now.size !== before.size) requestAnimationFrame(drawGuides); }
+    if (now.font !== before.font) guideFont(now.font); else if (now.settings !== before.settings || now.size !== before.size) requestAnimationFrame(drawGuides);
     // The poster's word fits again once the letters change width.
     if (view === "usage" && (now.font !== before.font || now.settings !== before.settings)) fillUsage();
   });
-  return { canvas, toolbar, status: statusRow };
+  guideFont(store.get().font);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => drawGuides()).observe(mainRow);
+  return { canvas, toolbar, status: statusRow, guides: guidesControl };
 }

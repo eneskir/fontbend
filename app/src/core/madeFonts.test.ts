@@ -21,7 +21,7 @@ const { mkdirSync, writeFileSync } = (await import(/* @vite-ignore */ `node:${"f
 const dir = process.env.MADE_FONTS_DIR;
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable,
-// and with every letter option made the default.
+// with every letter option made the default, and with the maker's details.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
   mkdirSync(dir!, { recursive: true });
   const hb = await loadInstancer(await initWasm({}));
@@ -36,6 +36,7 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("max", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
     const options = letterOptions(file).map((o) => o.tag);
     if (options.length) write("options", maker({}, names, "all", options).bytes);
+    write("info", maker({}, { ...names, info: { designer: "Firstname Lastname", url: "https://example.com", version: "2.5" } }).bytes);
     if (own.length) write("variable", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }
 }, 600000);

@@ -144,6 +144,13 @@
 
   "download.title": "Télécharger",
   "download.fontName": "Nom de la police",
+  "download.info": "Informations de la police",
+  "download.infoNote": "Facultatif. Le copyright d'origine et l'OFL restent ; ton nom s'ajoute à côté. Ce navigateur garde ce que tu écris.",
+  "download.designer": "Dessin",
+  "download.url": "Adresse web",
+  "download.version": "Version",
+  "download.versionBad": "Écris-la sous la forme 1.0 ou 2.015.",
+  "download.urlBad": "Commence par https://.",
   "download.files": "Fichiers",
   "download.filesHint": "Installe le TTF sur ton ordinateur. Utilise le WOFF2 sur les sites web.",
   "download.required": "Exigé par la licence",

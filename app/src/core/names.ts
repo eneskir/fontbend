@@ -9,6 +9,17 @@ export type Style = "Regular" | "Italic";
 export type NameRecord = { platform: number; encoding: number; language: number; id: number; text: string };
 
 export const SIGNATURE = "Made with Fontbend (fontbend.com)";
+
+/**
+ * What the maker of a font says about it: their name as its designer, their address, and the
+ * font's version. The original copyright and license stay: the OFL lets a modified font add its
+ * maker's copyright but not drop the original's.
+ */
+export type FontInfo = { readonly designer?: string; readonly url?: string; readonly version?: string; readonly year?: number };
+/** A version as fonts write it: 1.0, 2.015. */
+export const VERSION = /^\d{1,4}\.\d{1,3}$/;
+/** An address a font can point to. */
+export const ADDRESS = /^https?:\/\/[^\s/$.?#][^\s]*$/i;
 const COPYRIGHT_LINE = "Modified with Fontbend (fontbend.com).";
 
 // Name IDs: 0 copyright, 1 family, 2 subfamily, 3 unique ID, 4 full name, 6 PostScript name,
@@ -83,15 +94,19 @@ export function menuFamily(family: string, code: string): string {
  * every download of one family and show the code as the style. Records it does not name (license,
  * designer, the names STAT and fvar point to) stay as they were, on every platform.
  */
-export function writeNames(name: Uint8Array, opts: { family: string; style: Style; code?: string; signed?: boolean; variable: boolean }): Uint8Array {
+export function writeNames(name: Uint8Array, opts: { family: string; style: Style; code?: string; signed?: boolean; variable: boolean; info?: FontInfo }): Uint8Array {
   const old = readNames(name);
   const winText = (id: number) => old.find((r) => r.platform === 3 && r.id === id)?.text;
-  const kept = keptRecords(name);
+  const info = opts.info ?? {};
+  const designer = info.designer?.trim(), url = info.url?.trim(), version = info.version?.trim();
+  // 5 version, 9 designer, 12 designer's address: the maker's replace the original's, on every platform.
+  const own = new Set([...(version ? [5] : []), ...(designer ? [9] : []), ...(url ? [12] : [])]);
+  const kept = keptRecords(name).filter((r) => !own.has(r.id));
   const code = opts.code ?? "";
   const ps = postScriptName(opts.family, opts.style, code);
   const full = code ? `${opts.family} ${code}` : opts.family;
   const fresh = new Map<number, string>([
-    [0, [winText(0), COPYRIGHT_LINE].filter(Boolean).join("\n")],
+    [0, [winText(0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`, COPYRIGHT_LINE].filter(Boolean).join("\n")],
     [1, menuFamily(opts.family, code)],
     [2, opts.style],
     [3, `${ps};Fontbend`],
@@ -104,6 +119,9 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
     fresh.set(17, opts.style === "Regular" ? code : `${code} ${opts.style}`);
   }
   if (opts.variable) fresh.set(25, ps.replace(/-.*$/, ""));
+  if (version) fresh.set(5, `Version ${version}`);
+  if (designer) fresh.set(9, designer);
+  if (url) fresh.set(12, url);
   if (!fresh.get(10)) fresh.delete(10);
   const records = [
     ...kept,
@@ -177,6 +195,13 @@ export function pruneStat(stat: Uint8Array, fvar: Uint8Array | undefined): Uint8
 const tag = (bytes: Uint8Array, at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
 /** OS/2 fsSelection and head macStyle for one style: italic or regular, never bold. */
+/** The head table with the font's revision set to `version` (16.16 fixed). */
+export function writeRevision(head: Uint8Array, version: string): Uint8Array {
+  const h = head.slice();
+  view(h).setInt32(4, Math.round(Number(version) * 65536));
+  return h;
+}
+
 export function writeStyleBits(os2: Uint8Array, head: Uint8Array, style: Style): { os2: Uint8Array; head: Uint8Array } {
   const ITALIC = 0x01, BOLD = 0x20, REGULAR = 0x40, OBLIQUE = 0x200;
   const o = os2.slice(), h = head.slice();

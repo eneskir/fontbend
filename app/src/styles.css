@@ -169,6 +169,9 @@ hr.menu-rule { margin: 4px 0; }
 .dots { margin-top: 16px; }
 .dots[hidden] { display: none; }
 .dots-label { display: flex; align-items: center; gap: 8px; min-height: var(--control); font-weight: 600; cursor: pointer; }
+.font-info .info-field { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.field-error { color: var(--red); }
+.field-error[hidden] { display: none; }
 .dots-note { margin: 0 0 4px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .options { margin-top: 24px; }
 .options[hidden] { display: none; }

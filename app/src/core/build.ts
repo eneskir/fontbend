@@ -39,6 +39,11 @@ export type BuildSource = {
   readonly axes: readonly Axis[];
   /** Whether Serifs fold into the strokes (core/serifs). */
   readonly category: Category | null;
+  /**
+   * The stretched font with its dots kept clear, as the preview made it (core/previewFont), without
+   * and with Serifs and Softness drawn; null where no dot needs it, absent where not made yet.
+   */
+  readonly dotted?: { readonly plain?: Uint8Array | null; readonly drawn?: Uint8Array | null };
 };
 
 /** Whether these settings reach past the font's own range, so only the stretched font can make them. */
@@ -112,7 +117,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   if (!isWholeFont(source.original, source.axes.length > 0)) throw new BuildError("FONT_DAMAGED", "The font file arrived damaged. Reload the page and try again.");
   const drawnAxes = source.axes.filter((a) => a.synthetic === "drawn");
   /** The font to pin, by whether Serifs and Softness are drawn on it, and the same stretched once needed. */
-  const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted?: Uint8Array | null }>();
+  const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined }>();
   return (settings, names, subset = "all") => {
     for (const a of source.axes) {
       if (a.synthetic && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
@@ -121,7 +126,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     // the edges beside it, which Serifs' points shorten.
     const draws = drawnAxes.some((a) => settings[a.tag] !== undefined && settings[a.tag] !== a.default);
     const drawn = draws ? drawnAxes.map((a) => a.tag) : [];
-    const kept = bases.get(draws) ?? { font: attempt(() => drawAxes(source.original, drawn, source.category)), stretched: null };
+    const kept = bases.get(draws) ?? { font: attempt(() => drawAxes(source.original, drawn, source.category)), stretched: null, dotted: source.dotted?.[draws ? "drawn" : "plain"] };
     bases.set(draws, kept);
     // Only for values past the font's own range or to balance a Width it lacks; inside its range the
     // shipped file is used, as it keeps HVAR and MVAR exactly. Drawn axes stay at their ends.

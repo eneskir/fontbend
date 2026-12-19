@@ -5,7 +5,7 @@ import type { AxisSetting } from "../core/settings";
 import type { Subset } from "../core/subsets";
 import type { BuildReply, BuildRequest } from "./build.worker";
 import type { Woff2Reply, Woff2Request } from "./woff2.worker";
-import { fontBytes } from "./faces";
+import { dottedFonts, fontBytes } from "./faces";
 import { jobWorker } from "./jobs";
 
 export class MakeError extends Error {
@@ -27,7 +27,10 @@ export async function makeFont(font: CatalogFont, settings: Readonly<Record<stri
   const original = await fontBytes(font.files.upright).catch(() => {
     throw new MakeError("FONT_FAILED", `${font.family} didn't load`);
   });
-  return build({ original, axes: font.axes, category: font.category, settings: { ...settings }, names, subset } satisfies Omit<BuildRequest, "id">);
+  // Drawn as the download draws it: both once either moves (core/build).
+  const drawn = font.axes.some((a) => a.synthetic === "drawn" && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
+  const dotted = await dottedFonts(font, drawn);
+  return build({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, names, subset } satisfies Omit<BuildRequest, "id">);
 }
 
 let woff2: { worker: Worker; id: number; no: (e: MakeError) => void } | null = null;

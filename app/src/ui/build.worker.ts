@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import wasmUrl from "harfbuzzjs/dist/harfbuzz-subset.wasm?url";
 import type { Axis } from "../core/axis";
-import { BuildError, fontMaker, type FontMaker } from "../core/build";
+import { BuildError, fontMaker, type BuildSource, type FontMaker } from "../core/build";
 import type { Category } from "../core/catalog";
 import { loadInstancer, type Instancer } from "../core/harfbuzz";
 import type { MadeNames } from "../core/download";
@@ -13,6 +13,8 @@ export type BuildRequest = {
   original: Uint8Array;
   axes: readonly Axis[];
   category: Category | null;
+  /** The preview's stretched fonts with dots kept clear (core/build). */
+  dotted: NonNullable<BuildSource["dotted"]>;
   settings: Record<string, AxisSetting>;
   names: MadeNames;
   subset: Subset;
@@ -41,17 +43,17 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) => {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 };
-const makerOf = (harfbuzz: Instancer, original: Uint8Array, axes: readonly Axis[], category: Category | null): FontMaker => {
+const makerOf = (harfbuzz: Instancer, original: Uint8Array, axes: readonly Axis[], category: Category | null, dotted: NonNullable<BuildSource["dotted"]>): FontMaker => {
   const key = JSON.stringify(axes);
   if (last?.axes !== key || last.category !== category || !sameBytes(last.original, original)) {
-    last = { original, axes: key, category, make: fontMaker(harfbuzz, { original, axes, category }) };
+    last = { original, axes: key, category, make: fontMaker(harfbuzz, { original, axes, category, dotted }) };
   }
   return last.make;
 };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
-  const { id, original, axes, category, settings, names, subset } = e.data;
+  const { id, original, axes, category, dotted, settings, names, subset } = e.data;
   let harfbuzz: Instancer;
   try {
     harfbuzz = await instancer();
@@ -61,7 +63,7 @@ scope.onmessage = async (e: MessageEvent<BuildRequest>) => {
     return;
   }
   try {
-    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category)(settings, names, subset);
+    const { bytes, turkishFix } = makerOf(harfbuzz, original, axes, category, dotted)(settings, names, subset);
     scope.postMessage({ id, bytes, turkishFix } satisfies BuildReply, [bytes.buffer]);
   } catch (err) {
     const reply: BuildReply = err instanceof BuildError

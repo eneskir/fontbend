@@ -5,6 +5,7 @@
 import { withSynthetic, type Axis } from "./axis";
 import { TAG, type CatalogFont } from "./catalog";
 import { readNames, type NameRecord } from "./names";
+import { isStatic, seedVariable } from "./seed";
 import { readTables, tagAt, view } from "./sfnt";
 
 /** The largest file Fontbend opens; most font sites also offer a smaller, Latin-only one. */
@@ -35,7 +36,6 @@ export type OpenedFile = {
 export type OpenProblem =
   | { readonly kind: "too-big"; readonly bytes: number }
   | { readonly kind: "broken"; readonly why: string }
-  | { readonly kind: "not-variable" }
   /** PostScript (CFF) outlines: Fontbend changes TrueType outlines only. */
   | { readonly kind: "outlines" };
 
@@ -69,11 +69,14 @@ export async function readFontFile(input: Uint8Array, woff2: (bytes: Uint8Array)
   try { tables = readTables(bytes); } catch (err) { return broken(err instanceof Error ? err.message : String(err)); }
   if (!tables.has("glyf")) return tables.has("CFF ") || tables.has("CFF2") ? { ok: false, problem: { kind: "outlines" } } : broken("no glyf table");
   for (const tag of ["head", "hhea", "hmtx", "maxp", "loca", "cmap", "name", "post"]) if (!tables.has(tag)) return broken(`no ${tag} table`);
-  if (!tables.has("fvar") || !tables.has("gvar")) return { ok: false, problem: { kind: "not-variable" } };
+  // A font of one drawing gets empty variation tables, so it stretches as any other (core/seed).
+  if (isStatic(tables)) {
+    try { bytes = seedVariable(bytes); tables = readTables(bytes); } catch (err) { return broken(err instanceof Error ? err.message : String(err)); }
+  }
+  if (!tables.has("fvar") || !tables.has("gvar")) return broken(`${tables.has("fvar") ? "fvar" : "gvar"} without ${tables.has("fvar") ? "gvar" : "fvar"}`);
 
   try {
     const axes = readAxes(tables.get("fvar")!);
-    if (axes.length === 0) return { ok: false, problem: { kind: "not-variable" } };
     const names = readNames(tables.get("name")!);
     const copyright = nameText(names, 0);
     return {

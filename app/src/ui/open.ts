@@ -16,7 +16,6 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
   switch (problem.kind) {
     case "too-big": return { title: t("open.tooBig", { file: name, size: MB(problem.bytes) }), body: t("open.tooBigBody", { max: MB(OPEN_MAX) }), code: "FB-OPEN-03" };
     case "broken": return { title: t("open.broken", { file: name }), body: t("open.brokenBody"), code: "FB-OPEN-02" };
-    case "not-variable": return { title: t("open.noAxes", { file: name }), body: t("open.noAxesBody"), code: null };
     case "outlines": return { title: t("open.outlines", { file: name }), body: t("open.outlinesBody"), code: "FB-OPEN-04" };
   }
 }

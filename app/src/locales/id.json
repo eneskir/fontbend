@@ -281,8 +281,6 @@
   "open.tooBigBody": "Fontbend membuka font hingga {max}. Sebagian besar situs font juga menyediakan file yang lebih kecil, khusus huruf Latin.",
   "open.broken": "{file} tidak bisa dibaca",
   "open.brokenBody": "Ini bukan file font, atau file-nya rusak. Kalau ini font, unduh lagi.",
-  "open.noAxes": "{file} tidak punya sumbu",
-  "open.noAxesBody": "Fontbend mengubah font variabel, yang ketebalan atau lebarnya bisa bergeser. Nama file-nya sering berisi “Variable” atau “[wght]”.",
   "open.outlines": "{file} memakai kontur PostScript",
   "open.outlinesBody": "Fontbend mengubah font dengan kontur TrueType. Font yang sama sering juga tersedia sebagai TTF."
 }

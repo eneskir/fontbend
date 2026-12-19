@@ -95,7 +95,7 @@ describe("opening a font file", () => {
     expect(await problem(new Uint8Array(OPEN_MAX + 1))).toBe("too-big");
     expect(await problem(inter.slice(0, inter.length / 2))).toBe("broken");
     expect(await problem(new TextEncoder().encode("this is not a font, only some text"))).toBe("broken");
-    expect(await problem(without(inter, "fvar", "gvar"))).toBe("not-variable");
+    expect(await problem(without(inter, "gvar"))).toBe("broken");
     const otto = without(inter, "glyf");
     otto.set([0x4f, 0x54, 0x54, 0x4f]);
     expect(await problem(otto)).toBe("outlines");

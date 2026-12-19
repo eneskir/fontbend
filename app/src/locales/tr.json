@@ -281,8 +281,6 @@
   "open.tooBigBody": "Fontbend en çok {max} boyutundaki fontları açar. Çoğu font sitesi yalnız Latin harfli, daha küçük bir dosya da sunar.",
   "open.broken": "Dosya okunamıyor",
   "open.brokenBody": "Font dosyası değil ya da bozuk. Fontsa yeniden indir.",
-  "open.noAxes": "Bu fontta eksen yok",
-  "open.noAxesBody": "Fontbend kalınlığı ya da genişliği değişebilen değişken fontları değiştirir. Böyle dosyaların adında çoğu zaman “Variable” ya da “[wght]” geçer.",
   "open.outlines": "Bu font PostScript konturları kullanıyor",
   "open.outlinesBody": "Fontbend TrueType konturlu fontları değiştirir. Aynı font çoğu zaman TTF olarak da sunulur."
 }

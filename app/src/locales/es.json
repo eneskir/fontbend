@@ -281,8 +281,6 @@
   "open.tooBigBody": "Fontbend abre fuentes de hasta {max}. La mayoría de los sitios de fuentes también ofrecen un archivo más pequeño, solo con letras latinas.",
   "open.broken": "No se puede leer {file}",
   "open.brokenBody": "No es un archivo de fuente o está dañado. Si es una fuente, vuelve a descargarla.",
-  "open.noAxes": "{file} no tiene ejes",
-  "open.noAxesBody": "Fontbend modifica fuentes variables, cuyo peso o ancho puede cambiar. Sus archivos suelen llevar «Variable» o «[wght]» en el nombre.",
   "open.outlines": "{file} usa contornos PostScript",
   "open.outlinesBody": "Fontbend modifica fuentes con contornos TrueType. La misma fuente suele ofrecerse también como TTF."
 }

@@ -47,5 +47,5 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
     if (v !== axis.default) axes[tag] = v;
   }
   const state = { ...startEditing(font), settings: { ...s, axes } };
-  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length } };
+  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) } };
 }

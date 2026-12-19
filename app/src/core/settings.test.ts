@@ -6,6 +6,8 @@ const fraunces: FontSettings = {
   source: { kind: "catalog", id: "fraunces" },
   axes: { wght: 640, opsz: [9, 72], SOFT: 50.5 },
   options: [],
+  tracking: 0,
+  leading: null,
   subset: "western",
   formats: ["ttf", "woff2"],
 };

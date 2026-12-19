@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import type { Axis } from "./axis";
 import type { CatalogFont, Category } from "./catalog";
 import { stemOf, type FontInfo, type Style } from "./names";
-import type { AxisSetting } from "./settings";
+import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { ZipEntry } from "./zip";
 
@@ -50,9 +50,10 @@ export const FAMILY_MAX = 31;
 export type MadeNames = { readonly family: string; readonly style: Style; readonly code: string; readonly signed: boolean; readonly info?: FontInfo };
 
 /** The names a made font carries; an empty name falls back to the suggestion. */
-export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, options: readonly string[] = [], info?: FontInfo): MadeNames {
+export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, look: Partial<Look> = {}, info?: FontInfo): MadeNames {
+  const spacing = [look.tracking ? `trk${look.tracking}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
-  return { family, style: isSloped(axes, settings) ? "Italic" : "Regular", code: [settingsCode(axes, settings), ...options].filter(Boolean).join(" "), signed: font.local?.license !== "unknown", ...(info ? { info } : {}) };
+  return { family, style: isSloped(axes, settings) ? "Italic" : "Regular", code: [settingsCode(axes, settings), ...(look.options ?? []), ...spacing].filter(Boolean).join(" "), signed: font.local?.license !== "unknown", ...(info ? { info } : {}) };
 }
 
 /**

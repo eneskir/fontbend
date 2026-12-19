@@ -56,9 +56,9 @@ describe("a downloaded font with letter options", () => {
   it("draws them by default and names them", async () => {
     const inter = parseCatalog(data).fonts.find((f) => f.id === "inter")!;
     const make = fontMaker(await loadInstancer(await initWasm({})), { original: file("inter"), category: inter.category, axes: inter.axes });
-    const names = madeNames(inter, "", inter.axes, { wght: 700 }, ["cv11", "ss03"]);
+    const names = madeNames(inter, "", inter.axes, { wght: 700 }, { options: ["cv11", "ss03"] });
     expect(names.code).toBe("wght700 cv11 ss03");
-    const plain = await shaper(make({ wght: 700 }, names).bytes), kept = await shaper(make({ wght: 700 }, names, "all", ["cv11", "ss03"]).bytes);
+    const plain = await shaper(make({ wght: 700 }, names).bytes), kept = await shaper(make({ wght: 700 }, names, "all", { options: ["cv11", "ss03"] }).bytes);
     for (const line of LINES) expect(kept(line, "en", [])).toBe(plain(line, "en", ["cv11", "ss03"]));
     expect(kept("a", "en", [])).not.toBe(plain("a", "en", []));
   });

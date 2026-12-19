@@ -1,6 +1,7 @@
 import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { FORMATS, type FontSettings } from "./settings";
+import { LEADING, TRACKING } from "./spacing";
 import type { Subset } from "./subsets";
 import type { SampleId } from "./samples";
 
@@ -29,6 +30,8 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   source: font.local ? { kind: "local", sha256: font.local.sha256 } : { kind: "catalog", id: font.id },
   axes: {},
   options: [],
+  tracking: 0,
+  leading: null,
   subset: "all",
   formats: FORMATS,
 });
@@ -64,7 +67,7 @@ export function setSubset(state: EditorState, subset: Subset): EditorState {
 
 /** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, settings: { ...state.settings, axes: {}, options: [] } };
+  return { ...state, settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */
@@ -80,6 +83,25 @@ export function keepFontOptions(state: EditorState, tags: readonly string[]): Ed
   const options = state.settings.options.filter((o) => tags.includes(o));
   return options.length === state.settings.options.length ? state : { ...state, settings: { ...state.settings, options } };
 }
+
+/** Sets letter spacing (thousandths of an em), held inside its range; 0 is the font's own. */
+export function setTracking(state: EditorState, value: number): EditorState {
+  const tracking = Math.round(Math.min(TRACKING.max, Math.max(TRACKING.min, value)));
+  return tracking === state.settings.tracking ? state : { ...state, settings: { ...state.settings, tracking } };
+}
+
+/** Sets line height (hundredths of an em), held inside its range; null, or the font's own value, keeps the font's own. */
+export function setLeading(state: EditorState, value: number | null, own: number | null): EditorState {
+  const v = value === null ? null : Math.round(Math.min(LEADING.max, Math.max(LEADING.min, value)));
+  const leading = v === own ? null : v;
+  return leading === state.settings.leading ? state : { ...state, settings: { ...state.settings, leading } };
+}
+
+/** CSS letter-spacing and line-height for the spacing chosen; the font's own when none. */
+export const spacingStyle = (state: EditorState) => ({
+  letterSpacing: state.settings.tracking ? `${state.settings.tracking / 1000}em` : "normal",
+  lineHeight: state.settings.leading === null ? "" : String(state.settings.leading / 100),
+});
 
 /** CSS font-feature-settings for the letter options turned on. */
 export const featureSettings = (state: EditorState): string =>

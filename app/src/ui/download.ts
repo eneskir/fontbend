@@ -1,3 +1,4 @@
+import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeNames } from "../core/download";
 import type { CatalogFont } from "../core/catalog";
 import { featureSettings, setAxis, setFormat, setSubset, type Format } from "../core/editor";
@@ -206,7 +207,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
 
   const show = () => {
     const s = store.get();
-    names = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, s.settings.options, fontInfo(info));
+    names = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, lookOf(s.settings), fontInfo(info));
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
@@ -284,7 +285,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     state("making");
     try {
       const [{ bytes: ttf, turkishFix }, license] = await Promise.all([
-        makeFont(s.font, s.settings.axes, s.settings.options, n, s.settings.subset),
+        makeFont(s.font, s.settings.axes, lookOf(s.settings), n, s.settings.subset),
         licenseFor(s.font).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); }),
       ]);
       if (id !== job) return;
@@ -345,7 +346,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   button.setAttribute("aria-expanded", "false");
 
   store.subscribe((now, before) => {
-    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.subset !== before.settings.subset || now.name !== before.name;
+    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.subset !== before.settings.subset || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
     if (!remake && !repack) return;
     show();

@@ -56,6 +56,7 @@
   "preview.glyphs": "Glif",
   "preview.glyphsHint": "Klik karakter untuk menyalinnya.",
   "preview.glyphCopied": "{char} ({code}) tersalin.",
+  "preview.baseline": "Garis dasar",
   "preview.inUse": "Dalam pemakaian",
   "preview.usePoster": "Poster",
   "preview.useArticle": "Artikel",

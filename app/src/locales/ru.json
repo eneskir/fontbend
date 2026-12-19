@@ -56,6 +56,7 @@
   "preview.glyphs": "Глифы",
   "preview.glyphsHint": "Нажмите на символ, чтобы скопировать его.",
   "preview.glyphCopied": "{char} ({code}) скопирован.",
+  "preview.baseline": "Базовая линия",
   "preview.inUse": "В деле",
   "preview.usePoster": "Плакат",
   "preview.useArticle": "Статья",

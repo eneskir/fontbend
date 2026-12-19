@@ -4,12 +4,14 @@ import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { drawnMoved, featureSettings, movesDrawn, sizeFor, spacingStyle } from "../core/editor";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
+import { heightsOf, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
+import { stretchedFont } from "./faces";
 import { drawnFamily, firstLookFamily, fontChars, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
@@ -25,7 +27,11 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
 
   const main = h("p", { class: "line is-main", contenteditable: "true", spellcheck: "false", "aria-label": t("preview.textLabel") });
   main.addEventListener("input", () => store.update((s) => ({ ...s, text: main.textContent ?? "" })));
-  const mainSize = h("span", { class: "size meta" });
+  // The size's number, then a mark with no size of its own that sits on the main line's first baseline (the row
+  // lines its cells up by baseline): where the metric guides are drawn from.
+  const sizeNumber = h("span", {});
+  const baselineMark = h("span", { class: "baseline-mark" });
+  const mainSize = h("span", { class: "size meta" }, sizeNumber, baselineMark);
   const waterfall = WATERFALL.map((px) => h("p", { class: "line", style: `font-size: ${px}px` }));
   const paragraph = h("p", { class: "paragraph" });
   const source = h("p", { class: "source meta" });
@@ -166,12 +172,72 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     glyphNote.textContent = t("preview.glyphsHint");
     fillGlyphs();
     if (view === "usage") fillUsage();
+    drawGuides();
   };
   const glyphsButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("glyphs") }, t("preview.glyphs"));
   const usageButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("usage") }, t("preview.inUse"));
 
+  // Metric guides: while a slider is pointed at or focused, lines on the main line show where the letters reach
+  // (core/metrics), and follow the slider as it moves.
+  const guides = h("div", { class: "guides", "aria-hidden": "true", hidden: true });
+  const heights = new Map<string, ((values: Readonly<Record<string, number>>) => Heights) | null>();
+  let guiding = false;
+  const GUIDES = [
+    ["ascender", "axis.YTAS"], ["capHeight", "axis.YTUC"], ["xHeight", "axis.YTLC"], ["baseline", "preview.baseline"], ["descender", "axis.YTDE"],
+  ] as const;
+  const drawGuides = () => {
+    const s = store.get(), at = heights.get(s.font.id);
+    guides.hidden = !guiding || !at || view !== "sample";
+    if (guides.hidden || !at) return;
+    const hs = at(drawnValues(s)), px = parseFloat(getComputedStyle(main).fontSize);
+    const row = mainRow.getBoundingClientRect(), base = baselineMark.getBoundingClientRect().bottom - row.top;
+    const box = main.getBoundingClientRect();
+    guides.style.left = `${box.left - row.left}px`;
+    guides.style.width = `${box.width}px`;
+    // Top to bottom; a name sits over its line, under it when the name above is in the way, and is left out
+    // when neither has room (the line stays).
+    const NAME = 16;
+    let taken = -Infinity;
+    guides.replaceChildren(...GUIDES.flatMap(([key, label]) => {
+      const units = key === "baseline" ? 0 : hs[key];
+      if (units === null) return [];
+      const y = base - (units / hs.em) * px;
+      const place = y - NAME >= taken ? "is-over" : y >= taken ? "is-under" : null;
+      if (place) taken = place === "is-over" ? y : y + NAME + 2;
+      const line = h("div", { class: "guide", style: `top: ${y.toFixed(1)}px` });
+      if (place) line.append(h("span", { class: `guide-name meta ${place}` }, t(label)));
+      return [line];
+    }));
+    // A name never covers a letter: one that reaches back over the first line's text is taken out.
+    const range = document.createRange();
+    range.selectNodeContents(main);
+    const first = [...range.getClientRects()], top = first[0]?.bottom ?? 0;
+    const textEnd = Math.max(box.left, ...first.filter((r) => r.top < top).map((r) => r.right));
+    for (const name of guides.querySelectorAll(".guide-name")) if (name.getBoundingClientRect().left < textEnd + 8) name.remove();
+  };
+  const guideFont = (font: CatalogFont) => {
+    if (heights.has(font.id)) return drawGuides();
+    heights.set(font.id, null);
+    stretchedFont(font).then((b) => { heights.set(font.id, heightsOf(new Uint8Array(b))); drawGuides(); }, () => { /* no guides for a font that would not stretch */ });
+  };
+  const onSlider = (e: Event) => (e.target instanceof Element ? e.target.closest(".slider") : null);
+  const setGuiding = (on: boolean) => {
+    if (on === guiding) return;
+    guiding = on;
+    if (on) guideFont(store.get().font);
+    else drawGuides();
+  };
+  document.addEventListener("pointerover", (e) => { if (onSlider(e)) setGuiding(true); });
+  document.addEventListener("pointerout", (e) => {
+    const to = (e as PointerEvent).relatedTarget;
+    if (onSlider(e) && !(to instanceof Element && to.closest(".slider")) && !document.activeElement?.closest(".slider")) setGuiding(false);
+  });
+  document.addEventListener("focusin", (e) => setGuiding(onSlider(e) !== null));
+  document.addEventListener("focusout", (e) => { if (onSlider(e) && !((e as FocusEvent).relatedTarget instanceof Element && ((e as FocusEvent).relatedTarget as Element).closest(".slider"))) setGuiding(false); });
+  const mainRow = h("div", { class: "row is-main-row" }, mainSize, main, guides);
+
   const sample = h("div", { class: "sample" },
-    h("div", { class: "row" }, mainSize, main),
+    mainRow,
     ...waterfall.map((line, i) => h("div", { class: "row" }, h("span", { class: "size meta" }, String(WATERFALL[i])), line)),
     h("div", { class: "row" }, h("span", { class: "size meta" }, "16"), h("div", {}, paragraph, source)),
     glyphBox,
@@ -212,7 +278,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
   const fillSize = () => {
     const size = sizeFor(store.get().size, shortWindow.matches);
     main.style.setProperty("--size", `${size}px`);
-    mainSize.textContent = String(size);
+    sizeNumber.textContent = String(size);
     sizeSelect.value = String(size);
   };
   // Each new axis value makes the browser lay out every line again, once per size: about 13 ms
@@ -390,6 +456,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     if (now.font !== before.font) fillAxes(true);
     else if (now.settings !== before.settings) fillAxes(false);
     if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));
+    if (guiding) { if (now.font !== before.font) guideFont(now.font); else if (now.settings !== before.settings || now.size !== before.size) requestAnimationFrame(drawGuides); }
     // The poster's word fits again once the letters change width.
     if (view === "usage" && (now.font !== before.font || now.settings !== before.settings)) fillUsage();
   });

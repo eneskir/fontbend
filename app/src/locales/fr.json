@@ -56,6 +56,7 @@
   "preview.glyphs": "Glyphes",
   "preview.glyphsHint": "Clique sur un caractère pour le copier.",
   "preview.glyphCopied": "{char} ({code}) copié.",
+  "preview.baseline": "Ligne de base",
   "preview.inUse": "En situation",
   "preview.usePoster": "Affiche",
   "preview.useArticle": "Article",

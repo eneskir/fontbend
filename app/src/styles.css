@@ -319,6 +319,14 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 }
 .row { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; align-items: baseline; }
 .size { font-family: var(--mono); text-align: right; }
+/* Metric guides (ui/preview.ts): hairlines over the main line where its letters reach, named at the right. */
+.is-main-row { position: relative; }
+.baseline-mark { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+.guides { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.guide { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-muted); }
+.guide-name { position: absolute; right: 0; padding-left: 4px; background: var(--paper); color: var(--ink-muted); font-family: var(--mono); font-variation-settings: normal; font-feature-settings: normal; letter-spacing: normal; line-height: 1.2; }
+.guide-name.is-over { bottom: 1px; }
+.guide-name.is-under { top: 1px; }
 /* Words stay whole, as the font draws them; a word wider than the stage scrolls it sideways.
    Stated outright: an editable line breaks words by default. */
 /* Spacing in em is set on each line, so it follows that line's size rather than the sample's. */

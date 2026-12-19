@@ -56,6 +56,7 @@
   "preview.glyphs": "Glifler",
   "preview.glyphsHint": "Kopyalamak için bir karaktere tıkla.",
   "preview.glyphCopied": "{char} ({code}) kopyalandı.",
+  "preview.baseline": "Taban çizgisi",
   "preview.inUse": "Kullanımda",
   "preview.usePoster": "Afiş",
   "preview.useArticle": "Makale",

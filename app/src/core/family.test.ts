@@ -2,12 +2,26 @@ import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { fileStem, madeNames } from "./download";
-import { familyOffers, familySettings } from "./family";
+import type { Axis } from "./axis";
+import { familyOffers, familySettings, keptVariable, variableOffers } from "./family";
 
 const fonts = parseCatalog(catalog).fonts;
 const font = (id: string) => fonts.find((f) => f.id === id)!;
 const stems = (id: string, settings: Parameters<typeof familySettings>[1], choice: Parameters<typeof familySettings>[2]) =>
   familySettings(font(id).axes, settings, choice).map((s) => fileStem(madeNames(font(id), "Firstname", font(id).axes, s)));
+
+describe("keptVariable", () => {
+  it("keeps a chosen own axis as its whole range and leaves Fontbend's added axes at their values", () => {
+    const axes = [
+      { tag: "wght", min: 100, max: 900, default: 400 },
+      { tag: "SERF", min: -100, max: 100, default: 0, synthetic: "drawn" },
+    ] as unknown as Axis[];
+    expect(variableOffers(axes).map((a) => a.tag)).toEqual(["wght"]);
+    expect(keptVariable(axes, { wght: 700, SERF: 40 }, new Set(["wght", "SERF"]))).toEqual({ wght: [100, 900], SERF: 40 });
+    const same = { wght: 700 };
+    expect(keptVariable(axes, same, new Set())).toBe(same);
+  });
+});
 
 describe("family download", () => {
   it("adds Thin, Regular, Bold and Black after the font as made, each named by its weight", () => {

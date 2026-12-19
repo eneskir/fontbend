@@ -185,6 +185,8 @@
   "download.filesHint": "Установите TTF на компьютер. Используйте WOFF2 на сайтах.",
   "download.copyCss": "Скопировать CSS для сайта",
   "download.copied": "Скопировано",
+  "download.variable": "Оставить ползунками в файле",
+  "download.variableHint": "Оставленная ось сохраняет в шрифте весь свой диапазон, а значение выбирает сайт или программа.",
   "download.family": "Семейство",
   "download.familyWeights": "Также Thin, Regular, Bold и Black",
   "download.familyItalics": "Также курсив",

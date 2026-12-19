@@ -1,6 +1,7 @@
 import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeFile, type MadeNames } from "../core/download";
-import { familyOffers, familySettings, type FamilyChoice } from "../core/family";
+import { familyOffers, familySettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
+import { axisLabel } from "../core/sliders";
 import { webCss } from "../core/webcode";
 import type { AxisSetting } from "../core/settings";
 import type { CatalogFont } from "../core/catalog";
@@ -42,6 +43,9 @@ const savedFamily = (): FamilyChoice => {
     return { weights: v.weights === true, italics: v.italics === true };
   } catch { return { weights: false, italics: false }; }
 };
+
+// The font's own axes a download keeps as sliders, by tag, kept in this browser for every font.
+const VARIABLE_KEY = "fontbend.variable";
 
 const LETTERS_AT_MOST = 12;
 
@@ -111,10 +115,32 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const weightsRow = familyRow("weights", "download.familyWeights"), italicsRow = familyRow("italics", "download.familyItalics");
   const familyCount = h("p", { class: "meta" });
   const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("div", { class: "option-list" }, weightsRow.el, italicsRow.el), familyCount);
+  // The font's own axes kept as sliders in the file, by tag, kept in this browser for every font (core/family).
+  const kept = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(VARIABLE_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
+  const variableList = h("div", { class: "option-list" });
+  const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableList, h("p", { class: "meta" }, t("download.variableHint")));
+  let variableFor: CatalogFont | null = null;
+  const fillVariable = (font: CatalogFont) => {
+    if (variableFor === font) return;
+    variableFor = font;
+    const offers = variableOffers(font.axes);
+    variableField.hidden = offers.length === 0;
+    variableList.replaceChildren(...offers.map((a) => {
+      const box = h("input", { type: "checkbox", class: "check", checked: kept.has(a.tag), onchange: () => {
+        if (box.checked) kept.add(a.tag); else kept.delete(a.tag);
+        try { localStorage.setItem(VARIABLE_KEY, JSON.stringify([...kept])); } catch { /* kept until the page closes */ }
+        show();
+        if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
+      } }) as HTMLInputElement;
+      return h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, axisLabel(a.tag)));
+    }));
+  };
+  /** The axis settings the download is made at: the sliders', with the axes kept as sliders at their whole range. */
+  const downloadAxes = () => { const s = store.get(); return keptVariable(s.font.axes, s.settings.axes, kept); };
   /** The settings of each font the download holds, the user's own first. */
   const members = () => {
-    const s = store.get(), offers = familyOffers(s.font.axes, s.settings.axes);
-    return familySettings(s.font.axes, s.settings.axes, { weights: family.weights && offers.weights, italics: family.italics && offers.italics });
+    const s = store.get(), axes = downloadAxes(), offers = familyOffers(s.font.axes, axes);
+    return familySettings(s.font.axes, axes, { weights: family.weights && offers.weights, italics: family.italics && offers.italics });
   };
   let info = savedInfo();
   const infoField = (key: keyof InfoText, label: Key, attrs: Record<string, string>, bad?: { test: RegExp; text: Key }) => {
@@ -218,6 +244,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
         ttfRow.el, woff2Row.el,
         licenseRow),
       h("p", { class: "meta" }, t("download.filesHint")), copyCss),
+    variableField,
     familyField,
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect), subsetTextField),
     check.row,
@@ -258,7 +285,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
 
   const show = () => {
     const s = store.get();
-    names = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, lookOf(s.settings), fontInfo(info));
+    fillVariable(s.font);
+    names = madeNames(s.font, s.name ?? "", s.font.axes, downloadAxes(), lookOf(s.settings), fontInfo(info));
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
@@ -268,7 +296,9 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;
     woff2Row.name.textContent = `${stem}.woff2`;
-    const broken = breakNotice(s);
+    // An axis kept as a slider is in the file at its own range, not at the value that breaks letters.
+    const found = breakNotice(s);
+    const broken = found && !(kept.has(found.tag) && variableOffers(s.font.axes).some((a) => a.tag === found.tag)) ? found : null;
     breakLine.hidden = holdButton.hidden = !broken;
     breakLine.textContent = broken ? breakText(broken) : "";
     // The letters the person reads and writes: the interface's and the sample's languages, and the browser's.
@@ -301,7 +331,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       // The last format left can't be turned off: a ZIP with only the license is no download.
       r.box.disabled = r.box.checked && s.settings.formats.length === 1;
     }
-    const offers = familyOffers(s.font.axes, s.settings.axes);
+    const offers = familyOffers(s.font.axes, downloadAxes());
     weightsRow.el.hidden = !offers.weights;
     italicsRow.el.hidden = !offers.italics;
     familyField.hidden = !offers.weights && !offers.italics;

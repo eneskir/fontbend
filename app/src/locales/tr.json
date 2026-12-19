@@ -185,6 +185,8 @@
   "download.filesHint": "TTF'yi bilgisayarına kur, WOFF2'yi web sitelerinde kullan.",
   "download.copyCss": "Web sitesi için CSS'i kopyala",
   "download.copied": "Kopyalandı",
+  "download.variable": "Dosyada sürgü olarak kalsın",
+  "download.variableHint": "Seçtiğin eksen fontta bütün aralığıyla kalır; değeri site ya da program seçer.",
   "download.family": "Aile",
   "download.familyWeights": "İnce, Normal, Kalın ve Çok kalın da",
   "download.familyItalics": "İtalikleri de",

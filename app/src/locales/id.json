@@ -185,6 +185,8 @@
   "download.filesHint": "Pasang TTF di komputermu. Pakai WOFF2 di situs web.",
   "download.copyCss": "Salin CSS untuk situs web",
   "download.copied": "Tersalin",
+  "download.variable": "Pertahankan sebagai penggeser di berkas",
+  "download.variableHint": "Sumbu yang dipertahankan mencakup seluruh rentangnya di fon, dan situs web atau program yang memilih nilainya.",
   "download.family": "Keluarga",
   "download.familyWeights": "Juga Thin, Regular, Bold, dan Black",
   "download.familyItalics": "Juga miring",

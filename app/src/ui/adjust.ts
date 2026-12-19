@@ -22,7 +22,6 @@ import type { Store } from "../store";
 import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
-import { loupe } from "./loupe";
 import { drawnSettings } from "./drawn";
 import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
@@ -376,9 +375,10 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore),
     italicRow,
-    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, drawBox, tweakBox, kernBox, axesHead, expert);
+    big, keys, legend, dots, optionsBox, spacingBox, mixBox, drawBox, tweakBox, kernBox, axesHead, expert,
+    // Surprise and Explore stay at the panel's foot while it scrolls (design 19.12): they act on every slider above.
+    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore));
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.

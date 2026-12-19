@@ -90,6 +90,8 @@ ul { list-style: none; }
 .icon-redo { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.5 4.5 13 7l-2.5 2.5M12.75 7H6a3 3 0 0 0 0 6h3' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-link { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 9.5 9.5 7M6.25 7.75 4.5 9.5a2.12 2.12 0 0 0 3 3l1.75-1.75M9.75 8.25 11.5 6.5a2.12 2.12 0 0 0-3-3L6.75 5.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon[hidden] { display: none; }
+.icon-loupe { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 2.75a4.25 4.25 0 1 0 0 8.5 4.25 4.25 0 1 0 0-8.5M10 10l3.5 3.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.loupe-toggle[aria-pressed="true"] { background: var(--paper); }
 .text-button:disabled .icon { opacity: .45; }
 .status-bar { grid-column: 3 / 5; grid-row: 3; min-width: 0; padding: 0 16px; }
 .status-bar .status-row { min-height: 0; margin: 0; align-items: center; padding: 4px 0 6px; }
@@ -449,8 +451,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 32px; }
 .panel-head > .label { white-space: nowrap; }
 /* Surprise, Undo and Redo, under the Adjust title; the first one's text lines up with the title. */
-.panel-tools { display: flex; flex-wrap: wrap; column-gap: 0; margin-top: -4px; } /* the buttons' own padding keeps them apart */
-.panel-tools > :first-child { margin-left: -8px; } /* a text button's own padding */
+.panel-tools { position: sticky; bottom: -32px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: auto -16px -32px; padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--line); }
 .panel-head.is-sub { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .count { margin-left: 8px; font-family: var(--mono); color: var(--ink-muted); font-weight: 400; }
 .owner { font-size: 12px; color: var(--ink-muted); }
@@ -503,10 +504,12 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .slider-base { position: absolute; left: calc(6px + var(--own-min) * (100% - 12px)); right: calc(6px + (1 - var(--own-max)) * (100% - 12px)); top: 12px; height: 1px; background: var(--line-strong); }
 .slider-tick { position: absolute; top: 13px; left: calc(6px + var(--at) * (100% - 12px) - 0.5px); width: 1px; height: 6px; background: var(--line-strong); }
 .slider-break { position: absolute; top: 7px; left: calc(6px + var(--at) * (100% - 12px) - 0.5px); width: 1px; height: 12px; background: var(--red); }
-.slider-handle, .slider-original { position: absolute; top: 2px; width: 10px; height: 10px; }
-.slider-handle { left: calc(var(--x) - 5px); background: var(--ink); mask: var(--tri) center / contain no-repeat; }
-.slider-original { left: calc(6px + var(--original) * (100% - 12px) - 5px); background: var(--ink-muted); mask: var(--tri-hollow) center / contain no-repeat; display: none; }
+/* The handle is a stick across the ruler (design 19.12). Moved from the original, it turns blue and its top bends
+   over to the right, as the f of the logo does: the one curve of the panel, there only while a value is changed. */
+.slider-handle { position: absolute; top: 3px; left: calc(var(--x) - 1px); width: 2px; height: 16px; background: var(--ink); }
 .is-changed .slider-handle { background: var(--changed); }
+.is-changed .slider-handle::after { content: ""; position: absolute; left: 0; top: 0; width: 5px; height: 4px; border: 2px solid var(--changed); border-left: 0; border-bottom: 0; border-radius: 0 4px 0 0; }
+.slider-original { position: absolute; top: 2px; width: 10px; height: 10px; left: calc(6px + var(--original) * (100% - 12px) - 5px); background: var(--ink-muted); mask: var(--tri-hollow) center / contain no-repeat; display: none; }
 .is-changed .slider-original { display: block; }
 .slider-range { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 /* A font's own range, each number centred under its tick on the ruler. */
@@ -609,7 +612,7 @@ label.file:has(:disabled) { cursor: default; }
 /* The close-up window (ui/loupe.ts): one letter large, the font as made over the font as it ships.
    In .loupe-diff the two layers are white on black and their difference is white only where they differ;
    the SVG filter turns that white into the blue of a change and the rest into nothing. */
-.loupe { position: fixed; right: 344px; bottom: 40px; z-index: 30; width: 288px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
+.loupe { position: fixed; right: 344px; bottom: 40px; z-index: 30; width: 288px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
 .loupe-head { display: flex; align-items: center; gap: 8px; height: 36px; cursor: move; touch-action: none; user-select: none; }
 .loupe-title { flex: 1; font-weight: 500; }
 .loupe-letter { width: 96px; height: 26px; padding: 0 6px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); cursor: text; }
@@ -647,6 +650,7 @@ label.file:has(:disabled) { cursor: default; }
   .strip .foot-code { display: block; }
   .drawer-title, .drawer-grip { display: none !important; }
   .canvas { border-radius: 0; overflow: visible; }
+  .panel-tools { position: static; margin: 0 -16px; }
   .download { top: calc(var(--control) + 5px); max-height: calc(100vh - var(--control) - 13px); }
   .input, .primary-button.is-wide { height: var(--control); }
   .fold summary { min-height: var(--control); }
@@ -684,7 +688,7 @@ label.file:has(:disabled) { cursor: default; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
   .slider-tab { flex: none; padding: 0 6px; }
   /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
-  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend, .loupe, .loupe-row { display: none; }
+  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend, .loupe, .loupe-toggle { display: none; }
 }
 /* On a phone, and at 200% zoom, the big sliders stay at the foot of the screen, so the sample shows while
    they move; the page ends above them and focus never hides under them. One slider at a time takes about

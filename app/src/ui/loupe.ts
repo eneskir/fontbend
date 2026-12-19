@@ -2,6 +2,7 @@ import { featureSettings, variationSettings, type EditorState } from "../core/ed
 import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
+import { typing } from "./undo";
 import { drawnSettings } from "./drawn";
 import { fontChars, sampleFamilies } from "./faces";
 
@@ -65,10 +66,10 @@ export function letterFor(axes: readonly string[], draws: (char: string) => bool
 
 /**
  * The close-up (design S4 V6, a window since 19.12): one letter large, the font as made over the font as it
- * ships, blue where the two differ. The user types the letter, or it follows the newest change. Opened from
- * the Adjust panel, it floats over the sample and can be dragged by its head; not on a phone.
+ * ships, blue where the two differ. The user types the letter, or it follows the newest change. Opened by a
+ * button in the top bar or the L key, it floats over the sample and can be dragged by its head; not on a phone.
  */
-export function loupe(store: Store): HTMLElement {
+export function loupe(store: Store): HTMLButtonElement {
   const layer = (cls: string) => h("p", { class: `loupe-layer ${cls}` });
   const mine = layer("is-made"), original = layer("is-original"), mineMask = layer("is-made"), originalMask = layer("is-original");
   const layers = [mine, original, mineMask, originalMask];
@@ -81,19 +82,25 @@ export function loupe(store: Store): HTMLElement {
   const win = h("div", { class: "loupe", role: "dialog", "aria-label": t("closeUp.title"), hidden: true },
     head, view, h("p", { class: "meta loupe-note" }, t("closeUp.note")), changedFilter());
 
-  const box = h("input", { type: "checkbox", class: "check", onchange: () => setOpen(box.checked) }) as HTMLInputElement;
-  const row = h("label", { class: "option-row loupe-row" }, box, h("span", { class: "option-name" }, t("adjust.closeUp")));
+  const toggle = h("button", { class: "text-button loupe-toggle", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "L", title: `${t("closeUp.title")} (L)`, onclick: () => setOpen(!open) },
+    h("span", { class: "icon icon-loupe", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("closeUp.title")));
+  document.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() !== "l" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(document.activeElement) || !toggle.offsetParent) return;
+    e.preventDefault();
+    setOpen(!open);
+  });
 
   let open = false;
   const setOpen = (on: boolean) => {
-    open = box.checked = on;
+    open = on;
+    toggle.setAttribute("aria-pressed", String(on));
     win.hidden = !on;
     try { localStorage.setItem(OPEN_KEY, on ? "1" : "0"); } catch { /* private mode: the choice lasts this visit */ }
     if (!on) return;
     if (!win.isConnected) document.body.append(win);
     // Until dragged, at the foot of the sample beside the panel it was opened from.
     if (!win.style.left) {
-      const panel = row.closest(".panel")?.getBoundingClientRect();
+      const panel = document.querySelector(".panel")?.getBoundingClientRect();
       if (panel) win.style.right = `${Math.max(16, innerWidth - panel.left + 16)}px`;
     }
     fill();
@@ -161,5 +168,5 @@ export function loupe(store: Store): HTMLElement {
   let saved: string | null = null;
   try { saved = localStorage.getItem(OPEN_KEY); } catch { /* no storage: closed */ }
   if (saved === "1") queueMicrotask(() => setOpen(true));
-  return row;
+  return toggle;
 }

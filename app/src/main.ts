@@ -23,6 +23,7 @@ import { carryOver, languageMenu } from "./ui/language";
 import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
 import { compactBar } from "./ui/appBar";
+import { loupe } from "./ui/loupe";
 import { helpMenu, storeBadge } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { BLANK_SHA256 } from "./core/blank";
@@ -77,6 +78,7 @@ const tabs = drawerTabs([
 ], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
 
 const { canvas, toolbar, status } = preview(store, links.banner);
+toolbar.append(loupe(store));
 dropFiles(canvas, (file) => void opener.openFile(file));
 // With the drawer folded, a handle at the canvas's edge brings it back.
 canvas.prepend(h("button", { class: "drawer-grip", type: "button", title: t("drawer.show"), "aria-label": t("drawer.show"), onclick: () => tabs.unfold() }));

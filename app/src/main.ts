@@ -113,8 +113,9 @@ const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, u
 const bar = h("header", { class: "app-bar" }, docName, toolbar, barEnd);
 // How strongly the metric guides show sits in the bar over the canvas's top right corner; where the bar has no room, in the corner itself.
 compactBar(bar, (inBar) => {
-  if (inBar) bar.insertBefore(guides, barEnd);
-  else canvas.append(guides);
+  // Moved only when its place changes, so fitting the bar again moves nothing.
+  if (inBar && guides.parentElement !== bar) bar.insertBefore(guides, barEnd);
+  else if (!inBar && guides.parentElement !== canvas) canvas.append(guides);
   bar.classList.toggle("has-guides", inBar);
 });
 // On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.

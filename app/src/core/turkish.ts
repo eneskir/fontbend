@@ -265,7 +265,7 @@ function localI(v: DataView, g: Gsub, sys: LangSys, i: number): number {
 }
 
 /** The glyphs that Turkish, Azerbaijani and Crimean Tatar draw for i in place of the font's own. */
-export function turkishIs(tables: Map<string, Uint8Array>): Set<number> {
+function turkishIs(tables: Map<string, Uint8Array>): Set<number> {
   const table = tables.get("GSUB"), cmap = tables.get("cmap"), out = new Set<number>();
   const i = cmap && glyphMap(cmap).get(0x69);
   if (!table || i === undefined) return out;

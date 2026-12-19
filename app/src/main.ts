@@ -70,8 +70,8 @@ const dl = download(store);
 
 const fonts = fontList(store, catalog, () => opener.choose());
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
-// Below 1100 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
-const narrow = matchMedia("(max-width: 1100px)");
+// Below 900 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
+const narrow = matchMedia("(max-width: 900px)");
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
@@ -94,7 +94,7 @@ const phone = matchMedia("(max-width: 760px)");
 const place = () => (phone.matches ? tools : foot).append(theme, language);
 phone.addEventListener("change", place);
 place();
-// Where the list covers the sample (a phone, a window under 1100 px), picking a font folds it and the sample shows.
+// Where the list covers the sample (a phone, a window under 900 px), picking a font folds it and the sample shows.
 for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
   if (narrow.matches && (e.target as Element).closest(".font-item, .mine-item")) tabs.fold();
 });
@@ -103,6 +103,9 @@ const closeDrawer = h("button", { class: "text-button drawer-close", type: "butt
 // controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.
 const bar = h("header", { class: "app-bar" }, docName, toolbar, h("span", { class: "history" }, undo, redo), h("span", { class: "bar-end" }, copyLinkButton(store), dl.button));
 compactBar(bar);
+// On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.
+const tabsEnd = () => document.documentElement.style.setProperty("--tabs-end", `${Math.round(tabs.bar.getBoundingClientRect().bottom + scrollY)}px`);
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(tabsEnd).observe(bar);
 document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },

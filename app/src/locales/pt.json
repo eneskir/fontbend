@@ -17,6 +17,12 @@
   "drawer.mine": "Minhas fontes",
   "drawer.show": "Mostrar o painel lateral",
   "drawer.hide": "Ocultar o painel lateral",
+  "drawer.history": "Histórico",
+  "history.hint": "Um clique num passo devolve a fonte a esse ponto.",
+  "history.start": "Aberta: {family}",
+  "history.font": "Fonte: {family}",
+  "history.reset": "{label}: original",
+  "history.other": "Alteração",
 
   "fonts.search": "Buscar entre {n} fontes",
   "fonts.searchLabel": "Buscar fontes",

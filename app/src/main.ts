@@ -72,9 +72,12 @@ const fonts = fontList(store, catalog, () => opener.choose());
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
 // Below 900 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
 const narrow = matchMedia("(max-width: 900px)");
+// Undo starts after the page opened its font, so the opened state is where it stops.
+const steps = undoControls(store);
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
+  { id: "history", label: t("drawer.history"), icon: h("span", { class: "icon icon-history", "aria-hidden": "true" }), panel: steps.view, shown: steps.render },
 ], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
 
 const { canvas, toolbar, status, guides } = preview(store, links.banner);
@@ -90,9 +93,7 @@ const gripLabel = () => {
 gripLabel();
 new MutationObserver(gripLabel).observe(tabs.bar, { attributes: true, attributeFilter: ["data-open"] });
 
-// Undo starts after the page opened its font, so the opened state is where it stops.
 const adjust = adjustPanel(store, catalog.fonts);
-const [undo, redo] = undoControls(store);
 watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);
@@ -108,7 +109,7 @@ for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
 // One bar over the canvas and the panel: the document's tab, which the canvas grows out of, the sample's
 // controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.
 // Undo and Redo sit over the panel, beside sharing and Download, leaving the canvas's part of the bar to the sample's controls.
-const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, undo, redo), copyLinkButton(store), dl.button);
+const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, steps.undo, steps.redo), copyLinkButton(store), dl.button);
 const bar = h("header", { class: "app-bar" }, grip, docName, toolbar, barEnd);
 compactBar(bar);
 // On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.
@@ -118,7 +119,7 @@ document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
-    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, storeBadge()),
+    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, steps.view, storeBadge()),
     bar, h("footer", { class: "status-bar" }, status, guides), canvas, adjust.el),
   dl.panel,
 );

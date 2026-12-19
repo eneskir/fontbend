@@ -17,6 +17,12 @@
   "drawer.mine": "Mes polices",
   "drawer.show": "Afficher le panneau latéral",
   "drawer.hide": "Masquer le panneau latéral",
+  "drawer.history": "Historique",
+  "history.hint": "Un clic sur une étape ramène la police à ce point.",
+  "history.start": "Ouverte : {family}",
+  "history.font": "Police : {family}",
+  "history.reset": "{label} : d’origine",
+  "history.other": "Modification",
 
   "fonts.search": "Chercher parmi {n} polices",
   "fonts.searchLabel": "Chercher des polices",

@@ -47,6 +47,21 @@ describe("undo", () => {
     expect(history.canRedo).toBe(false);
   });
 
+  it("lists every state oldest first with when it came about, and goes to any of them in one move", () => {
+    const { history, state } = run(start, [(s) => setAxis(s, "wght", 500), (s) => setAxis(s, "wght", 600), (s) => setAxis(s, "wght", 700)]);
+    const { list, here } = history.entries(state);
+    expect(list.map((e) => e.step.settings.axes.wght)).toEqual([undefined, 500, 600, 700]);
+    expect(list.map((e) => e.at)).toEqual([0, 601, 1202, 1803]);
+    expect(here).toBe(3);
+    const first = history.goTo(0, state)!;
+    expect(first.settings).toBe(start.settings);
+    expect(history.entries(first).here).toBe(0);
+    expect(history.entries(first).list.map((e) => e.at)).toEqual([0, 601, 1202, 1803]);
+    const third = history.goTo(2, first)!;
+    expect(third.settings.axes.wght).toBe(600);
+    expect(history.goTo(2, third)).toBeNull();
+  });
+
   it("records no step for a change that leaves the font as it was, and keeps the latest steps", () => {
     const { history } = run(start, [(s) => ({ ...s, text: "Kahve" })]);
     expect(history.canUndo).toBe(false);

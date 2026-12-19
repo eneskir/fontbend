@@ -17,6 +17,12 @@
   "drawer.mine": "My fonts",
   "drawer.show": "Show the drawer",
   "drawer.hide": "Hide the drawer",
+  "drawer.history": "History",
+  "history.hint": "A click on a step takes the font back to it.",
+  "history.start": "Opened: {family}",
+  "history.font": "Font: {family}",
+  "history.reset": "{label}: original",
+  "history.other": "Change",
 
   "fonts.search": "Search {n} fonts",
   "fonts.searchLabel": "Search fonts",

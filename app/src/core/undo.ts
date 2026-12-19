@@ -11,6 +11,9 @@ export const STEP_GAP_MS = 600;
 /** The most steps kept back. */
 export const STEPS_KEPT = 100;
 
+/** A state of the font and when it came about, in the clock `record` is given. */
+export type Entry = { readonly step: Step; readonly at: number };
+
 const stepOf = (s: EditorState): Step => ({ font: s.font, settings: s.settings, name: s.name });
 const makesFont = (now: EditorState, before: EditorState) => now.font !== before.font || now.settings !== before.settings;
 
@@ -20,33 +23,49 @@ export type History = {
   /** The state a step back, or null when there is none. */
   undo(current: EditorState): EditorState | null;
   redo(current: EditorState): EditorState | null;
+  /** Every state kept, oldest first, `current` among them at `here`. */
+  entries(current: EditorState): { readonly list: readonly Entry[]; readonly here: number };
+  /** The state at `index` of `entries`, or null when that is where the font already is. */
+  goTo(index: number, current: EditorState): EditorState | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
 };
 
-export function createHistory(): History {
-  const past: Step[] = [], future: Step[] = [];
-  let lastAt = -Infinity;
-  const move = (from: Step[], to: Step[], current: EditorState) => {
-    const step = from.pop();
-    if (!step) return null;
-    to.push(stepOf(current));
+/** `startedAt`: when the state the page opened with came about. */
+export function createHistory(startedAt = 0): History {
+  const past: Entry[] = [], future: Entry[] = [];
+  let lastAt = -Infinity, currentAt = startedAt;
+  const move = (from: Entry[], to: Entry[], current: EditorState) => {
+    const entry = from.pop();
+    if (!entry) return null;
+    to.push({ step: stepOf(current), at: currentAt });
+    currentAt = entry.at;
     // The next change starts a step of its own, even right after.
     lastAt = -Infinity;
-    return { ...current, ...step };
+    return { ...current, ...entry.step };
   };
+  const undo = (current: EditorState) => move(past, future, current);
+  const redo = (current: EditorState) => move(future, past, current);
   return {
     record(now, before, at) {
       if (!makesFont(now, before)) return;
       if (at - lastAt > STEP_GAP_MS) {
-        past.push(stepOf(before));
+        past.push({ step: stepOf(before), at: currentAt });
         if (past.length > STEPS_KEPT) past.shift();
+        currentAt = at;
       }
       lastAt = at;
       future.length = 0;
     },
-    undo: (current) => move(past, future, current),
-    redo: (current) => move(future, past, current),
+    undo,
+    redo,
+    entries: (current) => ({ list: [...past, { step: stepOf(current), at: currentAt }, ...[...future].reverse()], here: past.length }),
+    goTo(index, current) {
+      let state: EditorState | null = current, moved = false;
+      while (state && index < past.length) { state = undo(state); moved = true; }
+      while (state && index > past.length) { state = redo(state); moved = true; }
+      return moved ? state : null;
+    },
     get canUndo() { return past.length > 0; },
     get canRedo() { return future.length > 0; },
   };

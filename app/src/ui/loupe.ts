@@ -51,11 +51,10 @@ const SHOWS: Readonly<Record<string, string>> = {
   YTUC: "H", YTLC: "x", YTAS: "h", YTDE: "p", YTFI: "4", CASL: "a", MONO: "m", CRSV: "a",
 };
 
-/** The axes whose values differ between two states, the newest change first. */
-function movedAxes(before: EditorState | null, now: EditorState): string[] {
-  const set = Object.keys(now.settings.axes);
-  const moved = before && before.font === now.font ? set.filter((tag) => now.settings.axes[tag] !== before.settings.axes[tag]) : [];
-  return [...moved, ...set.filter((tag) => !moved.includes(tag))];
+/** The axes whose values differ between two states of one font, a slider set back to its start included. */
+export function movedAxes(before: EditorState, now: EditorState): string[] {
+  const tags = new Set([...Object.keys(before.settings.axes), ...Object.keys(now.settings.axes)]);
+  return [...tags].filter((tag) => now.settings.axes[tag] !== before.settings.axes[tag]);
 }
 
 /**
@@ -157,14 +156,23 @@ export function loupe(store: Store): HTMLButtonElement {
       probe.remove();
     });
   };
+  // The axes in the order they were last moved. A change that moves no axis (a drawn axis arriving, a letter
+  // option) keeps the letters on view: they used to fall back to the first axis set and jump between letters.
+  let order: string[] = [];
   const pick = (before: EditorState | null) => {
     const s = store.get();
-    auto = letterFor(movedAxes(before, s), (c) => chars === null || chars.has(c.codePointAt(0)!));
+    if (!before || before.font !== s.font) order = Object.keys(s.settings.axes);
+    else {
+      const moved = movedAxes(before, s);
+      if (moved.length === 0) return;
+      order = [...moved, ...order.filter((tag) => !moved.includes(tag))];
+    }
+    auto = letterFor(order, (c) => chars === null || chars.has(c.codePointAt(0)!));
   };
   const learn = () => {
     const font = store.get().font;
     chars = null;
-    fontChars(font).then((c) => { if (store.get().font === font) { chars = c; pick(null); fill(); } }, () => { /* every letter is tried */ });
+    fontChars(font).then((c) => { if (store.get().font === font) { chars = c; auto = letterFor(order, (x) => c.has(x.codePointAt(0)!)); fill(); } }, () => { /* every letter is tried */ });
   };
   // Like the sample's smaller lines, the close-up catches up once a slider rests.
   let rest = 0;

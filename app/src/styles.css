@@ -367,6 +367,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .view-group { display: flex; gap: 2px; }
 /* An on toggle wears the fields' ground, as the Sample and Size fields beside it. */
 .toolbar .text-button[aria-pressed="true"] { background: var(--paper); }
+/* The bar's fields and buttons round as the document's tab beside them does. */
+.app-bar :is(.field-group, .text-button, .compare-button) { border-radius: 6px; }
 .field-group {
   position: relative;
   display: inline-flex;

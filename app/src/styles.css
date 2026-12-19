@@ -557,12 +557,16 @@ label.file:has(:disabled) { cursor: default; }
   /* On the shade the plain blue is under 4.5:1 (4.1 light, 3.9 dark); a fifth of the ink brings it over. */
   .big-sliders .is-changed .slider-number { color: color-mix(in oklab, var(--changed) 80%, var(--ink)); }
 }
-/* The close-up (ui/loupe.ts): the letters at 288 px, the font as made over the font without Serifs and Softness.
+/* The close-up window (ui/loupe.ts): one letter large, the font as made over the font as it ships.
    In .loupe-diff the two layers are white on black and their difference is white only where they differ;
    the SVG filter turns that white into the blue of a change and the rest into nothing. */
-.loupe { margin-top: 16px; }
-.loupe-view { position: relative; height: 236px; margin-top: 4px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
-.loupe-layer { position: absolute; top: var(--loupe-top, 0px); left: 16px; margin: 0; font-size: 288px; line-height: 1; white-space: nowrap; color: var(--ink); }
+.loupe { position: fixed; right: 344px; bottom: 40px; z-index: 30; width: 288px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
+.loupe-head { display: flex; align-items: center; gap: 8px; height: 36px; cursor: move; touch-action: none; user-select: none; }
+.loupe-title { flex: 1; font-weight: 500; }
+.loupe-letter { width: 96px; height: 26px; padding: 0 6px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); cursor: text; }
+.loupe-note { margin: 6px 0 0; }
+.loupe-view { position: relative; height: 236px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
+.loupe-layer { position: absolute; top: var(--loupe-top, 0px); left: 16px; margin: 0; font-size: 220px; line-height: 1; white-space: nowrap; color: var(--ink); }
 .loupe-diff { position: absolute; inset: 0; isolation: isolate; background: #000; filter: url(#fb-loupe-changed); }
 .loupe-diff .loupe-layer { color: #fff; }
 .loupe-diff .is-original { mix-blend-mode: difference; }
@@ -614,7 +618,7 @@ label.file:has(:disabled) { cursor: default; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
   .slider-tab { flex: none; padding: 0 6px; }
   /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
-  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend, .loupe { display: none; }
+  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend, .loupe, .loupe-row { display: none; }
 }
 /* On a phone, and at 200% zoom, the big sliders stay at the foot of the screen, so the sample shows while
    they move; the page ends above them and focus never hides under them. One slider at a time takes about

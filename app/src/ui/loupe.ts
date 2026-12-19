@@ -1,12 +1,13 @@
-import { movesDrawn, withoutDrawn } from "../core/editor";
+import { featureSettings, variationSettings, type EditorState } from "../core/editor";
 import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { drawnSettings } from "./drawn";
-import { drawnFamily, loadDrawn } from "./faces";
+import { fontChars, sampleFamilies } from "./faces";
 
 const SVG = "http://www.w3.org/2000/svg";
 const FILTER = "fb-loupe-changed";
+const OPEN_KEY = "fontbend.closeUp";
 
 /**
  * Turns the difference of two white layers on black into blue where they differ and clear elsewhere:
@@ -40,44 +41,125 @@ function changedFilter(): SVGSVGElement {
 }
 
 /**
- * The close-up under the big sliders (design S4 V6): two letters at 288 px, the font as made over the font
- * without its Serifs and Softness, blue where the two differ. Serifs at 60 change a few pixels at 96 px;
- * here the change is the serif itself. Shown once the font with them drawn has arrived; not on a phone.
+ * The letters that show each axis best, first choice first: Softness rounds corners (E), the dot axes move the
+ * dots of ö and i, Serifs grow at the feet of n. An axis not listed shows on a.
+ */
+const SHOWS: Readonly<Record<string, string>> = {
+  SERF: "nH", SOFT: "EkH", DOTP: "öi", DOTG: "öi", DOTZ: "öi", DOTS: "öi",
+  wght: "a", wdth: "o", opsz: "a", slnt: "n", ital: "a", GRAD: "a", XOPQ: "H", YOPQ: "e", XTRA: "o",
+  YTUC: "H", YTLC: "x", YTAS: "h", YTDE: "p", YTFI: "4", CASL: "a", MONO: "m", CRSV: "a",
+};
+
+/** The axes whose values differ between two states, the newest change first. */
+function movedAxes(before: EditorState | null, now: EditorState): string[] {
+  const set = Object.keys(now.settings.axes);
+  const moved = before && before.font === now.font ? set.filter((tag) => now.settings.axes[tag] !== before.settings.axes[tag]) : [];
+  return [...moved, ...set.filter((tag) => !moved.includes(tag))];
+}
+
+/** The letter that shows the newest change best among those the font draws. */
+export function letterFor(axes: readonly string[], draws: (char: string) => boolean): string {
+  for (const tag of axes) for (const c of SHOWS[tag] ?? "a") if (draws(c)) return c;
+  return "a";
+}
+
+/**
+ * The close-up (design S4 V6, a window since 19.12): one letter large, the font as made over the font as it
+ * ships, blue where the two differ. The user types the letter, or it follows the newest change. Opened from
+ * the Adjust panel, it floats over the sample and can be dragged by its head; not on a phone.
  */
 export function loupe(store: Store): HTMLElement {
   const layer = (cls: string) => h("p", { class: `loupe-layer ${cls}` });
   const mine = layer("is-made"), original = layer("is-original"), mineMask = layer("is-made"), originalMask = layer("is-original");
-  const view = h("div", { class: "loupe-view", "aria-hidden": "true" }, mine, original, h("div", { class: "loupe-diff" }, mineMask, originalMask));
-  const el = h("div", { class: "loupe", hidden: true }, h("p", { class: "meta" }, t("adjust.closeUp")), view, changedFilter());
   const layers = [mine, original, mineMask, originalMask];
+  const view = h("div", { class: "loupe-view", "aria-hidden": "true" }, mine, original, h("div", { class: "loupe-diff" }, mineMask, originalMask));
+  const letter = h("input", { class: "loupe-letter", type: "text", maxlength: "3", spellcheck: "false", autocomplete: "off",
+    placeholder: t("closeUp.auto"), "aria-label": t("closeUp.letter"), oninput: () => fill() }) as HTMLInputElement;
+  const close = h("button", { class: "icon-button", type: "button", "aria-label": t("closeUp.close"), onclick: () => setOpen(false) },
+    h("span", { class: "icon icon-close", "aria-hidden": "true" }));
+  const head = h("div", { class: "loupe-head" }, h("span", { class: "loupe-title" }, t("closeUp.title")), letter, close);
+  const win = h("div", { class: "loupe", role: "dialog", "aria-label": t("closeUp.title"), hidden: true },
+    head, view, h("p", { class: "meta loupe-note" }, t("closeUp.note")), changedFilter());
 
-  let turn = 0;
+  const box = h("input", { type: "checkbox", class: "check", onchange: () => setOpen(box.checked) }) as HTMLInputElement;
+  const row = h("label", { class: "option-row loupe-row" }, box, h("span", { class: "option-name" }, t("adjust.closeUp")));
+
+  let open = false;
+  const setOpen = (on: boolean) => {
+    open = box.checked = on;
+    win.hidden = !on;
+    try { localStorage.setItem(OPEN_KEY, on ? "1" : "0"); } catch { /* private mode: the choice lasts this visit */ }
+    if (!on) return;
+    if (!win.isConnected) document.body.append(win);
+    // Until dragged, at the foot of the sample beside the panel it was opened from.
+    if (!win.style.left) {
+      const panel = row.closest(".panel")?.getBoundingClientRect();
+      if (panel) win.style.right = `${Math.max(16, innerWidth - panel.left + 16)}px`;
+    }
+    fill();
+  };
+
+  // Dragged by its head, kept inside the window.
+  head.addEventListener("pointerdown", (e) => {
+    if (e.target !== head && !(e.target as HTMLElement).classList.contains("loupe-title")) return;
+    const r = win.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    head.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => {
+      win.style.left = `${Math.max(0, Math.min(innerWidth - r.width, m.clientX - dx))}px`;
+      win.style.top = `${Math.max(0, Math.min(innerHeight - r.height, m.clientY - dy))}px`;
+      win.style.right = win.style.bottom = "auto";
+    };
+    head.addEventListener("pointermove", move);
+    head.addEventListener("lostpointercapture", () => head.removeEventListener("pointermove", move), { once: true });
+  });
+
+  let chars: Set<number> | null = null, auto = "a", turn = 0;
   const fill = () => {
+    if (!open) return;
     const s = store.get(), now = ++turn;
-    if (!movesDrawn(s)) { el.hidden = true; return; }
-    loadDrawn(s.font).then(() => {
+    const text = letter.value.trim() || auto;
+    view.style.fontFamily = sampleFamilies(s.font);
+    view.style.fontFeatureSettings = featureSettings(s);
+    for (const l of [mine, mineMask]) l.style.fontVariationSettings = drawnSettings(s);
+    const shipped = variationSettings(s, Object.fromEntries(s.font.axes.map((a) => [a.tag, a.default])));
+    for (const l of [original, originalMask]) { l.style.fontVariationSettings = shipped; l.style.fontFeatureSettings = "normal"; }
+    for (const l of layers) { l.textContent = text; l.style.fontSize = ""; }
+    // The letters as large as the box holds them, the baseline 52 px above its foot, room for a descender.
+    requestAnimationFrame(() => {
       if (now !== turn) return;
-      view.style.fontFamily = `"${drawnFamily(s.font)}"`;
-      const made = drawnSettings(s), bare = drawnSettings(withoutDrawn(s));
-      for (const l of [mine, mineMask]) l.style.fontVariationSettings = made;
-      for (const l of [original, originalMask]) l.style.fontVariationSettings = bare;
-      el.hidden = false;
-      // As many of the two letters as the box holds whole (one in the 320 px panel), the baseline 28 px above its foot.
-      for (const l of layers) l.textContent = "na";
-      if (mine.offsetWidth > view.clientWidth - 16) for (const l of layers) l.textContent = "n";
+      const room = view.clientWidth - 32, wide = Math.max(mine.offsetWidth, original.offsetWidth);
+      if (wide > room) {
+        const size = `${Math.floor(parseFloat(getComputedStyle(mine).fontSize) * room / wide)}px`;
+        for (const l of layers) l.style.fontSize = size;
+      }
       const probe = h("span", { class: "loupe-baseline" });
       mine.append(probe);
-      view.style.setProperty("--loupe-top", `${view.clientHeight - 28 - probe.offsetTop}px`);
+      view.style.setProperty("--loupe-top", `${view.clientHeight - 52 - probe.offsetTop}px`);
       probe.remove();
-    }, () => { if (now === turn) el.hidden = true; });
+    });
+  };
+  const pick = (before: EditorState | null) => {
+    const s = store.get();
+    auto = letterFor(movedAxes(before, s), (c) => chars === null || chars.has(c.codePointAt(0)!));
+  };
+  const learn = () => {
+    const font = store.get().font;
+    chars = null;
+    fontChars(font).then((c) => { if (store.get().font === font) { chars = c; pick(null); fill(); } }, () => { /* every letter is tried */ });
   };
   // Like the sample's smaller lines, the close-up catches up once a slider rests.
   let rest = 0;
   store.subscribe((now, before) => {
+    if (now.font !== before.font) learn();
     if (now.font === before.font && now.settings === before.settings) return;
+    pick(before);
     clearTimeout(rest);
     rest = window.setTimeout(fill, 150);
   });
-  fill();
-  return el;
+  learn();
+  pick(null);
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(OPEN_KEY); } catch { /* no storage: closed */ }
+  if (saved === "1") queueMicrotask(() => setOpen(true));
+  return row;
 }

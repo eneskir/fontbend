@@ -10,6 +10,7 @@ const fraunces: FontSettings = {
   leading: null,
   mix: {},
   subset: "western",
+  subsetText: "",
   formats: ["ttf", "woff2"],
 };
 

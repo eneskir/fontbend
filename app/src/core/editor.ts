@@ -3,8 +3,8 @@ import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont } from "./mixing";
 import { FORMATS, type FontSettings } from "./settings";
 import { LEADING, TRACKING } from "./spacing";
-import type { Subset } from "./subsets";
-import type { SampleId } from "./samples";
+import { SUBSET_TEXT_MAX, type Subset } from "./subsets";
+import { SAMPLES, type SampleId } from "./samples";
 
 /** The one owner of what the editor shows; every view is derived from it. */
 export type EditorState = {
@@ -35,6 +35,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   tracking: 0,
   leading: null,
   subset: "all",
+  subsetText: "",
   formats: FORMATS,
 });
 
@@ -74,8 +75,17 @@ export function setFormat(state: EditorState, format: Format, on: boolean): Edit
   return formats.length === 0 ? state : { ...state, settings: { ...state.settings, formats } };
 }
 
+/** A text set starts from the preview's first line, the text the user is looking at. */
 export function setSubset(state: EditorState, subset: Subset): EditorState {
-  return state.settings.subset === subset ? state : { ...state, settings: { ...state.settings, subset } };
+  if (state.settings.subset === subset) return state;
+  const subsetText = subset === "text" ? [...(state.text ?? SAMPLES[state.sample].line)].slice(0, SUBSET_TEXT_MAX).join("") : "";
+  return { ...state, settings: { ...state.settings, subset, subsetText } };
+}
+
+/** The text set's text; an empty one keeps the last, as a set with no letters makes no font. */
+export function setSubsetText(state: EditorState, text: string): EditorState {
+  const kept = [...text].slice(0, SUBSET_TEXT_MAX).join("");
+  return state.settings.subset !== "text" || kept.trim() === "" || kept === state.settings.subsetText ? state : { ...state, settings: { ...state.settings, subsetText: kept } };
 }
 
 /** Every axis back to its default and every letter option off. */

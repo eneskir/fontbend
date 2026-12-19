@@ -2,12 +2,12 @@ import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeFile, type MadeNames } from "../core/download";
 import { familyOffers, familySettings, type FamilyChoice } from "../core/family";
 import type { CatalogFont } from "../core/catalog";
-import { featureSettings, setAxis, setFormat, setSubset, type Format } from "../core/editor";
+import { featureSettings, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
 import { ADDRESS, VERSION, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
-import { LANGUAGE_LETTERS, SUBSETS, droppedLetters, keepingSubset, warnedLanguages, type Subset } from "../core/subsets";
+import { LANGUAGE_LETTERS, SUBSETS, SUBSET_TEXT_MAX, droppedLetters, keepingSubset, warnedLanguages, type Subset } from "../core/subsets";
 import { breakNotice, breakText } from "../core/summary";
 import { makeZip } from "../core/zip";
 import type { Store } from "../store";
@@ -152,6 +152,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   check.details.addEventListener("click", () => showCheck(true));
   const subsetOptions = SUBSETS.map((s) => h("option", { value: s }));
   const subsetSelect = h("select", { class: "input", id: "characters", onchange: () => store.update((s) => setSubset(s, subsetSelect.value as Subset)) }, ...subsetOptions);
+  // The text a text set keeps; emptying it keeps the last text, so the field shows that again on leaving it.
+  const subsetTextInput = h("input", { class: "input", id: "subset-text", type: "text", maxlength: SUBSET_TEXT_MAX, autocomplete: "off", spellcheck: "false", "aria-describedby": "subset-text-hint" }) as HTMLInputElement;
+  subsetTextInput.addEventListener("input", () => store.update((s) => setSubsetText(s, subsetTextInput.value)));
+  subsetTextInput.addEventListener("change", () => { subsetTextInput.value = store.get().settings.subsetText; });
+  const subsetTextField = h("div", { class: "info-field" },
+    h("label", { class: "meta", for: "subset-text" }, t("download.subsetText")), subsetTextInput,
+    h("p", { class: "meta", id: "subset-text-hint" }, t("download.subsetTextHint")));
   const licenseSize = h("span", { class: "file-size" });
   const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
   const licenseTitle = h("summary", { class: "label" });
@@ -199,7 +206,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
         licenseRow),
       h("p", { class: "meta" }, t("download.filesHint"))),
     familyField,
-    h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect)),
+    h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect), subsetTextField),
     check.row,
     infoBox,
     h("details", { class: "fold license" }, licenseTitle, licenseBody, signature, fullLicense));
@@ -266,6 +273,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     saveText.textContent = count > 0 ? tn("download.zipProblems", count) : t("download.zip");
     subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, s.font.glyphs); });
     subsetSelect.value = s.settings.subset;
+    subsetTextField.hidden = s.settings.subset !== "text";
+    if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
     const license = s.font.local?.license ?? "ofl";
     licenseRow.hidden = license === "unknown";
     signature.hidden = fullLicense.hidden = license === "unknown";
@@ -330,7 +339,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       for (const [i, settings] of all.entries()) {
         if (all.length > 1) progressText.textContent = t("download.makingFamily", { n: i + 1, total: all.length });
         const n = i === 0 ? own : madeNames(s.font, s.name ?? "", s.font.axes, settings, look, fontInfo(info));
-        const { bytes, turkishFix } = await makeFont(s.font, settings, look, n, s.settings.subset);
+        const { bytes, turkishFix } = await makeFont(s.font, settings, look, n, s.settings.subset, s.settings.subsetText);
         if (id !== job) return;
         fonts.push({ names: n, ttf: bytes });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
@@ -397,7 +406,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   button.setAttribute("aria-expanded", "false");
 
   store.subscribe((now, before) => {
-    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.subset !== before.settings.subset || now.name !== before.name;
+    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
     if (!remake && !repack) return;
     show();

@@ -271,7 +271,10 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("ul", { class: "files" },
         ttfRow.el, woff2Row.el,
         licenseRow),
-      h("p", { class: "meta" }, t("download.filesHint")), copyCss, saveProject,
+      // Where the files go next, per program, for a first-time user (persona round 20.12).
+      h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")),
+        h("ul", { class: "meta" }, ...(["word", "mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
+      copyCss, saveProject,
       h("p", { class: "meta" }, t("download.projectHint"))),
     variableField,
     familyField,

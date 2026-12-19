@@ -7,8 +7,9 @@ import { glyphMap } from "./cmap";
 import { glyphData, parseGlyph } from "./glyf";
 import { loadInstancer } from "./harfbuzz";
 import data from "../catalog.json";
-import { DOTP } from "./axis";
-import { protectDots } from "./dots";
+import { DOT_AXES } from "./axis";
+import { letterDots } from "./dots";
+import { flatten } from "./flatten";
 import { catalogFiles } from "./fixtures";
 import type { Glyph } from "./glyf";
 import { drawAxes, previewParts } from "./previewFont";
@@ -42,7 +43,7 @@ function dotGap(g: Glyph): number {
 function corners(axes: Record<string, [number, number]>, count: number): Record<string, number>[] {
   let seed = 7;
   const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
-  return Array.from({ length: count }, () => Object.fromEntries(Object.entries(axes).filter(([t]) => t !== DOTP.tag).map(([t, [lo, hi]]) => {
+  return Array.from({ length: count }, () => Object.fromEntries(Object.entries(axes).filter(([t]) => !DOT_AXES.some((a) => a.tag === t)).map(([t, [lo, hi]]) => {
     const r = next();
     return [t, r < 0.4 ? lo : r < 0.8 ? hi : (lo + hi) / 2];
   })));
@@ -53,7 +54,7 @@ const SAVED = { wght: 578, wdth: 66, opsz: 121, GRAD: -300, XOPQ: 141, YOPQ: 101
 const HEAVY = { wght: 1000, YTLC: 570, opsz: 144 };
 
 describe("letter dots", () => {
-  const plain = stretched(robotoFile), kept = protectDots(plain)!;
+  const plain = stretched(robotoFile), kept = letterDots(plain)!;
   const i = variableGlyph(kept, 0x69)!, before = variableGlyph(plain, 0x69)!;
   const axes = ranges(kept);
 
@@ -83,7 +84,7 @@ describe("letter dots", () => {
 
   // Measured 19.12: past their own range most catalog fonts bring a dot within half its default gap.
   it.each(catalogFiles.filter(([f]) => !f.startsWith("roboto-flex.")))("%s keeps its dots clear and is as drawn with the box off", (_, file) => {
-    const font = stretched(file), out = protectDots(font) ?? font;
+    const font = stretched(file), out = letterDots(font) ?? font;
     const g = variableGlyph(out, 0x69), b = variableGlyph(font, 0x69);
     if (!g || !b) return; // an i drawn of parts: its dot is a mark (plan 07, phase 1b)
     for (const at of corners(ranges(out), 300)) {
@@ -107,5 +108,78 @@ describe("letter dots", () => {
     const { dotted } = previewParts(robotoFile, roboto.axes, roboto.category, false);
     const given = fontMaker(await loadInstancer(await initWasm({})), { original: robotoFile, category: roboto.category, axes: roboto.axes, dotted: { plain: dotted } });
     for (const at of [HEAVY, SAVED, {}]) expect(given(at, names).bytes).toEqual(make(at, names).bytes);
+  });
+});
+
+describe("dot gap and size", () => {
+  const interFile = catalogFiles.find(([f]) => f.startsWith("inter."))![1];
+  const plain = stretched(interFile), dotted = letterDots(plain)!;
+  const upm = view(readTables(plain).get("head")!).getUint16(18);
+  const i = variableGlyph(dotted, 0x69)!, before = variableGlyph(plain, 0x69)!;
+  /** The dot (the contour starting highest) and the rest of the letter. */
+  const parts = (g: Glyph) => {
+    const contours = g.ends.map((end, k) => g.points.slice(k ? g.ends[k - 1]! + 1 : 0, end + 1));
+    const low = (c: Glyph["points"]) => Math.min(...c.map((p) => p.y));
+    const dot = contours.reduce((a, b) => (low(b) > low(a) ? b : a));
+    const box = { left: Math.min(...dot.map((p) => p.x)), right: Math.max(...dot.map((p) => p.x)), bottom: low(dot), top: Math.max(...dot.map((p) => p.y)) };
+    return { box, rest: contours.filter((c) => c !== dot).flat() };
+  };
+  const at = { wght: 700 };
+
+  it("moves the dot alone, by thousandths of an em, the same on the way", () => {
+    const base = parts(i(at)), up = parts(i({ ...at, DOTG: 200 })), half = parts(i({ ...at, DOTG: 100 })), down = parts(i({ ...at, DOTG: -100 }));
+    expect(up.box.bottom - base.box.bottom).toBeCloseTo(0.2 * upm, -0.5);
+    expect(half.box.bottom - base.box.bottom).toBeCloseTo(0.1 * upm, -0.5);
+    expect(down.box.bottom - base.box.bottom).toBeCloseTo(-0.1 * upm, -0.5);
+    expect(up.rest).toEqual(base.rest);
+    expect(up.box.right - up.box.left).toBe(base.box.right - base.box.left);
+  });
+
+  // A variation adds the same deltas at every weight: the dot grows by its default size, so at
+  // the default it doubles at 200 and halves at 50, and elsewhere grows or shrinks by that much.
+  it("sizes the dot from the middle of its bottom, so the gap holds", () => {
+    const width = (b: ReturnType<typeof parts>["box"]) => b.right - b.left, middle = (b: ReturnType<typeof parts>["box"]) => (b.left + b.right) / 2;
+    const plainDot = width(parts(i({})).box);
+    expect(width(parts(i({ DOTZ: 200 })).box) / plainDot).toBeCloseTo(2, 1);
+    expect(width(parts(i({ DOTZ: 50 })).box) / plainDot).toBeCloseTo(0.5, 1);
+    const base = parts(i(at)), big = parts(i({ ...at, DOTZ: 200 })), small = parts(i({ ...at, DOTZ: 50 }));
+    expect(Math.abs(width(big.box) - width(base.box) - plainDot)).toBeLessThanOrEqual(2);
+    expect(Math.abs(width(base.box) - width(small.box) - plainDot / 2)).toBeLessThanOrEqual(2);
+    for (const p of [big, small]) {
+      expect(Math.abs(p.box.bottom - base.box.bottom)).toBeLessThanOrEqual(1);
+      expect(Math.abs(middle(p.box) - middle(base.box))).toBeLessThanOrEqual(1);
+      expect(p.rest).toEqual(base.rest);
+    }
+  });
+
+  it("leaves every outline as drawn at the defaults, Inter's i drawn of parts made one outline", () => {
+    for (const c of "lo") {
+      const a = variableGlyph(dotted, c.charCodeAt(0))!, b = variableGlyph(plain, c.charCodeAt(0))!;
+      for (const w of [{}, at]) expect(a(w).points, c).toEqual(b(w).points);
+    }
+    // Inter's i and j are a dotless letter and a dot accent; their one outline matches the parts at every weight.
+    expect(before).toBeNull();
+    const t = readTables(plain), map = glyphMap(t.get("cmap")!);
+    for (const c of "ij") {
+      const flat = flatten(t, t.get("gvar")!, map.get(c.charCodeAt(0))!)!;
+      const made = variableGlyph(dotted, c.charCodeAt(0))!;
+      expect(made({}).points.map((p) => [p.x, p.y]), c).toEqual(flat.glyph.points.map((p) => [p.x, p.y]));
+    }
+  });
+
+  it("downloads the dot where the preview draws it, and as before when the dot axes rest", async () => {
+    const inter = parseCatalog(data).fonts.find((f) => f.id === "inter")!;
+    const make = fontMaker(await loadInstancer(await initWasm({})), { original: interFile, category: inter.category, axes: inter.axes });
+    const names = { family: "Test Fontbend", style: "Regular" as const };
+    const iOf = (font: Uint8Array) => {
+      const t = readTables(font);
+      return parseGlyph(glyphData(t, glyphMap(t.get("cmap")!).get(0x69)!)!)!;
+    };
+    const moved = parts(iOf(make({ ...at, DOTG: 150, DOTZ: 150 }, names).bytes)), want = parts(i({ ...at, DOTG: 150, DOTZ: 150 }));
+    expect(Math.abs(moved.box.bottom - want.box.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(moved.box.right - moved.box.left - (want.box.right - want.box.left))).toBeLessThanOrEqual(2);
+    // Resting dot axes keep the shipped file's own variations (HVAR) in a download inside the range.
+    expect(readTables(make(at, names).bytes).has("fvar")).toBe(false);
+    expect(make(at, names).bytes).toEqual(make({ ...at, DOTG: 0, DOTZ: 100 }, names).bytes);
   });
 });

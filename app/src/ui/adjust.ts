@@ -1,4 +1,4 @@
-import { DOTP } from "../core/axis";
+import { DOTG, DOTP, DOTZ } from "../core/axis";
 import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setOption, setTracking } from "../core/editor";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
@@ -11,7 +11,7 @@ import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 import { loupe } from "./loupe";
 import { drawnSettings } from "./drawn";
-import { fontBytes, sampleFamilies } from "./faces";
+import { fontBytes, hasLetterDots, sampleFamilies } from "./faces";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
 export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () => void } {
@@ -31,9 +31,23 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   // Letter dots kept clear of their letter (core/dots): on by default.
   const dotsBox = h("input", { type: "checkbox", class: "check", "aria-describedby": "dots-note",
     onchange: () => store.update((st) => setAxis(st, DOTP.tag, dotsBox.checked ? 1 : 0)) }) as HTMLInputElement;
+  // Dot height and size (core/dots), shown once the font in hand is known to have dots of their own.
+  const dotSliders = [{ axis: DOTG, label: "adjust.dotGap" as const, unit: "" }, { axis: DOTZ, label: "adjust.dotSize" as const, unit: "%" }].map((d) =>
+    ({ tag: d.axis.tag, s: slider({ label: t(d.label), axis: d.axis, unit: d.unit, showRange: true, onInput: (v) => store.update((st) => setAxis(st, d.axis.tag, v)) }) }));
+  const dotList = h("div", { class: "axis-list dot-sliders", hidden: true }, ...dotSliders.map((d) => d.s.el));
   const dots = h("div", { class: "card dots" },
     h("label", { class: "dots-label" }, dotsBox, h("span", {}, t("adjust.dots"))),
-    h("p", { class: "meta dots-note", id: "dots-note" }, t("adjust.dotsNote")));
+    h("p", { class: "meta dots-note", id: "dots-note" }, t("adjust.dotsNote")), dotList);
+  let dotsFor: object | null = null;
+  const buildDots = () => {
+    const font = store.get().font;
+    if (dotsFor === font) return;
+    dotsFor = font;
+    dotList.hidden = true;
+    hasLetterDots(font).then((has) => {
+      if (store.get().font === font) dotList.hidden = !has;
+    });
+  };
   // The font's own alternate letters (core/options), each row showing the letters it changes, before and after.
   const optionsCount = h("span", { class: "count" });
   const optionsTitle = h("h3", { class: "label" }, t("adjust.options"), optionsCount);
@@ -182,11 +196,13 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
     }
     dots.hidden = !state.font.axes.some((a) => a.tag === DOTP.tag);
     dotsBox.checked = axisValue(state, DOTP.tag) >= 0.5;
+    for (const { tag, s } of dotSliders) s.set(axisValue(state, tag));
   };
 
   build();
   buildOptions();
   buildSpacing();
+  buildDots();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
     if (hit) last = hit.tag;
@@ -203,7 +219,7 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   }).observe(big);
   sync();
   store.subscribe((now, before) => {
-    if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); }
+    if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.

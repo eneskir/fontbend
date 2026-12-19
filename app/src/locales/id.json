@@ -106,6 +106,8 @@
   "adjust.keys": "Panah menggeser 1 langkah, dengan Shift 10, dengan {key} 0,1. Home dan End menuju ujung.",
   "adjust.dots": "Sesuaikan titik huruf",
   "adjust.dotsNote": "Saat aktif, titik pada i dan j tidak pernah menyentuh batang huruf.",
+  "adjust.dotGap": "Tinggi titik",
+  "adjust.dotSize": "Ukuran titik",
   "adjust.options": "Pilihan huruf",
   "adjust.optionsNote": "Huruf alternatif milik font ini. Jika aktif, huruf ini menjadi bawaan pada font yang kamu unduh.",
   "adjust.spacing": "Spasi",

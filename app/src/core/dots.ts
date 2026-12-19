@@ -10,17 +10,24 @@
  * default outline stays as drawn.
  *
  * Run on the font the page draws with, after its axes are stretched, so the corners checked are
- * the ones the sliders reach. Only simple glyphs whose dot is a contour of its own: i, j and the
- * copies of them Fontbend draws for Turkish (core/turkish).
+ * the ones the sliders reach. Only glyphs whose dot is a contour of its own: i, j and the copies of
+ * them Fontbend draws for Turkish (core/turkish). An i built of a dotless i and a dot accent is
+ * flattened into one outline first (core/flatten), its variations kept, so its dot moves alone.
+ *
+ * The same font carries DOTG and DOTZ, which move only those dots: a tuple at each end of each axis,
+ * DOTG lifting the dot's points by the same amount, DOTZ scaling them from the middle of the dot's
+ * bottom, so a bigger dot grows away from the letter. Both are linear in the axis value, as a tuple
+ * from the default to an end is.
  */
 import { glyphMap } from "./cmap";
 import { glyphData, type Glyph } from "./glyf";
+import { flatten } from "./flatten";
 import { widenGvar, type Written } from "./gvar";
 import { widenGdef } from "./layout";
-import { DOTP } from "./axis";
-import { ONE, STRAIGHT, grown, sideSpan, withNewAxes } from "./newaxes";
+import { DOTG, DOTP, DOTZ } from "./axis";
+import { ONE, STRAIGHT, fvarTags, grown, lsbOffset, sideSpan, withNewAxes, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
-import { pointCount, readSource } from "./transform";
+import { encodeSimple, pointCount, readSource } from "./transform";
 import { deltasFor, readTuples, scalar, type Tuple } from "./variation";
 
 
@@ -96,44 +103,97 @@ function lifts(glyph: Glyph, tuples: readonly Tuple[], axes: number): number[] |
   return f > 0 ? taken.map((t) => Math.ceil(f * t)) : null;
 }
 
-/** The font with the DOTP axis, or null when no dot of it ever comes near its letter. */
-export function protectDots(font: Uint8Array): Uint8Array | null {
-  const tables = readTables(font);
-  const fvar = tables.get("fvar"), gvar = tables.get("gvar"), cmap = tables.get("cmap"), maxp = tables.get("maxp");
-  if (!fvar || !gvar || !cmap || !maxp) return null;
-  const axes = view(fvar).getUint16(8), total = axes + 1;
+/** The glyphs of i and j, and the copies with the same outline, that `font` draws. */
+function dottedGlyphs(tables: Map<string, Uint8Array>): number[] {
+  const cmap = tables.get("cmap"), maxp = tables.get("maxp");
+  if (!cmap || !maxp) return [];
   const map = glyphMap(cmap);
   const dotted = ["i", "j"].flatMap((c) => map.get(c.charCodeAt(0)) ?? []).map((g) => glyphData(tables, g)).filter((d): d is Uint8Array => d !== null);
   const isDotted = (d: Uint8Array | null) => d !== null && dotted.some((x) => x.length === d.length && x.every((b, i) => b === d[i]));
+  return Array.from({ length: view(maxp).getUint16(4) }, (_, g) => g).filter((g) => isDotted(glyphData(tables, g)));
+}
 
+/** Whether DOTP lifts any dot of the font letterDots made: some dot would come near its letter. */
+export function dotsLift(font: Uint8Array): boolean {
+  const tables = readTables(font);
+  const fvar = tables.get("fvar"), gvar = tables.get("gvar");
+  if (!fvar || !gvar) return false;
+  const k = fvarTags(fvar).indexOf(DOTP.tag);
+  if (k < 0) return false;
+  return dottedGlyphs(tables).some((g) => {
+    const source = readSource(glyphData(tables, g));
+    return source.kind === "simple" && readTuples(gvar, g, pointCount(source) + 4).some((t) => t.peak[k] !== 0);
+  });
+}
+
+/** The font with the DOTP, DOTG and DOTZ axes, or null when it has no i or j whose dot is a contour of its own. */
+export function letterDots(font: Uint8Array): Uint8Array | null {
+  const tables = readTables(font);
+  const fvar = tables.get("fvar"), gvar = tables.get("gvar"), cmap = tables.get("cmap"), maxp = tables.get("maxp"), head = tables.get("head");
+  if (!fvar || !gvar || !cmap || !maxp || !head) return null;
+  const axes = view(fvar).getUint16(8), total = axes + 3;
+  const em = view(head).getUint16(18);
   const added = new Map<number, Written[]>();
   const [lo, pk, hi] = sideSpan(-1);
-  for (let g = 0, count = view(maxp).getUint16(4); g < count; g++) {
+  const at = (axis: number, x: number) => grown(new Array<number>(axes).fill(0), total, axis, x);
+  const flattened = new Map<number, { data: Uint8Array; lsb: number }>(), replaced = new Map<number, Written[]>();
+  const hhea = tables.get("hhea"), hmtx = tables.get("hmtx");
+  for (const g of dottedGlyphs(tables)) {
     const data = glyphData(tables, g);
-    if (!isDotted(data)) continue;
-    const source = readSource(data);
+    let source = readSource(data);
+    let tuples = source.kind === "simple" ? readTuples(gvar, g, pointCount(source) + 4) : [];
+    let flat = false;
+    if (source.kind === "composite" && hhea && hmtx && data) {
+      const f = flatten(tables, gvar, g);
+      if (!f) continue;
+      source = { kind: "simple", glyph: f.glyph, overlap: true };
+      tuples = f.tuples;
+      flat = true;
+    }
     if (source.kind !== "simple") continue;
-    const tuples = readTuples(gvar, g, pointCount(source) + 4);
-    const lift = lifts(source.glyph, tuples, axes);
-    if (!lift) continue;
-    const dot = dotOf(source.glyph)!.dot;
+    const glyph = source.glyph;
+    const parts = dotOf(glyph);
+    if (!parts) continue;
+    if (flat) {
+      // The origin stays where it was, so the side bearing follows the new bounds.
+      const origin = view(data!).getInt16(2) - view(hmtx!).getInt16(lsbOffset(hhea!, g));
+      const encoded = encodeSimple(glyph, true);
+      flattened.set(g, { data: encoded, lsb: view(encoded).getInt16(2) - origin });
+      replaced.set(g, tuples.map((t) => ({ peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total), points: t.points, dx: t.dx, dy: t.dy })));
+    }
+    const dot = parts.dot, points = dot.map((i) => glyph.points[i]!);
+    const zeros = dot.map(() => 0);
+    // DOTG at each end: the dot moves by the end's value; DOTZ: its points move away from the middle of its bottom.
+    const lift = (value: number) => dot.map(() => Math.round((value / 1000) * em));
+    const cx = (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2, bottom = Math.min(...points.map((p) => p.y));
+    const grow = (share: number) => [points.map((p) => Math.round((p.x - cx) * share)), points.map((p) => Math.round((p.y - bottom) * share))] as const;
+    const [gx, gy] = grow(DOTZ.max / DOTZ.default - 1), [sx, sy] = grow(DOTZ.min / DOTZ.default - 1);
+    const moves: Written[] = [
+      { peak: at(axes + 1, ONE), start: null, end: null, points: dot, dx: zeros, dy: lift(DOTG.max) },
+      { peak: at(axes + 1, -ONE), start: null, end: null, points: dot, dx: zeros, dy: lift(-DOTG.min).map((v) => -v) },
+      { peak: at(axes + 2, ONE), start: null, end: null, points: dot, dx: gx, dy: gy },
+      { peak: at(axes + 2, -ONE), start: null, end: null, points: dot, dx: sx, dy: sy },
+    ];
+    const lift0 = lifts(glyph, tuples, axes);
+    if (!lift0) { added.set(g, moves); continue; }
     // Each narrowing tuple's region lifts the dot (DOTP at 1, its default); a companion on DOTP's
     // other end takes the lift off again. Only the dot's points are listed, so the rest stays.
-    added.set(g, tuples.flatMap((t, k): Written[] => {
-      if (!lift[k]) return [];
+    added.set(g, [...moves, ...tuples.flatMap((t, k): Written[] => {
+      if (!lift0[k]) return [];
       const span = (s: number[] | null, d: number) => s ?? t.peak.map((p) => (d < 0 ? Math.min(p, 0) : Math.max(p, 0)));
-      const zeros = dot.map(() => 0), up = dot.map(() => lift[k]!);
+      const up = dot.map(() => lift0[k]!);
       return [
         { peak: grown(t.peak, total), start: grown(t.start, total), end: grown(t.end, total), points: dot, dx: zeros, dy: up },
         { peak: grown(t.peak, total, axes, pk), start: grown(span(t.start, -1), total, axes, lo), end: grown(span(t.end, 1), total, axes, hi), points: dot, dx: zeros, dy: up.map((u) => -u) },
       ];
-    }));
+    })]);
   }
   if (!added.size) return null;
 
-  const out = withNewAxes(tables, [DOTP], [STRAIGHT]);
-  out.set("gvar", widenGvar(gvar, 1, added));
+  const out = withNewAxes(tables, [DOTP, DOTG, DOTZ], [STRAIGHT, STRAIGHT, STRAIGHT]);
+  out.set("gvar", widenGvar(gvar, 3, added, replaced));
+  if (flattened.size) writeGlyphs(tables, out, flattened);
   const gdef = tables.get("GDEF");
-  if (gdef) out.set("GDEF", widenGdef(gdef, 1));
+  if (gdef) out.set("GDEF", widenGdef(gdef, 3));
   return writeFont(font, out);
 }

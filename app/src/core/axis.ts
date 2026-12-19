@@ -13,9 +13,10 @@ export type Axis = {
    * Not in the font file: Fontbend adds it to the font it draws with. "map" moves the outlines by
    * a linear map (core/synth, core/transform) and goes on past its ends like the font's own axes;
    * "drawn" is a shape drawn at each of the font's masters (core/softness, core/serifs) and stops at its ends;
-   * "switch" is on (1) or off (0), a box rather than a slider (core/dots).
+   * "switch" is on (1) or off (0), a box rather than a slider (core/dots); "dot" moves only the dots of
+   * i and j (core/dots) and stops at its ends.
    */
-  readonly synthetic?: "map" | "drawn" | "switch";
+  readonly synthetic?: "map" | "drawn" | "switch" | "dot";
 };
 
 /** Letter → the value where it starts to break, per side of the axis. */
@@ -35,6 +36,12 @@ export const SERF: Axis = { tag: "SERF", min: -100, default: 0, max: 100, synthe
 
 /** Letter dots kept clear of their letter: 1 (the default) keeps them clear, 0 leaves the font as drawn (core/dots). */
 export const DOTP: Axis = { tag: "DOTP", min: 0, default: 1, max: 1, synthetic: "switch" };
+/** How far the dots of i and j move up (or down), in thousandths of an em (core/dots). */
+export const DOTG: Axis = { tag: "DOTG", min: -100, default: 0, max: 200, synthetic: "dot" };
+/** The size of the dots of i and j, in percent, grown or shrunk from their bottom so the gap holds (core/dots). */
+export const DOTZ: Axis = { tag: "DOTZ", min: 50, default: 100, max: 200, synthetic: "dot" };
+/** The axes that move only letter dots, which the download pins on the font with them (core/build). */
+export const DOT_AXES: readonly Axis[] = [DOTP, DOTG, DOTZ];
 
 /**
  * The axes Fontbend adds to a font drawn without them. Width and Slant's own range is narrower or
@@ -46,6 +53,8 @@ export const SYNTHETIC_AXES: readonly Axis[] = [
   SERF,
   SOFT,
   DOTP,
+  DOTG,
+  DOTZ,
 ];
 
 /**
@@ -68,7 +77,7 @@ export const STRETCH = 0.5;
  */
 export function reach(axis: Axis, extra = STRETCH): { readonly min: number; readonly max: number } {
   const { min, default: def, max } = axis;
-  if (axis.synthetic === "drawn" || axis.synthetic === "switch") return { min, max };
+  if (axis.synthetic === "drawn" || axis.synthetic === "switch" || axis.synthetic === "dot") return { min, max };
   return {
     min: min < def ? min - extra * (def - min) : def - extra * (max - def),
     max: max > def ? max + extra * (max - def) : def + extra * (def - min),

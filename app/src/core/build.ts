@@ -5,9 +5,9 @@
  * outlines (core/transform), and HarfBuzz pins or narrows the rest. Then the font gets its own
  * name, one style and Fontbend's signature.
  */
-import { DOTP, isBeyond, STRETCH, type Axis } from "./axis";
+import { DOT_AXES, DOTP, isBeyond, STRETCH, type Axis } from "./axis";
 import { balanceSettings } from "./balance";
-import { protectDots } from "./dots";
+import { dotsLift, letterDots } from "./dots";
 import { keepOptions } from "./options";
 import { applySpacing } from "./spacing";
 import type { Look } from "./settings";
@@ -121,7 +121,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   if (!isWholeFont(source.original, source.axes.length > 0)) throw new BuildError("FONT_DAMAGED", "The font file arrived damaged. Reload the page and try again.");
   const drawnAxes = source.axes.filter((a) => a.synthetic === "drawn");
   /** The font to pin, by whether Serifs and Softness are drawn on it, and the same stretched once needed. */
-  const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined }>();
+  const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined; lifts?: boolean }>();
   return (settings, names, subset = "all", look = {}) => {
     const options = look.options ?? [];
     for (const a of source.axes) {
@@ -144,10 +144,14 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     };
     // A Width the font lacks gets its weight balanced as the preview draws it.
     const balanced = balanceSettings(source.axes, settings, stretched);
-    // Letter dots are kept clear on the stretched font, as the preview keeps them (core/dots); a font
-    // whose dots never come near its letters has no DOTP axis and is made as before.
-    const keepDots = source.axes.some((a) => a.tag === DOTP.tag) && (settings[DOTP.tag] ?? DOTP.default) === 1;
-    const dotted = keepDots ? (kept.dotted === undefined ? (kept.dotted = attempt(() => protectDots(stretched()))) : kept.dotted) : null;
+    // Letter dots are kept clear, moved and sized on the stretched font, as the preview draws them
+    // (core/dots). A font whose dots never come near its letters, with its dots left as drawn, is
+    // made as before: from the shipped file inside its range, which keeps HVAR and MVAR.
+    const dotsFont = () => (kept.dotted === undefined ? (kept.dotted = attempt(() => letterDots(stretched()))) : kept.dotted);
+    const has = (a: Axis) => source.axes.some((b) => b.tag === a.tag);
+    const moved = DOT_AXES.some((a) => a !== DOTP && has(a) && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
+    const keepDots = has(DOTP) && (settings[DOTP.tag] ?? DOTP.default) === 1 && (kept.lifts ??= ((f) => f !== null && dotsLift(f))(dotsFont()));
+    const dotted = moved || keepDots ? dotsFont() : null;
     const base = dotted ?? (needsStretched(source.axes, balanced) ? stretched() : kept.font);
 
     const pins: Record<string, number> = {};
@@ -155,7 +159,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const mapped: Record<string, number> = {};
     for (const [tag, s] of Object.entries(balanced)) {
       const synthetic = source.axes.find((a) => a.tag === tag)?.synthetic;
-      if (synthetic === "switch") continue;
+      if (synthetic === "switch" || synthetic === "dot") continue;
       if (synthetic === "map") mapped[tag] = s as number;
       else if (synthetic !== "drawn") {
         if (typeof s === "number") pins[tag] = s;
@@ -163,7 +167,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
       }
     }
     for (const tag of drawn) pins[tag] = (balanced[tag] as number | undefined) ?? source.axes.find((a) => a.tag === tag)!.default;
-    if (dotted) pins[DOTP.tag] = 1;
+    if (dotted) for (const a of DOT_AXES) pins[a.tag] = (balanced[a.tag] as number | undefined) ?? a.default;
     const map = drawnMap(base, mapped);
     const font = map ? attempt(() => transformFont(base, map)) : base;
 

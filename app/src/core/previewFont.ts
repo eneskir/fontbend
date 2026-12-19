@@ -13,7 +13,7 @@ import type { Category } from "./catalog";
 import { serifs } from "./serifs";
 import { softness } from "./softness";
 import { stretchFont } from "./stretch";
-import { protectDots } from "./dots";
+import { letterDots } from "./dots";
 import { addAxes } from "./synth";
 import { drawTurkishIAsI } from "./turkish";
 
@@ -22,14 +22,14 @@ export function previewFont(shipped: Uint8Array, axes: readonly Axis[], category
 }
 
 /**
- * The preview font and, on the way, the stretched font with its dots kept clear (null where no
- * dot needs it), which the download pins too (core/build), so it is made once.
+ * The preview font and, on the way, the stretched font with the letter-dot axes (null where the font
+ * has no dot of its own), which the download pins too (core/build), so it is made once.
  */
 export function previewParts(shipped: Uint8Array, axes: readonly Axis[], category: Category | null, draw: boolean): { font: Uint8Array; dotted: Uint8Array | null } {
   const drawn = draw ? axes.filter((a) => a.synthetic === "drawn").map((a) => a.tag) : [];
   const mapped = axes.filter((a) => a.synthetic === "map").map((a) => ({ tag: a.tag as "wdth" | "slnt", default: a.default, ...reach(a) }));
   const stretched = stretchFont(drawAxes(shipped, drawn, category), STRETCH, drawn).bytes;
-  const dotted = protectDots(stretched);
+  const dotted = letterDots(stretched);
   return { font: addAxes(dotted ?? stretched, mapped), dotted };
 }
 

@@ -224,6 +224,31 @@ describe("dot gap and size", () => {
     }
   });
 
+  // The dots of ö, ä, ü, ė and their capitals move with the sliders too, each dot about its own middle.
+  it("moves and sizes the dots of ö, ä, ü, ė and their capitals, the letter under them as drawn", () => {
+    const t = readTables(dotted), map = glyphMap(t.get("cmap")!), norm = normalizer(t);
+    const plainT = readTables(plain), plainMap = glyphMap(plainT.get("cmap")!);
+    for (const c of "öäüėÖÜĖ") {
+      const flat = flatten(t, t.get("gvar")!, map.get(c.charCodeAt(0))!)!;
+      const base = flatten(plainT, plainT.get("gvar")!, plainMap.get(c.charCodeAt(0))!)!;
+      const markFrom = base.glyph.ends.length - (c.normalize("NFD").endsWith("\u0308") ? 2 : 1);
+      const shape = (values: Record<string, number>) => outlineAt(flat.glyph, flat.tuples, norm(values));
+      const dots = (g: Glyph) => g.ends.slice(markFrom).map((end, k) => {
+        const ps = g.points.slice(g.ends[markFrom + k - 1]! + 1, end + 1);
+        const left = Math.min(...ps.map((p) => p.x)), right = Math.max(...ps.map((p) => p.x));
+        return { bottom: Math.min(...ps.map((p) => p.y)), width: right - left, left, right };
+      });
+      const body = (g: Glyph) => g.points.slice(0, g.ends[markFrom - 1]! + 1);
+      const rest = shape(at), up = shape({ ...at, DOTG: 200 }), big = shape({ DOTZ: 200 }), still = shape({});
+      dots(up).forEach((d, k) => expect(d.bottom - dots(rest)[k]!.bottom, `${c} up`).toBeCloseTo(0.2 * upm, -0.5));
+      dots(big).forEach((d, k) => expect(d.width / dots(still)[k]!.width, `${c} size`).toBeCloseTo(2, 1));
+      expect(body(up), c).toEqual(body(rest));
+      // The two dots of a dieresis grow away from each other: the gap between them holds.
+      const gapOf = (g: Glyph) => { const [a, b] = dots(g).sort((x, y) => x.left - y.left); return b ? b.left - a!.right : 0; };
+      expect(Math.abs(gapOf(big) - gapOf(still)), `${c} gap`).toBeLessThanOrEqual(2);
+    }
+  });
+
   it("downloads the dot where the preview draws it, and as before when the dot axes rest", async () => {
     const inter = parseCatalog(data).fonts.find((f) => f.id === "inter")!;
     const make = fontMaker(await loadInstancer(await initWasm({})), { original: interFile, category: inter.category, axes: inter.axes });

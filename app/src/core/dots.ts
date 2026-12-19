@@ -203,6 +203,86 @@ export function dotsLift(font: Uint8Array): boolean {
 /** How far from the middle of an edge, as a share of the box, a control point goes to the corner for DOTS. */
 const CORNER = 0.2;
 
+/**
+ * The DOTG, DOTZ and DOTS tuples for the given dots of `glyph`, each a list of point indexes: every dot
+ * moves about its own middle and bottom, so the two dots of an ö grow and turn square apart.
+ */
+function dotMoves(glyph: Glyph, dots: readonly (readonly number[])[], em: number, at: (axis: number, x: number) => number[], axes: number): Written[] {
+  const all = dots.flat();
+  const zeros = all.map(() => 0);
+  const raise = (value: number) => all.map(() => Math.round((value / 1000) * em));
+  // Dots side by side (the two of an ö) grow away from each other, so the gap between them holds.
+  const middles = dots.map((dot) => { const xs = dot.map((i) => glyph.points[i]!.x); return (Math.min(...xs) + Math.max(...xs)) / 2; });
+  const pairMiddle = (Math.min(...middles) + Math.max(...middles)) / 2;
+  const each = dots.map((dot) => {
+    const points = dot.map((i) => glyph.points[i]!);
+    const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, bottom = Math.min(...ys), cy = (bottom + Math.max(...ys)) / 2;
+    const hw = Math.max(...xs) - cx, hh = Math.max(...ys) - cy;
+    // DOTZ: points move away from the middle of the dot's bottom; a dot beside another moves out by its own growth.
+    const side = dots.length > 1 ? Math.sign(cx - pairMiddle) : 0;
+    const grow = (share: number) => points.map((p) => ({ x: Math.round((p.x - cx) * share + side * hw * share), y: Math.round((p.y - bottom) * share) }));
+    // DOTS: a point on the curve goes out to the box's edge; a control point off the curve, away from the
+    // middle of an edge, goes to the box's corner, so the corner comes out sharp.
+    const out = points.map((p) => {
+      const u = hw > 0 ? (p.x - cx) / hw : 0, v = hh > 0 ? (p.y - cy) / hh : 0, k = Math.max(Math.abs(u), Math.abs(v));
+      if (k === 0) return { x: 0, y: 0 };
+      const [tu, tv] = !p.on && Math.min(Math.abs(u), Math.abs(v)) > CORNER * k ? [Math.sign(u), Math.sign(v)] : [u / k, v / k];
+      return { x: Math.round(cx + tu * hw - p.x), y: Math.round(cy + tv * hh - p.y) };
+    });
+    return { big: grow(DOTZ.max / DOTZ.default - 1), small: grow(DOTZ.min / DOTZ.default - 1), out };
+  });
+  const xs = (pick: (e: (typeof each)[number]) => readonly { x: number; y: number }[], f = 1) => each.flatMap((e) => pick(e).map((d) => Math.round(d.x * f)));
+  const ys = (pick: (e: (typeof each)[number]) => readonly { x: number; y: number }[], f = 1) => each.flatMap((e) => pick(e).map((d) => Math.round(d.y * f)));
+  return [
+    { peak: at(axes + 1, ONE), start: null, end: null, points: all, dx: zeros, dy: raise(DOTG.max) },
+    { peak: at(axes + 1, -ONE), start: null, end: null, points: all, dx: zeros, dy: raise(-DOTG.min).map((v) => -v) },
+    { peak: at(axes + 2, ONE), start: null, end: null, points: all, dx: xs((e) => e.big), dy: ys((e) => e.big) },
+    { peak: at(axes + 2, -ONE), start: null, end: null, points: all, dx: xs((e) => e.small), dy: ys((e) => e.small) },
+    { peak: at(axes + 3, ONE), start: null, end: null, points: all, dx: xs((e) => e.out), dy: ys((e) => e.out) },
+    // A bigger or smaller dot made square: the square's own deltas grow with the dot, where the two
+    // tuples above would only add up (a big round dot plus a small square's corners).
+    ...([[ONE, DOTZ.max / DOTZ.default - 1], [-ONE, DOTZ.min / DOTZ.default - 1]] as const).map(([side, share]): Written => {
+      const peak = at(axes + 3, ONE);
+      peak[axes + 2] = side;
+      return { peak, start: null, end: null, points: all, dx: xs((e) => e.out, share), dy: ys((e) => e.out, share) };
+    }),
+  ];
+}
+
+/** The contours of `glyph` from contour `first` on, each as its point indexes. */
+function contoursFrom(glyph: Glyph, first: number): number[][] {
+  return glyph.ends.slice(first).map((end, k) => {
+    const start = first + k ? glyph.ends[first + k - 1]! + 1 : 0;
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  });
+}
+
+/** Whether every contour is small enough to be a dot: under a quarter of the em each way. */
+function allDots(glyph: Glyph, contours: readonly (readonly number[])[], em: number): boolean {
+  return contours.length > 0 && contours.every((c) => {
+    const xs = c.map((i) => glyph.points[i]!.x), ys = c.map((i) => glyph.points[i]!.y);
+    return c.length >= 3 && Math.max(...xs) - Math.min(...xs) < em / 4 && Math.max(...ys) - Math.min(...ys) < em / 4;
+  });
+}
+
+/**
+ * The mark glyphs the letters with dots above are built of: ä, ö, ü, ė and the like, each a composite
+ * of its base and one mark whose character decomposes to the base and U+0308 or U+0307.
+ */
+function dotMarkGlyphs(tables: Map<string, Uint8Array>): number[] {
+  const cmap = tables.get("cmap");
+  if (!cmap) return [];
+  const marks = new Set<number>();
+  for (const [code, g] of glyphMap(cmap)) {
+    const nfd = String.fromCodePoint(code).normalize("NFD");
+    if ([...nfd].length !== 2 || !/[\u0307\u0308]$/.test(nfd)) continue;
+    const source = readSource(glyphData(tables, g));
+    if (source.kind === "composite" && source.parts.length === 2) marks.add(source.parts[1]!.gid);
+  }
+  return [...marks];
+}
+
 /** The font with the DOTP, DOTG, DOTZ and DOTS axes, or null when it has no i or j whose dot is a contour of its own. */
 export function letterDots(font: Uint8Array): Uint8Array | null {
   const tables = readTables(font);
@@ -242,39 +322,21 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
     const parts = dotOf(glyph);
     if (!parts) continue;
     if (flat) writeFlat(g, data!, glyph, tuples);
-    const dot = parts.dot, points = dot.map((i) => glyph.points[i]!);
-    const zeros = dot.map(() => 0);
-    // DOTG at each end: the dot moves by the end's value; DOTZ: its points move away from the middle of its bottom.
-    const raise = (value: number) => dot.map(() => Math.round((value / 1000) * em));
-    const cx = (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2, bottom = Math.min(...points.map((p) => p.y));
-    const grow = (share: number) => [points.map((p) => Math.round((p.x - cx) * share)), points.map((p) => Math.round((p.y - bottom) * share))] as const;
-    const [gx, gy] = grow(DOTZ.max / DOTZ.default - 1), [sx, sy] = grow(DOTZ.min / DOTZ.default - 1);
-    const cy = (bottom + Math.max(...points.map((p) => p.y))) / 2;
-    const hw = Math.max(...points.map((p) => p.x)) - cx, hh = Math.max(...points.map((p) => p.y)) - cy;
-    // A point on the curve goes out to the box's edge; a control point off the curve, away from the
-    // middle of an edge, goes to the box's corner, so the corner comes out sharp.
-    const out = points.map((p) => {
-      const u = hw > 0 ? (p.x - cx) / hw : 0, v = hh > 0 ? (p.y - cy) / hh : 0, k = Math.max(Math.abs(u), Math.abs(v));
-      if (k === 0) return { x: 0, y: 0 };
-      const [tu, tv] = !p.on && Math.min(Math.abs(u), Math.abs(v)) > CORNER * k ? [Math.sign(u), Math.sign(v)] : [u / k, v / k];
-      return { x: Math.round(cx + tu * hw - p.x), y: Math.round(cy + tv * hh - p.y) };
-    });
-    const moves: Written[] = [
-      { peak: at(axes + 1, ONE), start: null, end: null, points: dot, dx: zeros, dy: raise(DOTG.max) },
-      { peak: at(axes + 1, -ONE), start: null, end: null, points: dot, dx: zeros, dy: raise(-DOTG.min).map((v) => -v) },
-      { peak: at(axes + 2, ONE), start: null, end: null, points: dot, dx: gx, dy: gy },
-      { peak: at(axes + 2, -ONE), start: null, end: null, points: dot, dx: sx, dy: sy },
-      { peak: at(axes + 3, ONE), start: null, end: null, points: dot, dx: out.map((d) => d.x), dy: out.map((d) => d.y) },
-      // A bigger or smaller dot made square: the square's own deltas grow with the dot, where the two
-      // tuples above would only add up (a big round dot plus a small square's corners).
-      ...([[ONE, DOTZ.max / DOTZ.default - 1], [-ONE, DOTZ.min / DOTZ.default - 1]] as const).map(([side, share]): Written => {
-        const peak = at(axes + 3, ONE);
-        peak[axes + 2] = side;
-        return { peak, start: null, end: null, points: dot, dx: out.map((d) => Math.round(d.x * share)), dy: out.map((d) => Math.round(d.y * share)) };
-      }),
-    ];
+    const dot = parts.dot;
+    const moves = dotMoves(glyph, [dot], em, at, axes);
     const lift = lifts(glyph, tuples, axes, parts);
     added.set(g, lift ? [...moves, ...keepClear(tuples, lift, dot, axes, total)] : moves);
+  }
+  // The dots of ä, ö, ü, ė and their capitals: the mark glyphs they are drawn of move, so every letter built of them follows.
+  const dotMarks = new Set<number>();
+  for (const g of dotMarkGlyphs(tables)) {
+    if (dotted.includes(g)) continue;
+    const source = readSource(glyphData(tables, g));
+    if (source.kind !== "simple") continue;
+    const contours = contoursFrom(source.glyph, 0);
+    if (!allDots(source.glyph, contours, em)) continue;
+    dotMarks.add(g);
+    added.set(g, dotMoves(source.glyph, contours, em, at, axes));
   }
   if (!added.size) return null;
   // A letter with a mark above, drawn of a base and the mark: the mark is every contour after the base's.
@@ -291,7 +353,9 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
     const lift = lifts(f.glyph, f.tuples, axes, parts, halfway);
     if (!lift || Math.max(...lift) > MOST_LIFT * em) continue;
     writeFlat(g, data, f.glyph, f.tuples);
-    added.set(g, keepClear(f.tuples, lift, parts.dot, axes, total));
+    // Flattened, the letter no longer follows its mark glyph: a dotted mark's moves come along.
+    const own = dotMarks.has(source.parts[1]!.gid) ? dotMoves(f.glyph, contoursFrom(f.glyph, base), em, at, axes) : [];
+    added.set(g, [...keepClear(f.tuples, lift, parts.dot, axes, total), ...own]);
   }
 
   const out = withNewAxes(tables, [DOTP, DOTG, DOTZ, DOTS], [STRAIGHT, STRAIGHT, STRAIGHT, STRAIGHT]);

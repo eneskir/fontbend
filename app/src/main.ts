@@ -18,6 +18,7 @@ import { preview } from "./ui/preview";
 import { copyLinkButton, sharedLinks } from "./ui/share";
 import { carryOver, languageMenu } from "./ui/language";
 import { themeMenu } from "./ui/theme";
+import { undoControls } from "./ui/undo";
 import { helpMenu, storeBadge } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { currentLang, t } from "./i18n";
@@ -60,7 +61,8 @@ const tabs = drawerTabs([
 const canvas = preview(store, links.banner);
 dropFiles(canvas, (file) => void opener.openFile(file));
 
-const adjust = adjustPanel(store, catalog.fonts);
+// Undo starts after the page opened its font, so the opened state is where it stops.
+const adjust = adjustPanel(store, catalog.fonts, undoControls(store));
 watchKeys();
 // Theme and language sit at the drawer's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);

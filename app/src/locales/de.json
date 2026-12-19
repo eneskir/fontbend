@@ -90,6 +90,8 @@
 
   "adjust.title": "Anpassen",
   "adjust.reset": "Alles zurücksetzen",
+  "adjust.undo": "Rückgängig",
+  "adjust.redo": "Wiederholen",
   "adjust.fontAxes": "Achsen der Schrift",
   "adjust.own": "Eigene von {family}",
   "slider.typed": "{name}, Wert eingeben",

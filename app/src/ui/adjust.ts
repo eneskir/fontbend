@@ -16,7 +16,8 @@ import { drawnSettings } from "./drawn";
 import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el: HTMLElement; focusSliders: () => void } {
+/** `head`: buttons that go before Reset all in the panel's head (Undo and Redo). */
+export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head: readonly HTMLElement[] = []): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
@@ -159,7 +160,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     }));
   };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
-    h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
+    h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), h("span", { class: "head-actions" }, ...head, reset)),
     big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it

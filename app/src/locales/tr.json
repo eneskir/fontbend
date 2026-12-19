@@ -90,6 +90,8 @@
 
   "adjust.title": "Ayarla",
   "adjust.reset": "Tümünü sıfırla",
+  "adjust.undo": "Geri al",
+  "adjust.redo": "Yinele",
   "adjust.fontAxes": "Font eksenleri",
   "adjust.own": "Fontun kendi eksenleri",
   "slider.typed": "{name}, değer yaz",

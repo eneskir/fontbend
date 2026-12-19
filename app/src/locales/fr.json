@@ -90,6 +90,8 @@
 
   "adjust.title": "Ajuster",
   "adjust.reset": "Tout réinitialiser",
+  "adjust.undo": "Annuler",
+  "adjust.redo": "Rétablir",
   "adjust.fontAxes": "Axes de la police",
   "adjust.own": "Propres à {family}",
   "slider.typed": "{name}, tape une valeur",

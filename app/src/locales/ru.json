@@ -90,6 +90,8 @@
 
   "adjust.title": "Настройка",
   "adjust.reset": "Сбросить всё",
+  "adjust.undo": "Отменить",
+  "adjust.redo": "Повторить",
   "adjust.fontAxes": "Оси шрифта",
   "adjust.own": "Собственные оси {family}",
   "slider.typed": "{name}, введите значение",

@@ -90,6 +90,8 @@
 
   "adjust.title": "Ajustar",
   "adjust.reset": "Redefinir tudo",
+  "adjust.undo": "Desfazer",
+  "adjust.redo": "Refazer",
   "adjust.fontAxes": "Eixos da fonte",
   "adjust.own": "Próprios de {family}",
   "slider.typed": "{name}, digite um valor",

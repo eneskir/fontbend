@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import catalog from "../catalog.json";
+import { parseCatalog } from "./catalog";
+import { madeNames } from "./download";
+import { familySettings } from "./family";
+import { webCss } from "./webcode";
+
+const fonts = parseCatalog(catalog).fonts;
+const font = (id: string) => fonts.find((f) => f.id === id)!;
+const faces = (id: string, settings: Parameters<typeof familySettings>[1], choice = { weights: false, italics: false }, name = "Firstname") =>
+  familySettings(font(id).axes, settings, choice).map((s) => ({ names: madeNames(font(id), name, font(id).axes, s), settings: s }));
+
+describe("web code", () => {
+  it("writes one @font-face for the font, by its file in the ZIP, and the line that uses it", () => {
+    expect(webCss(faces("inter", { wght: 640 }), font("inter").axes, "sans", true)).toBe(`@font-face {
+  font-family: "Firstname";
+  src: url("Firstname-wght640.woff2") format("woff2");
+  font-weight: 640;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  font-family: "Firstname", sans-serif;
+}
+`);
+  });
+
+  it("gives each font of a family its weight and style, so CSS picks them by font-weight and font-style", () => {
+    const css = webCss(faces("inter", {}, { weights: true, italics: true }), font("inter").axes, "sans", false);
+    const rules = [...css.matchAll(/url\("([^"]+)"\) format\("truetype"\);\n {2}font-weight: (\d+);\n {2}font-style: (\w+);/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+    expect(rules).toEqual([
+      "Firstname-Regular.ttf 400 normal",
+      "Firstname-wght100.ttf 100 normal",
+      "Firstname-wght100slnt-12.ttf 100 italic",
+      "Firstname-slnt-12.ttf 400 italic",
+      "Firstname-wght700.ttf 700 normal",
+      "Firstname-wght700slnt-12.ttf 700 italic",
+      "Firstname-wght900.ttf 900 normal",
+      "Firstname-wght900slnt-12.ttf 900 italic",
+    ]);
+  });
+
+  it("holds a weight past CSS's range at 1000, writes a kept range as a range, and quotes the name safely", () => {
+    expect(webCss(faces("fraunces", { wght: 1300 }), font("fraunces").axes, "serif", true)).toContain("font-weight: 1000;");
+    expect(webCss(faces("inter", { wght: [300, 700] }), font("inter").axes, "sans", true)).toContain("font-weight: 300 700;");
+    expect(webCss(faces("inter", {}, undefined, 'My "Big" Sans'), font("inter").axes, "sans", true)).toContain('font-family: "My \\"Big\\" Sans", sans-serif;');
+  });
+});

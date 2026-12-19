@@ -1,6 +1,8 @@
 import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeFile, type MadeNames } from "../core/download";
 import { familyOffers, familySettings, type FamilyChoice } from "../core/family";
+import { webCss } from "../core/webcode";
+import type { AxisSetting } from "../core/settings";
 import type { CatalogFont } from "../core/catalog";
 import { featureSettings, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
 import { ADDRESS, VERSION, type FontInfo } from "../core/names";
@@ -30,7 +32,7 @@ function failText(e: MakeError, family: string): string {
 }
 
 /** The download's fonts, the user's own first, and the license that goes with them. */
-type Made = { fonts: { names: MadeNames; ttf: Uint8Array; woff2?: Uint8Array }[]; license: Uint8Array | null };
+type Made = { fonts: { names: MadeNames; settings: Readonly<Record<string, AxisSetting>>; ttf: Uint8Array; woff2?: Uint8Array }[]; license: Uint8Array | null };
 
 // Whether the download holds the weights and italics too, kept in this browser for every font.
 const FAMILY_KEY = "fontbend.family";
@@ -159,6 +161,17 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const subsetTextField = h("div", { class: "info-field" },
     h("label", { class: "meta", for: "subset-text" }, t("download.subsetText")), subsetTextInput,
     h("p", { class: "meta", id: "subset-text-hint" }, t("download.subsetTextHint")));
+  // The CSS for the files of the ZIP, copied once they are made; the button says so for a moment.
+  let copiedTimer = 0;
+  const copyCss = h("button", { class: "text-button", type: "button", disabled: true, onclick: () => {
+    const s = store.get();
+    if (!made) return;
+    void navigator.clipboard.writeText(webCss(made.fonts, s.font.axes, s.font.category, formats().includes("woff2"))).then(() => {
+      copyCss.textContent = t("download.copied");
+      clearTimeout(copiedTimer);
+      copiedTimer = window.setTimeout(() => { copyCss.textContent = t("download.copyCss"); }, 2000);
+    }, () => { /* the browser refused the clipboard: nothing was copied, and the button stays as it was */ });
+  } }, t("download.copyCss"));
   const licenseSize = h("span", { class: "file-size" });
   const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
   const licenseTitle = h("summary", { class: "label" });
@@ -204,7 +217,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("ul", { class: "files" },
         ttfRow.el, woff2Row.el,
         licenseRow),
-      h("p", { class: "meta" }, t("download.filesHint"))),
+      h("p", { class: "meta" }, t("download.filesHint")), copyCss),
     familyField,
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect), subsetTextField),
     check.row,
@@ -304,7 +317,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     notice.hidden = now !== "failed" && now !== "woff2-failed";
     ttfOnly.hidden = now !== "woff2-failed";
     save.hidden = now === "woff2-failed";
-    save.disabled = now !== "ready";
+    save.disabled = copyCss.disabled = now !== "ready";
     woff2Row.meta.classList.toggle("is-failed", now === "woff2-failed");
     if (now !== "ready") zipSize.textContent = "";
     if (now === "making") { ttfRow.meta.textContent = woff2Row.meta.textContent = licenseSize.textContent = ""; check.update(null, "", false); }
@@ -341,7 +354,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
         const n = i === 0 ? own : madeNames(s.font, s.name ?? "", s.font.axes, settings, look, fontInfo(info));
         const { bytes, turkishFix } = await makeFont(s.font, settings, look, n, s.settings.subset, s.settings.subsetText);
         if (id !== job) return;
-        fonts.push({ names: n, ttf: bytes });
+        fonts.push({ names: n, settings, ttf: bytes });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
       }
       const license = await licensed;

@@ -167,6 +167,8 @@
   "download.urlBad": "https:// ile başlat.",
   "download.files": "Dosyalar",
   "download.filesHint": "TTF'yi bilgisayarına kur, WOFF2'yi web sitelerinde kullan.",
+  "download.copyCss": "Web sitesi için CSS'i kopyala",
+  "download.copied": "Kopyalandı",
   "download.family": "Aile",
   "download.familyWeights": "İnce, Normal, Kalın ve Çok kalın da",
   "download.familyItalics": "İtalikleri de",

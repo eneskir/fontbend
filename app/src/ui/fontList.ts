@@ -4,7 +4,7 @@ import { FONT_FILTERS, fontFilters, type FontFilter } from "../core/fontFilter";
 import { baseFont } from "../core/mixing";
 import { fold, t, type Key } from "../i18n";
 import type { Store } from "../store";
-import { h, listStep } from "./dom";
+import { h, listStep, tabArrows } from "./dom";
 import { loadName, nameFamily } from "./faces";
 import { onOpened, openedFonts } from "./opened";
 
@@ -17,7 +17,8 @@ const CATEGORIES: readonly Category[] = ["sans", "serif", "slab", "display", "mo
 export function fontList(store: Store, catalog: Catalog, open: () => void): HTMLElement {
   const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: catalog.fonts.length }), "aria-label": t("fonts.searchLabel") });
   const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
-  // One axis filter at a time, with the search; pressed again, it lets go.
+  // One axis filter at a time, with the search; pressed again, it lets go. The row is one Tab stop and the left
+  // and right arrows move along it, so the fonts stay as near by Tab as before.
   let filter: FontFilter | null = null;
   const FILTER_NAME: Readonly<Record<FontFilter, Key>> = { wdth: "axis.wdth", opsz: "axis.opsz", slnt: "axis.slnt", own: "fonts.ownAxes" };
   const chips = FONT_FILTERS.map((f) => h("button", { class: "chip", type: "button", "aria-pressed": "false", "data-filter": f, onclick: () => {
@@ -25,7 +26,9 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
     for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.filter === filter));
     narrow();
   } }, t(FILTER_NAME[f])));
-  const filters = h("div", { class: "chips", role: "group", "aria-label": t("fonts.filter") }, ...chips);
+  const roveChips = (to: HTMLElement) => { for (const c of chips) c.tabIndex = c === to ? 0 : -1; };
+  roveChips(chips[0]!);
+  const filters = h("div", { class: "chips", role: "group", "aria-label": t("fonts.filter"), onkeydown: tabArrows(() => chips, roveChips) }, ...chips);
   const list = h("div", { class: "font-groups" });
   const emptyText = h("p", { class: "label" });
   const empty = h("div", { class: "empty", hidden: true }, emptyText, h("button", { class: "text-button", type: "button", onclick: open }, t("fonts.openFile")));

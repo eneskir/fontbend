@@ -25,6 +25,8 @@ export type Span = readonly [start: number, peak: number, end: number];
 
 export class VarStore {
   private readonly regions: Span[][];
+  /** Kept apart from the regions, which a store may have none of. */
+  private readonly axisCount: number;
   private readonly regionIndex = new Map<string, number>();
   private readonly data: readonly Data[];
   private readonly groups: Group[] = [];
@@ -36,6 +38,7 @@ export class VarStore {
     const v = view(store);
     if (v.getUint16(0) !== 1) fail("unknown format");
     const at = v.getUint32(2), axisCount = v.getUint16(at);
+    this.axisCount = axisCount + addedAxes;
     this.regions = Array.from({ length: v.getUint16(at + 2) }, (_, r) => [
       ...Array.from({ length: axisCount }, (_, k): Span => {
         const p = at + 4 + (r * axisCount + k) * 6;
@@ -121,7 +124,7 @@ export class VarStore {
 
   /** The store with its old item data first, unchanged, and the new after; regions with every axis. */
   write(): Uint8Array {
-    const axisCount = this.regions[0]?.length ?? 0;
+    const axisCount = this.axisCount;
     const regionList = new Uint8Array(4 + this.regions.length * axisCount * 6), rv = view(regionList);
     rv.setUint16(0, axisCount); rv.setUint16(2, this.regions.length);
     this.regions.forEach((r, i) => r.forEach((span, k) => span.forEach((x, j) => rv.setInt16(4 + (i * axisCount + k) * 6 + j * 2, x))));

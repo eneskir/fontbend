@@ -25,6 +25,37 @@ import { slider, type Slider } from "./slider";
 import { drawnSettings } from "./drawn";
 import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
+const FOLDS_KEY = "fontbend.openSections";
+
+/**
+ * The panel's lower sections fold to their title (design 19.12), so the big sliders and their legend stay in view;
+ * which ones are open is kept between visits. A section's title becomes the button that opens it.
+ */
+function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLElement[] {
+  const open = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
+  return sections.map(([box, name]) => {
+    const title = box.querySelector<HTMLElement>(".panel-head.is-sub > h3")!;
+    const body = `section-${name}`;
+    const button = h("button", { class: "fold-button", type: "button", "aria-controls": body }, ...title.childNodes);
+    title.replaceChildren(button);
+    const rest = h("div", { class: "fold-body", id: body }, ...[...box.children].filter((c) => !c.contains(title)));
+    box.append(rest);
+    box.classList.add("section");
+    const show = () => {
+      const on = open.has(name);
+      rest.hidden = !on;
+      button.setAttribute("aria-expanded", String(on));
+    };
+    button.addEventListener("click", () => {
+      if (open.has(name)) open.delete(name); else open.add(name);
+      try { localStorage.setItem(FOLDS_KEY, JSON.stringify([...open])); } catch { /* kept until the page closes */ }
+      show();
+    });
+    show();
+    return box;
+  });
+}
+
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
 export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
@@ -64,6 +95,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const axesTitle = h("h3", { class: "label" }, t("adjust.fontAxes"), axesCount);
   const axesHead = h("div", { class: "panel-head is-sub" }, axesTitle, axesOwner);
   const expert = h("div", { class: "axis-list" });
+  const axesBox = h("div", { class: "own-axes" }, axesHead, expert);
   // What the ruler's marks mean; the red one only where a big slider has it.
   const mark = (cls: string, key: Key) => h("span", {}, h("i", { class: cls, "aria-hidden": "true" }), t(key));
   const breaks = mark("legend-break", "adjust.legendBreaks");
@@ -77,7 +109,9 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const dotSliders = [{ axis: DOTG, label: "adjust.dotGap" as const, unit: "" }, { axis: DOTZ, label: "adjust.dotSize" as const, unit: "%" }, { axis: DOTS, label: "adjust.dotSquare" as const, unit: "%" }].map((d) =>
     ({ tag: d.axis.tag, s: slider({ label: t(d.label), axis: d.axis, unit: d.unit, showRange: true, onInput: (v) => store.update((st) => setAxis(st, d.axis.tag, v)) }) }));
   const dotList = h("div", { class: "axis-list dot-sliders", hidden: true }, ...dotSliders.map((d) => d.s.el));
-  const dots = h("div", { class: "card dots" },
+  const dotsState = h("span", { class: "count" });
+  const dots = h("div", { class: "dots" },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.dotsTitle"), dotsState)),
     h("label", { class: "dots-label" }, dotsBox, h("span", {}, t("adjust.dots"))),
     h("p", { class: "meta dots-note", id: "dots-note" }, t("adjust.dotsNote")), dotList);
   let dotsFor: object | null = null;
@@ -376,7 +410,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     italicRow,
-    big, keys, legend, dots, optionsBox, spacingBox, mixBox, drawBox, tweakBox, kernBox, axesHead, expert,
+    big, keys, legend, ...foldable([[dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]),
     // Surprise and Explore stay at the panel's foot while it scrolls (design 19.12): they act on every slider above.
     h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore));
 
@@ -417,7 +451,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     names.replaceChildren();
     for (const b of bigSliders(state.font)) {
       const { axis, sign } = cardAxis(b);
-      const s = slider({ label: axisLabel(b.tag), axis, unit: b.unit, big: true, showRange: true, describedBy: keys.id,
+      const s = slider({ label: axisLabel(b.tag), tag: axisCode(b.tag), axis, unit: b.unit, big: true, showRange: true, describedBy: keys.id,
         onInput: (v) => store.update((st) => setAxis(st, b.tag, sign * v)) });
       s.el.id = `big-${b.tag}`;
       sliders.push({ tag: b.tag, sign, s });
@@ -435,7 +469,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
       sliders.push({ tag: a.tag, sign: 1, s });
       expert.append(s.el);
     }
-    axesHead.hidden = expert.hidden = own.length === 0;
+    axesBox.hidden = own.length === 0;
     axesCount.textContent = String(own.length);
     // Read aloud, the title and the count beside it would run together ("Font axes10").
     axesTitle.setAttribute("aria-label", `${t("adjust.fontAxes")}, ${own.length}`);
@@ -453,6 +487,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     }
     dots.hidden = !state.font.axes.some((a) => a.tag === DOTP.tag);
     dotsBox.checked = axisValue(state, DOTP.tag) >= 0.5;
+    dotsState.textContent = t(dotsBox.checked ? "adjust.on" : "adjust.off");
     for (const { tag, s } of dotSliders) s.set(axisValue(state, tag));
   };
 

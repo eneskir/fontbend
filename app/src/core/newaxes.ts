@@ -137,7 +137,9 @@ export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Ui
   if (view(maxp).getUint32(0) === 0x00010000) {
     const m = maxp.slice(), v = view(m);
     for (const f of replaced.values()) {
-      const contours = view(f.data).getInt16(0), points = view(f.data).getUint16(10 + (contours - 1) * 2) + 1;
+      const contours = view(f.data).getInt16(0);
+      if (contours < 0) continue; // a composite: counted with its parts below
+      const points = view(f.data).getUint16(10 + (contours - 1) * 2) + 1;
       v.setUint16(6, Math.max(v.getUint16(6), points)); v.setUint16(8, Math.max(v.getUint16(8), contours));
     }
     const drawn = new Map(tables).set("glyf", glyf).set("loca", loca).set("head", head);

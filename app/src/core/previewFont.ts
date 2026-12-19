@@ -14,6 +14,7 @@ import { serifs } from "./serifs";
 import { softness } from "./softness";
 import { stretchFont } from "./stretch";
 import { addAxes } from "./synth";
+import { drawTurkishIAsI } from "./turkish";
 
 export function previewFont(shipped: Uint8Array, axes: readonly Axis[], category: Category | null, draw: boolean): Uint8Array {
   const drawn = draw ? axes.filter((a) => a.synthetic === "drawn").map((a) => a.tag) : [];
@@ -21,8 +22,12 @@ export function previewFont(shipped: Uint8Array, axes: readonly Axis[], category
   return addAxes(stretchFont(drawAxes(shipped, drawn, category), STRETCH, drawn).bytes, mapped);
 }
 
-/** The font with the Serifs and Softness axes among `tags` drawn on its own masters; the download draws the same way (core/build). */
+/**
+ * The font with Turkish i drawn as i (core/turkish) and the Serifs and Softness axes among `tags`
+ * drawn on its own masters; the download draws the same way (core/build).
+ */
 export function drawAxes(font: Uint8Array, tags: readonly string[], category: Category | null): Uint8Array {
+  font = drawTurkishIAsI(font);
   if (tags.includes(SERF.tag)) font = serifs(font, category);
   if (tags.includes(SOFT.tag)) font = softness(font);
   return font;

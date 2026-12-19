@@ -442,15 +442,15 @@ label.file:has(:disabled) { cursor: default; }
 :root[data-theme="light"] .check:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.25 8.25l2.5 2.5 5-5.5' fill='none' stroke='%23FAFAF7' stroke-width='1.75' stroke-linecap='square'/%3E%3C/svg%3E"); }
 .file-size { margin-left: auto; color: var(--ink-muted); white-space: nowrap; }
 .lock { flex: none; width: 16px; height: 16px; background: var(--ink-muted); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.25 7.5V5.5a2.75 2.75 0 0 1 5.5 0v2' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Crect x='3.5' y='7.5' width='9' height='6.25'/%3E%3C/svg%3E") center / contain no-repeat; }
-.license { border-top: 1px solid var(--line); }
-.license summary { display: flex; align-items: center; gap: 4px; min-height: 40px; cursor: pointer; list-style: none; }
-.license summary::-webkit-details-marker { display: none; }
-.license summary::before { content: ""; width: 16px; height: 16px; background: var(--ink-muted); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l5 4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
-.license[open] summary::before { transform: rotate(90deg); }
-.license p + p { margin-top: 8px; }
+.fold { border-top: 1px solid var(--line); }
+.fold summary { display: flex; align-items: center; gap: 4px; min-height: 40px; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::before { content: ""; width: 16px; height: 16px; background: var(--ink-muted); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l5 4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.fold[open] summary::before { transform: rotate(90deg); }
+.fold p + p { margin-top: 8px; }
 /* Same as the About page's links: ink, semibold, underlined on hover. */
-.license a { color: var(--ink); font-weight: 600; text-decoration: none; }
-.license a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fold a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.fold a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .download-progress { display: flex; flex-direction: column; gap: 8px; }
 .progress-bar { position: relative; height: 2px; background: var(--line); overflow: hidden; }
 .progress-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--ink); animation: progress 1.6s ease-in-out infinite alternate; }
@@ -499,7 +499,7 @@ label.file:has(:disabled) { cursor: default; }
   .app-bar { height: calc(var(--control) + 1px); }
   .download { top: calc(var(--control) + 5px); max-height: calc(100vh - var(--control) - 13px); }
   .input, .primary-button.is-wide { height: var(--control); }
-  .license summary { min-height: var(--control); }
+  .fold summary { min-height: var(--control); }
   #app { height: auto; }
   /* The slider reaches 44 px for a finger above and below its drawn 22 px. */
   .slider-track input { inset: -11px 0; height: auto; }

@@ -268,6 +268,9 @@ hr.menu-rule { margin: 4px 0; }
 .section > .panel-head.is-sub > h3 { flex: 1; min-width: 0; }
 .fold-summary { margin: -6px 0 10px 12px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .use-help { margin: 4px 0; }
+.css-code { margin: 6px 0 0; padding: 8px; max-height: 160px; overflow: auto; font: 12px/16px var(--mono); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre; }
+.license-line { margin: 4px 0; }
+.slider-more { display: none; }
 .use-help > summary { cursor: pointer; font-weight: 500; }
 .use-help ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; }
 .line.is-main { cursor: text; }
@@ -749,6 +752,7 @@ label.file:has(:disabled) { cursor: default; }
   .slider-tabs::-webkit-scrollbar { display: none; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
   .slider-tab { flex: none; padding: 0 6px; }
+  .slider-more { display: inline-flex; flex: none; padding: 0 6px; color: var(--ink-muted); border-left: 1px solid var(--line); }
   /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
   .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .loupe, .loupe-toggle { display: none; }
 }

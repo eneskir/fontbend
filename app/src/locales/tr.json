@@ -104,6 +104,8 @@
   "adjust.legendBreaks": "Bazı harfler bozulmaya başlar",
   "adjust.closeUp": "Yakından. Mavi: Tırnaklar ve Yumuşaklık'ın değiştirdiği yerler.",
   "adjust.keys": "Oklar 1 adım, Shift ile 10, {key} ile 0,1. Home ve End uçlara gider.",
+  "adjust.dots": "Harf noktalarını ayarla",
+  "adjust.dotsNote": "Açıkken i ve j'nin noktası harfin gövdesine değmez.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",
   "axis.wght": "Kalınlık",

@@ -104,6 +104,8 @@
   "adjust.legendBreaks": "Algunas letras empiezan a romperse",
   "adjust.closeUp": "De cerca. En azul: lo que cambian Serifas y Suavidad.",
   "adjust.keys": "Las flechas mueven 1 paso, con Mayús 10, con {key} 0,1. Inicio y Fin van a los extremos.",
+  "adjust.dots": "Ajustar los puntos de las letras",
+  "adjust.dotsNote": "Activado, el punto de la i y la j nunca toca el trazo de la letra.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",
   "axis.wght": "Peso",

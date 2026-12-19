@@ -6,6 +6,7 @@ import { balanceSettings } from "./balance";
 import { BuildError, fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
 import { loadInstancer } from "./harfbuzz";
+import { fvarTags as axesOf } from "./newaxes";
 import { SIGNATURE, menuFamily, postScriptName, readNames } from "./names";
 import { catalogFiles, checksumOk, drawn, fraunces as original, outlineGap } from "./fixtures";
 import { previewFont } from "./previewFont";
@@ -111,7 +112,8 @@ describe("fontMaker", () => {
 
   it("draws Width and Slant of added axes into the letters, at the weight that keeps the stems: the mapped instance, as transformFont makes it", () => {
     const withAdded = [...axes, ...SYNTHETIC_AXES];
-    const pins = { wght: 500, wdth: 80, slnt: -10 };
+    // Letter dots as drawn (DOTP 0): Fraunces's would be lifted on the stretched font (core/dots).
+    const pins = { wght: 500, wdth: 80, slnt: -10, DOTP: 0 };
     const made = fontMaker(hb, { original, category: null, axes: withAdded })(pins, names).bytes;
     const wght = balanceSettings(withAdded, pins, () => stretched).wght as number;
     expect(wght).toBeGreaterThan(500); // narrower letters, thinner stems, so a heavier weight
@@ -197,7 +199,7 @@ describe("fontMaker with Serifs and Softness", () => {
     let stretched: Uint8Array | null = null;
     /** Every axis's value as the preview draws these settings, the weight balanced as ui/drawn balances it. */
     const values = (settings: Record<string, number>) => ({
-      ...Object.fromEntries(font.axes.map((a) => [a.tag, a.default])),
+      ...Object.fromEntries(font.axes.filter((a) => a.synthetic !== "switch" || axesOf(readTables(preview).get("fvar")!).includes(a.tag)).map((a) => [a.tag, a.default])),
       ...balanceSettings(font.axes, settings, () => (stretched ??= previewFont(shipped, font.axes, font.category, false))),
     }) as Record<string, number>;
     /** Each letter's largest gap between the made font and the preview font. */

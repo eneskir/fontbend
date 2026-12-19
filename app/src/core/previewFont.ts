@@ -1,6 +1,6 @@
 /**
  * The font the page draws with: the shipped file with every axis reaching past its ends and the
- * axes Fontbend adds. Serifs and Softness are drawn on the font's own masters, so they come first
+ * axes Fontbend adds; letter dots are kept clear over the stretched range (core/dots). Serifs and Softness are drawn on the font's own masters, so they come first
  * and stay at their ends while the rest stretch; Width and Slant are linear maps of the stretched
  * outlines, so they come last.
  *
@@ -13,13 +13,15 @@ import type { Category } from "./catalog";
 import { serifs } from "./serifs";
 import { softness } from "./softness";
 import { stretchFont } from "./stretch";
+import { protectDots } from "./dots";
 import { addAxes } from "./synth";
 import { drawTurkishIAsI } from "./turkish";
 
 export function previewFont(shipped: Uint8Array, axes: readonly Axis[], category: Category | null, draw: boolean): Uint8Array {
   const drawn = draw ? axes.filter((a) => a.synthetic === "drawn").map((a) => a.tag) : [];
   const mapped = axes.filter((a) => a.synthetic === "map").map((a) => ({ tag: a.tag as "wdth" | "slnt", default: a.default, ...reach(a) }));
-  return addAxes(stretchFont(drawAxes(shipped, drawn, category), STRETCH, drawn).bytes, mapped);
+  const stretched = stretchFont(drawAxes(shipped, drawn, category), STRETCH, drawn).bytes;
+  return addAxes(protectDots(stretched) ?? stretched, mapped);
 }
 
 /**

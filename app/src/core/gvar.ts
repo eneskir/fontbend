@@ -1,7 +1,7 @@
 /** Writing gvar from tuples whose deltas are given point by point (transform.ts, synth.ts). */
 import type { Glyph } from "./glyf";
 import { view } from "./sfnt";
-import { encodeDeltas } from "./stretch";
+import { encodeDeltas, pointsLength } from "./stretch";
 import { deltasFor } from "./variation";
 
 /** A tuple to write: its region (F2Dot14), the points it lists (null: all, phantoms included) and their deltas. */
@@ -14,7 +14,7 @@ export type Written = {
   readonly dy: readonly number[];
 };
 
-const EMBEDDED_PEAK = 0x8000, INTERMEDIATE = 0x4000, PRIVATE_POINTS = 0x2000;
+const EMBEDDED_PEAK = 0x8000, INTERMEDIATE = 0x4000, PRIVATE_POINTS = 0x2000, SHARED_POINTS = 0x8000;
 
 function fail(why: string): never {
   throw new Error(`gvar: ${why}`);
@@ -47,6 +47,19 @@ export function writeGvar(axisCount: number, shared: readonly (readonly number[]
 
 function encodeGlyph(list: readonly Written[], sharedIndex: ReadonlyMap<string, number>): Uint8Array {
   if (list.length > 0x0fff) fail("too many tuples in one glyph");
+  const { headers, bodies } = encodeTuples(list, sharedIndex);
+  const out: number[] = [];
+  const u16 = (x: number) => out.push((x >> 8) & 0xff, x & 0xff);
+  u16(list.length);
+  u16(4 + headers.length);
+  for (const b of headers) out.push(b);
+  for (const b of bodies) out.push(b);
+  if (out.length & 1) out.push(0);
+  return Uint8Array.from(out);
+}
+
+/** Tuple headers and their serialized data, each tuple with its own point numbers. */
+function encodeTuples(list: readonly Written[], sharedIndex: ReadonlyMap<string, number>): { headers: number[]; bodies: number[] } {
   const headers: number[] = [], bodies: number[] = [];
   const u16 = (out: number[], x: number) => out.push((x >> 8) & 0xff, x & 0xff);
   for (const w of list) {
@@ -59,13 +72,67 @@ function encodeGlyph(list: readonly Written[], sharedIndex: ReadonlyMap<string, 
     if (w.start && w.end) for (const x of [...w.start, ...w.end]) u16(headers, x);
     for (const b of body) bodies.push(b);
   }
-  const out: number[] = [];
-  u16(out, list.length);
-  u16(out, 4 + headers.length);
-  for (const b of headers) out.push(b);
-  for (const b of bodies) out.push(b);
-  if (out.length & 1) out.push(0);
-  return Uint8Array.from(out);
+  return { headers, bodies };
+}
+
+/** Pushes bytes one by one: a spread of a large array overflows the call stack. */
+function append(out: number[], bytes: ArrayLike<number>) {
+  for (let i = 0; i < bytes.length; i++) out.push(bytes[i]!);
+}
+
+/**
+ * The table with `extra` axes added after the old ones, at 0 in every old region, and `added`
+ * tuples (regions over all the axes) put after a glyph's own. Old variation data is copied as it
+ * is: only peaks and intermediate regions written in it grow, so this is fast on large fonts.
+ */
+export function widenGvar(gvar: Uint8Array, extra: number, added: ReadonlyMap<number, readonly Written[]>): Uint8Array {
+  const v = view(gvar), axes = v.getUint16(4), total = axes + extra, sharedCount = v.getUint16(6);
+  const glyphs = v.getUint16(12), long = (v.getUint16(14) & 1) === 1, dataAt = v.getUint32(16), tuplesAt = v.getUint32(8);
+  const offset = (g: number) => (long ? v.getUint32(20 + g * 4) : v.getUint16(20 + g * 2) * 2);
+  const parts: Uint8Array[] = [];
+  for (let g = 0; g < glyphs; g++) {
+    const from = dataAt + offset(g), to = dataAt + offset(g + 1);
+    const more = added.get(g) ?? [];
+    if (from === to && !more.length) { parts.push(new Uint8Array(0)); continue; }
+    const out: number[] = [];
+    const u16 = (x: number) => out.push((x >> 8) & 0xff, x & 0xff);
+    const counted = from === to ? 0 : v.getUint16(from), count = counted & 0x0fff;
+    if (count + more.length > 0x0fff) fail("too many tuples in one glyph");
+    const serialized = from === to ? to : from + v.getUint16(from + 2);
+    const headers: number[] = [];
+    // The old data ends after its shared points and each tuple's data; a padding byte may follow, which the new data must not keep.
+    let end = serialized + (counted & SHARED_POINTS ? pointsLength(gvar, serialized) : 0);
+    let at = from + 4;
+    for (let t = 0; t < count; t++) {
+      const flags = v.getUint16(at + 2);
+      end += v.getUint16(at);
+      append(headers, gvar.subarray(at, at + 4));
+      at += 4;
+      const sets = (flags & EMBEDDED_PEAK ? 1 : 0) + (flags & INTERMEDIATE ? 2 : 0);
+      for (let k = 0; k < sets; k++) {
+        append(headers, gvar.subarray(at, at + axes * 2));
+        append(headers, new Uint8Array(extra * 2));
+        at += axes * 2;
+      }
+    }
+    const fresh = encodeTuples(more, new Map());
+    u16((counted & 0xf000) | (count + more.length));
+    u16(4 + headers.length + fresh.headers.length);
+    for (const part of [headers, fresh.headers, gvar.subarray(serialized, end), fresh.bodies]) append(out, part);
+    if (out.length & 1) out.push(0);
+    parts.push(Uint8Array.from(out));
+  }
+  const newTuplesAt = 20 + (glyphs + 1) * 4, header = newTuplesAt + sharedCount * total * 2;
+  const out = new Uint8Array(header + parts.reduce((n, d) => n + d.length, 0));
+  const w = view(out);
+  w.setUint16(0, 1); w.setUint16(2, 0); w.setUint16(4, total);
+  w.setUint16(6, sharedCount); w.setUint32(8, newTuplesAt);
+  w.setUint16(12, glyphs); w.setUint16(14, 1); w.setUint32(16, header);
+  for (let i = 0; i < sharedCount; i++) for (let k = 0; k < axes; k++) w.setInt16(newTuplesAt + (i * total + k) * 2, v.getInt16(tuplesAt + (i * axes + k) * 2));
+  let pos = 0;
+  parts.forEach((d, g) => { w.setUint32(20 + g * 4, pos); out.set(d, header + pos); pos += d.length; });
+  w.setUint32(20 + glyphs * 4, pos);
+  return out;
 }
 
 /** Packed point numbers; null (every point) is a count of 0. */

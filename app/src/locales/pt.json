@@ -129,6 +129,7 @@
   "slider.pastBreaks": "{where}, fora do intervalo da fonte, algumas letras se quebram",
   "slider.past": "{where}, fora do intervalo da fonte",
   "adjust.legendOriginal": "Valor original",
+  "adjust.legendTitle": "O que significam as marcas",
   "adjust.legendBeyond": "Experimento: fora do intervalo da fonte",
   "adjust.legendBreaks": "Algumas letras começam a quebrar",
   "closeUp.title": "De perto",

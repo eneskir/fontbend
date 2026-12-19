@@ -271,7 +271,7 @@ hr.menu-rule { margin: 4px 0; }
 .fold-button > .count { margin-left: auto; }
 .fold-button:hover::before, .fold-button:focus-visible::before { border-left-color: var(--ink); }
 .fold-body { padding-bottom: 12px; }
-.panel > .section:first-of-type, .panel > .slider-legend + .section { margin-top: 12px; }
+.panel > .section:first-of-type { margin-top: 12px; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
 .draw-add { grid-template-columns: 72px auto; justify-content: start; }
@@ -536,11 +536,13 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* «400 →» before a moved number, where the change has no room beside the name (two columns, below). */
 .slider-from { display: none; margin-right: 6px; color: var(--ink-muted); white-space: nowrap; }
 /* What the ruler's marks mean, once under the big sliders; drawn as on the ruler. */
-.slider-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.slider-legend { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 4px 8px 8px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .slider-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-original { width: 10px; height: 10px; background: var(--ink-muted); mask: var(--tri-hollow) center / contain no-repeat; }
 .legend-beyond { width: 16px; height: 1px; background: repeating-linear-gradient(to right, var(--line-strong) 0 3px, transparent 3px 7px); }
 .legend-break { width: 1px; height: 12px; background: var(--red); }
+.info-button { display: inline-flex; align-items: center; margin-left: auto; width: var(--control); justify-content: center; padding: 0; }
+.icon-info { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M8 7v4.5' stroke='%23000' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='4.75' r='1' fill='%23000'/%3E%3C/svg%3E") 50% center / contain no-repeat; }
 /* The handle's centre sits where the native thumb's centre is: 6px in from each end. */
 .slider-track { position: relative; height: 22px; --x: calc(6px + var(--at) * (100% - 12px)); }
 .slider-track:has(:focus-visible) { outline: 2px solid transparent; outline-offset: 2px; border-radius: var(--radius); box-shadow: var(--focus-shadow); }
@@ -741,7 +743,7 @@ label.file:has(:disabled) { cursor: default; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
   .slider-tab { flex: none; padding: 0 6px; }
   /* The card says «Experiment» itself, and the strip keeps to its height: no legend. */
-  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .slider-legend, .loupe, .app-bar .loupe-toggle { display: none; }
+  .big-sliders > .slider:not(.is-chosen), .big-sliders .slider-range, .loupe, .app-bar .loupe-toggle { display: none; }
 }
 /* On a phone, and at 200% zoom, the big sliders stay at the foot of the screen, so the sample shows while
    they move; the page ends above them and focus never hides under them. One slider at a time takes about

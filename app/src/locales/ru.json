@@ -129,6 +129,7 @@
   "slider.pastBreaks": "{where}, за пределами диапазона шрифта, некоторые буквы ломаются",
   "slider.past": "{where}, за пределами диапазона шрифта",
   "adjust.legendOriginal": "Исходное значение",
+  "adjust.legendTitle": "Что значат отметки",
   "adjust.legendBeyond": "Эксперимент: за пределами диапазона шрифта",
   "adjust.legendBreaks": "Некоторые буквы начинают ломаться",
   "closeUp.title": "Крупно",

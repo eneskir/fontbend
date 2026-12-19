@@ -100,6 +100,11 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const mark = (cls: string, key: Key) => h("span", {}, h("i", { class: cls, "aria-hidden": "true" }), t(key));
   const breaks = mark("legend-break", "adjust.legendBreaks");
   const legend = h("p", { class: "slider-legend" }, mark("legend-original", "adjust.legendOriginal"), mark("legend-beyond", "adjust.legendBeyond"), breaks);
+  // The legend waits behind an info button beside Surprise me, so a first look at the panel meets the sliders alone (design 20.12).
+  const legendMenu = menuButton("legend-menu", t("adjust.legendTitle"),
+    [h("span", { class: "icon icon-info", "aria-hidden": "true" }), h("span", { class: "visually-hidden" }, t("adjust.legendTitle"))],
+    [h("p", { class: "meta menu-legend" }, t("adjust.legendTitle")), legend], "text-button info-button");
+  legendMenu.querySelector("button")!.title = t("adjust.legendTitle");
   // Ctrl with an arrow key belongs to macOS there; Option does the same here (ui/slider.ts).
   const keys = h("p", { class: "meta slider-keys", id: "slider-keys" }, t("adjust.keys", { key: t(/Mac|iPhone|iPad/.test(navigator.platform) ? "key.option" : "key.ctrl") }));
   // Letter dots kept clear of their letter (core/dots): on by default.
@@ -410,9 +415,9 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     italicRow,
-    big, keys, legend, ...foldable([[dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]),
+    big, keys, ...foldable([[dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]),
     // Surprise and Explore stay at the panel's foot while it scrolls (design 19.12): they act on every slider above.
-    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore));
+    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore, legendMenu));
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.

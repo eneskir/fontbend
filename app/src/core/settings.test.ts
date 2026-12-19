@@ -12,6 +12,7 @@ const fraunces: FontSettings = {
   subset: "western",
   subsetText: "",
   italic: false,
+  tweaks: {},
   formats: ["ttf", "woff2"],
 };
 

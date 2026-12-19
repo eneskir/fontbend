@@ -69,16 +69,9 @@ ul { list-style: none; }
   overflow: hidden;
   white-space: nowrap;
 }
-/* How strongly the metric guides show (ui/preview.ts), in the canvas's top right corner. */
-.guide-control { position: absolute; top: 8px; right: 16px; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 2px 8px; background: var(--paper); border-radius: var(--radius); }
-/* In the bar it ends where the canvas ends: Download's group takes the panel's width. */
-.app-bar > .guide-control { position: static; flex: none; margin-left: auto; padding: 0 8px 0 0; background: none; }
-@media (width > 760px) { .has-guides > .bar-end { flex: 0 0 calc(400px - 8px); margin-left: 0; }
-  .has-guides .history { margin-right: auto; padding-left: 8px; } }
-@media (760px < width <= 900px) { .has-guides > .bar-end { flex-basis: calc(320px - 8px); } }
+/* How strongly the metric guides show (ui/preview.ts): in the status bar, ending where the canvas ends. */
+.guide-control { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 calc(400px - 16px) 0 auto; }
 .guide-opacity { width: 72px; accent-color: var(--ink-muted); }
-/* In the canvas's corner the control would cover the top guide's name: the sample starts under it. */
-:has(> .guide-control) .sample { padding-top: 36px; }
 .guide-strength { display: flex; align-items: center; gap: 6px; }
 .guide-names { height: 20px; padding: 0 6px; }
 /* The document's tab: the canvas grows up into it, with concave corners where the two meet. */
@@ -107,8 +100,8 @@ ul { list-style: none; }
 .icon-loupe { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 2.75a4.25 4.25 0 1 0 0 8.5 4.25 4.25 0 1 0 0-8.5M10 10l3.5 3.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .loupe-toggle[aria-pressed="true"] { background: var(--paper); }
 .text-button:disabled .icon { opacity: .45; }
-.status-bar { grid-column: 3 / 5; grid-row: 3; min-width: 0; padding: 0 16px; }
-.status-bar .status-row { min-height: 0; margin: 0; align-items: center; padding: 4px 0 6px; }
+.status-bar { grid-column: 3 / 5; grid-row: 3; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 16px; }
+.status-bar .status-row { flex: 1; min-width: 0; min-height: 0; margin: 0; align-items: center; padding: 4px 0 6px; }
 .status-bar .status { font-size: 12px; line-height: 18px; }
 .doc-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .doc-name-short { display: none; }
@@ -665,6 +658,7 @@ label.file:has(:disabled) { cursor: default; }
 .loupe-defs { position: absolute; width: 0; height: 0; }
 @media (max-width: 1100px) {
   .workspace { grid-template-columns: 48px auto minmax(0, 1fr) 320px; }
+  .guide-control { margin-right: calc(320px - 16px); }
 }
 /* Below 900 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
 @media (max-width: 900px) {

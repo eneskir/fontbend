@@ -110,13 +110,7 @@ for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
 // Undo and Redo sit over the panel, beside sharing and Download, leaving the canvas's part of the bar to the sample's controls.
 const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, undo, redo), copyLinkButton(store), dl.button);
 const bar = h("header", { class: "app-bar" }, grip, docName, toolbar, barEnd);
-// How strongly the metric guides show sits in the bar over the canvas's top right corner; where the bar has no room, in the corner itself.
-compactBar(bar, (inBar) => {
-  // Moved only when its place changes, so fitting the bar again moves nothing.
-  if (inBar && guides.parentElement !== bar) bar.insertBefore(guides, barEnd);
-  else if (!inBar && guides.parentElement !== canvas) canvas.append(guides);
-  bar.classList.toggle("has-guides", inBar);
-});
+compactBar(bar);
 // On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.
 const tabsEnd = () => document.documentElement.style.setProperty("--tabs-end", `${Math.round(tabs.bar.getBoundingClientRect().bottom + scrollY)}px`);
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(tabsEnd).observe(bar);
@@ -125,7 +119,7 @@ document.getElementById("app")!.replaceChildren(
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
     h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, storeBadge()),
-    bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el),
+    bar, h("footer", { class: "status-bar" }, status, guides), canvas, adjust.el),
   dl.panel,
 );
 

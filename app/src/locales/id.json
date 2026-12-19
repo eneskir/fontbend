@@ -105,7 +105,7 @@
   "adjust.closeUp": "Dari dekat. Biru: bagian yang diubah Serif dan Kelembutan.",
   "adjust.keys": "Panah menggeser 1 langkah, dengan Shift 10, dengan {key} 0,1. Home dan End menuju ujung.",
   "adjust.dots": "Sesuaikan titik huruf",
-  "adjust.dotsNote": "Saat aktif, titik pada i dan j tidak pernah menyentuh batang huruf.",
+  "adjust.dotsNote": "Saat aktif, titik pada i dan j serta tanda pada huruf seperti ö, ü, dan ğ tidak pernah menyentuh huruf.",
   "adjust.dotGap": "Tinggi titik",
   "adjust.dotSize": "Ukuran titik",
   "adjust.dotSquare": "Titik persegi",

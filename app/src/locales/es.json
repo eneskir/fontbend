@@ -105,7 +105,7 @@
   "adjust.closeUp": "De cerca. En azul: lo que cambian Serifas y Suavidad.",
   "adjust.keys": "Las flechas mueven 1 paso, con Mayús 10, con {key} 0,1. Inicio y Fin van a los extremos.",
   "adjust.dots": "Ajustar los puntos de las letras",
-  "adjust.dotsNote": "Activado, el punto de la i y la j nunca toca el trazo de la letra.",
+  "adjust.dotsNote": "Activado, el punto de la i y la j y los signos de letras como ö, ü y ğ nunca tocan la letra.",
   "adjust.dotGap": "Altura del punto",
   "adjust.dotSize": "Tamaño del punto",
   "adjust.dotSquare": "Punto cuadrado",

@@ -660,13 +660,13 @@ label.file:has(:disabled) { cursor: default; }
 /* The close-up window (ui/loupe.ts): one letter large, the font as made over the font as it ships.
    In .loupe-diff the two layers are white on black and their difference is white only where they differ;
    the SVG filter turns that white into the blue of a change and the rest into nothing. */
-.loupe { position: fixed; right: 344px; bottom: 40px; z-index: 30; width: 288px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
+.loupe { position: fixed; right: 344px; bottom: 40px; z-index: 30; width: 400px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
 .loupe-head { display: flex; align-items: center; gap: 8px; height: 36px; cursor: move; touch-action: none; user-select: none; }
 .loupe-title { flex: 1; font-weight: 500; }
-.loupe-letter { width: 96px; height: 26px; padding: 0 6px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); cursor: text; }
+.loupe-letter { width: 120px; height: 26px; padding: 0 6px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); cursor: text; }
 .loupe-note { margin: 6px 0 0; }
-.loupe-view { position: relative; height: 236px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
-.loupe-layer { position: absolute; top: var(--loupe-top, 0px); left: 16px; margin: 0; font-size: 220px; line-height: 1; white-space: nowrap; color: var(--ink); }
+.loupe-view { position: relative; height: 320px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
+.loupe-layer { position: absolute; top: var(--loupe-top, 0px); left: 16px; margin: 0; font-size: 300px; line-height: 1; white-space: nowrap; color: var(--ink); }
 .loupe-diff { position: absolute; inset: 0; isolation: isolate; background: #000; filter: url(#fb-loupe-changed); }
 .loupe-diff .loupe-layer { color: #fff; }
 .loupe-diff .is-original { mix-blend-mode: difference; }

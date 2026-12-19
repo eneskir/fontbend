@@ -298,7 +298,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   button.setAttribute("aria-expanded", "false");
 
   store.subscribe((now, before) => {
-    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.subset !== before.settings.subset || now.name !== before.name;
+    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.subset !== before.settings.subset || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
     if (!remake && !repack) return;
     show();

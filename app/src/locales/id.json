@@ -90,6 +90,8 @@
 
   "adjust.title": "Atur",
   "adjust.reset": "Setel ulang semua",
+  "adjust.undo": "Urungkan",
+  "adjust.redo": "Ulangi",
   "adjust.fontAxes": "Sumbu font",
   "adjust.own": "Milik {family}",
   "slider.typed": "{name}, ketik nilai",

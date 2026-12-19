@@ -12,9 +12,10 @@ export type Axis = {
   /**
    * Not in the font file: Fontbend adds it to the font it draws with. "map" moves the outlines by
    * a linear map (core/synth, core/transform) and goes on past its ends like the font's own axes;
-   * "drawn" is a shape drawn at each of the font's masters (core/softness, core/serifs) and stops at its ends.
+   * "drawn" is a shape drawn at each of the font's masters (core/softness, core/serifs) and stops at its ends;
+   * "switch" is on (1) or off (0), a box rather than a slider (core/dots).
    */
-  readonly synthetic?: "map" | "drawn";
+  readonly synthetic?: "map" | "drawn" | "switch";
 };
 
 /** Letter → the value where it starts to break, per side of the axis. */
@@ -32,6 +33,9 @@ export const SOFT: Axis = { tag: "SOFT", min: 0, default: 0, max: 100, synthetic
 /** Serifs: slabs grow toward 100, serifs fold into their strokes toward -100 (core/serifs). */
 export const SERF: Axis = { tag: "SERF", min: -100, default: 0, max: 100, synthetic: "drawn" };
 
+/** Letter dots kept clear of their letter: 1 (the default) keeps them clear, 0 leaves the font as drawn (core/dots). */
+export const DOTP: Axis = { tag: "DOTP", min: 0, default: 1, max: 1, synthetic: "switch" };
+
 /**
  * The axes Fontbend adds to a font drawn without them. Width and Slant's own range is narrower or
  * wider by a quarter and a usual italic lean; past it the slider's line is dashed, as for any axis.
@@ -41,6 +45,7 @@ export const SYNTHETIC_AXES: readonly Axis[] = [
   { tag: "slnt", min: -12, default: 0, max: 0, synthetic: "map" },
   SERF,
   SOFT,
+  DOTP,
 ];
 
 /**
@@ -63,7 +68,7 @@ export const STRETCH = 0.5;
  */
 export function reach(axis: Axis, extra = STRETCH): { readonly min: number; readonly max: number } {
   const { min, default: def, max } = axis;
-  if (axis.synthetic === "drawn") return { min, max };
+  if (axis.synthetic === "drawn" || axis.synthetic === "switch") return { min, max };
   return {
     min: min < def ? min - extra * (def - min) : def - extra * (max - def),
     max: max > def ? max + extra * (max - def) : def + extra * (def - min),

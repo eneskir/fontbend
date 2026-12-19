@@ -106,6 +106,8 @@
   "adjust.legendBreaks": "Algumas letras começam a quebrar",
   "adjust.closeUp": "De perto. Em azul: o que Serifas e Suavidade mudam.",
   "adjust.keys": "As setas movem 1 passo, com Shift 10, com {key} 0,1. Home e End vão para as extremidades.",
+  "adjust.dots": "Ajustar os pontos das letras",
+  "adjust.dotsNote": "Ativado, o ponto do i e do j nunca toca a haste da letra.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",
   "axis.wght": "Peso",

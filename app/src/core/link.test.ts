@@ -26,7 +26,9 @@ describe("share link", () => {
         const { min, max } = reach(axis);
         // Some whole, some with decimals, as sliders with steps of 1 and 0.01 give.
         const v = min + r() * (max - min);
-        s = setAxis(s, axis.tag, r() < 0.5 ? Math.round(v) : Math.round(v * 100) / 100);
+        // A box is on or off; a value rounding to -0 is written as 0, as a slider gives it.
+        const value = axis.synthetic === "switch" ? Math.round(r()) : r() < 0.5 ? Math.round(v) : Math.round(v * 100) / 100;
+        s = setAxis(s, axis.tag, value + 0);
       }
       s = setSubset(s, SUBSETS[Math.floor(r() * SUBSETS.length)]!);
       if (r() < 0.3) s = setFormat(s, r() < 0.5 ? "ttf" : "woff2", false);

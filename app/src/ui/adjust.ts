@@ -1,3 +1,4 @@
+import { DOTP } from "../core/axis";
 import { axisValue, resetAxes, setAxis } from "../core/editor";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { t, type Key } from "../i18n";
@@ -22,9 +23,15 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
   const legend = h("p", { class: "slider-legend" }, mark("legend-original", "adjust.legendOriginal"), mark("legend-beyond", "adjust.legendBeyond"), breaks);
   // Ctrl with an arrow key belongs to macOS there; Option does the same here (ui/slider.ts).
   const keys = h("p", { class: "meta slider-keys", id: "slider-keys" }, t("adjust.keys", { key: t(/Mac|iPhone|iPad/.test(navigator.platform) ? "key.option" : "key.ctrl") }));
+  // Letter dots kept clear of their letter (core/dots): on by default.
+  const dotsBox = h("input", { type: "checkbox", class: "check", "aria-describedby": "dots-note",
+    onchange: () => store.update((st) => setAxis(st, DOTP.tag, dotsBox.checked ? 1 : 0)) }) as HTMLInputElement;
+  const dots = h("div", { class: "card dots" },
+    h("label", { class: "dots-label" }, dotsBox, h("span", {}, t("adjust.dots"))),
+    h("p", { class: "meta dots-note", id: "dots-note" }, t("adjust.dotsNote")));
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    big, keys, legend, loupe(store), axesHead, expert);
+    big, dots, keys, legend, loupe(store), axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -91,6 +98,8 @@ export function adjustPanel(store: Store): { el: HTMLElement; focusSliders: () =
     const state = store.get();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
     reset.disabled = Object.keys(state.settings.axes).length === 0;
+    dots.hidden = !state.font.axes.some((a) => a.tag === DOTP.tag);
+    dotsBox.checked = axisValue(state, DOTP.tag) >= 0.5;
   };
 
   build();

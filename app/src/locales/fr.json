@@ -106,6 +106,8 @@
   "adjust.legendBreaks": "Certaines lettres commencent à se casser",
   "adjust.closeUp": "De près. En bleu : ce que changent Empattements et Douceur.",
   "adjust.keys": "Les flèches avancent de 1 pas, de 10 avec Maj, de 0,1 avec {key}. Origine et Fin vont aux extrémités.",
+  "adjust.dots": "Ajuster les points des lettres",
+  "adjust.dotsNote": "Activé, le point du i et du j ne touche jamais le fût de la lettre.",
   "key.ctrl": "Ctrl",
   "key.option": "Option",
   "axis.wght": "Graisse",

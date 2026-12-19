@@ -1,3 +1,4 @@
+import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
@@ -103,10 +104,40 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
     setStatus();
   });
 
+  // Glyphs: every character the font draws, in its settings, in place of the sample lines; a click copies one.
+  const glyphGrid = h("div", { class: "glyph-grid" });
+  const glyphNote = h("p", { class: "meta glyph-note" }, t("preview.glyphsHint"));
+  const glyphBox = h("div", { class: "glyphs", hidden: true }, glyphNote, glyphGrid);
+  let gridOf: ReadonlySet<number> | null = null;
+  const fillGlyphs = () => {
+    if (glyphBox.hidden || !chars || gridOf === chars) return;
+    gridOf = chars;
+    glyphGrid.replaceChildren(...glyphList(chars).map((c) => {
+      const ch = String.fromCodePoint(c);
+      return h("button", { class: "glyph", type: "button", title: codeName(c), "aria-label": `${ch} ${codeName(c)}` }, ch);
+    }));
+  };
+  glyphGrid.addEventListener("click", (e) => {
+    const cell = (e.target as Element).closest<HTMLElement>(".glyph");
+    if (!cell) return;
+    void navigator.clipboard.writeText(cell.textContent ?? "").then(() => {
+      glyphNote.textContent = t("preview.glyphCopied", { char: cell.textContent ?? "", code: cell.title });
+    }, () => { /* the browser refused the clipboard: nothing was copied */ });
+  });
+  const glyphsButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => {
+    const on = glyphBox.hidden === true;
+    glyphBox.hidden = !on;
+    sample.classList.toggle("is-glyphs", on);
+    glyphsButton.setAttribute("aria-pressed", String(on));
+    glyphNote.textContent = t("preview.glyphsHint");
+    fillGlyphs();
+  } }, t("preview.glyphs"));
+
   const sample = h("div", { class: "sample" },
     h("div", { class: "row" }, mainSize, main),
     ...waterfall.map((line, i) => h("div", { class: "row" }, h("span", { class: "size meta" }, String(WATERFALL[i])), line)),
     h("div", { class: "row" }, h("span", { class: "size meta" }, "16"), h("div", {}, paragraph, source)),
+    glyphBox,
     measure);
 
   // The controls and the sentence sit on a band of their own; the stage under it holds only the sample.
@@ -115,7 +146,8 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
       h("div", { class: "toolbar" },
         h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
         h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
-        compareButton(store)),
+        compareButton(store),
+        glyphsButton),
       statusRow),
     banner,
     h("div", { class: "stage" }, bar, sample));
@@ -274,6 +306,7 @@ export function preview(store: Store, banner: HTMLElement): HTMLElement {
         if (store.get().font !== font) return;
         chars = c;
         fitSample();
+        fillGlyphs();
       }, () => { /* unread: the sample stays as it is */ });
       // The shipped font shows at once; the stretched one, which can also draw values past the
       // font's own range and Width and Slant the font lacks, takes its place when ready (0.7 s

@@ -1,5 +1,6 @@
 import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
+import { surprise } from "../core/surprise";
 import { axisValue, keepFontOptions, resetAxes, setAxis, setLeading, setMix, setOption, setTracking } from "../core/editor";
 import { MIXABLE, baseFont } from "../core/mixing";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
@@ -16,9 +17,11 @@ import { drawnSettings } from "./drawn";
 import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-/** `head`: buttons that go before Reset all in the panel's head (Undo and Redo). */
+/** `head`: buttons that go after Surprise, under the panel's title (Undo and Redo). */
 export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head: readonly HTMLElement[] = []): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
+  // New values inside the range where no letter breaks (core/surprise); Undo takes them back.
+  const surpriseButton = h("button", { class: "text-button", type: "button", onclick: () => store.update((s) => surprise(s)) }, t("adjust.surprise"));
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
   const axesOwner = h("span", { class: "owner" });
@@ -160,7 +163,8 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     }));
   };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
-    h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), h("span", { class: "head-actions" }, ...head, reset)),
+    h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
+    h("div", { class: "panel-tools" }, surpriseButton, ...head),
     big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it

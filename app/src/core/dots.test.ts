@@ -152,6 +152,25 @@ describe("dot gap and size", () => {
     }
   });
 
+  it("pushes the dot out to its box, so a round dot turns square and keeps its place", () => {
+    for (const size of [100, 200, 50]) squareAt(size);
+  });
+
+  /** At a dot size, the square dot fills the round dot's box at that size. */
+  const squareAt = (size: number) => {
+    const base = parts(i({ DOTZ: size })), square = parts(i({ DOTS: 100, DOTZ: size })), dot = i({ DOTS: 100, DOTZ: size });
+    for (const k of ["left", "right", "bottom", "top"] as const) expect(Math.abs(square.box[k] - base.box[k]), `${k} at ${size}`).toBeLessThanOrEqual(1);
+    const ends = dot.ends, starts = ends.map((_, k) => (k ? ends[k - 1]! + 1 : 0));
+    const k = ends.findIndex((e, n) => dot.points.slice(starts[n], e + 1).every((p) => p.y >= square.box.bottom));
+    const onBox = dot.points.slice(starts[k], ends[k]! + 1).every((p) => [p.x - square.box.left, square.box.right - p.x, p.y - square.box.bottom, square.box.top - p.y].some((d) => Math.abs(d) <= 1));
+    expect(onBox).toBe(true);
+    // Sharp corners: the outline through every point covers the whole box, where a rounded square would not.
+    const ring = dot.points.slice(starts[k], ends[k]! + 1);
+    const area = Math.abs(ring.reduce((n, p, j) => { const q = ring[(j + 1) % ring.length]!; return n + p.x * q.y - q.x * p.y; }, 0)) / 2;
+    expect(area / ((square.box.right - square.box.left) * (square.box.top - square.box.bottom)), `area at ${size}`).toBeGreaterThan(0.97);
+    expect(square.rest).toEqual(base.rest);
+  };
+
   it("leaves every outline as drawn at the defaults, Inter's i drawn of parts made one outline", () => {
     for (const c of "lo") {
       const a = variableGlyph(dotted, c.charCodeAt(0))!, b = variableGlyph(plain, c.charCodeAt(0))!;

@@ -108,6 +108,7 @@
   "adjust.dotsNote": "Ativado, o ponto do i e do j nunca toca a haste da letra.",
   "adjust.dotGap": "Altura do ponto",
   "adjust.dotSize": "Tamanho do ponto",
+  "adjust.dotSquare": "Ponto quadrado",
   "adjust.options": "Opções de letras",
   "adjust.optionsNote": "As letras alternativas da própria fonte. Ativadas, passam a ser as padrão na fonte que você baixa.",
   "adjust.spacing": "Espaçamento",

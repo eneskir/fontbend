@@ -108,6 +108,7 @@
   "adjust.dotsNote": "When on, the dot of i and j never touches the letter's stem.",
   "adjust.dotGap": "Dot height",
   "adjust.dotSize": "Dot size",
+  "adjust.dotSquare": "Square dot",
   "adjust.options": "Letter options",
   "adjust.optionsNote": "The font's own alternate letters. Turned on, they become the default in the font you download.",
   "adjust.spacing": "Spacing",

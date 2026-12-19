@@ -16,15 +16,16 @@
  *
  * The same font carries DOTG and DOTZ, which move only those dots: a tuple at each end of each axis,
  * DOTG lifting the dot's points by the same amount, DOTZ scaling them from the middle of the dot's
- * bottom, so a bigger dot grows away from the letter. Both are linear in the axis value, as a tuple
- * from the default to an end is.
+ * bottom, so a bigger dot grows away from the letter. DOTS pushes each point out along the line
+ * from the dot's middle to the edge of its box, so a round dot turns square (a square one stays).
+ * All are linear in the axis value, as a tuple from the default to an end is.
  */
 import { glyphMap } from "./cmap";
 import { glyphData, type Glyph } from "./glyf";
 import { flatten } from "./flatten";
 import { widenGvar, type Written } from "./gvar";
 import { widenGdef } from "./layout";
-import { DOTG, DOTP, DOTZ } from "./axis";
+import { DOTG, DOTP, DOTS, DOTZ } from "./axis";
 import { ONE, STRAIGHT, fvarTags, grown, lsbOffset, sideSpan, withNewAxes, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple, pointCount, readSource } from "./transform";
@@ -126,12 +127,15 @@ export function dotsLift(font: Uint8Array): boolean {
   });
 }
 
-/** The font with the DOTP, DOTG and DOTZ axes, or null when it has no i or j whose dot is a contour of its own. */
+/** How far from the middle of an edge, as a share of the box, a control point goes to the corner for DOTS. */
+const CORNER = 0.2;
+
+/** The font with the DOTP, DOTG, DOTZ and DOTS axes, or null when it has no i or j whose dot is a contour of its own. */
 export function letterDots(font: Uint8Array): Uint8Array | null {
   const tables = readTables(font);
   const fvar = tables.get("fvar"), gvar = tables.get("gvar"), cmap = tables.get("cmap"), maxp = tables.get("maxp"), head = tables.get("head");
   if (!fvar || !gvar || !cmap || !maxp || !head) return null;
-  const axes = view(fvar).getUint16(8), total = axes + 3;
+  const axes = view(fvar).getUint16(8), total = axes + 4;
   const em = view(head).getUint16(18);
   const added = new Map<number, Written[]>();
   const [lo, pk, hi] = sideSpan(-1);
@@ -168,11 +172,29 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
     const cx = (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2, bottom = Math.min(...points.map((p) => p.y));
     const grow = (share: number) => [points.map((p) => Math.round((p.x - cx) * share)), points.map((p) => Math.round((p.y - bottom) * share))] as const;
     const [gx, gy] = grow(DOTZ.max / DOTZ.default - 1), [sx, sy] = grow(DOTZ.min / DOTZ.default - 1);
+    const cy = (bottom + Math.max(...points.map((p) => p.y))) / 2;
+    const hw = Math.max(...points.map((p) => p.x)) - cx, hh = Math.max(...points.map((p) => p.y)) - cy;
+    // A point on the curve goes out to the box's edge; a control point off the curve, away from the
+    // middle of an edge, goes to the box's corner, so the corner comes out sharp.
+    const out = points.map((p) => {
+      const u = hw > 0 ? (p.x - cx) / hw : 0, v = hh > 0 ? (p.y - cy) / hh : 0, k = Math.max(Math.abs(u), Math.abs(v));
+      if (k === 0) return { x: 0, y: 0 };
+      const [tu, tv] = !p.on && Math.min(Math.abs(u), Math.abs(v)) > CORNER * k ? [Math.sign(u), Math.sign(v)] : [u / k, v / k];
+      return { x: Math.round(cx + tu * hw - p.x), y: Math.round(cy + tv * hh - p.y) };
+    });
     const moves: Written[] = [
       { peak: at(axes + 1, ONE), start: null, end: null, points: dot, dx: zeros, dy: lift(DOTG.max) },
       { peak: at(axes + 1, -ONE), start: null, end: null, points: dot, dx: zeros, dy: lift(-DOTG.min).map((v) => -v) },
       { peak: at(axes + 2, ONE), start: null, end: null, points: dot, dx: gx, dy: gy },
       { peak: at(axes + 2, -ONE), start: null, end: null, points: dot, dx: sx, dy: sy },
+      { peak: at(axes + 3, ONE), start: null, end: null, points: dot, dx: out.map((d) => d.x), dy: out.map((d) => d.y) },
+      // A bigger or smaller dot made square: the square's own deltas grow with the dot, where the two
+      // tuples above would only add up (a big round dot plus a small square's corners).
+      ...([[ONE, DOTZ.max / DOTZ.default - 1], [-ONE, DOTZ.min / DOTZ.default - 1]] as const).map(([side, share]): Written => {
+        const peak = at(axes + 3, ONE);
+        peak[axes + 2] = side;
+        return { peak, start: null, end: null, points: dot, dx: out.map((d) => Math.round(d.x * share)), dy: out.map((d) => Math.round(d.y * share)) };
+      }),
     ];
     const lift0 = lifts(glyph, tuples, axes);
     if (!lift0) { added.set(g, moves); continue; }
@@ -190,10 +212,10 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
   }
   if (!added.size) return null;
 
-  const out = withNewAxes(tables, [DOTP, DOTG, DOTZ], [STRAIGHT, STRAIGHT, STRAIGHT]);
-  out.set("gvar", widenGvar(gvar, 3, added, replaced));
+  const out = withNewAxes(tables, [DOTP, DOTG, DOTZ, DOTS], [STRAIGHT, STRAIGHT, STRAIGHT, STRAIGHT]);
+  out.set("gvar", widenGvar(gvar, 4, added, replaced));
   if (flattened.size) writeGlyphs(tables, out, flattened);
   const gdef = tables.get("GDEF");
-  if (gdef) out.set("GDEF", widenGdef(gdef, 3));
+  if (gdef) out.set("GDEF", widenGdef(gdef, 4));
   return writeFont(font, out);
 }

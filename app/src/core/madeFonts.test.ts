@@ -38,7 +38,7 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     if (options.length) write("options", maker({}, names, "all", { options }).bytes);
     write("spacing", maker({}, names, "all", { tracking: -100, leading: 80 }).bytes);
     if (own.length) write("variable-spaced", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names, "all", { tracking: 300, leading: 300 }).bytes);
-    write("dots", maker({ DOTG: 200, DOTZ: 200, wght: 900 }, names).bytes);
+    write("dots", maker({ DOTG: 200, DOTZ: 200, DOTS: 100, wght: 900 }, names).bytes);
     write("dots-small", maker({ DOTG: -100, DOTZ: 50 }, names).bytes);
     if (own.length) write("variable-dots", maker({ ...Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), DOTG: 120, DOTZ: 140 }, names).bytes);
     write("info", maker({}, { ...names, info: { designer: "Firstname Lastname", url: "https://example.com", version: "2.5" } }).bytes);

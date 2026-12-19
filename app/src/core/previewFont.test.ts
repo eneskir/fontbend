@@ -24,10 +24,10 @@ describe("preview font", () => {
   const shipped = catalogFiles.find(([name]) => name.startsWith("instrument-sans."))![1];
 
   it("stretches the font's own axes and adds the Slant it lacks and the letter-dot axes, without Serifs and Softness until they are asked for", () => {
-    expect(fvarAxes(previewFont(shipped, font.axes, font.category, false))).toEqual(["wdth 62.5..112.5", "wght 250..850", "DOTP 0..1", "DOTG -100..200", "DOTZ 50..200", "slnt -18..6"]);
+    expect(fvarAxes(previewFont(shipped, font.axes, font.category, false))).toEqual(["wdth 62.5..112.5", "wght 250..850", "DOTP 0..1", "DOTG -100..200", "DOTZ 50..200", "DOTS 0..100", "slnt -18..6"]);
   });
 
   it("draws Serifs and Softness at their own ends, before the rest stretch", () => {
-    expect(fvarAxes(previewFont(shipped, font.axes, font.category, true))).toEqual(["wdth 62.5..112.5", "wght 250..850", "SERF -100..100", "SOFT 0..100", "DOTP 0..1", "DOTG -100..200", "DOTZ 50..200", "slnt -18..6"]);
+    expect(fvarAxes(previewFont(shipped, font.axes, font.category, true))).toEqual(["wdth 62.5..112.5", "wght 250..850", "SERF -100..100", "SOFT 0..100", "DOTP 0..1", "DOTG -100..200", "DOTZ 50..200", "DOTS 0..100", "slnt -18..6"]);
   });
 });

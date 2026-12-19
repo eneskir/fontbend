@@ -1,6 +1,6 @@
 /** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
 import { num, t, withUnit } from "../i18n";
-import { breakPast, brokenLetters, DOTG, DOTZ, type Axis } from "./axis";
+import { breakPast, brokenLetters, DOTG, DOTS, DOTZ, type Axis } from "./axis";
 import { axisValue, type EditorState } from "./editor";
 import { segments, type Glyph } from "./glyf";
 import { axisLabel, bigSliders, cardAxis, fontAxes, formatValue, shownValue, stepFor } from "./sliders";
@@ -58,6 +58,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     ...bigSliders(state.font).map((b) => ({ tag: b.tag, label: axisLabel(b.tag), ...cardAxis(b), unit: b.unit })),
     { tag: DOTG.tag, label: t("adjust.dotGap"), axis: DOTG, sign: 1, unit: "" },
     { tag: DOTZ.tag, label: t("adjust.dotSize"), axis: DOTZ, sign: 1, unit: "%" },
+    { tag: DOTS.tag, label: t("adjust.dotSquare"), axis: DOTS, sign: 1, unit: "%" },
   ].filter((r) => r.tag in state.settings.axes && state.font.axes.some((a) => a.tag === r.tag));
   const own = fontAxes(state.font).map((a) => ({ tag: a.tag, label: axisLabel(a.tag), axis: a, sign: 1, unit: "" })).filter((r) => r.tag in state.settings.axes);
   const row = (r: (typeof axes)[number]) => ({

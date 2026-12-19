@@ -108,6 +108,7 @@
   "adjust.dotsNote": "Activé, le point du i et du j ne touche jamais le fût de la lettre.",
   "adjust.dotGap": "Hauteur du point",
   "adjust.dotSize": "Taille du point",
+  "adjust.dotSquare": "Point carré",
   "adjust.options": "Variantes de lettres",
   "adjust.optionsNote": "Les lettres alternatives propres à la police. Activées, elles deviennent celles par défaut dans la police téléchargée.",
   "adjust.spacing": "Espacement",

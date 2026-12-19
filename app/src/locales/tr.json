@@ -108,6 +108,7 @@
   "adjust.dotsNote": "Açıkken i ve j'nin noktası harfin gövdesine değmez.",
   "adjust.dotGap": "Nokta yüksekliği",
   "adjust.dotSize": "Nokta boyutu",
+  "adjust.dotSquare": "Köşeli nokta",
   "adjust.options": "Harf seçenekleri",
   "adjust.optionsNote": "Fontun kendi alternatif harfleri. Açtıkların, indirdiğin fontta varsayılan olur.",
   "adjust.spacing": "Aralık",

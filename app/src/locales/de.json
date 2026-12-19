@@ -108,6 +108,7 @@
   "adjust.dotsNote": "Wenn aktiv, berührt der Punkt von i und j nie den Stamm des Buchstabens.",
   "adjust.dotGap": "Punkthöhe",
   "adjust.dotSize": "Punktgröße",
+  "adjust.dotSquare": "Eckiger Punkt",
   "adjust.options": "Buchstabenvarianten",
   "adjust.optionsNote": "Die eigenen Alternativbuchstaben der Schrift. Eingeschaltet werden sie in der heruntergeladenen Schrift zum Standard.",
   "adjust.spacing": "Abstände",

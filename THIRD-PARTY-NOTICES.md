@@ -67,5 +67,6 @@ These run on the developer's computer and in CI to check and build Fontbend; non
 | Vite | 8.3.8 | MIT | [vitejs/vite](https://github.com/vitejs/vite) |
 | Vitest | 5.1.1 | MIT | [vitest-dev/vitest](https://github.com/vitest-dev/vitest) |
 | Wrangler | 4.162.0 | MIT OR Apache-2.0 | [cloudflare/workers-sdk](https://github.com/cloudflare/workers-sdk) |
+| OpenType Sanitizer (opentype-sanitizer, Python) | 9.2.0 | BSD-3-Clause | [googlefonts/ots-python](https://github.com/googlefonts/ots-python), pinned by hash in `tools/requirements-ots.txt` |
 
 Their own dependencies are permissive too, except lightningcss (MPL-2.0), the CSS minifier Vite brings, and the libvips binaries (LGPL-3.0) in sharp, which Wrangler brings. They only run while building or uploading the site, so their licenses set no duty on Fontbend. `tools/check_licenses.py` reads the license file of every installed package and fails on anything else.

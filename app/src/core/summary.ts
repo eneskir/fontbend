@@ -1,6 +1,6 @@
 /** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
 import { num, t, withUnit } from "../i18n";
-import { breakPast, brokenLetters } from "./axis";
+import { breakPast, brokenLetters, DOTG, DOTZ, type Axis } from "./axis";
 import { axisValue, type EditorState } from "./editor";
 import { segments, type Glyph } from "./glyf";
 import { axisLabel, bigSliders, cardAxis, fontAxes, formatValue, shownValue, stepFor } from "./sliders";
@@ -44,22 +44,40 @@ export function stemWidth(glyph: Glyph): number | null {
   return null;
 }
 
+/** A ruler for a setting that is not an axis, so its value shows as a slider card shows it. */
+const ruler = (tag: string, min: number, max: number): Axis => ({ tag, min, default: 0, max });
+
 /**
- * Every axis the user moved, named and numbered as its slider card shows it (unit, Slant's sign):
- * the big sliders first, then the font's own axes in the font's order.
+ * Every setting the user moved, named and numbered as its slider card shows it (unit, Slant's
+ * sign): the big sliders first, then the dots of i and j, spacing and line height, then the
+ * font's own axes in the font's order. Line height has no "from": the font's own is read from
+ * its file, which the editor state does not hold.
  */
-function movedAxes(state: EditorState): { label: string; from: string; to: string }[] {
+function movedAxes(state: EditorState): { label: string; from: string | null; to: string }[] {
+  const axes = [
+    ...bigSliders(state.font).map((b) => ({ tag: b.tag, label: axisLabel(b.tag), ...cardAxis(b), unit: b.unit })),
+    { tag: DOTG.tag, label: t("adjust.dotGap"), axis: DOTG, sign: 1, unit: "" },
+    { tag: DOTZ.tag, label: t("adjust.dotSize"), axis: DOTZ, sign: 1, unit: "%" },
+  ].filter((r) => r.tag in state.settings.axes && state.font.axes.some((a) => a.tag === r.tag));
+  const own = fontAxes(state.font).map((a) => ({ tag: a.tag, label: axisLabel(a.tag), axis: a, sign: 1, unit: "" })).filter((r) => r.tag in state.settings.axes);
+  const row = (r: (typeof axes)[number]) => ({
+    label: r.label, from: shownValue(r.axis.default, r.axis, r.unit), to: shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit),
+  });
+  const { tracking, leading } = state.settings;
   return [
-    ...bigSliders(state.font).map((b) => ({ tag: b.tag, ...cardAxis(b), unit: b.unit })),
-    ...fontAxes(state.font).map((a) => ({ tag: a.tag, axis: a, sign: 1, unit: "" })),
-  ].filter((r) => r.tag in state.settings.axes).map((r) => ({
-    label: axisLabel(r.tag), from: shownValue(r.axis.default, r.axis, r.unit), to: shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit),
-  }));
+    ...axes.map(row),
+    ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
+    ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),
+    ...own.map(row),
+  ];
 }
 
-/** "Weight 400 → 700, Width 100% → 75%." */
+/** Whether the user moved anything the line above the sample names. */
+export const hasChanges = (state: EditorState): boolean => movedAxes(state).length > 0;
+
+/** "Weight 400 → 700, Width 100% → 75%, Line height 150%." */
 export function changeList(state: EditorState): string {
-  return movedAxes(state).map((r) => `${r.label} ${r.from} → ${r.to}`).join(", ") + ".";
+  return movedAxes(state).map((r) => (r.from === null ? `${r.label} ${r.to}` : `${r.label} ${r.from} → ${r.to}`)).join(", ") + ".";
 }
 
 /** How many axes a My fonts card names before it counts the rest. */

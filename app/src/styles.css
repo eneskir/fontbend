@@ -10,6 +10,8 @@
   --paper: light-dark(#FFFFFF, #1A1B1C);
   --surface: light-dark(#EBEDEF, #26282A);
   --line: light-dark(#D9DDE0, #3A3D40);
+  /* The shade under a typed number: in the dark a touch deeper than a line, so blue on it keeps 4.5:1. */
+  --field: light-dark(#D9DDE0, #313336);
   --line-strong: light-dark(#808080, #7B7B7B);
   --ink: light-dark(#1D2125, #E6E8EA);
   --ink-muted: light-dark(#555C62, #B0B6BB);
@@ -141,7 +143,7 @@ ul { list-style: none; }
 .text-button:disabled { color: var(--ink-muted); cursor: default; }
 
 /* Left: fonts */
-.drawer-column { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; width: 288px; min-height: 0; background: var(--surface); }
+.drawer-column { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; width: 224px; min-height: 0; background: var(--surface); }
 .drawer { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 /* Foot of the drawer (design: Help, Theme, language); Theme opens a menu of three choices. */
 .drawer-foot { flex: none; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; }
@@ -218,15 +220,16 @@ hr.menu-rule { margin: 4px 0; }
 .font-groups { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
 .font-group h3 { padding: 0 8px 4px; }
 /* Fonts as cells of a type case, two to a row, hairlines between them (design 19.12, Kasa). */
-.font-group ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0 -8px; background: var(--line); border-block: 1px solid var(--line); }
-.font-group li { display: flex; background: var(--surface); }
-.font-group li:last-child:nth-child(odd) { grid-column: span 2; }
+/* Cells as many to a row as fit (two in the drawer); an empty end of a row stays blank. */
+.font-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); margin: 0 -8px; border-top: 1px solid var(--line); }
+.font-group li { display: flex; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .font-item {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   width: 100%;
-  min-height: 72px;
+  min-height: 86px; /* room for a name on two lines, so every row is the same height */
+  gap: 6px;
   padding: 8px 10px;
   text-align: left;
 }
@@ -234,7 +237,7 @@ hr.menu-rule { margin: 4px 0; }
 .secondary-button:hover, .secondary-button:focus-visible { border-color: var(--line-strong); }
 .open-own { flex: none; margin-top: 8px; }
 .font-cell-sample { font-size: 28px; line-height: 32px; font-weight: 400; }
-.font-cell-name { font-size: 12px; line-height: 16px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.font-cell-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .font-item:hover, .font-item:focus-visible { background: var(--line); }
 /* The lines that say what the arrow keys do: shown while the keys are in use and the focus is where they apply. */
 .font-keys, .slider-keys { display: none; color: var(--ink-muted); }
@@ -494,7 +497,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .slider-value:has(:focus-visible) { background: var(--line); box-shadow: var(--focus-shadow); }
 /* The number itself is shaded at least three digits wide, so even «0» reads as a field (design S6 V1); paper under
    the pointer or the cursor, where the control around it takes the shade. */
-.slider-number { width: calc(max(var(--chars, 3), 3) * 1ch + 6px); padding: 0 3px; border: 0; border-radius: 2px; background: var(--line); text-align: right; }
+.slider-number { width: calc(max(var(--chars, 3), 3) * 1ch + 6px); padding: 0 3px; border: 0; border-radius: 2px; background: var(--field); text-align: right; }
 .slider-value:is(:hover, :has(:focus-visible)) .slider-number { background: var(--paper); }
 .slider-number:focus-visible { box-shadow: none; }
 /* «400 →» before a moved number, where the change has no room beside the name (two columns, below). */
@@ -639,16 +642,19 @@ label.file:has(:disabled) { cursor: default; }
 .loupe-baseline { display: inline-block; width: 0; height: 0; }
 .loupe-defs { position: absolute; width: 0; height: 0; }
 @media (max-width: 1100px) {
-  /* Below 1100 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
+  .workspace { grid-template-columns: 48px auto minmax(0, 1fr) 320px; }
+}
+/* Below 900 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
+@media (max-width: 900px) {
   .workspace { position: relative; grid-template-columns: 48px 0 minmax(0, 1fr) 320px; }
-  .drawer-column { position: absolute; z-index: 4; top: 0; bottom: 0; left: 48px; width: 280px; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
+  .drawer-column { position: absolute; z-index: 4; top: 0; bottom: 0; left: 48px; width: 224px; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
 }
 @media (max-width: 760px) {
   .status-row { min-height: 32px; }
   :root { --control: 44px; }
   .foot-button { min-width: var(--control); justify-content: center; }
   /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */
-  .app-bar { order: -1; flex-wrap: wrap; height: auto; min-height: calc(var(--control) + 1px); padding: 0 8px; gap: 0 8px; overflow: visible; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .app-bar { order: -1; flex-wrap: wrap; align-content: flex-start; height: auto; min-height: calc(var(--control) + 1px); padding: 0 8px; gap: 1px 8px; /* the 1 px keeps the toolbar row off the buttons' 44 px */ overflow: visible; background: var(--surface); border-bottom: 1px solid var(--line); }
   .doc-name { order: 0; flex: 1 1 0; min-width: 0; align-self: center; height: auto; margin: 0; padding: 0 8px; background: none; }
   .doc-name::before, .doc-name::after { display: none; }
   .app-bar > .history { order: 1; }
@@ -684,8 +690,8 @@ label.file:has(:disabled) { cursor: default; }
   .drawer-head { order: 0; background: var(--surface); border-bottom: 1px solid var(--line); }
   #app:has(.drawer-tabs[data-open="false"]) .drawer { display: none; }
   .drawer-tabs[data-open="false"] .drawer-tab[aria-selected="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
-  /* The open list fills the screen between the bar and its tab row (90 px) and the slider strip; picking a font folds it (main.ts). */
-  .drawer { order: 0; flex: none; max-height: calc(100dvh - 90px - var(--strip, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); }
+  /* The open list fills the screen between the tab row (--tabs-end, main.ts) and the slider strip; picking a font folds it. */
+  .drawer { order: 0; flex: none; max-height: calc(100dvh - var(--tabs-end, 90px) - var(--strip, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); }
   .drawer-foot { order: 3; background: var(--surface); border-top: 1px solid var(--line); }
   .canvas { order: 1; }
   .stage { padding: 16px 16px 32px; }

@@ -38,12 +38,15 @@ function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLEl
     const body = `section-${name}`;
     const button = h("button", { class: "fold-button", type: "button", "aria-controls": body }, ...title.childNodes);
     title.replaceChildren(button);
+    // A folded section says in one line what it holds, so a first look tells the sections apart (persona round 20.12).
+    const summary = h("p", { class: "meta fold-summary" }, t(`adjust.about.${name}` as Key));
     const rest = h("div", { class: "fold-body", id: body }, ...[...box.children].filter((c) => !c.contains(title)));
-    box.append(rest);
+    box.append(summary, rest);
     box.classList.add("section");
     const show = () => {
       const on = open.has(name);
       rest.hidden = !on;
+      summary.hidden = on;
       button.setAttribute("aria-expanded", String(on));
     };
     button.addEventListener("click", () => {

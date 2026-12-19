@@ -27,8 +27,7 @@ import { drawnSettings } from "./drawn";
 import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-/** `head`: buttons that go after Surprise, under the panel's title (Undo and Redo). */
-export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head: readonly HTMLElement[] = []): { el: HTMLElement; focusSliders: () => void } {
+export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
   // New values inside the range where no letter breaks (core/surprise); Undo takes them back.
   // The sliders Surprise leaves where they are, by tag, kept across fonts and visits; chosen in a menu beside it.
@@ -377,7 +376,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   };
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore, ...head),
+    h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore),
     italicRow,
     big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, drawBox, tweakBox, kernBox, axesHead, expert);
 

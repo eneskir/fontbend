@@ -1,5 +1,5 @@
 /**
- * Undo and Redo: two buttons for the Adjust panel's head, and Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (⌘ on a
+ * Undo and Redo: two buttons for the app's top bar, and Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (⌘ on a
  * Mac) anywhere but a text field, which keeps its own undo.
  */
 import { createHistory } from "../core/undo";
@@ -11,7 +11,7 @@ import { h } from "./dom";
 const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
 /** Starts keeping steps from now: what the page opened with is the first state, not a step. */
-export function undoControls(store: Store): HTMLElement[] {
+export function undoControls(store: Store): readonly [HTMLButtonElement, HTMLButtonElement] {
   const history = createHistory();
   let stepping = false;
   const go = (step: (s: EditorState) => EditorState | null) => {
@@ -21,8 +21,8 @@ export function undoControls(store: Store): HTMLElement[] {
     try { store.update(() => next); } finally { stepping = false; }
     show();
   };
-  const undo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Z", onclick: () => go(history.undo) }, t("adjust.undo"));
-  const redo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Shift+Z", onclick: () => go(history.redo) }, t("adjust.redo"));
+  const undo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Z", title: t("adjust.undo"), onclick: () => go(history.undo) }, h("span", { class: "icon icon-undo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.undo")));
+  const redo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Shift+Z", title: t("adjust.redo"), onclick: () => go(history.redo) }, h("span", { class: "icon icon-redo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.redo")));
   const show = () => { undo.disabled = !history.canUndo; redo.disabled = !history.canRedo; };
   store.subscribe((now, before) => {
     if (stepping) return;
@@ -38,5 +38,5 @@ export function undoControls(store: Store): HTMLElement[] {
     go(back ? history.undo : history.redo);
   });
   show();
-  return [undo, redo];
+  return [undo, redo] as const;
 }

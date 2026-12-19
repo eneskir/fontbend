@@ -92,7 +92,7 @@ const fontInfo = (t: InfoText): FontInfo => ({
 
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
 export function download(store: Store): { button: HTMLElement; panel: HTMLElement } {
-  const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog" }, t("app.download"));
+  const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
   const nameInput = h("input", { class: "input", id: "font-name", type: "text", maxlength: FAMILY_MAX, autocomplete: "off", spellcheck: "false", "aria-describedby": "font-name-hint" });

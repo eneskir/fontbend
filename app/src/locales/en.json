@@ -15,6 +15,8 @@
   "drawer.tabs": "Drawer",
   "drawer.fonts": "Fonts",
   "drawer.mine": "My fonts",
+  "drawer.show": "Show the drawer",
+  "drawer.hide": "Hide the drawer",
 
   "fonts.search": "Search {n} fonts",
   "fonts.searchLabel": "Search fonts",

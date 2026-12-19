@@ -16,20 +16,22 @@ const COPIED_FOR = 2000;
 
 /** The Copy link button: says what happened for two seconds, so a click never passes in silence. */
 export function copyLinkButton(store: Store): HTMLButtonElement {
-  const label = h("span", {}, t("app.copyLink"));
+  const label = h("span", { class: "bar-word" }, t("app.copyLink"));
   const check = h("span", { class: "icon icon-check", "aria-hidden": "true", hidden: true });
+  const link = h("span", { class: "icon icon-link", "aria-hidden": "true" });
   let rest = 0;
   const say = (text: string, copied: boolean) => {
     label.textContent = text;
     check.hidden = !copied;
+    link.hidden = copied;
     clearTimeout(rest);
-    rest = window.setTimeout(() => { label.textContent = t("app.copyLink"); check.hidden = true; }, COPIED_FOR);
+    rest = window.setTimeout(() => { label.textContent = t("app.copyLink"); check.hidden = true; link.hidden = false; }, COPIED_FOR);
   };
   return h("button", { class: "text-button copy-link", type: "button", "aria-live": "polite", onclick: () => {
     const url = `${location.origin}${location.pathname}#${linkText(store.get())}`;
     // A browser may refuse the clipboard (a setting, an embedded view): the address bar then holds the link to copy by hand.
     navigator.clipboard.writeText(url).then(() => say(t("app.linkCopied"), true), () => { history.replaceState(null, "", url); say(t("app.linkInAddressBar"), false); });
-  } }, check, label);
+  } }, link, check, label);
 }
 
 /**

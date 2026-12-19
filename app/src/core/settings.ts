@@ -24,6 +24,8 @@ export type FontSettings = {
   readonly leading: number | null;
   /** Letters taken from other catalog fonts (core/mixing). */
   readonly mix: Mix;
+  /** Drawn from the font's own italic file (core/italic). */
+  readonly italic: boolean;
   readonly subset: Subset;
   /** The text whose characters the "text" set keeps; empty for any other set. */
   readonly subsetText: string;
@@ -39,7 +41,7 @@ export type Decoded = { readonly ok: true; readonly settings: FontSettings } | {
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2"] as const;
-const RESERVED = new Set(["v", "f", "opt", "trk", "lh", "mix", "sub", "subt", "out"]);
+const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -47,6 +49,7 @@ export function encodeSettings(s: FontSettings): string {
   const p = new URLSearchParams();
   p.set("v", String(s.schemaVersion));
   p.set("f", s.source.kind === "catalog" ? s.source.id : `local:${s.source.sha256}`);
+  if (s.italic) p.set("it", "1");
   for (const tag of Object.keys(s.axes).sort()) {
     const v = s.axes[tag]!;
     p.set(tag, typeof v === "number" ? String(v) : `${v[0]}..${v[1]}`);
@@ -100,6 +103,9 @@ export function decodeSettings(text: string): Decoded {
   }
   if (leading === undefined) return err(`bad line height ${p.get("lh")}`);
 
+  const it = p.get("it");
+  if (it !== null && it !== "1") return err(`bad italic ${it}`);
+
   const mix = readMix(p.get("mix") ?? "");
   if (!mix) return err(`bad mix ${p.get("mix")}`);
 
@@ -111,5 +117,5 @@ export function decodeSettings(text: string): Decoded {
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, subset: subset as Subset, subsetText, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", subset: subset as Subset, subsetText, formats } };
 }

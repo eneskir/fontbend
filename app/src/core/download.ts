@@ -53,7 +53,9 @@ export type MadeNames = { readonly family: string; readonly style: Style; readon
 export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, look: Partial<Look> = {}, info?: FontInfo): MadeNames {
   const spacing = [look.tracking ? `trk${look.tracking}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
-  return { family, style: isSloped(axes, settings) ? "Italic" : "Regular", code: [settingsCode(axes, settings), ...(look.options ?? []), ...spacing].filter(Boolean).join(" "), signed: font.local?.license !== "unknown", ...(info ? { info } : {}) };
+  // A font's own italic says so in its code too, so its file never takes the upright's name.
+  const own = font.italicOf ? "ital" : "";
+  return { family, style: isSloped(axes, settings) || own ? "Italic" : "Regular", code: [settingsCode(axes, settings), own, ...(look.options ?? []), ...spacing].filter(Boolean).join(" "), signed: font.local?.license !== "unknown", ...(info ? { info } : {}) };
 }
 
 /**

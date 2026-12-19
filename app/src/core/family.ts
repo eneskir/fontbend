@@ -7,6 +7,9 @@
 import type { Axis } from "./axis";
 import type { AxisSetting } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
+import type { CatalogFont } from "./catalog";
+import { italicFont } from "./italic";
+import { withBase } from "./mixing";
 
 /** Thin, Regular, Bold and Black, as OpenType numbers weights. */
 export const FAMILY_WEIGHTS: readonly number[] = [100, 400, 700, 900];
@@ -63,4 +66,15 @@ export const variableOffers = (axes: readonly Axis[]): readonly Axis[] => axes.f
 export function keptVariable(axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, kept: ReadonlySet<string>): Readonly<Record<string, AxisSetting>> {
   const offered = variableOffers(axes).filter((a) => kept.has(a.tag));
   return offered.length ? { ...settings, ...Object.fromEntries(offered.map((a) => [a.tag, [a.min, a.max] as const])) } : settings;
+}
+
+/**
+ * The font a family member other than the user's own is made from: a leaning member of a font with its own
+ * italic file is drawn from that file, without the slant Fontbend would add; any other member from the font as it is.
+ */
+export function familyMember(font: CatalogFont, settings: Readonly<Record<string, AxisSetting>>): { font: CatalogFont; settings: Readonly<Record<string, AxisSetting>> } {
+  const italic = italicFont(font);
+  if (!italic || font.italicOf || !isSloped(font.axes, settings)) return { font, settings };
+  const { slnt: _added, ...rest } = settings;
+  return { font: withBase(font, italic), settings: rest };
 }

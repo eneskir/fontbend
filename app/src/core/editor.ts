@@ -1,6 +1,7 @@
 import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
-import { MIXABLE, baseFont, mixedFont } from "./mixing";
+import { MIXABLE, baseFont, mixedFont, withBase } from "./mixing";
+import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
 import { LEADING, TRACKING } from "./spacing";
 import { SUBSET_TEXT_MAX, type Subset } from "./subsets";
@@ -36,12 +37,13 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   leading: null,
   subset: "all",
   subsetText: "",
+  italic: false,
   formats: FORMATS,
 });
 
 /** Switching fonts starts from the new font's defaults and name, and keeps the text and size. */
 export function selectFont(state: EditorState, font: CatalogFont): EditorState {
-  return font.id === baseFont(state.font).id ? state : { ...state, font, settings: freshSettings(font), name: null };
+  return font.id === uprightFont(baseFont(state.font)).id ? state : { ...state, font, settings: freshSettings(font), name: null };
 }
 
 /**
@@ -49,10 +51,18 @@ export function selectFont(state: EditorState, font: CatalogFont): EditorState {
  * the mixed one (core/mixing). `fonts`: the catalog, for the donors' names.
  */
 export function setMix(state: EditorState, char: string, from: string | null, fonts: readonly CatalogFont[]): EditorState {
-  if (!MIXABLE.test(char) || (state.settings.mix[char] ?? null) === from || from === baseFont(state.font).id) return state;
+  if (!MIXABLE.test(char) || (state.settings.mix[char] ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
   const { [char]: _old, ...rest } = state.settings.mix;
   const mix = from === null ? rest : { ...rest, [char]: from };
   return { ...state, font: mixedFont(baseFont(state.font), mix, fonts), settings: { ...state.settings, mix } };
+}
+
+/** The font's own italic on or off, its mixed letters kept; nothing for a font without an italic file. */
+export function setItalic(state: EditorState, on: boolean): EditorState {
+  const upright = uprightFont(baseFont(state.font));
+  const styled = on ? italicFont(upright) : upright;
+  if (!styled || on === state.settings.italic) return state;
+  return { ...state, font: withBase(state.font, styled), settings: { ...state.settings, italic: on } };
 }
 
 /** A value equal to the default is dropped, so "changed" means "has an entry". */
@@ -90,7 +100,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: baseFont(state.font), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {} } };
+  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

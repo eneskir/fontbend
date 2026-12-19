@@ -1,6 +1,6 @@
 import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeFile, type MadeNames } from "../core/download";
-import { familyOffers, familySettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
+import { familyMember, familyOffers, familySettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import { webCss } from "../core/webcode";
 import type { AxisSetting } from "../core/settings";
@@ -140,7 +140,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   /** The settings of each font the download holds, the user's own first. */
   const members = () => {
     const s = store.get(), axes = downloadAxes(), offers = familyOffers(s.font.axes, axes);
-    return familySettings(s.font.axes, axes, { weights: family.weights && offers.weights, italics: family.italics && offers.italics });
+    return familySettings(s.font.axes, axes, { weights: family.weights && offers.weights, italics: family.italics && offers.italics && !s.font.italicOf });
   };
   let info = savedInfo();
   const infoField = (key: keyof InfoText, label: Key, attrs: Record<string, string>, bad?: { test: RegExp; text: Key }) => {
@@ -333,8 +333,9 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     }
     const offers = familyOffers(s.font.axes, downloadAxes());
     weightsRow.el.hidden = !offers.weights;
-    italicsRow.el.hidden = !offers.italics;
-    familyField.hidden = !offers.weights && !offers.italics;
+    // A font drawn from its own italic is the italic already.
+    italicsRow.el.hidden = !offers.italics || !!s.font.italicOf;
+    familyField.hidden = weightsRow.el.hidden && italicsRow.el.hidden;
     const fonts = familyField.hidden ? 1 : members().length;
     familyCount.hidden = fonts === 1;
     familyCount.textContent = tn("download.familyCount", fonts);
@@ -381,10 +382,11 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       // One at a time: each build holds the whole font in the worker, and the first file is the one the check reads.
       for (const [i, settings] of all.entries()) {
         if (all.length > 1) progressText.textContent = t("download.makingFamily", { n: i + 1, total: all.length });
-        const n = i === 0 ? own : madeNames(s.font, s.name ?? "", s.font.axes, settings, look, fontInfo(info));
-        const { bytes, turkishFix } = await makeFont(s.font, settings, look, n, s.settings.subset, s.settings.subsetText);
+        const m = i === 0 ? { font: s.font, settings } : familyMember(s.font, settings);
+        const n = i === 0 ? own : madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, fontInfo(info));
+        const { bytes, turkishFix } = await makeFont(m.font, m.settings, look, n, s.settings.subset, s.settings.subsetText);
         if (id !== job) return;
-        fonts.push({ names: n, settings, ttf: bytes });
+        fonts.push({ names: n, settings: m.settings, ttf: bytes });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
       }
       const license = await licensed;

@@ -1,4 +1,5 @@
 /** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
+import { charName } from "./draw";
 import { num, t, withUnit } from "../i18n";
 import { breakPast, brokenLetters, DOTG, DOTS, DOTZ, type Axis } from "./axis";
 import { axisValue, type EditorState } from "./editor";
@@ -68,9 +69,11 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
   const by = new Map<string, string[]>();
   for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
   const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "" }));
+  const drawn = Object.keys(state.settings.drawings).map((c) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "" }));
   const tweaked = Object.keys(state.settings.tweaks).map((c) => ({ label: t("tweak.row", { char: c }), from: null, to: "" }));
   return [
     ...mixed,
+    ...drawn,
     ...tweaked,
     ...axes.map(row),
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),

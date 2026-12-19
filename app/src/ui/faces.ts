@@ -2,6 +2,7 @@ import type { CatalogFont, FontFile } from "../core/catalog";
 import { codePoints } from "../core/cmap";
 import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
+import { drawLetters } from "../core/draw";
 import { mixedAt } from "../core/mixing";
 import { readTables } from "../core/sfnt";
 import { readAll } from "../core/stream";
@@ -53,7 +54,7 @@ export const setDonors = (fonts: readonly CatalogFont[]) => { catalogFonts = fon
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, tweaks } = font.mixed;
+  const { base, mix, tweaks, drawings } = font.mixed;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => {
@@ -61,7 +62,7 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
     if (!donor) throw new Error(`no font ${from} to take ${chars} from`);
     return { bytes: await fontBytes(donor.files.upright), chars };
   }));
-  return tweakLetters(mixLetters(await fontBytes(base.files.upright), donors), tweaks).slice();
+  return tweakLetters(drawLetters(mixLetters(await fontBytes(base.files.upright), donors), drawings), tweaks).slice();
 }
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */

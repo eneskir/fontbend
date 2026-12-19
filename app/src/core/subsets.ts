@@ -35,9 +35,13 @@ export const SUBSET_TEXT_MAX = 200;
 /** The characters of a text set: each once, and the space, which a line of the text needs. */
 const textCodePoints = (text: string) => [...new Set([0x20, ...[...text.normalize("NFC")].map((ch) => ch.codePointAt(0)!).filter((c) => !isControl(c))])];
 
-/** The code points to keep; null keeps every glyph of the font. `text` is the text set's text. */
-export function subsetCodePoints(subset: Subset, text = ""): readonly number[] | null {
-  return subset === "text" ? textCodePoints(text) : KEPT[subset];
+/**
+ * The code points to keep; null keeps every glyph of the font. `text` is the text set's text; `drawn`, the characters
+ * the user drew (core/draw), which every set keeps, as a symbol slot is in none.
+ */
+export function subsetCodePoints(subset: Subset, text = "", drawn = ""): readonly number[] | null {
+  const kept = subset === "text" ? textCodePoints(text) : KEPT[subset];
+  return kept && [...new Set([...kept, ...[...drawn].map((c) => c.codePointAt(0)!)])];
 }
 
 const keeps = (subset: Exclude<Subset, "text">, letter: string) => KEPT[subset]?.includes(letter.codePointAt(0)!) ?? true;

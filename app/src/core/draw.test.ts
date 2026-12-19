@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { glyphMap } from "./cmap";
+import { drawLetters, drawingsKey, drawingsText, readDrawings } from "./draw";
+import { catalogFiles } from "./fixtures";
+import { advanceOffset } from "./newaxes";
+import { readTables, view } from "./sfnt";
+import { fitOutline } from "./svg";
+import { variableGlyph } from "./variation";
+
+const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
+const STAR = `<svg viewBox="0 0 100 100"><polygon points="50,0 61,35 98,35 68,57 79,91 50,70 21,91 32,57 2,35 39,35"/></svg>`;
+const star = fitOutline(STAR, 700)!.outline;
+
+function advance(bytes: Uint8Array, code: number): number {
+  const t = readTables(bytes), g = glyphMap(t.get("cmap")!).get(code)!;
+  return view(t.get("hmtx")!).getUint16(advanceOffset(t.get("hhea")!, g));
+}
+
+describe("the user's drawings as letters", () => {
+  it("write each drawing with its code point and advance, and read them back", () => {
+    const drawings = { "\u{E000}": star, a: star };
+    const text = drawingsText(drawings);
+    expect(text.startsWith(`61.${star.advance}.M`)).toBe(true);
+    expect(readDrawings(text)).toEqual(drawings);
+    expect(readDrawings("")).toEqual({});
+    for (const bad of ["20.500.M0 0L1 0L1 1Z", "61.500.M0 0L1 0", "61.x.M0 0L1 0L1 1Z", `61.5.M0 0L1 0L1 1Z|61.5.M0 0L1 0L1 1Z`]) expect(readDrawings(bad)).toBeNull();
+    expect(drawingsKey(drawings)).toBe(drawingsKey({ a: star, "\u{E000}": star }));
+    expect(drawingsKey(drawings)).not.toBe(drawingsKey({ a: star }));
+  });
+
+  it("replace a letter and add a symbol, both as drawn at every axis value, leaving the other letters", () => {
+    const font = file("roboto-flex"), em = 2048;
+    const made = drawLetters(font, { a: star, "\u{E000}": star });
+    const map = glyphMap(readTables(made).get("cmap")!), before = glyphMap(readTables(font).get("cmap")!);
+    expect(map.size).toBe(before.size + 1);
+    for (const [c, g] of before) expect(map.get(c)).toBe(g);
+    const count = view(readTables(font).get("maxp")!).getUint16(4);
+    expect(map.get(0xe000)).toBe(count);
+    expect(view(readTables(made).get("maxp")!).getUint16(4)).toBe(count + 1);
+    for (const code of [0x61, 0xe000]) {
+      const at400 = variableGlyph(made, code)!({}).points, at900 = variableGlyph(made, code)!({ wght: 900 }).points;
+      expect(at900).toEqual(at400);
+      expect(Math.max(...at400.map((p) => p.y))).toBeCloseTo((700 * em) / 1000, -1);
+      expect(advance(made, code)).toBe(Math.round((star.advance * em) / 1000));
+    }
+    expect(variableGlyph(made, 0x62)!({ wght: 900 })).toEqual(variableGlyph(font, 0x62)!({ wght: 900 }));
+    expect(drawLetters(font, {})).toBe(font);
+  });
+});

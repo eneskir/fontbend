@@ -80,11 +80,12 @@ function encodeTuples(list: readonly Written[], sharedIndex: ReadonlyMap<string,
  * tuples (regions over all the axes) put after a glyph's own. Old variation data is copied as it
  * is: only peaks and intermediate regions written in it grow, so this is fast on large fonts.
  * A glyph in `replaced` drops its own data for the tuples given (a glyph whose outline was rewritten).
+ * `count`: the font's glyph count when glyphs were added after the old ones, which have no data of their own.
  */
-export function widenGvar(gvar: Uint8Array, extra: number, added: ReadonlyMap<number, readonly Written[]>, replaced: ReadonlyMap<number, readonly Written[]> = new Map()): Uint8Array {
+export function widenGvar(gvar: Uint8Array, extra: number, added: ReadonlyMap<number, readonly Written[]>, replaced: ReadonlyMap<number, readonly Written[]> = new Map(), count?: number): Uint8Array {
   const v = view(gvar), axes = v.getUint16(4), total = axes + extra, sharedCount = v.getUint16(6);
-  const glyphs = v.getUint16(12), long = (v.getUint16(14) & 1) === 1, dataAt = v.getUint32(16), tuplesAt = v.getUint32(8);
-  const offset = (g: number) => (long ? v.getUint32(20 + g * 4) : v.getUint16(20 + g * 2) * 2);
+  const old = v.getUint16(12), glyphs = count ?? old, long = (v.getUint16(14) & 1) === 1, dataAt = v.getUint32(16), tuplesAt = v.getUint32(8);
+  const offset = (g: number): number => (g > old ? offset(old) : long ? v.getUint32(20 + g * 4) : v.getUint16(20 + g * 2) * 2);
   // Each glyph's data as byte pieces, the old ones views into the table, joined once at the end.
   const parts: Uint8Array[][] = [];
   const word = (x: number) => Uint8Array.of((x >> 8) & 0xff, x & 0xff);

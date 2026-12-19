@@ -5,6 +5,7 @@
 import { ID, TAG } from "./catalog";
 import { readMix, mixText, type Mix } from "./mixing";
 import { readTweaks, tweakText, type Tweaks } from "./tweak";
+import { drawingsText, readDrawings, type Drawings } from "./draw";
 import { OPTION } from "./options";
 import { LEADING, TRACKING } from "./spacing";
 import { SUBSETS, SUBSET_TEXT_MAX, type Subset } from "./subsets";
@@ -29,6 +30,8 @@ export type FontSettings = {
   readonly italic: boolean;
   /** Single letters made bigger, wider, moved or spaced (core/tweak). */
   readonly tweaks: Tweaks;
+  /** The user's own drawings as letters and symbols (core/draw). */
+  readonly drawings: Drawings;
   readonly subset: Subset;
   /** The text whose characters the "text" set keeps; empty for any other set. */
   readonly subsetText: string;
@@ -44,7 +47,7 @@ export type Decoded = { readonly ok: true; readonly settings: FontSettings } | {
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2"] as const;
-const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "tw", "sub", "subt", "out"]);
+const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "tw", "dr", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -62,6 +65,7 @@ export function encodeSettings(s: FontSettings): string {
   if (s.leading !== null) p.set("lh", String(s.leading));
   if (mixText(s.mix)) p.set("mix", mixText(s.mix));
   if (tweakText(s.tweaks)) p.set("tw", tweakText(s.tweaks));
+  if (drawingsText(s.drawings)) p.set("dr", drawingsText(s.drawings));
   p.set("sub", s.subset);
   if (s.subset === "text") p.set("subt", s.subsetText);
   p.set("out", s.formats.join(","));
@@ -116,6 +120,9 @@ export function decodeSettings(text: string): Decoded {
   const tweaks = readTweaks(p.get("tw") ?? "");
   if (!tweaks) return err(`bad letter changes ${p.get("tw")}`);
 
+  const drawings = readDrawings(p.get("dr") ?? "");
+  if (!drawings) return err("bad drawings");
+
   const subset = p.get("sub");
   if (!SUBSETS.includes(subset as Subset)) return err(`bad subset ${subset ?? "(none)"}`);
   const subsetText = p.get("subt") ?? "";
@@ -124,5 +131,5 @@ export function decodeSettings(text: string): Decoded {
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", tweaks, subset: subset as Subset, subsetText, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", tweaks, drawings, subset: subset as Subset, subsetText, formats } };
 }

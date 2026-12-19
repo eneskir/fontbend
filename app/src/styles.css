@@ -187,6 +187,9 @@ hr.menu-rule { margin: 4px 0; }
 .options, .spacing, .mixing { margin-top: 24px; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
+.draw-add { grid-template-columns: 72px auto; justify-content: start; }
+.draw-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.draw-row .icon-button { grid-column: 3; }
 .mix-list { display: flex; flex-direction: column; margin-top: 8px; }
 .mix-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: var(--control); }
 .spacing[hidden] { display: none; }

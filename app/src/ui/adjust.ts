@@ -2,7 +2,10 @@ import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setMix, setOption, setTracking, setTweak } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setMix, setOption, setTracking, setTweak } from "../core/editor";
+import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName } from "../core/draw";
+import { fitOutline } from "../core/svg";
+import { heightsOf } from "../core/metrics";
 import { NO_TWEAK, TWEAK_RANGE, type Tweak } from "../core/tweak";
 import { MIXABLE, baseFont } from "../core/mixing";
 import { uprightFont } from "../core/italic";
@@ -210,6 +213,58 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("tweak.title"))),
     h("p", { class: "meta options-note" }, t("tweak.note")),
     h("div", { class: "mix-add" }, tweakLetter), tweakRulers, tweakList);
+  // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
+  const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
+  const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", hidden: true }) as HTMLInputElement;
+  const drawNote = h("p", { class: "meta", role: "status", hidden: true });
+  const drawList = h("div", { class: "mix-list" });
+  const drawTarget = () => [...drawChar.value].find((c) => DRAWABLE.test(c)) ?? "";
+  const freeSlot = h("button", { class: "text-button", type: "button", onclick: () => {
+    const used = store.get().settings.drawings;
+    let code = PRIVATE_USE;
+    while (code <= PRIVATE_USE_END && String.fromCodePoint(code) in used) code++;
+    drawChar.value = String.fromCodePoint(code);
+    drawChar.dispatchEvent(new Event("input"));
+  } }, t("draw.slot"));
+  const chooseSvg = h("button", { class: "text-button", type: "button", disabled: true, onclick: () => { drawFile.value = ""; drawFile.click(); } }, t("draw.choose"));
+  drawChar.addEventListener("input", () => { chooseSvg.disabled = !drawTarget(); });
+  const say = (text: string) => { drawNote.textContent = text; drawNote.hidden = !text; };
+  const takeSvg = async (file: File) => {
+    const c = drawTarget();
+    if (!c) return say(t("draw.needChar"));
+    const s = store.get(), bytes = await fontBytes(baseFont(s.font).files.upright);
+    const heights = heightsOf(bytes)?.({});
+    const cap = heights?.capHeight ? (heights.capHeight * 1000) / heights.em : 700;
+    const fit = fitOutline(await file.text(), cap);
+    if (!fit) return say(t("draw.nothing", { file: file.name }));
+    store.update((st) => setDrawing(st, c, fit.outline));
+    say(fit.skipped ? t("draw.skipped", { n: fit.skipped }) : "");
+  };
+  drawFile.addEventListener("change", () => { const f = drawFile.files?.[0]; if (f) void takeSvg(f); });
+  const buildDrawings = () => {
+    const drawings = store.get().settings.drawings;
+    drawList.replaceChildren(...Object.keys(drawings).map((c) => {
+      const symbol = c.codePointAt(0)! >= PRIVATE_USE && c.codePointAt(0)! <= PRIVATE_USE_END;
+      // No sample: the interface font has no glyph for a symbol slot, only the made font does.
+      return h("div", { class: "mix-row draw-row" },
+        h("span", { class: "option-name" }, t("draw.row", { char: charName(c) })),
+        ...(symbol ? [h("button", { class: "text-button", type: "button", onclick: () => void navigator.clipboard.writeText(c).catch(() => undefined) }, t("draw.copy"))] : []),
+        h("button", { class: "icon-button", type: "button", "aria-label": t("draw.remove", { char: charName(c) }), onclick: () => store.update((st) => setDrawing(st, c, null)) },
+          h("span", { class: "icon icon-close", "aria-hidden": "true" })));
+    }));
+  };
+  const drawBox = h("div", { class: "mixing drawing" },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("draw.title"))),
+    h("p", { class: "meta options-note" }, t("draw.note")),
+    h("div", { class: "mix-add draw-add" }, drawChar, chooseSvg), freeSlot, drawFile, drawNote, drawList);
+  // An SVG dropped on the box goes to the character typed there.
+  drawBox.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.stopPropagation(); } });
+  drawBox.addEventListener("drop", (e) => {
+    const f = e.dataTransfer?.files[0];
+    if (!f || !/\.svg$/i.test(f.name)) return;
+    e.preventDefault(); e.stopPropagation();
+    void takeSvg(f);
+  });
   let mixFor: object | null = null;
   const buildMix = () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
@@ -235,7 +290,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, ...head),
     italicRow,
-    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, tweakBox, axesHead, expert);
+    big, keys, legend, dots, loupe(store), optionsBox, spacingBox, mixBox, drawBox, tweakBox, axesHead, expert);
 
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
@@ -318,6 +373,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
   buildSpacing();
   buildMix();
   buildTweaks();
+  buildDrawings();
   buildDots();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
@@ -341,6 +397,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[], head:
     if (now.font !== before.font) fillKept();
     if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
     if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();
+    if (now.settings.drawings !== before.settings.drawings) buildDrawings();
     if (now.settings.tweaks !== before.settings.tweaks) {
       buildTweaks();
       if (tweakChar && now.settings.tweaks[tweakChar] !== tweakDraft) pickTweak(tweakChar);

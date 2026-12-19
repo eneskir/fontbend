@@ -14,6 +14,8 @@ import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
 import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
+import { drawLetters } from "./draw";
+import { fitOutline } from "./svg";
 import { letterOptions } from "./options";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
@@ -21,6 +23,9 @@ import data from "../catalog.json";
 // Node's file functions and environment, typed here: the app's type check leaves Node's types out, and only this test writes files.
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 type Files = { mkdirSync(path: string, options: { recursive: true }): void; writeFileSync(path: string, data: Uint8Array): void };
+/** A drawn letter and a drawn symbol with a hole, as a user's SVG gives them (core/draw). */
+const RING = fitOutline(`<svg viewBox="0 0 10 10"><path fill-rule="evenodd" d="M5 0A5 5 0 1 1 5 10A5 5 0 1 1 5 0ZM5 3A2 2 0 1 1 5 7A2 2 0 1 1 5 3Z"/></svg>`, 700)!.outline;
+const DRAWN = { b: RING, "\u{E000}": RING };
 const { mkdirSync, writeFileSync } = (await import(/* @vite-ignore */ `node:${"fs"}`)) as Files;
 const dir = process.env.MADE_FONTS_DIR;
 
@@ -58,7 +63,7 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("drawing-min", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.min])), names).bytes);
     write("drawing-max", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 300, leading: 300 }).bytes);
     const next = fonts[(k + 1) % fonts.length]!, donor = catalogFiles.find(([f]) => f.startsWith(`${next.id}.`))![1];
-    const mixed = tweakLetters(mixLetters(file, [{ bytes: donor, chars: "agR7" }]), { a: { size: 130, width: 80, up: -40, left: 20, right: 60 }, n: { size: 90, width: 120, up: 30, left: -20, right: 0 } }), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
+    const mixed = tweakLetters(drawLetters(mixLetters(file, [{ bytes: donor, chars: "agR7" }]), DRAWN), { a: { size: 130, width: 80, up: -40, left: 20, right: 60 }, n: { size: 90, width: 120, up: 30, left: -20, right: 0 } }), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
     write("mix-preview", previewFont(mixed, font.axes, font.category, false));
     write("mix-min", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("mix-max", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);

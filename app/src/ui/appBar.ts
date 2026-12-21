@@ -1,31 +1,22 @@
 /**
  * The top bar keeps one row: where it runs short (a narrow window, a long language), its buttons drop their words
  * for their icons first, then the Sample and Size fields drop their names and the gaps close, then a long document
- * name is cut short, and last Download keeps only its icon. Each step is taken only while the row still overflows,
- * so a wide window keeps every word.
+ * name is cut short, then Download keeps only its icon, and last the canvas views (Glyphs, In use, Compare) do. Each
+ * step is taken only while the row still overflows, so a wide window keeps every word.
  */
-const STEPS = ["is-short-1", "is-short-2", "is-short-3", "is-short-4"] as const;
+const STEPS = ["is-short-1", "is-short-2", "is-short-3", "is-short-4", "is-short-5"] as const;
 
 export function compactBar(bar: HTMLElement): void {
-  let watch: MutationObserver | null = null;
   const fit = () => {
     bar.classList.remove(...STEPS);
     for (const step of STEPS) {
       if (bar.scrollWidth <= bar.clientWidth + 1) break;
       bar.classList.add(step);
     }
-    watch?.takeRecords(); // its own moves are no reason to fit again
   };
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(bar);
-  // What is in the bar changes too (the document's name, a field's value): the row is fitted again, once per frame.
-  let queued = false;
-  if (typeof MutationObserver !== "undefined") {
-    watch = new MutationObserver(() => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => { queued = false; fit(); });
-    });
-    watch.observe(bar, { childList: true, characterData: true, subtree: true });
-  }
-  document.fonts?.addEventListener("loadingdone", fit);
+  // The bar and each of its parts: a new document name, a longer value or the interface font arriving changes a
+  // part's width. The same row always takes the same steps, so its own moves settle at once.
+  if (typeof ResizeObserver === "undefined") return;
+  const sizes = new ResizeObserver(fit);
+  for (const part of [bar, ...bar.children]) sizes.observe(part);
 }

@@ -2,7 +2,7 @@ import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
-import { drawnMoved, featureSettings, movesDrawn, setKern, sizeFor, spacingStyle } from "../core/editor";
+import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle } from "../core/editor";
 import { KERN_RANGE, pairChars } from "../core/kern";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
@@ -182,24 +182,71 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
       if (need > room && room > 0) posterWord.style.fontSize = `${Math.floor((72 * room) / need)}px`;
     });
   };
-  // The sample, Glyphs or In use; a view's button pressed again goes back to the sample.
-  type View = "sample" | "glyphs" | "usage";
+  // Compare: the font as designed and the user's, the same line at the same sizes, side by side or, where there is no
+  // room for two columns, one under the other (styles.css). Both in one colour: a paler original looks lighter than it is.
+  const originalLabels: HTMLElement[] = [], originalLines: HTMLElement[] = [], yourLines: HTMLElement[] = [];
+  const compareCell = (side: "original" | "yours", px: number | null) => {
+    const label = h("p", { class: "compare-label meta" }, side === "yours" ? t("preview.yours") : "");
+    const line = h("p", { class: `line${px ? "" : " is-large"}`, style: px ? `font-size: ${px}px` : "" });
+    if (side === "original") originalLabels.push(label);
+    (side === "original" ? originalLines : yourLines).push(line);
+    return h("div", { class: `compare-cell is-${side}` }, label, line);
+  };
+  const compareGrid = h("div", { class: "compare-grid" }, ...[null, 32, 20].flatMap((px) => [compareCell("original", px), compareCell("yours", px)]));
+  const compareBox = h("div", { class: "compare", hidden: true }, compareGrid);
+  // The large line in the size the user picked, or as large as keeps the longest word of both whole. One under the
+  // other it is 40 px at most, so a phone shows both at once.
+  const fitCompare = () => {
+    if (compareBox.hidden) return;
+    const [first, second] = compareGrid.children as unknown as HTMLElement[];
+    const stacked = !!first && !!second && second.offsetTop > first.offsetTop;
+    const size = Math.min(stacked ? 40 : Infinity, sizeFor(store.get().size, shortWindow.matches));
+    compareGrid.style.setProperty("--size", `${size}px`);
+    const share = Math.min(1, ...[originalLines[0], yourLines[0]].map((l) => (l && l.scrollWidth > l.clientWidth ? l.clientWidth / l.scrollWidth : 1)));
+    if (share < 1) compareGrid.style.setProperty("--size", `${Math.floor(size * share)}px`);
+  };
+  const fillCompare = () => {
+    if (compareBox.hidden) return;
+    // The font without the letters, drawings and pairs the user changed, which are in the font file itself.
+    const original = resetAxes(store.get());
+    for (const line of [...originalLines, ...yourLines]) line.textContent = lineText();
+    for (const label of originalLabels) label.textContent = t("preview.original", { family: original.font.family });
+    compareGrid.style.setProperty("--original-family", `"${stretchedFamily(original.font)}", "${previewFamily(original.font)}"`);
+    compareGrid.style.setProperty("--original-axes", drawnSettings(original));
+    fitCompare();
+    // Never another font under the original's name: its lines wait for it.
+    compareGrid.classList.add("is-waiting");
+    loadPreview(original.font).then(() => {
+      if (resetAxes(store.get()).font.id !== original.font.id) return;
+      compareGrid.classList.remove("is-waiting");
+      fitCompare();
+    }, () => { /* the status line says the font did not load */ });
+  };
+  // The sample, Glyphs, In use or Compare; a view's button pressed again goes back to the sample.
+  type View = "sample" | "glyphs" | "usage" | "compare";
   let view: View = "sample";
   const setView = (next: View) => {
     view = view === next ? "sample" : next;
     glyphBox.hidden = view !== "glyphs";
     usageBox.hidden = view !== "usage";
+    compareBox.hidden = view !== "compare";
     sample.classList.toggle("is-glyphs", view !== "sample");
     glyphsButton.setAttribute("aria-pressed", String(view === "glyphs"));
     usageButton.setAttribute("aria-pressed", String(view === "usage"));
+    compareViewButton.setAttribute("aria-pressed", String(view === "compare"));
     glyphNote.textContent = t("preview.glyphsHint");
     fillGlyphs();
     if (view === "usage") fillUsage();
+    fillCompare();
     guidesControl.hidden = view !== "sample";
     drawGuides();
   };
-  const glyphsButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("glyphs") }, t("preview.glyphs"));
-  const usageButton = h("button", { class: "text-button", type: "button", "aria-pressed": "false", onclick: () => setView("usage") }, t("preview.inUse"));
+  // Each has an icon for a top bar too short for its word (ui/appBar.ts).
+  const viewButton = (to: Exclude<View, "sample">, label: Key) => h("button", { class: "text-button", type: "button", title: t(label), "aria-pressed": "false", onclick: () => setView(to) },
+    h("span", { class: `icon icon-${to}`, "aria-hidden": "true" }), h("span", { class: "view-word" }, t(label)));
+  const glyphsButton = viewButton("glyphs", "preview.glyphs");
+  const usageButton = viewButton("usage", "preview.inUse");
+  const compareViewButton = viewButton("compare", "preview.compareView");
 
   // Metric guides: lines on the main line where its letters reach (core/metrics), always there and following every
   // change; how strongly they show is the user's (0 hides them), kept between visits (design 19.12).
@@ -265,12 +312,13 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     h("div", { class: "row" }, h("span", { class: "size meta" }, "16"), h("div", {}, paragraph, source)),
     glyphBox,
     usageBox,
+    compareBox,
     measure);
 
   const toolbar = h("div", { class: "toolbar" },
     h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
     h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
-    h("span", { class: "view-group" }, glyphsButton, usageButton),
+    h("span", { class: "view-group" }, glyphsButton, usageButton, compareViewButton),
     compareButton(store));
   const canvas = h("main", { class: "canvas" }, banner, h("div", { class: "stage" }, bar, sample));
 
@@ -289,6 +337,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     sample.lang = SAMPLES[s.sample].lang;
     sampleSelect.value = s.sample;
     if (view === "usage") fillUsage();
+    fillCompare();
   };
   // Two lines of 96 px need 211 px under the bars (214 px, and the fixed slider strip's 127 px up to 760 px wide).
   const shortWindow = window.matchMedia("(max-width: 760px) and (max-height: 551px), (min-width: 761px) and (max-height: 375px)");
@@ -297,6 +346,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     main.style.setProperty("--size", `${size}px`);
     sizeNumber.textContent = String(size);
     sizeSelect.value = String(size);
+    fitCompare();
   };
   // Each new axis value makes the browser lay out every line again, once per size: about 13 ms
   // for the whole sample against 5 ms for the main line (measured 22.11 on Roboto Flex and Fraunces).
@@ -315,8 +365,11 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
       main.style.removeProperty("--axes-moving");
       sample.style.setProperty("--axes", axes);
       setStatus();
+      fitCompare();
     } else {
       main.style.setProperty("--axes-moving", axes);
+      // Compare draws few lines, so they follow every value too.
+      if (view === "compare") sample.style.setProperty("--axes", axes);
       rest = window.setTimeout(() => fillAxes(true), 150);
     }
   };
@@ -475,9 +528,13 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));
     if (now.font !== before.font) guideFont(now.font); else if (now.settings !== before.settings || now.size !== before.size) requestAnimationFrame(drawGuides);
     // The poster's word fits again once the letters change width.
+    if (now.font !== before.font) fillCompare();
     if (view === "usage" && (now.font !== before.font || now.settings !== before.settings)) fillUsage();
   });
   guideFont(store.get().font);
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => drawGuides()).observe(mainRow);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => drawGuides()).observe(mainRow);
+    new ResizeObserver(() => fitCompare()).observe(compareBox);
+  }
   return { canvas, toolbar, status: statusRow, guides: guidesControl };
 }

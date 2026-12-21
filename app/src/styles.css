@@ -91,10 +91,17 @@ ul { list-style: none; }
 .is-short-1 .bar-word:not(.is-last), .is-short-4 .bar-word.is-last { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .is-short-1 .text-button:has(.bar-word) { padding: 0 8px; }
 .is-short-4 .primary-button { gap: 4px; padding: 0 8px; }
+.view-group .icon { display: none; }
+.is-short-5 .view-group .icon { display: block; }
+.is-short-5 .view-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.is-short-5 .view-group .text-button { padding: 0 8px; }
 .is-short-2 .field-group > .meta { display: none; }
 .is-short-2, .is-short-2 .toolbar, .is-short-2 .bar-end { gap: 4px; }
 .is-short-2 > .toolbar { margin-left: 4px; }
 .is-short-3 .doc-name { max-width: 112px; }
+.icon-glyphs { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.75 2.75h10.5v10.5H2.75zM8 2.75v10.5M2.75 8h10.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-usage { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.75 2.75h8.5v10.5h-8.5zM6 5.75h4M6 8.25h4' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-compare { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.75 3.75h4.5v8.5h-4.5zM9.75 3.75h4.5v8.5h-4.5z' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-undo { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 4.5 3 7l2.5 2.5M3.25 7H10a3 3 0 0 1 0 6H7' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-redo { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.5 4.5 13 7l-2.5 2.5M12.75 7H6a3 3 0 0 0 0 6h3' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-link { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 9.5 9.5 7M6.25 7.75 4.5 9.5a2.12 2.12 0 0 0 3 3l1.75-1.75M9.75 8.25 11.5 6.5a2.12 2.12 0 0 0-3-3L6.75 5.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -499,6 +506,26 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .use-ui-label { font-size: 12px; text-transform: uppercase; color: var(--ink-muted); }
 .use-ui-text { font-size: 14px; line-height: var(--leading, 1.4); }
 .use-ui-button { padding: 8px 16px; border-radius: var(--radius); background: var(--ink); color: var(--paper); font-size: 14px; }
+/* Compare (ui/preview.ts): the font as designed at the left, the user's at the right, each size starting at one height. */
+.compare { container-type: inline-size; }
+.compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.compare-cell { min-width: 0; padding: 0 0 24px 24px; }
+.compare-cell.is-original { padding: 0 24px 24px 0; border-right: 1px solid var(--line); font-family: var(--original-family), sans-serif; font-variation-settings: var(--original-axes); font-feature-settings: normal; --tracking: normal; --leading: initial; }
+.compare-grid.is-waiting .is-original .line { visibility: hidden; }
+.compare-cell .line.is-large { font-size: var(--size); line-height: var(--leading, 1.1); }
+.compare-label { padding-bottom: 8px; font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; font-feature-settings: normal; }
+.is-yours > .compare-label { color: var(--ink); }
+.compare-cell:nth-child(n + 3) > .compare-label { display: none; }
+/* No room for two columns: each size as a pair, the original over the user's, every line named. */
+@container (max-width: 460px) {
+  .compare-grid { grid-template-columns: minmax(0, 1fr); }
+  .compare-grid > .compare-cell { padding: 0 0 8px; border-right: 0; }
+  .compare-grid > .compare-cell:nth-child(n + 3) > .compare-label { display: block; }
+  .compare-grid > .compare-cell:is(:nth-child(3), :nth-child(4)) { display: none; } /* 32 px, too close to the 40 px pair */
+  .compare-label { padding-bottom: 0; }
+  .compare-grid > .compare-cell.is-yours { padding-bottom: 16px; }
+  .compare-grid > .compare-cell.is-original:nth-child(n + 3) { padding-top: 16px; border-top: 1px solid var(--line); }
+}
 .glyph-note { padding-bottom: 8px; font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; }
 .paragraph { font-size: 16px; line-height: var(--leading, 24px); max-width: 70ch; }
 .source { padding-top: 8px; font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; }

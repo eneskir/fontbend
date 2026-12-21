@@ -289,6 +289,16 @@ hr.menu-rule { margin: 4px 0; }
 .fold-button:hover::before, .fold-button:focus-visible::before { border-left-color: var(--ink); }
 .fold-body { padding-bottom: 12px; }
 .panel > .section:first-of-type { margin-top: 12px; }
+/* Ready starts (ui/adjust.ts): the font list's cells, each start drawn at its own values over its name. */
+.panel > .starts > .panel-head.is-sub { border-top: 0; }
+.starts > .fold-body { padding-bottom: 4px; }
+.start-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.start { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 8px 10px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.start:hover { background: var(--line); }
+.start[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.start-letters { max-width: 100%; overflow: hidden; font-size: 26px; line-height: 32px; white-space: nowrap; }
+.start-name { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.start[aria-pressed="true"] .start-name { color: inherit; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
 .draw-add { grid-template-columns: 72px auto; justify-content: start; }
@@ -767,6 +777,10 @@ label.file:has(:disabled) { cursor: default; }
   .drawer-foot { order: 3; background: var(--surface); border-top: 1px solid var(--line); }
   .canvas { order: 1; }
   .stage { padding: 16px 16px 32px; }
+  /* The starts in one row that scrolls sideways, so the other settings stay near. */
+  .start-grid { display: flex; margin-right: -16px; overflow-x: auto; scrollbar-width: none; }
+  .start-grid::-webkit-scrollbar { display: none; }
+  .start { flex: none; min-width: 104px; }
   .panel { order: 2; border-left: 0; border-top: 1px solid var(--line); }
   .row { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
   /* A phone is narrower than one word at 96 px; the main line keeps whole words. */

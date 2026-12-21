@@ -102,7 +102,9 @@ export default defineConfig({
   },
   // Most tests read whole catalog fonts at every weight: up to 3.5 s alone, and past vitest's default 5 s
   // while the other test files run beside them.
-  test: { testTimeout: 30_000 },
+  // Vitest's module cache keeps every transformed version of every file and is never pruned: it reached
+  // 5.7 GB in two weeks while saving little, since the tests spend their time reading fonts.
+  test: { testTimeout: 30_000, fsModuleCache: false },
   // The WOFF2 workers get a folder of their own: their encoder builds functions from strings,
   // which _headers allows there and nowhere else.
   worker: {

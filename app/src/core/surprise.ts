@@ -9,8 +9,8 @@ import { setAxis } from "./editor";
 /** The share of the axes a surprise moves: all of them at once reads as noise, not a font. */
 const MOVES = 0.6;
 
-/** The range a surprise picks from: the axis's own, inside its break points; a drawn axis stops at its ends. */
-function safeRange(a: Axis): [number, number] {
+/** The range a surprise or a ready start (core/starts) picks from: the axis's own, inside its break points; a drawn axis stops at its ends. */
+export function safeRange(a: Axis): [number, number] {
   return [Math.max(a.min, a.breaksBelow ?? -Infinity), Math.min(a.max, a.breaksAbove ?? Infinity)];
 }
 

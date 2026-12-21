@@ -1,10 +1,11 @@
 import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
+import { applyStart, startOf, startsFor, type StartId } from "../core/starts";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setKern, setMix, setOption, setTracking, setTweak } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setKern, setMix, setOption, setTracking, setTweak, featureSettings, spacingStyle } from "../core/editor";
 import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { fitOutline } from "../core/svg";
@@ -22,15 +23,17 @@ import type { Store } from "../store";
 import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
-import { drawnSettings } from "./drawn";
+import { drawnSettings, loadStems } from "./drawn";
 import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 const FOLDS_KEY = "fontbend.openSections";
 
 /**
  * The panel's lower sections fold to their title (design 19.12), so the big sliders and their legend stay in view;
- * which ones are open is kept between visits. A section's title becomes the button that opens it.
+ * which ones are open is kept between visits. A section's title becomes the button that opens it. The ready starts are
+ * for a first visit, so they start open; closed by the user, their name is kept with a minus.
  */
+const OPEN_AT_FIRST = new Set(["starts"]);
 function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLElement[] {
   const open = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
   return sections.map(([box, name]) => {
@@ -43,14 +46,15 @@ function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLEl
     const rest = h("div", { class: "fold-body", id: body }, ...[...box.children].filter((c) => !c.contains(title)));
     box.append(summary, rest);
     box.classList.add("section");
+    const key = OPEN_AT_FIRST.has(name) ? `-${name}` : name;
     const show = () => {
-      const on = open.has(name);
+      const on = open.has(key) !== OPEN_AT_FIRST.has(name);
       rest.hidden = !on;
       summary.hidden = on;
       button.setAttribute("aria-expanded", String(on));
     };
     button.addEventListener("click", () => {
-      if (open.has(name)) open.delete(name); else open.add(name);
+      if (open.has(key)) open.delete(key); else open.add(key);
       try { localStorage.setItem(FOLDS_KEY, JSON.stringify([...open])); } catch { /* kept until the page closes */ }
       show();
     });
@@ -91,6 +95,38 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     const s = store.get();
     italicRow.hidden = !uprightFont(baseFont(s.font)).files.italic;
     italicBox.checked = s.settings.italic;
+  };
+  // Ready starts (core/starts), each a tile with a few letters at its values, over the sliders it sets (design 22.12).
+  const startsState = h("span", { class: "count" });
+  const startGrid = h("div", { class: "start-grid" });
+  const startsBox = h("div", { class: "starts" },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.starts"), startsState)), startGrid);
+  let startTiles: { id: StartId; tile: HTMLElement; letters: HTMLElement }[] = [];
+  const buildStarts = () => {
+    startTiles = startsFor(store.get()).map((id) => {
+      const letters = h("span", { class: "start-letters", "aria-hidden": "true" }, "Agra");
+      return { id, letters, tile: h("button", { class: "start", type: "button", onclick: () => store.update((s) => applyStart(s, id)) }, letters, h("span", { class: "start-name" }, t(`start.${id}`))) };
+    });
+    startGrid.replaceChildren(...startTiles.map(({ tile }) => tile));
+    styleStarts();
+    // A width the font lacks is balanced by weight once its letters can be measured (ui/drawn.ts).
+    const { font } = store.get();
+    loadStems(font).then(() => { if (store.get().font === font) styleStarts(); }, () => { /* the tiles stay unbalanced */ });
+  };
+  const styleStarts = () => {
+    const s = store.get();
+    for (const { id, letters } of startTiles) {
+      const at = applyStart(s, id);
+      letters.style.fontFamily = sampleFamilies(s.font);
+      letters.style.fontVariationSettings = drawnSettings(at);
+      letters.style.fontFeatureSettings = featureSettings(at) || "normal";
+      letters.style.letterSpacing = spacingStyle(at).letterSpacing;
+    }
+  };
+  const syncStarts = () => {
+    const on = startOf(store.get());
+    for (const { id, tile } of startTiles) tile.setAttribute("aria-pressed", String(id === on));
+    startsState.textContent = on ? t(`start.${on}`) : "";
   };
   const big = h("div", { class: "big-sliders" });
   const axesCount = h("span", { class: "count" });
@@ -415,10 +451,11 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
           onclick: () => store.update((st) => cs.reduce((x, c) => setMix(x, c, null, catalog), st)) }, h("span", { class: "icon icon-close", "aria-hidden": "true" })));
     }));
   };
+  const [starts, ...sections] = foldable([[startsBox, "starts"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    italicRow,
-    big, keys, ...foldable([[dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]),
+    starts!, italicRow,
+    big, keys, ...sections,
     // Surprise and Explore stay at the panel's foot while it scrolls (design 19.12): they act on every slider above.
     h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore, legendMenu));
 
@@ -488,6 +525,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   };
   const sync = () => {
     const state = store.get();
+    syncStarts();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
     reset.disabled = Object.keys(state.settings.axes).length === 0 && state.settings.options.length === 0 && state.settings.tracking === 0 && state.settings.leading === null;
     if (spacing) { spacing.tracking.set(state.settings.tracking); spacing.leading.set(state.settings.leading ?? spacing.own); }
@@ -503,6 +541,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   };
 
   build();
+  buildStarts();
   buildOptions();
   buildSpacing();
   buildMix();
@@ -531,7 +570,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   store.subscribe((now, before) => {
     if (now.font !== before.font || now.settings.italic !== before.settings.italic) showItalic();
     if (now.font !== before.font) fillKept();
-    if (now.font !== before.font) { build(); buildOptions(); buildSpacing(); buildDots(); }
+    if (now.font !== before.font) { build(); buildStarts(); buildOptions(); buildSpacing(); buildDots(); }
     if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();
     if (now.settings.drawings !== before.settings.drawings) buildDrawings();
     if (now.font !== before.font || now.settings.drawings !== before.settings.drawings) buildSlots();
@@ -545,6 +584,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
       buildTweaks();
       if (tweakChar && now.settings.tweaks[tweakChar] !== tweakDraft) pickTweak(tweakChar);
     }
+    if (now.settings.options !== before.settings.options) styleStarts();
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.

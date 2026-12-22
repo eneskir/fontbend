@@ -531,6 +531,6 @@
   "open.tooBigBody": "Fontbend en çok {max} boyutundaki fontları açar. Çoğu font sitesi yalnız Latin harfli, daha küçük bir dosya da sunar.",
   "open.broken": "Dosya okunamıyor",
   "open.brokenBody": "Font dosyası değil ya da bozuk. Fontsa yeniden indir.",
-  "open.outlines": "Bu font PostScript konturları kullanıyor",
-  "open.outlinesBody": "Fontbend TrueType konturlu fontları değiştirir. Aynı font çoğu zaman TTF olarak da sunulur."
+  "open.outlines": "Bu font değişken PostScript konturları kullanıyor",
+  "open.outlinesBody": "Fontbend diğer OTF dosyalarını açar, PostScript konturları değişken olanı (CFF2) açamaz. Aynı font çoğu zaman TTF olarak da sunulur."
 }

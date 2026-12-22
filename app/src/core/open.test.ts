@@ -98,7 +98,8 @@ describe("opening a font file", () => {
     expect(await problem(without(inter, "gvar"))).toBe("broken");
     const otto = without(inter, "glyf");
     otto.set([0x4f, 0x54, 0x54, 0x4f]);
-    expect(await problem(otto)).toBe("outlines");
+    expect(await problem(otto)).toBe("broken");
+    expect(await problem(writeFont(otto, readTables(otto).set("CFF2", Uint8Array.of(2, 0, 5, 0, 0))))).toBe("outlines");
     const damagedWoff = await woff(inter);
     expect(await problem(damagedWoff.slice(0, 2000))).toBe("broken");
   });

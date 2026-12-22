@@ -43,6 +43,33 @@ test("the numbers do what they say", () => {
   expect([at({}, "o").b, at({}, "o").t]).toEqual([-11, 511]);
 });
 
+test("a curve that leaves a stem runs into it whole: no dent beside the stem, and no gap", () => {
+  /** How wide the ink is at each place a level line at `y` crosses it, the letter's own points kept off the line. */
+  const cuts = (d: string, y: number): number[] => {
+    const xs: number[] = [];
+    let x = 0, at = 0, sx = 0, sy = 0;
+    const line = (x1: number, y1: number) => { if ((at < y) !== (y1 < y)) xs.push(x + ((y - at) / (y1 - at)) * (x1 - x)); [x, at] = [x1, y1]; };
+    for (const [, cmd, args] of d.matchAll(/([MLQZ])([^MLQZ]*)/g)) {
+      const p = args!.trim().split(/ +/).map(Number);
+      if (cmd === "M") [sx, sy] = [x, at] = [p[0]!, p[1]!];
+      else if (cmd === "L") line(p[0]!, p[1]!);
+      else if (cmd === "Z") line(sx, sy);
+      else { const [x0, y0] = [x, at]; for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; line(u * u * x0 + 2 * u * t * p[0]! + t * t * p[2]!, u * u * y0 + 2 * u * t * p[1]! + t * t * p[3]!); } }
+    }
+    xs.sort((a, b) => a - b);
+    return xs.flatMap((v, i) => (i % 2 ? [v - xs[i - 1]!] : []));
+  };
+  const plain = kitDrawings(KIT);
+  // Halfway up, n is its two stems and nothing more; the same for u, and r is one stem.
+  for (const [c, stems] of [["n", 2], ["h", 2], ["u", 2], ["m", 3], ["r", 1]] as const) expect(cuts(plain[c]!.d, 250.5).map(Math.round), c).toEqual(Array(stems).fill(90));
+  // With a thin second stroke, d and its like are still one piece of ink around one space.
+  for (const kit of [KITS.deco, { ...KIT, second: 20 }, { ...KIT, stem: 20 }]) {
+    const drawn = kitDrawings(kit);
+    for (const c of "abdegpq") expect(drawn[c]!.d.split("M").length - 1, `${c} ${kitText(kit)}`).toBe(2);
+    for (const c of "nhmur") expect(drawn[c]!.d.split("M").length - 1, `${c} ${kitText(kit)}`).toBe(1);
+  }
+});
+
 test("a letter drawn by hand is left out, and its accented letters are made from it", () => {
   const own = { c: { d: "M50 0L50 500L150 500L150 0Z", advance: 200 } }, drawn = kitDrawings(KIT, own);
   expect(drawn.c).toBeUndefined();

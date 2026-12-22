@@ -73,7 +73,8 @@ function contour(corners: readonly Corner[], ink: Shape["ink"] = "add"): Shape {
     const before = corners[(i + count - 1) % count]!, after = corners[(i + 1) % count]!, { rx = 0, ry = 0 } = c;
     if (rx < 2 || ry < 2) return [at(c.x, c.y)];
     // The corner is left along the side it is reached by, so each rounding starts and ends on a straight.
-    const toward = (p: Corner) => ({ x: Math.sign(n(p.x - c.x)) * rx, y: Math.sign(n(p.y - c.y)) * ry });
+    // A side may lean by the few units that hide a curve in its stem, and still counts as upright.
+    const toward = (p: Corner) => { const dx = p.x - c.x, dy = p.y - c.y; return Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx) * rx, y: 0 } : { x: 0, y: Math.sign(dy) * ry }; };
     const a = toward(before), b = toward(after);
     return [
       { ...at(c.x + a.x, c.y + a.y), out: at(c.x + a.x * (1 - BEND), c.y + a.y * (1 - BEND)), smooth: true },
@@ -109,6 +110,8 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
 
   // Rounding of a corner on a box of w by h: as wide as half the box, and no taller than it is wide.
   const bend = (w: number, h: number) => { const ry = Math.min(h / 2, round * w * 0.56); return { rx: Math.min(round * w / 2, ry * 1.3), ry }; };
+  /** Rounding on the side of a letter that runs into a stem `w` wide: tight enough that the curve is still there where the stem begins. */
+  const meeting = ({ rx, ry }: { rx: number; ry: number }, w: number, bar: number) => { const u = 1 - Math.min(1, 0.45 * bar / Math.max(1, ry)); return { rx: Math.min(rx, w / (1 - Math.sqrt(1 - u * u))), ry }; };
   const within = (r: number, thick: number, most: number) => Math.max(0, Math.min(most, Math.max(r - thick, r * 0.3)));
 
   /**
@@ -135,7 +138,7 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
       const box = bend(free(level ? i - 1 : i + 1, w), free(level ? i + 1 : i - 1, t)), square = sharp.includes(i);
       const rx = square ? 0 : box.rx, ry = square ? 0 : Math.min(box.ry, tall / 2, rx * 1.12);
       if (join.includes(i)) { const inside = turn > 0 ? l : r; inside.x -= HIDDEN * Math.sign(inside.x - x); }
-      const tight = join.includes(i) ? 0.45 : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight }, outer = { rx, ry };
+      const tight = join.includes(i) ? 0.45 : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight }, outer = join.includes(i) ? meeting({ rx, ry }, v, h) : { rx, ry };
       left.push({ ...l, ...(turn > 0 ? inner : outer) });
       right.push({ ...r, ...(turn > 0 ? outer : inner) });
     });
@@ -145,7 +148,7 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
   /** A closed bowl: its outside, and the space in it. `join`: the side hidden in a stem. */
   const bowl = (l: number, b: number, r: number, t: number, { bar = H, join = null, flat = null }: { bar?: number; join?: "left" | "right" | null; flat?: "left" | null } = {}): [Shape, Shape] => {
     const { rx, ry } = bend(r - l, t - b), wl = S, wr = S2;
-    const o = (side: "left" | "right") => (flat === side ? {} : { rx, ry });
+    const o = (side: "left" | "right") => (flat === side ? {} : join === side ? meeting({ rx, ry }, side === "left" ? wl : wr, bar) : { rx, ry });
     const iw = (r - l - wl - wr) / 2, ih = (t - b) / 2 - bar;
     const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side ? 0.5 : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k }; };
     const il = l + wl - (join === "left" ? HIDDEN : 0), ir = r - wr + (join === "right" ? HIDDEN : 0);

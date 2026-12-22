@@ -7,6 +7,7 @@
  */
 import { DOT_AXES, DOTP, isBeyond, STRETCH, type Axis } from "./axis";
 import { balanceSettings } from "./balance";
+import { drawEffect } from "./effects";
 import { dotsLift, letterDots } from "./dots";
 import { keepOptions } from "./options";
 import { applySpacing } from "./spacing";
@@ -23,7 +24,7 @@ import { mergeStacked } from "./stacked";
 import { slant, transformFont, type Shear } from "./transform";
 import { fixTurkish } from "./turkish";
 
-export type BuildErrorCode = "FONT_DAMAGED" | "STRETCH_FAILED" | "INSTANCE_FAILED" | "SYNTHETIC_RANGE";
+export type BuildErrorCode = "FONT_DAMAGED" | "STRETCH_FAILED" | "INSTANCE_FAILED" | "SYNTHETIC_RANGE" | "EFFECT_RANGE";
 
 export class BuildError extends Error {
   readonly code: BuildErrorCode;
@@ -127,6 +128,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined; lifts?: boolean }>();
   return (settings, names, subset = "all", look = {}, subsetText = "", drawnChars = "") => {
     const options = look.options ?? [];
+    if (look.effect && Object.values(settings).some(Array.isArray)) throw new BuildError("EFFECT_RANGE", "A font with an effect keeps no sliders.");
     for (const a of source.axes) {
       // Serifs and Softness are drawn as real axes (core/synth), so they can stay sliders; the other added axes cannot.
       if (a.synthetic && a.synthetic !== "drawn" && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
@@ -184,7 +186,8 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     // A font of one drawing (core/seed) left as drawn keeps its empty variation tables; they go.
     if (read.has("fvar") && view(read.get("fvar")!).getUint16(8) === 0) for (const tag of ["fvar", "gvar", "avar", "STAT"]) read.delete(tag);
     // A variable download keeps them: points on each other at one weight may part at another.
-    const tables = drawn.length && !read.has("fvar") ? mergeStacked(read) : new Map(read);
+    let tables = drawn.length && !read.has("fvar") ? mergeStacked(read) : new Map(read);
+    if (look.effect) tables = readTables(attempt(() => drawEffect(writeFont(instance, tables), look.effect!)));
     const need = (tag: string) => tables.get(tag) ?? (() => { throw new BuildError("INSTANCE_FAILED", `The new font file has no ${tag} table.`); })();
     tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
     const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);

@@ -302,6 +302,7 @@ hr.menu-rule { margin: 4px 0; }
 .panel > .starts > .panel-head.is-sub { border-top: 0; }
 .starts > .fold-body { padding-bottom: 4px; }
 .start-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.effects .axis-list { margin-top: 16px; }
 .start { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 8px 10px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .start:hover { background: var(--line); }
 .start[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
@@ -496,7 +497,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
   flex-direction: column;
   gap: 16px;
   padding-top: 8px;
-  font-family: var(--family), sans-serif;
+  font-family: var(--fx, "fb-none"), var(--family), sans-serif; /* --fx: the font with its effect (ui/effectFace.ts) */
   font-variation-settings: var(--axes);
   font-feature-settings: var(--features, normal);
 }
@@ -517,6 +518,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .line.is-main { font-size: var(--size); line-height: var(--leading, 1.1); padding-bottom: 16px; font-variation-settings: var(--axes-moving, var(--axes)); }
 /* Held «Compare with original» (ui/compare.ts): the sample at the font's original values; the measure keeps the user's. */
 :root[data-original] .sample, :root[data-original] .sample .line.is-main { font-variation-settings: var(--original); font-feature-settings: normal; }
+:root[data-original] .sample { font-family: var(--family), sans-serif; }
 :root[data-original] .sample :is(.line, .paragraph) { letter-spacing: normal; }
 .line.is-main:focus-visible { outline-offset: 8px; background: var(--surface); box-shadow: 0 0 0 8px var(--surface), 0 0 2px 9px color-mix(in srgb, var(--ink) 70%, transparent); }
 /* Glyphs (ui/preview.ts): the font's characters in its settings, in place of the sample's lines. */
@@ -857,6 +859,8 @@ label.file:has(:disabled) { cursor: default; }
   .start-grid { display: flex; margin-right: -16px; overflow-x: auto; scrollbar-width: none; }
   .start-grid::-webkit-scrollbar { display: none; }
   .start { flex: none; min-width: 104px; }
+  .effect-grid { margin-right: 0; }
+  .effect-grid .start { flex: 1 0 104px; }
   .panel { order: 2; border-left: 0; border-top: 1px solid var(--line); }
   .row { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
   /* A phone is narrower than one word at 96 px; the main line keeps whole words. */

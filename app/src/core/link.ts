@@ -10,7 +10,7 @@ import { italicFont } from "./italic";
 import { decodeSettings, encodeSettings, type AxisSetting } from "./settings";
 
 export type Opened =
-  /** Everything opened as shared; `changes` counts the axes moved from the font's defaults. */
+  /** Everything opened as shared; `changes` counts what differs from the font as designed. */
   | { readonly kind: "shared"; readonly changes: number }
   /** Opened, but these axis tags were left out: the font no longer has them, or can't keep them as a range. */
   | { readonly kind: "older"; readonly skipped: readonly string[] }
@@ -55,5 +55,5 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
   const italic = s.italic ? italicFont(font) : null;
   if (s.italic && !italic) skipped.push("it");
   const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, s)), settings: { ...s, axes, mix, italic: italic !== null } };
-  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length } };
+  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) } };
 }

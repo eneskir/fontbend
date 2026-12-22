@@ -1,0 +1,218 @@
+/**
+ * Effects drawn into the finished letters: Glitch moves slices of them sideways, Stencil opens their
+ * counters with bridges. A cut puts points where the letter has none, and how many depends on its
+ * weight, so an effect is drawn on a font of fixed values, after HarfBuzz pinned them (core/build).
+ * Lengths are in thousandths of an em, as letter spacing is, so a value means the same in any font.
+ */
+import { glyphMap } from "./cmap";
+import { moved, side, toGlyph, without } from "./cut";
+import { glyphData, outline, segments, type Segment } from "./glyf";
+import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
+import { polygons, type Poly } from "./polygons";
+import { readTables, view, writeFont } from "./sfnt";
+import { encodeSimple } from "./transform";
+
+type Range = { readonly key: string; readonly min: number; readonly default: number; readonly max: number };
+
+/** The effects and what each lets the user set. */
+export const EFFECTS = {
+  stencil: [{ key: "gap", min: 15, default: 45, max: 120 }],
+  glitch: [{ key: "shift", min: 10, default: 60, max: 150 }, { key: "slices", min: 1, default: 3, max: 10 }],
+} as const satisfies Record<string, readonly Range[]>;
+
+export type EffectId = keyof typeof EFFECTS;
+export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];
+export type EffectKey = (typeof EFFECTS)[EffectId][number]["key"];
+/** An effect with its values, in the order EFFECTS lists them. */
+export type Effect = { readonly id: EffectId; readonly values: readonly number[] };
+
+export const startingEffect = (id: EffectId): Effect => ({ id, values: EFFECTS[id].map((r) => r.default) });
+
+/** "glitch.60.3": the effect and its values. */
+export const effectText = (e: Effect): string => [e.id, ...e.values].join(".");
+
+/** The effect in `text`, or null when it names none or a value is not a whole number in range. */
+export function readEffect(text: string): Effect | null {
+  const [name, ...rest] = text.split(".");
+  const id = EFFECT_IDS.find((k) => k === name);
+  if (!id || rest.length !== EFFECTS[id].length || !rest.every((v) => /^\d+$/.test(v))) return null;
+  const values = rest.map(Number);
+  return values.every((v, i) => v >= EFFECTS[id][i]!.min && v <= EFFECTS[id][i]!.max) ? { id, values } : null;
+}
+
+type Contours = Segment[][];
+
+/** How far each slice goes, as a share of the shift, and how much of its room it takes: uneven, or the letters look combed. */
+const SHIFTS = [-0.9, 1, -0.55, 0.8, -1, 0.6, -0.7, 0.95, -0.5, 0.75];
+const TAKES = [0.42, 0.55, 0.3, 0.38, 0.5, 0.34, 0.46, 0.3, 0.52, 0.4];
+/** Where slices lie, in thousandths of an em: from just over the baseline to near the top of a capital. */
+const FROM = 60, TO = 700;
+
+/** Slices at the same heights in every letter, so a line of text breaks along straight lines. */
+function glitch(letter: Contours, [shift, slices]: readonly number[], em: number): Contours {
+  const room = (TO - FROM) / slices!, unit = em / 1000;
+  const out: Contours = [];
+  // Half a unit off, so no corner lies on a cut; each piece runs a hair under the next, so no gap shows between them.
+  const cut = (y: number) => Math.round(y * unit) + 0.5;
+  let from = -Infinity;
+  const take = (to: number, dx: number) => {
+    const low = from === -Infinity ? letter : side(letter, "y", from - Math.ceil(3 * unit), true);
+    out.push(...moved(to === Infinity ? low : side(low, "y", to, false), dx));
+    from = to;
+  };
+  for (let i = 0; i < slices!; i++) {
+    const low = FROM + room * (i + (1 - TAKES[i]!) / 2);
+    take(cut(low), 0);
+    take(cut(low + room * TAKES[i]!), Math.round(SHIFTS[i]! * shift! * unit));
+  }
+  take(Infinity, 0);
+  return out;
+}
+
+/** The letter as cells of ink on a grid, for finding the white it closes in. */
+class Ink {
+  readonly cell: number;
+  readonly x0: number;
+  readonly y0: number;
+  readonly w: number;
+  readonly h: number;
+  readonly cells: Uint8Array;
+
+  constructor(polys: readonly Poly[], em: number) {
+    this.cell = em / 160;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of polys) for (const { x, y } of p) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    this.x0 = minX - this.cell; this.y0 = minY - this.cell;
+    this.w = Math.ceil((maxX - minX) / this.cell) + 2; this.h = Math.ceil((maxY - minY) / this.cell) + 2;
+    this.cells = new Uint8Array(this.w * this.h);
+    for (let row = 0; row < this.h; row++) {
+      const y = this.y0 + (row + 0.5) * this.cell + 0.001;
+      const hits: { x: number; turn: number }[] = [];
+      for (const p of polys) for (let i = 0; i < p.length; i++) {
+        const a = p[(i + p.length - 1) % p.length]!, b = p[i]!;
+        if (a.y > y !== b.y > y) hits.push({ x: a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x), turn: b.y > a.y ? 1 : -1 });
+      }
+      hits.sort((a, b) => a.x - b.x);
+      let winding = 0;
+      hits.forEach((hit, i) => {
+        winding += hit.turn;
+        if (!winding || i + 1 === hits.length) return;
+        const to = Math.ceil((hits[i + 1]!.x - this.x0) / this.cell - 0.5);
+        for (let c = Math.max(0, Math.ceil((hit.x - this.x0) / this.cell - 0.5)); c < to; c++) this.cells[row * this.w + c] = 1;
+      });
+    }
+  }
+
+  column(x: number): number { return Math.min(this.w - 1, Math.max(0, Math.floor((x - this.x0) / this.cell))); }
+
+  /** The white closed in on all sides: each counter's box, in cells, and how many cells it has. */
+  counters(): { left: number; right: number; bottom: number; top: number; size: number }[] {
+    const seen = this.cells.slice(), out = [];
+    for (let start = 0; start < seen.length; start++) {
+      if (seen[start]) continue;
+      const stack = [start];
+      seen[start] = 1;
+      let left = Infinity, right = 0, bottom = Infinity, top = 0, size = 0;
+      while (stack.length) {
+        const i = stack.pop()!, x = i % this.w, y = (i - x) / this.w;
+        size++;
+        left = Math.min(left, x); right = Math.max(right, x); bottom = Math.min(bottom, y); top = Math.max(top, y);
+        for (const [n, ok] of [[i - 1, x > 0], [i + 1, x < this.w - 1], [i - this.w, y > 0], [i + this.w, y < this.h - 1]] as const) if (ok && !seen[n]) { seen[n] = 1; stack.push(n); }
+      }
+      // The white around the letter reaches the grid's edge.
+      if (left > 0) out.push({ left, right, bottom, top, size });
+    }
+    return out;
+  }
+}
+
+/** A counter this many thousandths of an em wide and high is left alone: a bridge would be wider than it. */
+const SMALL = 40;
+/** A shape with more counters is a pattern, as the shaded blocks of a code font are, and is left alone. */
+const MOST = 6;
+/** Open round letters and figures, cut like the closed ones beside them. */
+const ROUND = new Set("CGScs");
+
+type Bridge = { readonly x: number; readonly bottom: number; readonly top: number };
+
+/** Where bridges go: over and under each counter to the letter's edge, and through the open round letters. */
+function bridges(letter: Contours, polys: readonly Poly[], em: number, round: readonly [number, number] | null): Bridge[] {
+  const ink = new Ink(polys, em), unit = em / 1000;
+  const least = ((SMALL * unit) / ink.cell) ** 2;
+  const counters = ink.counters().filter((c) => c.size >= least);
+  if (counters.length > MOST) return [];
+  if (!counters.length) {
+    if (!round) return [];
+    const xs = letter.flatMap((c) => c.flatMap((s) => (s.y0 >= round[0] && s.y0 <= round[1] ? [s.x0] : [])));
+    return xs.length ? [{ x: (Math.min(...xs) + Math.max(...xs)) / 2, bottom: round[0], top: round[1] }] : [];
+  }
+  const middle = (c: { left: number; right: number }) => ink.x0 + ((c.left + c.right + 1) / 2) * ink.cell;
+  const found = counters.map((c) => {
+    // Counters over each other, as in B and 8, share one line.
+    const stack = counters.filter((d) => d.left <= c.right && d.right >= c.left);
+    const x = stack.reduce((n, d) => n + middle(d), 0) / stack.length, col = ink.column(x);
+    const filled = (row: number) => row >= 0 && row < ink.h && ink.cells[row * ink.w + col] === 1;
+    let top = c.top, bottom = c.bottom;
+    while (top < ink.h && !filled(top)) top++;
+    while (filled(top)) top++;
+    while (bottom >= 0 && !filled(bottom)) bottom--;
+    while (filled(bottom)) bottom--;
+    return { x, bottom: ink.y0 + bottom * ink.cell, top: ink.y0 + (top + 1) * ink.cell };
+  });
+  return [...new Set(found.map((b) => b.x))].map((x) => {
+    const same = found.filter((b) => b.x === x);
+    return { x, bottom: Math.min(...same.map((b) => b.bottom)), top: Math.max(...same.map((b) => b.top)) };
+  });
+}
+
+function stencil(letter: Contours, polys: readonly Poly[], [gap]: readonly number[], em: number, round: readonly [number, number] | null): Contours {
+  const half = (gap! * em) / 2000;
+  const edge = (v: number) => Math.floor(v) + 0.5;
+  return bridges(letter, polys, em, round).reduce((rest: Contours, b) => without(rest, { left: edge(b.x - half), right: edge(b.x + half), bottom: edge(b.bottom), top: edge(b.top) }), letter);
+}
+
+/** `font`, of fixed values, with the effect drawn into every letter. */
+export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
+  const tables = readTables(font);
+  const need = (tag: string) => tables.get(tag) ?? (() => { throw new Error(`drawEffect: no ${tag} table`); })();
+  if (tables.has("fvar")) throw new Error("drawEffect: the font still has sliders");
+  need("glyf");
+  const hhea = need("hhea"), hmtx = need("hmtx"), em = view(need("head")).getUint16(18), count = view(need("maxp")).getUint16(4);
+  const map = glyphMap(need("cmap"));
+  const heights = new Map<number, readonly [number, number]>();
+  if (effect.id === "stencil") for (const [code, g] of map) {
+    // An accented letter's cut stops at the letter, so its accent stays whole.
+    const base = String.fromCodePoint(code).normalize("NFD")[0]!;
+    if (!ROUND.has(base)) continue;
+    const own = outline(tables, map.get(base.codePointAt(0)!) ?? g)?.points.map((p) => p.y);
+    if (own?.length) heights.set(g, [own.reduce((a, b) => Math.min(a, b)) - 1, own.reduce((a, b) => Math.max(a, b)) + 1]);
+  }
+  const replaced = new Map<number, { data: Uint8Array; lsb: number }>();
+  for (let g = 0; g < count; g++) {
+    const glyph = outline(tables, g);
+    if (!glyph?.points.length) continue;
+    const letter = segments(glyph);
+    const drawn = toGlyph(effect.id === "glitch" ? glitch(letter, effect.values, em) : stencil(letter, polygons(glyph), effect.values, em, heights.get(g) ?? null));
+    if (!drawn.points.length) continue;
+    const data = encodeSimple(drawn, true);
+    // Renderers place a letter by its left edge and its side bearing, so the two keep their distance.
+    const origin = view(glyphData(tables, g)!).getInt16(2) - view(hmtx).getInt16(lsbOffset(hhea, g));
+    replaced.set(g, { data, lsb: view(data).getInt16(2) - origin });
+  }
+  const out = new Map(tables);
+  writeGlyphs(tables, out, replaced);
+  if (effect.id === "glitch") {
+    // Room for the slices that stick out; an accent of no width keeps none.
+    const room = Math.round((effect.values[0]! * em) / 4000), metrics = view(out.get("hmtx")!);
+    for (let g = 0; g < view(hhea).getUint16(34); g++) {
+      const was = view(hmtx).getUint16(advanceOffset(hhea, g));
+      if (was) metrics.setUint16(advanceOffset(hhea, g), was + room);
+    }
+    const wide = hhea.slice();
+    view(wide).setUint16(10, view(hhea).getUint16(10) + room);
+    out.set("hhea", wide);
+  }
+  // Written for the old outlines.
+  for (const tag of ["hdmx", "LTSH", "VDMX"]) out.delete(tag);
+  return writeFont(font, out);
+}

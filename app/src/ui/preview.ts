@@ -13,6 +13,7 @@ import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
+import { effectFace } from "./effectFace";
 import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
@@ -236,6 +237,19 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
       fitCompare();
     }, () => { /* the status line says the font did not load */ });
   };
+  // The effect drawn on the letters on show, or on every letter for the glyph grid; the rest of the page shows the
+  // font in --fx too (Download, the close-up).
+  const effect = effectFace((family) => {
+    const root = document.documentElement.style;
+    if (family) root.setProperty("--fx", `"${family}"`); else root.removeProperty("--fx");
+    setStatus();
+    fitCompare();
+  });
+  const PLAIN = String.fromCodePoint(...Array.from({ length: 95 }, (_, i) => 32 + i));
+  const fillEffect = () => {
+    const s = store.get();
+    effect(s.settings.effect ? { state: s, text: view === "glyphs" ? null : [...new Set(PLAIN + sampleText())].join("") } : null);
+  };
   // The sample, Glyphs, In use or Compare; a view's button pressed again goes back to the sample.
   type View = "sample" | "glyphs" | "usage" | "compare";
   let view: View = "sample";
@@ -252,6 +266,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     fillGlyphs();
     if (view === "usage") fillUsage();
     fillCompare();
+    fillEffect();
     guidesControl.hidden = view !== "sample";
     drawGuides();
   };
@@ -518,7 +533,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     });
   }
 
-  fillText(); fillSize(); fillAxes(true); show();
+  fillText(); fillSize(); fillAxes(true); show(); fillEffect();
   shortWindow.addEventListener("change", fillSize);
   store.subscribe((now, before) => {
     if (now.font !== before.font) show();
@@ -537,6 +552,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     }
     if (now.sample !== before.sample) fitSample();
     if (now.size !== before.size) fillSize();
+    if (now.settings.effect || before.settings.effect) fillEffect();
     if (now.font !== before.font) fillAxes(true);
     else if (now.settings !== before.settings) fillAxes(false);
     if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));

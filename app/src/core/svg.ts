@@ -46,7 +46,7 @@ export function parseTransform(text: string): Matrix {
 }
 
 /** A cubic curve as quadratics within `tolerance` of it. */
-function cubicToQuads(p0: Pt, p1: Pt, p2: Pt, p3: Pt, tolerance: number, out: Contour["segs"], depth = 0): void {
+export function cubicToQuads(p0: Pt, p1: Pt, p2: Pt, p3: Pt, tolerance: number, out: Contour["segs"], depth = 0): void {
   // The quadratic through the cubic's ends whose control point is where the two end tangents meet, approximately.
   const c = { x: (3 * (p1.x + p2.x) - p0.x - p3.x) / 4, y: (3 * (p1.y + p2.y) - p0.y - p3.y) / 4 };
   // The distance between the cubic and that quadratic is at most √3/18 of the third differences.

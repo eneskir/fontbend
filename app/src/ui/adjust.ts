@@ -22,6 +22,7 @@ import { letterOptions, type LetterOption } from "../core/options";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { num, t, tn, type Key } from "../i18n";
 import type { Store } from "../store";
+import { alphabetSection } from "./alphabet";
 import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
@@ -36,7 +37,7 @@ const FOLDS_KEY = "fontbend.openSections";
  * which ones are open is kept between visits. A section's title becomes the button that opens it. The ready starts are
  * for a first visit, so they start open; closed by the user, their name is kept with a minus.
  */
-const OPEN_AT_FIRST = new Set(["starts"]);
+const OPEN_AT_FIRST = new Set(["starts", "alphabet"]);
 function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLElement[] {
   const open = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
   return sections.map(([box, name]) => {
@@ -106,6 +107,9 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.starts"), startsState)), startGrid);
   let startTiles: { id: StartId; tile: HTMLElement; letters: HTMLElement }[] = [];
   const buildStarts = () => {
+    // The blank alphabet has its own (ui/alphabet.ts).
+    startsBox.hidden = baseFont(store.get().font).local?.sha256 === BLANK_SHA256;
+    if (startsBox.hidden) return;
     startTiles = startsFor(store.get()).map((id) => {
       const letters = h("span", { class: "start-letters", "aria-hidden": "true" }, "Agra");
       return { id, letters, tile: h("button", { class: "start", type: "button", onclick: () => store.update((s) => applyStart(s, id)) }, letters, h("span", { class: "start-name" }, t(`start.${id}`))) };
@@ -514,10 +518,10 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     drawTiles();
   };
   effectsBox.addEventListener("click", (e) => { if ((e.target as Element).closest(".fold-button")) drawTiles(); });
-  const [starts, ...sections] = foldable([[startsBox, "starts"], [effectsBox, "effects"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
+  const [alphabet, starts, ...sections] = foldable([[alphabetSection(store), "alphabet"], [startsBox, "starts"], [effectsBox, "effects"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
-    starts!, italicRow,
+    alphabet!, starts!, italicRow,
     big, keys, ...sections,
     // Surprise and Explore stay at the panel's foot while it scrolls (design 19.12): they act on every slider above.
     h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore, legendMenu));

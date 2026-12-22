@@ -73,6 +73,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
   const kerned = Object.entries(state.settings.kerns).map(([pair, room]) => ({ label: t("kern.row", { pair, room: num(room) }), from: null, to: "" }));
   const tweaked = Object.keys(state.settings.tweaks).map((c) => ({ label: t("tweak.row", { char: c }), from: null, to: "" }));
   return [
+    ...(state.settings.kit ? [{ label: t("kit.row"), from: null, to: "" }] : []),
     ...mixed,
     ...drawn,
     ...tweaked,

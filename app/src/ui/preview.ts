@@ -19,7 +19,7 @@ import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirs
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 /** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
-export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void } {
+export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void; readonly closeDraw: () => void } {
   // The sample the font could not draw, named in the status line until the user picks a sample or a font has its letters.
   let fellBack: SampleId | null = null;
   // The characters of the font on show, once read.
@@ -580,5 +580,5 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     new ResizeObserver(() => drawGuides()).observe(mainRow);
     new ResizeObserver(() => fitCompare()).observe(compareBox);
   }
-  return { canvas, toolbar, status: statusRow, guides: guidesControl, openDraw: () => { if (view !== "draw") setView("draw"); } };
+  return { canvas, toolbar, status: statusRow, guides: guidesControl, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
 }

@@ -309,6 +309,12 @@ hr.menu-rule { margin: 4px 0; }
 .start-letters { max-width: 100%; overflow: hidden; font-size: 26px; line-height: 32px; white-space: nowrap; }
 .start-name { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .start[aria-pressed="true"] .start-name { color: inherit; }
+/* The alphabet made from numbers (ui/alphabet.ts). */
+.alphabet > .fold-body > .axis-list { margin-top: 16px; }
+.alphabet-letters { display: block; height: 32px; max-width: 100%; fill: currentColor; }
+.alphabet-slot { display: inline-block; width: 13px; height: 19px; margin: 6px 5px 0 0; border: 1px solid currentColor; }
+.alphabet-note { margin-top: 12px; }
+.letter-ready { margin: 8px 0 16px; }
 .mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
 .draw-add { grid-template-columns: 72px auto; justify-content: start; }
@@ -521,6 +527,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 :root[data-original] .sample { font-family: var(--family), sans-serif; }
 :root[data-original] .sample :is(.line, .paragraph) { letter-spacing: normal; }
 .line.is-main:focus-visible { outline-offset: 8px; background: var(--surface); box-shadow: 0 0 0 8px var(--surface), 0 0 2px 9px color-mix(in srgb, var(--ink) 70%, transparent); }
+.icon-sliders { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.25'%3E%3Cpath d='M2 5h6m3.5 0H14M2 11h1.5M7 11h7'/%3E%3Ccircle cx='9.75' cy='5' r='1.75'/%3E%3Ccircle cx='5.25' cy='11' r='1.75'/%3E%3C/g%3E%3C/svg%3E") center / 16px no-repeat; }
 .icon-draw { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.5 13.5 3.6 9.6 10.8 2.4l2.8 2.8-7.2 7.2zM9 4.2 11.8 7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-move { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3.5 2.5 13 8l-4.2 1.1L6.6 13z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-pen { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M8 13.5V8.6M8 13.5 4.4 8 8 2.5 11.6 8z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }

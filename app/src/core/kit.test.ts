@@ -1,0 +1,79 @@
+import { expect, test } from "vitest";
+import data from "../catalog.json";
+import { BLANK_CHARS, BLANK_SHA256, blankFont } from "./blank";
+import { parseCatalog } from "./catalog";
+import { resetAxes, setDrawing, setKit, startEditing } from "./editor";
+import { linkText, openLink } from "./link";
+import { openedFont, readFontFile } from "./open";
+import { drawnOutline } from "./shapes";
+import { KIT, KITS, KIT_PARTS, KIT_RANGE, kitDrawings, kitLetters, kitText, readKit, type Kit } from "./kit";
+
+/** The ink's box, from the outline's own points. */
+const boxOf = (d: string) => {
+  const n = [...d.matchAll(/-?[0-9]+/g)].map(Number), xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
+  return { l: Math.min(...xs), r: Math.max(...xs), b: Math.min(...ys), t: Math.max(...ys) };
+};
+const chars = [...BLANK_CHARS];
+
+test("every ready alphabet, and one at each slider's end, draws every letter of the blank alphabet", () => {
+  const ends = KIT_PARTS.flatMap((p): Kit[] => [{ ...KIT, [p]: KIT_RANGE[p].min }, { ...KIT, [p]: KIT_RANGE[p].max }]);
+  for (const kit of [...Object.values(KITS), ...ends]) {
+    const letters = kitDrawings(kit);
+    expect(Object.keys(letters).sort(), kitText(kit)).toEqual([...chars].sort());
+    for (const [c, { d, advance }] of Object.entries(letters)) {
+      const { l, r, b, t } = boxOf(d);
+      expect(advance, `${c} ${kitText(kit)}`).toBeGreaterThan(r - l);
+      expect(l, `${c} ${kitText(kit)}`).toBeGreaterThanOrEqual(0);
+      expect(b >= -260 && t <= 1100, `${c} ${kitText(kit)} reaches ${b} to ${t}`).toBe(true);
+    }
+  }
+});
+
+test("the numbers do what they say", () => {
+  const at = (part: Partial<Kit>, c: string) => { const o = kitDrawings({ ...KIT, ...part })[c]!; return { ...boxOf(o.d), advance: o.advance }; };
+  const wide = (b: { l: number; r: number }) => b.r - b.l;
+  expect(wide(at({ stem: 140 }, "l"))).toBe(140);
+  expect(at({ small: 560 }, "x").t).toBe(560);
+  expect(at({ small: 560 }, "H").t).toBe(700);
+  expect(wide(at({ width: 60 }, "n"))).toBeLessThan(wide(at({}, "n")));
+  expect(wide(at({ width: 60 }, "l"))).toBe(wide(at({}, "l")));
+  expect(at({ room: 150 }, "n").advance).toBeGreaterThan(at({}, "n").advance);
+  // A flat top and bottom reach the lines; a round one goes over them.
+  expect([at({ round: 0 }, "o").b, at({ round: 0 }, "o").t]).toEqual([0, 500]);
+  expect([at({}, "o").b, at({}, "o").t]).toEqual([-11, 511]);
+});
+
+test("a letter drawn by hand is left out, and its accented letters are made from it", () => {
+  const own = { c: { d: "M50 0L50 500L150 500L150 0Z", advance: 200 } }, drawn = kitDrawings(KIT, own);
+  expect(drawn.c).toBeUndefined();
+  expect(drawn.ç!.advance).toBe(200);
+  expect(drawn.ç!.d).not.toBe(kitDrawings(KIT).ç!.d);
+  expect(drawnOutline(kitLetters(KIT, own, "ç").get("ç")!)).toEqual(drawn.ç);
+  expect(drawn.Ç).toEqual(kitDrawings(KIT).Ç);
+});
+
+test("the numbers as text, and nothing else", () => {
+  for (const kit of Object.values(KITS)) expect(readKit(kitText(kit))).toEqual(kit);
+  for (const bad of ["", "90", "90,78,100,100,500,100,0", "90,78,100,100,500,100,0,100,1", "9,78,100,100,500,100,0,100", "90,78,100,100,900,100,0,100", "90,78,100,100,500,100,-1,100", "90,78,100,100,5e2,100,0,100"]) expect(readKit(bad), bad).toBeNull();
+});
+
+test("only the blank alphabet takes the numbers; a share link brings them back, and Reset leaves them", async () => {
+  const fonts = parseCatalog(data).fonts, inter = startEditing(fonts[0]!);
+  expect(setKit(inter, KIT)).toBe(inter);
+  const read = await readFontFile(blankFont(), async (b) => b);
+  if (!read.ok) throw new Error(read.problem.kind);
+  const blank = openedFont(read.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blob:blank", oflTemplate: "" }), made = setKit(startEditing(blank), KITS.deco);
+  expect(made.font).not.toBe(blank);
+  expect(setKit(made, { ...KITS.deco })).toBe(made);
+  expect(setKit(made, null).font).toBe(blank);
+  const { state, opened } = openLink([blank, ...fonts], linkText(made));
+  expect(state.settings.kit).toEqual(KITS.deco);
+  expect(state.font).toBe(made.font);
+  expect(opened).toEqual({ kind: "shared", changes: 1 });
+  // On any other font they are left out, and the page says so.
+  const other = openLink(fonts, `${linkText(inter)}&kit=${kitText(KIT)}`);
+  expect([other.state.settings.kit, other.opened]).toEqual([null, { kind: "older", skipped: ["kit"] }]);
+  const drawn = setDrawing(made, "a", { d: "M0 0L0 500L100 500L100 0Z", advance: 100 });
+  expect(resetAxes(drawn).settings.drawings).toEqual({});
+  expect(resetAxes(drawn).font).toBe(made.font);
+});

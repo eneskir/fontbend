@@ -1,8 +1,10 @@
 import { clampToReach } from "./axis";
+import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
 import { DRAWABLE, type Drawing } from "./draw";
 import { effectText, type Effect } from "./effects";
+import { kitText, type Kit } from "./kit";
 import { KERN_RANGE, pairChars } from "./kern";
 import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
@@ -43,6 +45,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   subset: "all",
   subsetText: "",
   italic: false,
+  kit: null,
   tweaks: {},
   drawings: {},
   kerns: {},
@@ -89,6 +92,13 @@ export function setDrawing(state: EditorState, char: string, drawing: Drawing | 
   const { [char]: old, ...rest } = state.settings.drawings;
   if (!old && !drawing) return state;
   return withDrawings(state, drawing ? { ...rest, [char]: drawing } : rest);
+}
+
+/** The blank alphabet's letters put together from `kit`'s numbers (core/kit), or its empty slots again with null; drawn letters stay. */
+export function setKit(state: EditorState, kit: Kit | null): EditorState {
+  const { kit: old } = state.settings;
+  if ((old && kitText(old)) === (kit && kitText(kit)) || baseFont(state.font).local?.sha256 !== BLANK_SHA256) return state;
+  return { ...state, font: withOwn(state.font, { kit }), settings: { ...state.settings, kit } };
 }
 
 const withDrawings = (state: EditorState, drawings: FontSettings["drawings"]): EditorState =>
@@ -151,9 +161,9 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
   return state.settings.subset !== "text" || kept.trim() === "" || kept === state.settings.subsetText ? state : { ...state, settings: { ...state.settings, subsetText: kept } };
 }
 
-/** Every axis back to its default and every letter option off. */
+/** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

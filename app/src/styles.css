@@ -643,6 +643,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
    scrollbar sits there. A window too short for 120 px of fields scrolls whole instead. */
 .download-main { min-height: 0; }
 .download-body { display: flex; flex-direction: column; gap: 16px; flex: 1 1 auto; min-height: 120px; margin: 0 -16px; padding: 0 16px; overflow-y: auto; }
+/* A very short window gives the tabs their row from the fields. */
+@media (max-height: 500px) { .download-body { min-height: 88px; } }
 .download-foot { position: relative; display: flex; flex-direction: column; gap: 16px; flex: none; }
 .download-foot.is-over::before { content: ""; position: absolute; inset: -16px -16px auto; border-top: 1px solid var(--line); }
 .download-main[hidden], .check-view[hidden] { display: none; }
@@ -657,6 +659,34 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .check-count.is-complete { color: var(--ink-muted); }
 .back-button { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; height: var(--control); padding: 0 8px 0 0; font-weight: 500; }
 .back-button::before { content: ""; width: 10px; height: 10px; background: currentColor; mask: var(--tri) center / 8px no-repeat; transform: rotate(90deg); }
+/* The window's two tabs, Font and Picture (ui/picture.ts); the Character check takes the whole window. */
+.download-tabs { display: flex; gap: 16px; flex: none; margin: -8px -16px 0; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.download:has(> .check-view:not([hidden])) > .download-tabs { display: none; }
+.download-tab { height: 36px; padding: 0; font-size: 15px; font-weight: 600; color: var(--ink-muted); }
+.download-tab:hover { color: var(--ink); }
+.download-tab[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px var(--ink); }
+.picture-frame { display: flex; justify-content: center; flex: none; }
+/* The line round it shows where the picture ends on a ground as dark or light as the window. */
+.picture-canvas { display: block; max-width: 100%; max-height: min(384px, 45vh); outline: 1px solid var(--line); outline-offset: -1px; }
+.picture-frame.is-clear > .picture-canvas, .picture-swatch.is-clear { background: repeating-conic-gradient(#9A9DA0 0 25%, #C6C8CA 0 50%) 0 0 / 12px 12px; }
+.input.picture-text { height: auto; min-height: 56px; padding: 8px; font: inherit; font-weight: 500; line-height: 20px; resize: vertical; }
+.picture-field { margin: 0; padding: 0; border: 0; min-width: 0; }
+.picture-field[hidden] { display: none; }
+.picture-field > legend { padding: 0 0 4px; }
+.picture-shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.picture-shape { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; cursor: pointer; }
+.picture-shape:hover { background: var(--surface); }
+.picture-shape:has(:checked) { background: var(--ink); color: var(--paper); }
+.picture-shape > i { width: 28px; height: 28px; margin-bottom: 6px; border: 1.5px solid currentColor; }
+.picture-shape.is-portrait > i { width: 22px; }
+.picture-shape.is-story > i { width: 16px; }
+.picture-shape.is-trim > i { width: 36px; height: 16px; margin: 6px 0 12px; border-style: dashed; }
+.picture-px { font-size: 11px; font-weight: 400; color: var(--ink-muted); }
+.picture-shape:has(:checked) > .picture-px { color: inherit; }
+.picture-swatches { display: flex; flex-wrap: wrap; gap: 12px; padding: 3px; }
+.picture-swatch { position: relative; width: 28px; height: 28px; border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: pointer; }
+.picture-swatch:has(:checked) { outline: 2px solid var(--ink); outline-offset: 2px; }
+:is(.picture-shape, .picture-swatch):has(:focus-visible) { z-index: 1; box-shadow: var(--focus-shadow); }
 .download-name { font-size: 32px; line-height: 40px; overflow-wrap: anywhere; }
 .download-field { display: flex; flex-direction: column; gap: 4px; }
 .input { height: 40px; width: 100%; padding: 0 8px; background: var(--surface); border: 0; border-radius: var(--radius); font-weight: 500; }
@@ -753,7 +783,9 @@ label.file:has(:disabled) { cursor: default; }
   .canvas { border-radius: 0; overflow: visible; }
   .panel-tools { position: static; margin: 0 -16px; }
   .download { top: calc(var(--control) + 5px); max-height: calc(100vh - var(--control) - 13px); }
-  .input, .primary-button.is-wide { height: var(--control); }
+  .input, .primary-button.is-wide, .download-tab { height: var(--control); }
+  .input.picture-text { height: auto; }
+  .picture-swatch { width: 40px; height: 40px; }
   .fold summary { min-height: var(--control); }
   #app { height: auto; }
   /* The slider reaches 44 px for a finger above and below its drawn 22 px. */

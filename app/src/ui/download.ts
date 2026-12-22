@@ -21,7 +21,8 @@ import { breakNotice, breakText } from "../core/summary";
 import { makeZip } from "../core/zip";
 import type { Store } from "../store";
 import { currentLang, num, t, tn, type Key } from "../i18n";
-import { h } from "./dom";
+import { h, tabArrows } from "./dom";
+import { picturePanel } from "./picture";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fetchBytes, firstLookFamily, fontBytes, fontChars, sampleFamilies, startedLoad } from "./faces";
 import { MakeError, makeFont, makeWoff2, stopWoff2 } from "./maker";
@@ -245,7 +246,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const retry = h("button", { class: "text-button", type: "button", onclick: () => void make() }, t("common.tryAgain"));
   const notice = h("div", { class: "notice", role: "alert", hidden: true }, errorTitle, errorBody, errorCode, h("div", { class: "notice-actions" }, ttfOnly, retry));
   const zipSize = h("span", { class: "button-meta" });
-  const title = h("h2", { id: "download-title", class: "title", tabindex: "-1" }, t("download.title"));
+  const title = h("h2", { id: "download-title", class: "visually-hidden", tabindex: "-1" }, t("download.title"));
   const saveText = document.createTextNode(t("download.zip"));
   const save = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => saveZip() }, saveText, zipSize);
   // Problems the file will carry, said last before the button (design S7 V4); each has its own fix.
@@ -287,13 +288,42 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     infoBox,
     h("details", { class: "fold license" }, licenseTitle, licenseBody, signature, fullLicense));
   const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
-  const main = h("div", { class: "download-main" }, body, foot);
+  const main = h("div", { class: "download-main", id: "download-font", role: "tabpanel", "aria-labelledby": "download-tab-font" }, body, foot);
   // A line over the foot while fields are hidden under it, so a cut field does not read as the window's end.
   const markCut = () => foot.classList.toggle("is-over", body.scrollHeight - body.clientHeight - body.scrollTop > 1);
   body.addEventListener("scroll", markCut, { passive: true });
   const sizes = new ResizeObserver(markCut);
   for (const part of [body, ...body.children]) sizes.observe(part);
-  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, main, check.panel);
+  // Two ways out of the window (design 22.12): the font's files, or a picture of a text set in it (ui/picture).
+  const picture = picturePanel(store, {
+    make: async () => {
+      const s = store.get();
+      const own = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, lookOf(s.settings));
+      return (await makeFont(s.font, s.settings.axes, lookOf(s.settings), own, "all", "")).bytes;
+    },
+    family: () => names?.family ?? "",
+    stem: () => { const s = store.get(); return fileStem(madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, lookOf(s.settings))); },
+    failText: (e) => failText(e instanceof MakeError ? e : new MakeError("INSTANCE_FAILED", String(e)), store.get().font.family),
+    missing: (words) => { const set = charsOf(store.get().font); return set ? [...new Set(words)].filter((c) => /\S/u.test(c) && !set.has(c.codePointAt(0)!)) : []; },
+    save: (blob, name) => saveBlob(blob, name),
+  });
+  let onPicture = false;
+  const tabs = (["font", "picture"] as const).map((id) => h("button", { class: "download-tab", id: `download-tab-${id}`, type: "button", role: "tab", "aria-controls": `download-${id}`, onclick: () => openTab(id === "picture") }, t(`download.tab.${id}`)));
+  const tabBar = h("div", { class: "download-tabs", role: "tablist", "aria-label": t("download.title"), onkeydown: tabArrows(() => tabs, (_, i) => openTab(i === 1)) }, ...tabs);
+  const markTabs = () => tabs.forEach((tab, i) => { const on = (i === 1) === onPicture; tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; });
+  // Only the tab on show makes its file.
+  const openTab = (toPicture: boolean) => {
+    if (toPicture === onPicture) return;
+    onPicture = toPicture;
+    markTabs();
+    main.hidden = toPicture;
+    clearTimeout(timer);
+    job++;
+    stopWoff2();
+    if (toPicture) picture.show(); else { picture.hide(); show(); void make(); }
+  };
+  markTabs();
+  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, tabBar, main, picture.el, check.panel);
 
   let names: MadeNames | null = null;
   let made: Made | null = null;
@@ -311,7 +341,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       // held the first look back by 10 s at 50 KB/s (measured 11.12).
       const first = startedLoad(firstLookFamily(font)) ?? Promise.resolve();
       first.catch(() => { /* the font itself still comes */ }).then(() => fontChars(font))
-        .then((set) => { chars = { font, set }; if (store.get().font === font) show(); }, () => { /* unread: no set warning */ })
+        .then((set) => { chars = { font, set }; if (store.get().font === font) { show(); if (onPicture && panel.matches(":popover-open")) picture.changed(false); } }, () => { /* unread: no set warning */ })
         .finally(() => { if (reading === font) reading = null; });
     }
     return null;
@@ -490,13 +520,15 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   panel.addEventListener("toggle", (e) => {
     const open = (e as ToggleEvent).newState === "open";
     button.setAttribute("aria-expanded", String(open));
-    if (open) { show(); void make(); } else { clearTimeout(timer); job++; stopWoff2(); main.hidden = false; check.panel.hidden = true; }
+    if (open) { show(); if (onPicture) picture.show(); else void make(); }
+    else { clearTimeout(timer); job++; stopWoff2(); picture.hide(); picture.el.hidden = !onPicture; main.hidden = onPicture; check.panel.hidden = true; }
   });
   button.setAttribute("aria-expanded", "false");
 
   store.subscribe((now, before) => {
     const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
+    if (onPicture && panel.matches(":popover-open")) { show(); picture.changed(remake); return; }
     if (!remake && !repack) return;
     show();
     if (!panel.matches(":popover-open")) return;

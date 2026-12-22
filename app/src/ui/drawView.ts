@@ -1,0 +1,466 @@
+/**
+ * The Draw view (design 22.12, layout A): one letter large between two faint neighbours, on the font's lines, with
+ * its shapes, points and handles to move; under it the sample line in the letters as they are now. The tools stand in
+ * a strip at the left. The letter and what is selected live on the desk (ui/desk).
+ */
+import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
+import { outlineOf, inkOf, type Node, type Shape } from "../core/shapes";
+import { SAMPLES } from "../core/samples";
+import type { Pt } from "../core/svg";
+import { num, t, type Key } from "../i18n";
+import type { Store } from "../store";
+import type { Desk } from "./desk";
+import { h } from "./dom";
+import { typing } from "./undo";
+
+type Tool = "move" | "pen" | "rectangle" | "oval";
+const TOOLS: readonly (readonly [Tool, string])[] = [["move", "V"], ["pen", "P"], ["rectangle", "R"], ["oval", "O"]];
+/** How near the pointer has to come, in pixels; a finger needs more. */
+const REACH = 8, FINGER = 18, SNAP = 6;
+/** The guides, as in the sample (ui/preview). */
+const LINES = [["ascender", "axis.YTAS"], ["capHeight", "axis.YTUC"], ["xHeight", "axis.YTLC"], ["baseline", "preview.baseline"], ["descender", "axis.YTDE"]] as const satisfies readonly (readonly [string, Key])[];
+
+const same = (a: Spot, b: Spot) => a.shape === b.shape && a.node === b.node;
+const n1 = (v: number) => v.toFixed(1);
+
+export type DrawView = { readonly el: HTMLElement; /** What the tool in hand does, for the status bar. */ readonly line: HTMLElement; show(on: boolean): void; readonly shown: boolean };
+
+/** `unsaved`: this browser has no room left for the user's changes. */
+export function drawView(store: Store, desk: Desk, unsaved: () => boolean): DrawView {
+  let shown = false, tool: Tool = "move", cut = false, view = { k: 0.6, x: 0, y: 0 }, own = false;
+  let width = 0, height = 0, queued = false;
+  /** The pen's points so far, and where the pointer is. */
+  let pen: Node[] = [], at: Pt | null = null;
+  let snaps: { x: number | null; y: number | null } = { x: null, y: null }, marquee: { a: Pt; b: Pt } | null = null;
+  let drag: ((p: Pt, e: PointerEvent) => void) | null = null, dropped: (() => void) | null = null;
+  let copied: readonly Shape[] = [], seen = "";
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "draw-canvas");
+  svg.setAttribute("tabindex", "0");
+  svg.setAttribute("role", "application");
+  const words = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  words.setAttribute("class", "draw-words");
+  words.setAttribute("aria-hidden", "true");
+
+  const toolButtons = TOOLS.map(([id, key]) => h("button", { class: "icon-button", type: "button", "aria-pressed": String(id === tool), "aria-keyshortcuts": key, title: `${t(`desk.${id}`)} (${key})`, "aria-label": t(`desk.${id}`), onclick: () => pick(id) },
+    h("span", { class: `icon icon-${id}`, "aria-hidden": "true" })));
+  const cutButton = h("button", { class: "icon-button", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "X", title: `${t("desk.cut")} (X)`, "aria-label": t("desk.cut"), onclick: () => setCut(!cut) }, h("span", { class: "icon icon-cut", "aria-hidden": "true" }));
+  const zoomButton = (key: Key, icon: string, by: () => void) => h("button", { class: "icon-button", type: "button", title: t(key), "aria-label": t(key), onclick: by }, h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }));
+  const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons, cutButton, h("span", { class: "draw-gap" }),
+    zoomButton("desk.zoomIn", "plus", () => zoom(1.25)), zoomButton("desk.zoomOut", "minus", () => zoom(0.8)), zoomButton("desk.fit", "fit", () => { own = false; fit(); }));
+  const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span");
+  const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, svg, strip, note), words);
+
+  const pick = (next: Tool) => {
+    if (next !== tool) endPen(false);
+    tool = next;
+    toolButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(TOOLS[i]![0] === tool)));
+    svg.dataset.tool = tool;
+    draw();
+  };
+  const setCut = (on: boolean) => {
+    cut = on;
+    cutButton.setAttribute("aria-pressed", String(on));
+    draw();
+  };
+  const ink = (): Shape["ink"] => (cut ? "cut" : "add");
+
+  // Units to pixels and back.
+  const X = (x: number) => view.x + x * view.k, Y = (y: number) => view.y - y * view.k;
+  const point = (e: MouseEvent): Pt => {
+    const r = svg.getBoundingClientRect();
+    return { x: (e.clientX - r.left - view.x) / view.k, y: (view.y - (e.clientY - r.top)) / view.k };
+  };
+  const levels = () => {
+    const hs = desk.heights;
+    return hs ? LINES.flatMap(([key, label]) => { const v = key === "baseline" ? 0 : hs[key]; return v === null ? [] : [{ y: (v * 1000) / hs.em, label }]; }) : [{ y: 0, label: "preview.baseline" as const }];
+  };
+  const fit = () => {
+    if (!width || own) return;
+    const ys = levels().map((l) => l.y), box = boxOf(desk.drawn.shapes);
+    // Room over the highest line for two names, and under the lowest for the sides' numbers.
+    const top = Math.max(...ys, box?.t ?? 0), foot = Math.min(...ys, box?.b ?? 0), side = strip.offsetWidth + 24, over = 40, under = 36;
+    const k = Math.max(0.08, Math.min((height - over - under) / (top - foot), (width - side) / Math.max(desk.drawn.advance * 1.25, 300)));
+    view = { k, x: (width + side / 2) / 2 - (desk.drawn.advance * k) / 2, y: over + top * k + (height - over - under - (top - foot) * k) / 2 };
+    draw();
+  };
+  const zoom = (by: number, x = width / 2, y = height / 2) => {
+    const k = Math.min(12, Math.max(0.08, view.k * by)), f = k / view.k;
+    view = { k, x: x - (x - view.x) * f, y: y - (y - view.y) * f };
+    own = true;
+    draw();
+  };
+
+  // Two letters every type designer sets beside a new one: a straight and a round.
+  const beside = (c: string): [string, string] => {
+    const [flat, round] = /\p{Lu}/u.test(c) ? ["H", "O"] : /\p{N}/u.test(c) ? ["1", "0"] : ["n", "o"];
+    return c === flat ? [round!, round!] : c === round ? [flat!, flat!] : [flat!, round!];
+  };
+
+  const edge = (s: Shape): string => {
+    const q = (p: Pt) => `${n1(X(p.x))} ${n1(Y(p.y))}`, { nodes } = s;
+    return `M${q(nodes[0]!)}` + nodes.map((a, i) => {
+      const b = nodes[(i + 1) % nodes.length]!;
+      return a.out || b.in ? `C${q(a.out ?? a)} ${q(b.in ?? b)} ${q(b)}` : `L${q(b)}`;
+    }).join("") + "Z";
+  };
+  const glyph = (d: string, x: number, y: number, k: number, cls: string) => `<path class="${cls}" transform="matrix(${k} 0 0 ${-k} ${n1(x)} ${n1(y)})" d="${d}"/>`;
+
+  function draw() {
+    if (queued || !shown) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      if (!shown) return;
+      paint();
+      paintWords();
+    });
+  }
+
+  function paint() {
+    const { char, drawn, selection } = desk, { shapes, advance } = drawn, out: string[] = [], names: string[] = [];
+    let taken = Infinity;
+    for (const { y, label } of levels().sort((a, b) => a.y - b.y)) {
+      out.push(`<path class="draw-line" d="M0 ${n1(Y(y))}H${width}"/>`);
+      const place = Math.min(Y(y) - 5, taken - 14);
+      taken = place;
+      names.push(`<text class="draw-name" x="${width - 12}" y="${n1(place)}">${t(label)}</text>`);
+    }
+    const [before, after] = beside(char).map((c) => desk.look(c));
+    if (before && !before.empty) out.push(glyph(before.d, X(-before.advance), view.y, view.k, "draw-beside"));
+    if (after && !after.empty) out.push(glyph(after.d, X(advance), view.y, view.k, "draw-beside"));
+    out.push(...names);
+    for (const x of [0, advance]) out.push(`<path class="draw-side" d="M${n1(X(x))} 0V${height}"/>`);
+    const drawnInk = inkOf(shapes), room = roomOf(drawn);
+    if (drawnInk) out.push(glyph(outlineOf(drawnInk), X(0), view.y, view.k, "draw-ink"));
+    if (room) out.push(`<text class="draw-room" x="${n1(X(0))}" y="${height - 10}">${num(room.left)}</text><text class="draw-room" x="${n1(X(advance))}" y="${height - 10}">${num(room.right)}</text>`);
+    shapes.forEach((s, i) => { if (s.nodes.length) out.push(`<path class="draw-shape${s.ink === "cut" ? " is-cut" : ""}${i === selection.shape ? " is-on" : ""}" data-shape="${i}" d="${edge(s)}"/>`); });
+    // The chosen shape's points over the others', its handles too; another shape's points only while they are few.
+    const chosen = (i: number, k: number) => selection.spots.some((p) => p.shape === i && p.node === k);
+    const many = shapes.reduce((sum, s) => sum + s.nodes.length, 0) > 60;
+    const order = shapes.map((_, i) => i).filter((i) => i !== selection.shape && !many).concat(selection.shape !== null && shapes[selection.shape] ? [selection.shape] : []);
+    for (const i of order) {
+      const s = shapes[i]!, on = i === selection.shape;
+      s.nodes.forEach((p, k) => {
+        const lit = chosen(i, k);
+        if (on || lit) for (const side of ["in", "out"] as const) {
+          const q = p[side];
+          if (q) out.push(`<path class="draw-arm" d="M${n1(X(p.x))} ${n1(Y(p.y))}L${n1(X(q.x))} ${n1(Y(q.y))}"/><circle class="draw-handle" cx="${n1(X(q.x))}" cy="${n1(Y(q.y))}" r="3.5"/>`);
+        }
+        const cls = `draw-point${on ? " is-on" : ""}${lit ? " is-lit" : ""}`;
+        out.push(p.smooth ? `<circle class="${cls}" cx="${n1(X(p.x))}" cy="${n1(Y(p.y))}" r="4.5"/>` : `<rect class="${cls}" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`);
+      });
+    }
+    if (snaps.x !== null) out.push(`<path class="draw-snap" d="M${n1(X(snaps.x))} 0V${height}"/>`);
+    if (snaps.y !== null) out.push(`<path class="draw-snap" d="M0 ${n1(Y(snaps.y))}H${width}"/>`);
+    if (marquee) { const { a, b } = marquee; out.push(`<rect class="draw-marquee" x="${n1(Math.min(X(a.x), X(b.x)))}" y="${n1(Math.min(Y(a.y), Y(b.y)))}" width="${n1(Math.abs(a.x - b.x) * view.k)}" height="${n1(Math.abs(a.y - b.y) * view.k)}"/>`); }
+    if (pen.length) {
+      const path = pen.slice(1).reduce((d, b, i) => { const a = pen[i]!; return d + (a.out || b.in ? `C${[a.out ?? a, b.in ?? b, b].map((p) => `${n1(X(p.x))} ${n1(Y(p.y))}`).join(" ")}` : `L${n1(X(b.x))} ${n1(Y(b.y))}`); }, `M${n1(X(pen[0]!.x))} ${n1(Y(pen[0]!.y))}`);
+      out.push(`<path class="draw-shape is-on is-pen" d="${path}${at ? `L${n1(X(at.x))} ${n1(Y(at.y))}` : ""}"/>`, ...pen.map((p, i) => `<rect class="draw-point is-on${i ? "" : " is-lit"}" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`));
+    }
+    svg.innerHTML = out.join("");
+    svg.setAttribute("aria-label", t("desk.letter", { char }));
+    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : !shapes.length && tool === "move" ? t("desk.empty") : "";
+    line.textContent = unsaved() ? t("mine.full") : t(tool === "move" ? "desk.help.move" : tool === "pen" ? "desk.help.pen" : "desk.help.box");
+    note.hidden = !text;
+    note.textContent = text;
+  }
+
+  // The sample line in the letters as they are at this moment, the user's pair spacing in it.
+  function paintWords() {
+    const s = store.get(), { line: sentence, paragraph } = SAMPLES[s.sample], out: string[] = [];
+    // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
+    const text = s.text ?? sentence, more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
+    const rows: [string, number, number, string][] = height > 420 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
+    for (const [row, size, y, cls] of rows) {
+      const k = size / 1000;
+      let x = 32, last = "";
+      for (const c of row) {
+        const look = desk.look(c);
+        x += (s.settings.kerns[last + c] ?? 0) * k;
+        if (x > width) break;
+        if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
+        x += (look?.advance ?? 250) * k + s.settings.tracking * k;
+        last = c;
+      }
+    }
+    words.innerHTML = out.join("");
+  }
+
+  // The nearest line, side or other point's height or place within a few pixels; Ctrl lets go of them.
+  const lines = (but: readonly Spot[]) => {
+    const others = desk.drawn.shapes.flatMap((s, shape) => s.nodes.filter((_, node) => !but.some((b) => same(b, { shape, node }))));
+    return { xs: [0, desk.drawn.advance, ...others.map((p) => p.x)], ys: [...levels().map((l) => Math.round(l.y)), ...others.map((p) => p.y)] };
+  };
+  const pull = (points: readonly Pt[], by: Pt, to: ReturnType<typeof lines>, free: boolean): Pt => {
+    const reach = SNAP / view.k, near = (vs: readonly number[], places: readonly number[]) => {
+      let best: { off: number; at: number } | null = null;
+      for (const v of vs) for (const place of places) if (Math.abs(place - v) <= (best ? Math.abs(best.off) - 1e-6 : reach)) best = { off: place - v, at: place };
+      return best;
+    };
+    const x = free ? null : near(points.map((p) => p.x + by.x), to.xs), y = free ? null : near(points.map((p) => p.y + by.y), to.ys);
+    snaps = { x: x?.at ?? null, y: y?.at ?? null };
+    return { x: by.x + (x?.off ?? 0), y: by.y + (y?.off ?? 0) };
+  };
+  const place = (p: Pt, e: MouseEvent, but: readonly Spot[] = []): Pt => { const d = pull([p], { x: 0, y: 0 }, lines(but), e.ctrlKey || e.metaKey); return { x: Math.round(p.x + d.x), y: Math.round(p.y + d.y) }; };
+
+  /** The handle or point under the pointer: the chosen shape's first, handles before the point they may lie on only when it is not nearer. */
+  const hit = (p: Pt, reach: number): { spot: Spot; side: "in" | "out" | null } | null => {
+    const { shapes } = desk.drawn, { shape, spots } = desk.selection;
+    let best: { spot: Spot; side: "in" | "out" | null; far: number } | null = null;
+    shapes.forEach((s, i) => s.nodes.forEach((q, k) => {
+      const spot = { shape: i, node: k }, on = i === shape, near = (at: Pt, side: "in" | "out" | null, more: number) => {
+        const far = Math.hypot(at.x - p.x, at.y - p.y) * view.k;
+        if (far <= reach && (!best || far + more < best.far)) best = { spot, side, far: far + more };
+      };
+      near(q, null, on ? 0 : 2);
+      if (on || spots.some((b) => same(b, spot))) for (const side of ["in", "out"] as const) if (q[side]) near(q[side]!, side, 0.5);
+    }));
+    return best;
+  };
+
+  const begin = (e: PointerEvent, move: NonNullable<typeof drag>, done: () => void) => {
+    svg.setPointerCapture(e.pointerId);
+    drag = move;
+    dropped = done;
+  };
+  const start = (e: PointerEvent) => {
+    if (drag || !desk.ready) return;
+    svg.focus({ preventScroll: true });
+    const p = point(e), first = { x: e.clientX, y: e.clientY };
+    if (e.button === 1 || (e.button === 0 && panning)) {
+      e.preventDefault();
+      const from = view;
+      return begin(e, (_, m) => { view = { ...from, x: from.x + m.clientX - first.x, y: from.y + m.clientY - first.y }; own = true; draw(); }, () => {});
+    }
+    if (e.button !== 0) return;
+    e.preventDefault();
+    if (tool === "pen") return penDown(e, p);
+    const before = desk.drawn;
+    if (tool !== "move") {
+      const make = tool === "rectangle" ? rectangle : oval, a = place(p, e);
+      let shape: Shape | null = null;
+      return begin(e, (q, m) => {
+        let b = place(q, m);
+        if (m.shiftKey) { const side = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)); b = { x: a.x + Math.sign(b.x - a.x || 1) * side, y: a.y + Math.sign(b.y - a.y || 1) * side }; }
+        shape = Math.abs(b.x - a.x) > 1 && Math.abs(b.y - a.y) > 1 ? make(ink(), a, b) : null;
+        desk.show(shape ? { ...before, shapes: [...before.shapes, shape] } : before);
+      }, () => {
+        if (!shape) return desk.show(before);
+        desk.editShapes([...before.shapes, shape], { shape: before.shapes.length, spots: [] });
+        pick("move");
+      });
+    }
+    const reach = e.pointerType === "touch" ? FINGER : REACH, on = hit(p, reach);
+    let moved = false;
+    const finish = () => { if (moved) desk.commit(); };
+    // A press that stays put is a click, not a move.
+    const going = (m: PointerEvent) => (moved ||= Math.hypot(m.clientX - first.x, m.clientY - first.y) > 3);
+    if (on?.side) {
+      const { spot, side } = on, node = before.shapes[spot.shape]!.nodes[spot.node]!, others = lines([]);
+      return begin(e, (q, m) => {
+        if (!going(m)) return;
+        let to = q;
+        const level = Math.abs(q.y - node.y) * view.k < SNAP || (m.shiftKey && Math.abs(q.y - node.y) < Math.abs(q.x - node.x)), upright = Math.abs(q.x - node.x) * view.k < SNAP || (m.shiftKey && !level);
+        if (!m.ctrlKey && !m.metaKey && (level || upright)) { to = level ? { x: q.x, y: node.y } : { x: node.x, y: q.y }; snaps = { x: null, y: null }; } else { const d = pull([q], { x: 0, y: 0 }, others, m.ctrlKey || m.metaKey); to = { x: q.x + d.x, y: q.y + d.y }; }
+        // Alt lets one handle of a smooth point go its own way.
+        const shapes = m.altKey && node.smooth ? setTurn(before.shapes, spot, "free") : before.shapes;
+        desk.show({ ...before, shapes: moveHandle(shapes, spot, side, to) });
+      }, finish);
+    }
+    if (on) {
+      const { spot } = on, { spots } = desk.selection, had = spots.some((b) => same(b, spot));
+      const next = e.shiftKey ? (had ? spots.filter((b) => !same(b, spot)) : [...spots, spot]) : had ? spots : [spot];
+      desk.select({ shape: spot.shape, spots: next });
+      if (!next.some((b) => same(b, spot))) return;
+      const grabbed = before.shapes[spot.shape]!.nodes[spot.node]!, others = lines(next);
+      return begin(e, (q, m) => {
+        if (!going(m)) return;
+        let by = { x: q.x - p.x, y: q.y - p.y };
+        if (m.shiftKey) by = Math.abs(by.x) > Math.abs(by.y) ? { x: by.x, y: 0 } : { x: 0, y: by.y };
+        const d = pull([grabbed], by, others, m.ctrlKey || m.metaKey);
+        desk.show({ ...before, shapes: moveNodes(before.shapes, next, Math.round(m.shiftKey && !by.x ? 0 : d.x), Math.round(m.shiftKey && !by.y ? 0 : d.y)) });
+      }, () => { if (!moved && !e.shiftKey) desk.select({ shape: spot.shape, spots: [spot] }); finish(); });
+    }
+    // The letter's sides: the ink stays where it is on the screen, the room beside it changes.
+    const side = Math.abs(p.x - before.advance) * view.k < reach - 2 ? "right" : Math.abs(p.x) * view.k < reach - 2 ? "left" : null, room = roomOf(before);
+    const edge = nearestEdge(before.shapes, p), under = (e.target as Element).closest<SVGElement>("[data-shape]");
+    const onEdge = edge && edge.far * view.k < reach - 2 ? edge.shape : null;
+    if (side && onEdge === null) {
+      const from = view;
+      return begin(e, (q, m) => {
+        if (!going(m)) return;
+        own = true;
+        if (side === "right") return desk.show(room ? setRoom(before, "right", room.right + q.x - p.x) : { ...before, advance: Math.max(0, Math.round(before.advance + q.x - p.x)) });
+        const by = Math.round((m.clientX - first.x) / from.k);
+        if (!room) return;
+        view = { ...from, x: from.x + by * from.k };
+        desk.show(setRoom(before, "left", room.left - by));
+      }, finish);
+    }
+    const shape = onEdge ?? (under ? Number(under.dataset.shape) : null);
+    if (shape !== null) {
+      if (shape !== desk.selection.shape || !e.shiftKey) desk.select({ shape, spots: [] });
+      const spots = before.shapes[shape]!.nodes.map((_, node) => ({ shape, node })), box = boxOf([before.shapes[shape]!]), others = lines(spots);
+      return begin(e, (q, m) => {
+        if (!going(m)) return;
+        let by = { x: q.x - p.x, y: q.y - p.y };
+        if (m.shiftKey) by = Math.abs(by.x) > Math.abs(by.y) ? { x: by.x, y: 0 } : { x: 0, y: by.y };
+        const d = box ? pull([{ x: box.l, y: box.b }, { x: box.r, y: box.t }], by, others, m.ctrlKey || m.metaKey) : by;
+        desk.show({ ...before, shapes: moveNodes(before.shapes, spots, Math.round(m.shiftKey && !by.x ? 0 : d.x), Math.round(m.shiftKey && !by.y ? 0 : d.y)) });
+      }, finish);
+    }
+    // Nothing under the pointer: a box around the points to choose.
+    const kept = e.shiftKey ? desk.selection.spots : [];
+    begin(e, (q, m) => { if (going(m)) { marquee = { a: p, b: q }; draw(); } }, () => {
+      const box = marquee;
+      marquee = null;
+      if (!box) return desk.select({ shape: null, spots: [] });
+      const [l, r] = [box.a.x, box.b.x].sort((a, b) => a - b), [b, u] = [box.a.y, box.b.y].sort((a, b) => a - b);
+      const inside = before.shapes.flatMap((s, i) => s.nodes.flatMap((q, node) => (q.x >= l! && q.x <= r! && q.y >= b! && q.y <= u! ? [{ shape: i, node }] : [])));
+      const spots = [...kept, ...inside.filter((s) => !kept.some((k) => same(k, s)))], of = new Set(spots.map((s) => s.shape));
+      desk.select({ shape: of.size === 1 ? spots[0]!.shape : null, spots });
+    });
+  };
+
+  // The pen: a click is a sharp point, a press and drag a smooth one; the first point again, or Enter, closes the shape.
+  function penDown(e: PointerEvent, p: Pt) {
+    const first = pen[0];
+    if (first && pen.length > 1 && Math.hypot(first.x - p.x, first.y - p.y) * view.k < REACH + 2) return endPen(true);
+    const a = place(p, e), i = pen.length;
+    pen = [...pen, a];
+    draw();
+    begin(e, (q) => {
+      if (Math.hypot(q.x - a.x, q.y - a.y) * view.k < 4) return;
+      const out = { x: Math.round(q.x), y: Math.round(q.y) };
+      pen = pen.map((n, k) => (k === i ? { ...a, out, in: { x: 2 * a.x - out.x, y: 2 * a.y - out.y }, smooth: true } : n));
+      at = null;
+      draw();
+    }, () => {});
+  }
+  function endPen(keep: boolean) {
+    const nodes = pen;
+    pen = [];
+    at = null;
+    if (keep && (nodes.length > 2 || (nodes.length === 2 && nodes.some((n) => n.out)))) {
+      desk.editShapes([...desk.drawn.shapes, { ink: ink(), nodes }], { shape: desk.drawn.shapes.length, spots: [] });
+      pick("move");
+    } else draw();
+  }
+
+  svg.addEventListener("pointerdown", start);
+  svg.addEventListener("pointermove", (e) => {
+    const p = point(e);
+    if (drag) { drag(p, e); return; }
+    if (pen.length) { at = place(p, e); draw(); }
+  });
+  const end = () => {
+    const done = dropped;
+    drag = dropped = null;
+    snaps = { x: null, y: null };
+    done?.();
+    draw();
+  };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  // On an edge a double click adds a point; on a point it turns it from sharp to smooth and back.
+  svg.addEventListener("dblclick", (e) => {
+    if (tool !== "move" || !desk.ready) return;
+    const p = point(e), on = hit(p, REACH), { shapes } = desk.drawn;
+    if (on && !on.side) {
+      const node = shapes[on.spot.shape]!.nodes[on.spot.node]!;
+      return desk.editShapes(setTurn(shapes, on.spot, turnOf(node) === "sharp" ? "smooth" : "sharp"), { shape: on.spot.shape, spots: [on.spot] });
+    }
+    const edge = nearestEdge(shapes, p);
+    if (edge && edge.far * view.k < REACH) desk.editShapes(addNode(shapes, edge, edge.t), { shape: edge.shape, spots: [{ shape: edge.shape, node: edge.node + 1 }] });
+  });
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) return zoom(Math.exp(-e.deltaY / 400), e.clientX - r.left, e.clientY - r.top);
+    view = { ...view, x: view.x - (e.shiftKey ? e.deltaY : e.deltaX), y: view.y - (e.shiftKey ? 0 : e.deltaY) };
+    own = true;
+    draw();
+  }, { passive: false });
+
+  let panning = false;
+  const setPanning = (on: boolean) => { panning = on; svg.classList.toggle("is-panning", on); };
+  document.addEventListener("keyup", (e) => { if (e.key === " ") setPanning(false); });
+  document.addEventListener("keydown", (e) => {
+    const focus = document.activeElement, here = focus === svg || focus === document.body;
+    if (!shown || e.defaultPrevented || typing(focus)) return;
+    const { shapes } = desk.drawn, { shape, spots } = desk.selection, key = e.key.toLowerCase(), command = e.ctrlKey || e.metaKey;
+    const whole = (i: number) => shapes[i]!.nodes.map((_, node) => ({ shape: i, node })), chosen = spots.length ? spots : shape !== null && shapes[shape] ? whole(shape) : [];
+    const does = (): boolean => {
+      if (command && !e.altKey) {
+        if (key === "a" && here) { desk.select({ shape: shapes.length === 1 ? 0 : null, spots: shapes.flatMap((_, i) => whole(i)) }); return true; }
+        const of = [...new Set(shape !== null ? [shape] : spots.map((s) => s.shape))].flatMap((i) => (shapes[i] ? [shapes[i]!] : []));
+        if ((key === "c" || key === "x") && here && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((s) => !of.includes(s)), { shape: null, spots: [] }); return true; }
+        if (key === "v" && here && copied.length) { desk.editShapes([...shapes, ...copied], { shape: shapes.length, spots: [] }); return true; }
+        if (key === "d" && here && of.length) { desk.editShapes([...shapes, ...moveNodes(of, of.flatMap((s, i) => s.nodes.map((_, node) => ({ shape: i, node }))), 20, 20)], { shape: shapes.length, spots: [] }); return true; }
+        return false;
+      }
+      if (e.altKey) return false;
+      const byKey = TOOLS.find(([, k]) => k.toLowerCase() === key);
+      if (byKey) { pick(byKey[0]); return true; }
+      if (key === "x") { setCut(!cut); return true; }
+      if (key === "+" || key === "=") { zoom(1.25); return true; }
+      if (key === "-") { zoom(0.8); return true; }
+      if (key === "0") { own = false; fit(); return true; }
+      if (!here) return false;
+      if (key === " ") { setPanning(true); return true; }
+      if (key === "enter" && pen.length) { endPen(true); return true; }
+      if (key === "escape") {
+        if (pen.length) endPen(false);
+        else if (tool !== "move") pick("move");
+        else desk.select({ shape: spots.length ? shape : null, spots: [] });
+        return true;
+      }
+      if (key === "delete" || key === "backspace") {
+        if (pen.length) { pen = pen.slice(0, -1); draw(); return true; }
+        if (!chosen.length) return false;
+        desk.editShapes(removeNodes(shapes, chosen), { shape: null, spots: [] });
+        return true;
+      }
+      const step = e.shiftKey ? 10 : 1, by = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, step], arrowdown: [0, -step] }[key];
+      if (!by || !chosen.length) return false;
+      desk.editShapes(moveNodes(shapes, chosen, by[0]!, by[1]!));
+      return true;
+    };
+    if (does()) e.preventDefault();
+  });
+
+  desk.subscribe((news) => {
+    if (!shown) return;
+    if (news === "letter") {
+      // Another letter is fitted anew; an undo leaves the view where the user took it.
+      if (seen !== desk.char) { endPen(false); marquee = null; own = false; }
+      seen = desk.char;
+      fit();
+    }
+    draw();
+  });
+  store.subscribe((now, before) => { if (now.sample !== before.sample || now.text !== before.text || now.settings !== before.settings) draw(); });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => {
+    const r = svg.getBoundingClientRect();
+    if (!r.width || (r.width === width && r.height === height)) return;
+    width = r.width;
+    height = r.height;
+    fit();
+    draw();
+  }).observe(svg);
+  svg.dataset.tool = tool;
+
+  return {
+    el,
+    line,
+    get shown() { return shown; },
+    show(on) {
+      if (on === shown) return;
+      shown = on;
+      el.hidden = !on;
+      if (on) { desk.wake(); draw(); } else endPen(false);
+    },
+  };
+}

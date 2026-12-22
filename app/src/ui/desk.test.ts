@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import data from "../catalog.json";
+import drawnBreaks from "../drawnBreaks.json";
+import { BLANK_SHA256 } from "../core/blank";
+import { parseCatalog } from "../core/catalog";
+import { selectFont, setDrawing, setTweak, startEditing } from "../core/editor";
+import { inter } from "../core/fixtures";
+import { withOwn } from "../core/mixing";
+import { boxOf, moveNodes, oval, rectangle, roomOf, setRoom } from "../core/shapeEdit";
+import { createStore, pausable } from "../store";
+import { createDesk } from "./desk";
+
+vi.mock("./faces", () => ({ fontForLetters: vi.fn(async () => inter), forgetFont: vi.fn() }));
+vi.mock("./drawn", () => ({ loadStems: vi.fn(async () => null), drawnValues: (s: { settings: { axes: object } }) => s.settings.axes }));
+
+const catalog = parseCatalog(data, drawnBreaks), font = catalog.fonts.find((f) => f.id === "inter")!;
+const setUp = async (start = startEditing(font)) => {
+  const store = createStore(start), desk = createDesk(store);
+  desk.wake();
+  await vi.waitFor(() => expect(desk.ready).toBe(true));
+  return { store, desk };
+};
+const all = (shapes: readonly { nodes: readonly unknown[] }[]) => shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node })));
+
+describe("the letter on the desk", () => {
+  beforeEach(() => vi.stubGlobal("window", globalThis));
+
+  it("is the font's own until a step changes it, and then a drawing of the user's", async () => {
+    const { store, desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    expect(store.get().settings.drawings).toEqual({});
+    const { shapes } = desk.drawn, news: string[] = [];
+    desk.subscribe((n) => news.push(n));
+    desk.show({ ...desk.drawn, shapes: moveNodes(shapes, [{ shape: 0, node: 0 }], 5, 0) });
+    expect(store.get().settings.drawings).toEqual({});
+    desk.commit();
+    expect(store.get().settings.drawings.a!.shapes).toBe(desk.drawn.shapes);
+    // The desk's own step does not read the letter back.
+    expect(news).not.toContain("letter");
+  });
+
+  it("follows an undo", async () => {
+    const { store, desk } = await setUp(), before = store.get();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    const own = desk.drawn;
+    desk.editShapes(moveNodes(own.shapes, all(own.shapes), 0, 40));
+    store.update(() => before);
+    expect(desk.drawn).toEqual(own);
+    expect(desk.isDrawn("a")).toBe(false);
+  });
+
+  it("goes back to the font's own with Reset", async () => {
+    const { desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    const own = desk.drawn;
+    desk.editShapes(own.shapes.slice(0, 1));
+    desk.reset();
+    expect(desk.drawn).toEqual(own);
+  });
+
+  it("takes its size and place from Adjust along, once", async () => {
+    const box = rectangle("add", { x: 100, y: 0 }, { x: 300, y: 500 });
+    const start = setTweak(setDrawing(startEditing(font), "a", { d: "M100 0L100 500L300 500L300 0Z", advance: 400, shapes: [box] }), "a", { size: 200, width: 100, up: 10, left: 5, right: 0 });
+    const { store, desk } = await setUp(start);
+    expect(boxOf(desk.drawn.shapes)).toEqual({ l: 205, r: 605, b: 10, t: 1010 });
+    desk.editShapes(moveNodes(desk.drawn.shapes, all(desk.drawn.shapes), 1, 0));
+    expect(store.get().settings.tweaks).toEqual({});
+    expect(boxOf(desk.drawn.shapes)!.l).toBe(206);
+  });
+
+  it("keeps a step still under way when another letter opens", async () => {
+    const { store, desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    desk.show(setRoom(desk.drawn, "left", 90));
+    const drawn = desk.drawn;
+    desk.open("b");
+    expect(store.get().settings.drawings.a!.shapes).toBe(drawn.shapes);
+    desk.open("c");
+    expect(Object.keys(store.get().settings.drawings)).toEqual(["a"]);
+  });
+
+  it("starts empty in a blank alphabet, and is empty again without its last shape", async () => {
+    const local = { ...font, id: "blank", local: { fileName: "Blank.ttf", sha256: BLANK_SHA256 } } as unknown as typeof font;
+    const { store, desk } = await setUp(selectFont(startEditing(font), withOwn(local, {})));
+    expect(desk.drawn).toEqual({ shapes: [], advance: 600 });
+    desk.editShapes([oval("add", { x: 60, y: 0 }, { x: 460, y: 500 })]);
+    expect(roomOf(desk.drawn)).toEqual({ left: 60, right: 140 });
+    expect(desk.look("a")).toMatchObject({ advance: 600, empty: false });
+    desk.editShapes([]);
+    expect(store.get().settings.drawings).toEqual({});
+    expect(desk.drawn.shapes).toEqual([]);
+  });
+});
+
+describe("a part of the page out of sight", () => {
+  it("hears once of all it missed", () => {
+    const store = createStore(startEditing(font)), part = pausable(store), heard: string[] = [];
+    part.subscribe((now, before) => heard.push(`${before.name ?? ""}>${now.name ?? ""}`));
+    const name = (n: string) => store.update((s) => ({ ...s, name: n }));
+    name("a");
+    part.pause(true);
+    part.pause(true);
+    name("b");
+    name("c");
+    part.pause(false);
+    part.pause(true);
+    part.pause(false);
+    name("d");
+    expect(heard).toEqual([">a", "a>c", "c>d"]);
+  });
+});

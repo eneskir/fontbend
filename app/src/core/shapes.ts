@@ -92,13 +92,19 @@ export function inkOf(shapes: readonly Shape[]): Contours | null {
   return ink;
 }
 
+/** A clean edge as an Outline's path, in whole units, clockwise around the ink. */
+export const outlineOf = (ink: Contours): string => {
+  const n = Math.round;
+  return reversed(ink).map((contour) => `M${n(contour[0]!.x0)} ${n(contour[0]!.y0)}`
+    + contour.map((s) => (s.cx === null ? `L${n(s.x1)} ${n(s.y1)}` : `Q${n(s.cx)} ${n(s.cy!)} ${n(s.x1)} ${n(s.y1)}`)).join("") + "Z").join("");
+};
+
 /** The letter the shapes make; null when they leave no ink or do not close. */
 export function drawnOutline({ shapes, advance }: Drawn): Outline | null {
   const ink = inkOf(shapes);
   if (!ink) return null;
-  const n = Math.round, d = reversed(ink).map((contour) => `M${n(contour[0]!.x0)} ${n(contour[0]!.y0)}`
-    + contour.map((s) => (s.cx === null ? `L${n(s.x1)} ${n(s.y1)}` : `Q${n(s.cx)} ${n(s.cy!)} ${n(s.x1)} ${n(s.y1)}`)).join("") + "Z").join("");
-  return d && readOutline(d, 1000) ? { d, advance: n(advance) } : null;
+  const d = outlineOf(ink);
+  return d && readOutline(d, 1000) ? { d, advance: Math.round(advance) } : null;
 }
 
 /** Twice the area inside the contour, its curves as their control polygon: ink counts up, a hole down. */

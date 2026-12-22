@@ -4,7 +4,7 @@ import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
 import { selectFont, startEditing, withShapes } from "./core/editor";
 import { madeNames } from "./core/download";
-import { createStore } from "./store";
+import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
 import { skipLink, watchKeys } from "./ui/keys";
 import { h } from "./ui/dom";
@@ -18,6 +18,10 @@ import { openLink } from "./core/link";
 import { withLocalFont } from "./core/project";
 import { setDonors } from "./ui/faces";
 import { preview } from "./ui/preview";
+import { createDesk } from "./ui/desk";
+import { drawView } from "./ui/drawView";
+import { letterList } from "./ui/letterList";
+import { letterPanel } from "./ui/letterPanel";
 import { copyLinkButton, sharedLinks } from "./ui/share";
 import { carryOver, languageMenu } from "./ui/language";
 import { themeMenu } from "./ui/theme";
@@ -44,8 +48,8 @@ const opener = fileOpener(catalog, (font) => {
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   tabs.select("fonts");
 });
-// A blank alphabet starts as a new entry of My fonts.
-const startBlank = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); });
+// A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
+const startBlank = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
 const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), startBlank, opener.status);
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was before a language change, else the latest font in My
@@ -74,15 +78,31 @@ const fonts = fontList(store, catalog, () => opener.choose());
 const narrow = matchMedia("(max-width: 900px)");
 // Undo starts after the page opened its font, so the opened state is where it stops.
 const steps = undoControls(store);
+// The Draw view: its canvas in the sample's place, its letters in the drawer, its panel in Adjust's. The parts it covers
+// hear of the drawing once it closes, so the font is not made again at every step.
+const desk = createDesk(store), covered = pausable(store);
+const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk);
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
+  { id: "letters", label: t("drawer.letters"), icon: h("span", { class: "icon icon-draw", "aria-hidden": "true" }), panel: letters },
   { id: "history", label: t("drawer.history"), icon: h("span", { class: "icon icon-history", "aria-hidden": "true" }), panel: steps.view, shown: steps.render },
 ], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
 
-const { canvas, toolbar, status, guides } = preview(store, links.banner);
+// Draw opens the drawer's letters and goes back to the list that was there.
+let listBefore = "fonts";
+const { canvas, toolbar, status, guides, openDraw } = preview(covered, links.banner, drawView(store, desk, mine.full), (on) => {
+  covered.pause(on);
+  adjust.el.hidden = on;
+  panel.hidden = !on;
+  // There the drawer covers the canvas.
+  if (narrow.matches) return;
+  const open = document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4) ?? "fonts";
+  if (on && open !== "letters") listBefore = open;
+  if (on || open === "letters") tabs.select(on ? "letters" : listBefore);
+});
 // Close up sits with the other ways of looking at the sample, under the canvas, right below the card it opens (design 20.12).
-guides.prepend(loupe(store));
+guides.prepend(loupe(covered));
 dropFiles(canvas, (file) => void opener.openFile(file));
 // One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).
 const grip = h("button", { class: "drawer-grip", type: "button", onclick: () => (tabs.bar.dataset.open === "false" ? tabs.unfold() : tabs.fold()) });
@@ -94,7 +114,7 @@ const gripLabel = () => {
 gripLabel();
 new MutationObserver(gripLabel).observe(tabs.bar, { attributes: true, attributeFilter: ["data-open"] });
 
-const adjust = adjustPanel(store, catalog.fonts);
+const adjust = adjustPanel(covered, catalog.fonts);
 watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);
@@ -124,8 +144,8 @@ document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
-    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, steps.view, storeBadge()),
-    bar, h("footer", { class: "status-bar" }, status, guides), canvas, adjust.el),
+    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, storeBadge()),
+    bar, h("footer", { class: "status-bar" }, status, guides), canvas, adjust.el, panel),
   dl.panel,
 );
 

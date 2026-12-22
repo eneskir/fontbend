@@ -7,6 +7,7 @@
 import { writeCmap } from "./draw";
 import { encodeSimple } from "./transform";
 import type { Glyph } from "./glyf";
+import type { Heights } from "./metrics";
 
 /** The slots: capitals and small letters with Turkish's own, figures, then the punctuation a first line needs. */
 export const BLANK_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZÇĞİÖŞÜabcdefghijklmnopqrstuvwxyzçğıöşü0123456789.,:;!?'\"-()&";
@@ -15,6 +16,8 @@ export const BLANK_FAMILY = "Blank";
 export const BLANK_SHA256 = "f4bccec7dfb25854d3757c8f8d83c0285cec3eed59c81385820c5307c563c392";
 
 const EM = 1000, CAP = 700, X_HEIGHT = 500, ASCENT = 800, DESCENT = 200, LINE_GAP = 200;
+/** Where its letters are to reach, for the lines of the Draw view; its boxes say less. */
+export const BLANK_HEIGHTS: Heights = { em: EM, xHeight: X_HEIGHT, capHeight: CAP, ascender: 750, descender: -DESCENT };
 const SPACE = 250, SLOT = 600, SIDE = 50, LINE = 16;
 
 /** A box from the baseline to `top`, `width` wide, drawn as a thin frame: outer clockwise, inner counter-clockwise. */

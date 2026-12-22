@@ -506,7 +506,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* Metric guides (ui/preview.ts): hairlines over the main line where its letters reach, named at the right. */
 .is-main-row { position: relative; }
 .baseline-mark { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
-.guides { position: absolute; top: 0; bottom: 0; right: 0; z-index: 0; pointer-events: none; }
+.guides { position: absolute; top: 0; bottom: 0; right: 0; z-index: 0; pointer-events: none; opacity: var(--guides, 0.5); }
 .is-main-row > .line.is-main { position: relative; z-index: 1; } /* the text over the guides' names */
 .guide { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-muted); }
 .guide-name { position: absolute; right: 0; color: var(--ink-muted); font-family: var(--mono); font-variation-settings: normal; font-feature-settings: normal; letter-spacing: normal; line-height: 16px; white-space: nowrap; padding-left: 6px; background: var(--paper); } /* over the lines, under the text */
@@ -521,6 +521,85 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 :root[data-original] .sample { font-family: var(--family), sans-serif; }
 :root[data-original] .sample :is(.line, .paragraph) { letter-spacing: normal; }
 .line.is-main:focus-visible { outline-offset: 8px; background: var(--surface); box-shadow: 0 0 0 8px var(--surface), 0 0 2px 9px color-mix(in srgb, var(--ink) 70%, transparent); }
+.icon-draw { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.5 13.5 3.6 9.6 10.8 2.4l2.8 2.8-7.2 7.2zM9 4.2 11.8 7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-move { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3.5 2.5 13 8l-4.2 1.1L6.6 13z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-pen { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M8 13.5V8.6M8 13.5 4.4 8 8 2.5 11.6 8z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-rectangle { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 3.75h10.5v8.5H2.75z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-oval { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cellipse cx='8' cy='8' rx='5.25' ry='4.75'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-cut { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 2.75h7v7h-7z'/%3E%3Cpath d='M6.5 6.5h6.75v6.75H6.5z' stroke-dasharray='2 1.4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-minus { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3 8h10'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-fit { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 5.5V2.75H5.5M10.5 2.75h2.75V5.5M13.25 10.5v2.75H10.5M5.5 13.25H2.75V10.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-up { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M8 13V3.5M4 7.25 8 3.25l4 4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-down { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M8 3v9.5M4 8.75l4 4 4-4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-flip-across { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M8 2v12'/%3E%3Cpath d='M5.5 4.5 2.25 11.5H5.5zM10.5 4.5l3.25 7H10.5z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-flip-down { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2 8h12'/%3E%3Cpath d='M4.5 5.5l7-3.25V5.5zM4.5 10.5l7 3.25V10.5z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-copy { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 2.75h7.5v7.5h-7.5z'/%3E%3Cpath d='M5.75 10.25v3h7.5v-7.5h-3'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-bin { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 4.25h10.5M6 4V2.5h4V4M4.25 4.5l.6 9h6.3l.6-9'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+/* Draw (ui/drawView.ts, layout A 22.12): one letter over the font's lines, the sample line under it. */
+.stage.is-draw { display: flex; padding: 0; overflow: hidden; }
+.stage.is-draw > .sample { display: none; }
+.draw { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.draw[hidden] { display: none; }
+.draw-board { position: relative; flex: 1; min-height: 0; }
+.draw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
+.draw-canvas:focus-visible { box-shadow: none; outline-color: transparent; }
+.draw-canvas:not([data-tool="move"]) { cursor: crosshair; }
+.draw-canvas.is-panning { cursor: grab; }
+.draw-words { flex: none; display: block; width: 100%; height: 132px; border-top: 1px solid var(--line); }
+.draw-word { fill: var(--ink); }
+.draw-word.is-small { fill: var(--ink-muted); }
+.draw-word.is-empty { opacity: .35; }
+.draw-line { stroke: var(--ink-muted); stroke-dasharray: 3 3; opacity: var(--guides, 0.5); }
+.draw-name { fill: var(--ink-muted); font: 12px var(--mono); text-anchor: end; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; opacity: min(1, calc(var(--guides, 0.5) * 100)); }
+:root[data-no-names] .draw-name { display: none; }
+.draw-side { stroke: var(--ink-muted); }
+.draw-room { fill: var(--ink-muted); font: 12px var(--mono); text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 6px; }
+.draw-beside { fill: color-mix(in srgb, var(--ink) 20%, var(--paper)); }
+.draw-ink { fill: color-mix(in srgb, var(--ink) 42%, var(--paper)); }
+.draw-shape { fill: transparent; stroke: var(--ink); stroke-width: 1; opacity: .7; }
+.draw-shape.is-cut { stroke-dasharray: 4 3; }
+.draw-shape.is-on { stroke-width: 2; opacity: 1; }
+.draw-shape.is-pen { fill: none; pointer-events: none; }
+.draw-canvas[data-tool="move"] .draw-shape { cursor: move; }
+.draw-arm { fill: none; stroke: var(--ink); pointer-events: none; }
+.draw-handle, .draw-point { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
+.draw-point:not(.is-on, .is-lit) { opacity: .7; }
+.draw-point.is-lit { fill: var(--ink); }
+.draw-snap { stroke: var(--ink); pointer-events: none; }
+.draw-marquee { fill: color-mix(in srgb, var(--ink) 10%, transparent); stroke: var(--ink); pointer-events: none; }
+.draw-tools { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--surface); border-radius: 6px; }
+.draw-tools .icon-button { --control: 32px; }
+.draw-tools .icon-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.draw-gap { height: 8px; }
+.draw-note { position: absolute; top: 20px; left: 72px; right: 96px; pointer-events: none; }
+/* The drawer's letters (ui/letterList.ts). */
+.letter-list { gap: 16px; padding: 4px 16px 16px; }
+.letter-group { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.letter-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-width: 1px 0 0 1px; }
+.letter-cell { display: grid; aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--line); border-width: 0 1px 1px 0; color: var(--ink); }
+.letter-cell svg { width: 100%; height: 100%; fill: currentColor; }
+.letter-cell.is-empty { color: var(--ink-muted); }
+.letter-cell:hover, .letter-cell:focus-visible { background: var(--paper); }
+.letter-cell[aria-current="true"] { background: var(--ink); color: var(--paper); }
+/* The Draw view's panel (ui/letterPanel.ts). */
+.panel[hidden] { display: none; }
+.letter-panel > .axis-list { margin-top: 8px; }
+.shape-row { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.shape-row:hover { background: var(--paper); }
+.shape-row[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.shape-sign { width: 14px; font-family: var(--mono); text-align: center; }
+.shape-points { margin-left: auto; font-size: 12px; color: var(--ink-muted); }
+.shape-row[aria-selected="true"] .shape-points { color: inherit; }
+.choice { display: flex; gap: 8px; margin: 4px 0 12px; }
+.choice-button { flex: 1; min-width: 0; min-height: 32px; padding: 4px 8px; border-radius: var(--radius); background: var(--paper); font-weight: 500; }
+.choice-button:hover { background: var(--line); }
+.choice-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.shape-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.shape-field { display: grid; gap: 4px; }
+.shape-field .input { height: 32px; background: var(--paper); color: var(--ink); font: 13px var(--mono); }
+.shape-acts { display: flex; gap: 4px; margin: 8px 0 0 -8px; }
+.shape-acts .icon-button:disabled { color: var(--ink-muted); cursor: default; }
+.shape-acts .icon-button:disabled .icon { opacity: .45; }
 /* Glyphs (ui/preview.ts): the font's characters in its settings, in place of the sample's lines. */
 .sample.is-glyphs > .row { display: none; }
 .glyph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
@@ -858,6 +937,12 @@ label.file:has(:disabled) { cursor: default; }
   .drawer-foot { order: 3; background: var(--surface); border-top: 1px solid var(--line); }
   .canvas { order: 1; }
   .stage { padding: 16px 16px 32px; }
+  .draw-board { flex: none; height: 62dvh; min-height: 280px; }
+  .draw-words { height: 72px; }
+  .draw-tools { top: 8px; left: 8px; }
+  .shape-row, .choice-button { min-height: var(--control); }
+  .shape-field .input { height: var(--control); }
+  .letter-cells { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
   /* The starts in one row that scrolls sideways, so the other settings stay near. */
   .start-grid { display: flex; margin-right: -16px; overflow-x: auto; scrollbar-width: none; }
   .start-grid::-webkit-scrollbar { display: none; }

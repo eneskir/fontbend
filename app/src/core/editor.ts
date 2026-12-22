@@ -45,7 +45,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   tweaks: {},
   drawings: {},
   kerns: {},
-  formats: FORMATS,
+  formats: ["ttf", "woff2"],
 });
 
 /** Switching fonts starts from the new font's defaults and name, and keeps the text and size. */

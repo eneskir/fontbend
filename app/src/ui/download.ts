@@ -1,8 +1,8 @@
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type MadeFile, type MadeNames } from "../core/download";
-import { familyMember, familyOffers, familySettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
+import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { familyMember, familyOffers, familySettings, fixedSettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
-import { specimenHtml, webCss } from "../core/webcode";
+import { specimenHtml, webCss, webFormat } from "../core/webcode";
 
 const WEB_CSS = "fonts.css";
 import { PROJECT_EXTENSION, writeProject } from "../core/project";
@@ -25,7 +25,7 @@ import { h, tabArrows } from "./dom";
 import { picturePanel } from "./picture";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fetchBytes, firstLookFamily, fontBytes, fontChars, sampleFamilies, startedLoad } from "./faces";
-import { MakeError, makeFont, makeWoff2, stopWoff2 } from "./maker";
+import { MakeError, convertFont, makeFont, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
 
@@ -40,7 +40,12 @@ function failText(e: MakeError, family: string): string {
 }
 
 /** The download's fonts, the user's own first, and the license that goes with them. */
-type Made = { fonts: { names: MadeNames; settings: Readonly<Record<string, AxisSetting>>; ttf: Uint8Array; woff2?: Uint8Array }[]; license: Uint8Array | null };
+type MadeFont = {
+  font: CatalogFont; names: MadeNames; settings: Readonly<Record<string, AxisSetting>>; ttf: Uint8Array; woff2?: Uint8Array;
+  /** The same font with no sliders, which an OTF and a UFO are made from; the TTF itself when it keeps none. */
+  fixed: { names: MadeNames; settings: Readonly<Record<string, number>>; ttf?: Uint8Array; files: FixedFile };
+};
+type Made = { fonts: MadeFont[]; license: Uint8Array | null };
 
 // Whether the download holds the weights and italics too, kept in this browser for every font.
 const FAMILY_KEY = "fontbend.family";
@@ -107,7 +112,16 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     const meta = h("span", { class: "file-size" });
     return { box, name, meta, el: h("li", {}, h("label", { class: "file" }, box, name, meta)) };
   };
-  const ttfRow = row("ttf"), woff2Row = row("woff2");
+  const ttfRow = row("ttf"), woff2Row = row("woff2"), otfRow = row("otf"), ufoRow = row("ufo");
+  // The formats few people need, folded (design 22.12); a link that asks for one opens the fold.
+  const fixedNote = h("p", { class: "meta" }, t("download.fixedNote"));
+  const hinted = (r: ReturnType<typeof row>, id: string, hint: Key) => {
+    r.box.setAttribute("aria-describedby", id);
+    r.el.append(h("p", { class: "meta file-hint", id }, t(hint)));
+    return r.el;
+  };
+  const moreFormats = h("details", { class: "use-help more-formats" }, h("summary", {}, t("download.more")),
+    h("ul", { class: "files" }, hinted(otfRow, "otf-hint", "download.otfHint"), hinted(ufoRow, "ufo-hint", "download.ufoHint")), fixedNote);
   let family = savedFamily();
   const familyRow = (key: keyof FamilyChoice, label: Key) => {
     const box = h("input", { type: "checkbox", class: "check", onchange: () => {
@@ -212,9 +226,9 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   // The CSS for the files of the ZIP, copied once they are made; the button says so for a moment.
   let copiedTimer = 0;
   const copyCss = h("button", { class: "text-button", type: "button", disabled: true, onclick: () => {
-    const s = store.get();
-    if (!made) return;
-    void navigator.clipboard.writeText(webCss(made.fonts, s.font.axes, s.font.category, formats().includes("woff2"))).then(() => {
+    const s = store.get(), web = webFormat(formats());
+    if (!made || !web) return;
+    void navigator.clipboard.writeText(webCss(webFaces(web), s.font.axes, s.font.category, web)).then(() => {
       copyCss.textContent = t("download.copied");
       clearTimeout(copiedTimer);
       copiedTimer = window.setTimeout(() => { copyCss.textContent = t("download.copyCss"); }, 2000);
@@ -275,6 +289,7 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       h("ul", { class: "files" },
         ttfRow.el, woff2Row.el,
         licenseRow),
+      moreFormats,
       // Where the files go next, per program, for a first-time user (persona round 20.12).
       h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")),
         h("ul", { class: "meta" }, ...(["word", "mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
@@ -348,6 +363,9 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   };
 
   const formats = () => store.get().settings.formats;
+  const hasSliders = (settings: Readonly<Record<string, AxisSetting>>) => Object.values(settings).some((v) => typeof v !== "number");
+  /** The faces the web code names: an OTF's hold no sliders. */
+  const webFaces = (web: string) => (web === "otf" ? made!.fonts.map((f) => f.fixed) : made!.fonts);
 
   const show = () => {
     const s = store.get();
@@ -362,6 +380,10 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;
     woff2Row.name.textContent = `${stem}.woff2`;
+    const fixedStem = fileStem(madeNames(s.font, s.name ?? "", s.font.axes, fixedSettings(downloadAxes(), s.settings.axes), lookOf(s.settings), fontInfo(info)));
+    otfRow.name.textContent = `${fixedStem}.otf`;
+    ufoRow.name.textContent = `${fixedStem}.ufo`;
+    fixedNote.hidden = !hasSliders(downloadAxes());
     // An axis kept as a slider is in the file at its own range, not at the value that breaks letters.
     const found = breakNotice(s);
     const broken = found && !(kept.has(found.tag) && variableOffers(s.font.axes).some((a) => a.tag === found.tag)) ? found : null;
@@ -392,7 +414,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     nameHintLine.hidden = !hint;
     licenseTitle.textContent = t(license === "unknown" ? "download.licenseUnknown" : "download.licenseOfl");
     licenseBody.textContent = licenseText(s.font);
-    for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"]] as const) {
+    if (s.settings.formats.some((f) => f === "otf" || f === "ufo")) moreFormats.open = true;
+    for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"], [otfRow, "otf"], [ufoRow, "ufo"]] as const) {
       r.box.checked = s.settings.formats.includes(f);
       // The last format left can't be turned off: a ZIP with only the license is no download.
       r.box.disabled = r.box.checked && s.settings.formats.length === 1;
@@ -407,19 +430,22 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     familyCount.textContent = tn("download.familyCount", fonts);
   };
 
-  type Now = "making" | "woff2" | "ready" | "failed" | "woff2-failed";
+  type Now = "making" | "woff2" | "fixed" | "ready" | "failed" | "woff2-failed";
   const state = (now: Now) => {
-    progress.hidden = now !== "making" && now !== "woff2";
+    progress.hidden = now !== "making" && now !== "woff2" && now !== "fixed";
     progressText.textContent = t(now === "woff2" ? "download.makingWoff2" : "download.making");
     notice.hidden = now !== "failed" && now !== "woff2-failed";
     ttfOnly.hidden = now !== "woff2-failed";
     save.hidden = now === "woff2-failed";
     save.disabled = copyCss.disabled = now !== "ready";
-    if (made && now === "ready") { const st = store.get(); cssCode.textContent = webCss(made.fonts, st.font.axes, st.font.category, formats().includes("woff2")); }
-    cssView.hidden = now !== "ready";
+    // A UFO alone is nothing a page can load.
+    const web = webFormat(formats());
+    copyCss.hidden = !web;
+    if (made && now === "ready" && web) { const st = store.get(); cssCode.textContent = webCss(webFaces(web), st.font.axes, st.font.category, web); }
+    cssView.hidden = now !== "ready" || !web;
     woff2Row.meta.classList.toggle("is-failed", now === "woff2-failed");
     if (now !== "ready") zipSize.textContent = "";
-    if (now === "making") { ttfRow.meta.textContent = woff2Row.meta.textContent = licenseSize.textContent = ""; check.update(null, "", false); }
+    if (now === "making") { for (const m of [ttfRow.meta, woff2Row.meta, otfRow.meta, ufoRow.meta, licenseSize]) m.textContent = ""; check.update(null, "", false); }
     if (now === "woff2") woff2Row.meta.textContent = "";
     if (now === "woff2-failed") woff2Row.meta.textContent = t("download.fileFailed");
   };
@@ -454,7 +480,11 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
         const n = i === 0 ? own : madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, fontInfo(info));
         const { bytes, turkishFix } = await makeFont(m.font, m.settings, look, n, s.settings.subset, s.settings.subsetText);
         if (id !== job) return;
-        fonts.push({ names: n, settings: m.settings, ttf: bytes });
+        // Made with the font, so the names and values are the ones this download was asked for.
+        const fixed = hasSliders(m.settings) ? fixedSettings(m.settings, s.settings.axes) : null;
+        fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, fixed: fixed
+          ? { names: madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info)), settings: fixed, files: {} }
+          : { names: n, settings: m.settings as Readonly<Record<string, number>>, ttf: bytes, files: {} } });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
       }
       const license = await licensed;
@@ -470,10 +500,12 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     await pack(id);
   }
 
-  /** Makes the WOFF2 files when they are chosen and missing, then the ZIP of the chosen files. */
+  /** Makes the WOFF2, OTF and UFO files when they are chosen and missing, then the ZIP of the chosen files. */
   async function pack(id = job) {
     if (!made) return;
     const m = made;
+    // Until the new ZIP is ready there is nothing to save.
+    save.disabled = true;
     if (formats().includes("woff2") && m.fonts.some((f) => !f.woff2)) {
       state("woff2");
       try {
@@ -488,15 +520,38 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       }
     }
     if (m.fonts[0]?.woff2) woff2Row.meta.textContent = size(m.fonts[0].woff2.length);
-    const chosen = formats();
+    const chosen = formats(), otf = chosen.includes("otf"), ufo = chosen.includes("ufo");
+    // A member whose sliders were all that set it apart is the same font without them, so it is made once.
+    const stems = m.fonts.map((f) => fileStem(f.fixed.names)), singles = m.fonts.filter((_, i) => stems.indexOf(stems[i]!) === i);
+    if (singles.some(({ fixed: { files } }) => (otf && !files.otf) || (ufo && !files.ufo))) {
+      state("fixed");
+      try {
+        const s = store.get();
+        for (const { font, fixed } of singles) {
+          const needs = { otf: otf && !fixed.files.otf, ufo: ufo && !fixed.files.ufo };
+          if (!needs.otf && !needs.ufo) continue;
+          fixed.ttf ??= (await makeFont(font, fixed.settings, lookOf(s.settings), fixed.names, s.settings.subset, s.settings.subsetText)).bytes;
+          if (id !== job) return;
+          const more = await convertFont(fixed.ttf, fileStem(fixed.names), needs.otf, needs.ufo);
+          fixed.files = { ...fixed.files, ...more };
+          if (id !== job) return;
+        }
+      } catch (err) {
+        if (id === job) fail("failed", err instanceof MakeError ? err : new MakeError("CONVERT_FAILED", String(err)));
+        return;
+      }
+    }
+    const first = singles[0]!.fixed.files;
+    if (first.otf) otfRow.meta.textContent = size(first.otf.bytes.length);
+    if (first.ufo) ufoRow.meta.textContent = size(first.ufo.reduce((n, f) => n + f.bytes.length, 0));
     const files: MadeFile[] = m.fonts.map((f) => ({ names: f.names, ...(chosen.includes("ttf") ? { ttf: f.ttf } : {}), ...(chosen.includes("woff2") ? { woff2: f.woff2! } : {}) }));
     // A web kit beside the fonts: the CSS that loads them and a page that shows them (core/webcode).
-    const s = store.get(), woff2 = chosen.includes("woff2"), encoder = new TextEncoder();
-    const kit = [
-      { name: WEB_CSS, bytes: encoder.encode(webCss(m.fonts, s.font.axes, s.font.category, woff2)) },
-      { name: "specimen.html", bytes: encoder.encode(specimenHtml(m.fonts, s.font.axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line)) },
-    ];
-    const bytes = await makeZip([...downloadFiles(files, m.license), ...kit]);
+    const s = store.get(), web = webFormat(chosen), encoder = new TextEncoder();
+    const kit = web ? [
+      { name: WEB_CSS, bytes: encoder.encode(webCss(webFaces(web), s.font.axes, s.font.category, web)) },
+      { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), s.font.axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line)) },
+    ] : [];
+    const bytes = await makeZip([...downloadFiles(files, m.license, singles.map(({ fixed: { files: f } }) => ({ ...(otf && f.otf ? { otf: f.otf } : {}), ...(ufo && f.ufo ? { ufo: f.ufo } : {}) }))), ...kit]);
     if (id !== job) return;
     zip = new Blob([bytes as BlobPart], { type: "application/zip" });
     zipSize.textContent = size(bytes.length);

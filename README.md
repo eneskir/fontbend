@@ -36,7 +36,7 @@ fontbend.com serves two files at its root: `/llms.txt` and `/catalog.json`. Ever
 A settings link is the app's address followed by `#v=1&f=<id>`, one `&<tag>=<value>` for each axis moved from its default, an optional `&opt=` with the letter options turned on (the font's own `ss01` to `ss20`, `cv01` to `cv99`, `zero`, `onum`, `tnum`, comma-separated), an optional `&mix=` with the letters taken from other catalog fonts (`<id>.<letters>`, comma-separated, as in `fraunces.ag,playfair.R`; a letter from a font no longer in the catalog stays the font's own), then two required parts:
 
 - `&sub=`: the characters kept, `all` (every glyph), `western` (what Windows-1252 draws) or `basic` (printable ASCII).
-- `&out=`: the files, `ttf`, `woff2` or both comma-separated in any order.
+- `&out=`: the files, one or more of `ttf`, `woff2`, `otf` and `ufo`, comma-separated in any order.
 
 A value outside an axis's reach is moved to its end, and a tag the font lacks is left out. The link opens the font at those settings and downloads nothing. `v=1` is the version of the link format, separate from `schemaVersion`. For example: `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`.
 

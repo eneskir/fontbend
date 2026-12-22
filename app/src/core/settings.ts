@@ -38,7 +38,7 @@ export type FontSettings = {
   readonly subset: Subset;
   /** The text whose characters the "text" set keeps; empty for any other set. */
   readonly subsetText: string;
-  readonly formats: readonly ("ttf" | "woff2")[];
+  readonly formats: readonly (typeof FORMATS)[number][];
 };
 
 /** How the letters sit beside the axes: options, spacing and line height, which the download writes in. */
@@ -49,7 +49,7 @@ export type Decoded = { readonly ok: true; readonly settings: FontSettings } | {
 
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
-export const FORMATS = ["ttf", "woff2"] as const;
+export const FORMATS = ["ttf", "woff2", "otf", "ufo"] as const;
 const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "tw", "dr", "kn", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 

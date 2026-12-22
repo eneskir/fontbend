@@ -25,9 +25,9 @@ def main() -> int:
         if made.returncode != 0:
             print("Making the fonts failed.")
             return 1
-        files = sorted(out.glob("*.ttf"))
-        if not files:
-            print("No font was made, so nothing was checked.")
+        files = sorted([*out.glob("*.ttf"), *out.glob("*.otf")])
+        if not {".ttf", ".otf"} <= {f.suffix for f in files}:
+            print("TTF or OTF files are missing, so nothing was checked.")
             return 1
         findings = []
         for path in files:

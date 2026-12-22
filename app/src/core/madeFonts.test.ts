@@ -20,6 +20,7 @@ import { followAccents } from "./accents";
 import { blankFont } from "./blank";
 import { fitOutline } from "./svg";
 import { letterOptions } from "./options";
+import { toOtf } from "./otf";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
 
@@ -34,7 +35,7 @@ const dir = process.env.MADE_FONTS_DIR;
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable (Serifs and Softness too),
 // with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
-// the same of the font as one drawing with no axes, and with letters of the next catalog font drawn in.
+// the same of the font as one drawing with no axes, and with letters of the next catalog font drawn in. Some also as OTF.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
   mkdirSync(dir!, { recursive: true });
   const hb = await loadInstancer(await initWasm({}));
@@ -44,7 +45,10 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
     const maker = fontMaker(hb, { original: file, category: font.category, axes: font.axes });
     const own = font.axes.filter((a) => !a.synthetic);
-    const write = (kind: string, bytes: Uint8Array) => writeFileSync(`${dir}/${font.id}--${kind}.ttf`, bytes);
+    const write = (kind: string, bytes: Uint8Array) => {
+      writeFileSync(`${dir}/${font.id}--${kind}.ttf`, bytes);
+      if (["max", "options", "drawing-min", "mix-max"].includes(kind)) writeFileSync(`${dir}/${font.id}--${kind}.otf`, toOtf(bytes));
+    };
     write("preview", previewFont(file, font.axes, font.category, false));
     write("min", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("max", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
@@ -82,5 +86,7 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
   const blankMaker = fontMaker(hb, { original: filled, category: null, axes: blankAxes });
   writeFileSync(`${dir}/blank--preview.ttf`, previewFont(filled, blankAxes, null, true));
   writeFileSync(`${dir}/blank--min.ttf`, blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.min])), names).bytes);
-  writeFileSync(`${dir}/blank--max.ttf`, blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names, "basic").bytes);
+  const blankMax = blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names, "basic").bytes;
+  writeFileSync(`${dir}/blank--max.ttf`, blankMax);
+  writeFileSync(`${dir}/blank--max.otf`, toOtf(blankMax));
 }, 600000);

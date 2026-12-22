@@ -67,14 +67,18 @@ export const fileStem = (names: MadeNames) => stemOf(names.family.normalize("NFC
 
 /** One font of the download: its names and the formats made of it. */
 export type MadeFile = { readonly names: MadeNames; readonly ttf?: Uint8Array; readonly woff2?: Uint8Array };
+/** A font made for the other formats, which hold no sliders: an OTF, and a UFO's many files (core/otf, core/ufo). */
+export type FixedFile = { readonly otf?: ZipEntry; readonly ufo?: readonly ZipEntry[] };
 
-/** The ZIP's files: each font in the formats the user kept, TTF first, then the license, which always goes with an OFL font (null for another license). */
-export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | null): ZipEntry[] {
+/** The ZIP's files: each font in the formats the user kept, TTF first, then the OTFs, the UFOs and the license, which always goes with an OFL font (null for another license). */
+export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | null, fixed: readonly FixedFile[] = []): ZipEntry[] {
   return [
     ...fonts.flatMap((f) => {
       const stem = fileStem(f.names);
       return [...(f.ttf ? [{ name: `${stem}.ttf`, bytes: f.ttf }] : []), ...(f.woff2 ? [{ name: `${stem}.woff2`, bytes: f.woff2 }] : [])];
     }),
+    ...fixed.flatMap((f) => (f.otf ? [f.otf] : [])),
+    ...fixed.flatMap((f) => f.ufo ?? []),
     ...(license ? [{ name: "OFL.txt", bytes: license }] : []),
   ];
 }

@@ -4,6 +4,7 @@
  */
 import { withSynthetic, type Axis } from "./axis";
 import { TAG, type CatalogFont } from "./catalog";
+import { cffToTrueType } from "./cff";
 import { readNames, type NameRecord } from "./names";
 import { isStatic, seedVariable } from "./seed";
 import { readTables, tagAt, view } from "./sfnt";
@@ -21,7 +22,7 @@ const UNPACKED_MAX = 30 * 1024 * 1024;
 export type License = "ofl" | "reserved" | "unknown";
 
 export type OpenedFile = {
-  /** The font as a plain TrueType file, unpacked from WOFF or WOFF2. */
+  /** The font as a plain TrueType file: unpacked from WOFF or WOFF2, PostScript outlines turned into TrueType ones (core/cff). */
   readonly bytes: Uint8Array;
   readonly family: string;
   readonly version: string;
@@ -36,7 +37,7 @@ export type OpenedFile = {
 export type OpenProblem =
   | { readonly kind: "too-big"; readonly bytes: number }
   | { readonly kind: "broken"; readonly why: string }
-  /** PostScript (CFF) outlines: Fontbend changes TrueType outlines only. */
+  /** PostScript outlines that change with sliders (CFF2), which Fontbend does not read. */
   | { readonly kind: "outlines" };
 
 export type Opened = { readonly ok: true; readonly file: OpenedFile } | { readonly ok: false; readonly problem: OpenProblem };
@@ -62,12 +63,15 @@ export async function readFontFile(input: Uint8Array, woff2: (bytes: Uint8Array)
   }
   const flavor = tagAt(bytes, 0);
   if (flavor === "ttcf") return broken("a font collection");
-  if (flavor === "OTTO") return { ok: false, problem: { kind: "outlines" } };
-  if (flavor !== "\0\x01\0\0" && flavor !== "true") return broken("not a font file");
+  if (flavor !== "\0\x01\0\0" && flavor !== "true" && flavor !== "OTTO") return broken("not a font file");
 
   let tables: Map<string, Uint8Array>;
   try { tables = readTables(bytes); } catch (err) { return broken(err instanceof Error ? err.message : String(err)); }
-  if (!tables.has("glyf")) return tables.has("CFF ") || tables.has("CFF2") ? { ok: false, problem: { kind: "outlines" } } : broken("no glyf table");
+  if (tables.has("CFF2")) return { ok: false, problem: { kind: "outlines" } };
+  if (tables.has("CFF ")) {
+    try { bytes = cffToTrueType(bytes); tables = readTables(bytes); } catch (err) { return broken(err instanceof Error ? err.message : String(err)); }
+  }
+  if (!tables.has("glyf")) return broken("no glyf table");
   for (const tag of ["head", "hhea", "hmtx", "maxp", "loca", "cmap", "name", "post"]) if (!tables.has(tag)) return broken(`no ${tag} table`);
   // A font of one drawing gets empty variation tables, so it stretches as any other (core/seed).
   if (isStatic(tables)) {

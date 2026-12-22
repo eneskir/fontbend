@@ -531,6 +531,6 @@
   "open.tooBigBody": "Fontbend открывает шрифты до {max}. Большинство сайтов со шрифтами предлагают и файл поменьше, только с латиницей.",
   "open.broken": "Не удаётся прочитать {file}",
   "open.brokenBody": "Это не файл шрифта, или он повреждён. Если это шрифт, скачайте его заново.",
-  "open.outlines": "{file} использует контуры PostScript",
-  "open.outlinesBody": "Fontbend меняет шрифты с контурами TrueType. Тот же шрифт часто есть и в формате TTF."
+  "open.outlines": "{file} использует вариативные контуры PostScript",
+  "open.outlinesBody": "Fontbend открывает другие файлы OTF, но не те, где контуры PostScript вариативные (CFF2). Тот же шрифт часто есть и в формате TTF."
 }

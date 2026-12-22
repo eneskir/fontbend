@@ -531,6 +531,6 @@
   "open.tooBigBody": "Fontbend opens fonts up to {max}. Most font sites also offer a smaller, Latin-only file.",
   "open.broken": "Can't read {file}",
   "open.brokenBody": "It isn't a font file, or it's damaged. If it is a font, download it again.",
-  "open.outlines": "{file} uses PostScript outlines",
-  "open.outlinesBody": "Fontbend changes fonts with TrueType outlines. The same font is often offered as a TTF too."
+  "open.outlines": "{file} uses variable PostScript outlines",
+  "open.outlinesBody": "Fontbend opens other OTF files, but not one whose PostScript outlines are variable (CFF2). The same font is often offered as a TTF too."
 }

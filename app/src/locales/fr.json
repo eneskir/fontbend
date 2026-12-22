@@ -531,6 +531,6 @@
   "open.tooBigBody": "Fontbend ouvre les polices jusqu’à {max}. La plupart des sites de polices proposent aussi un fichier plus léger, en lettres latines seulement.",
   "open.broken": "Impossible de lire {file}",
   "open.brokenBody": "Ce n’est pas un fichier de police, ou il est abîmé. Si c’est une police, télécharge-la à nouveau.",
-  "open.outlines": "{file} utilise des contours PostScript",
-  "open.outlinesBody": "Fontbend modifie les polices à contours TrueType. La même police est souvent proposée aussi en TTF."
+  "open.outlines": "{file} utilise des contours PostScript variables",
+  "open.outlinesBody": "Fontbend ouvre les autres fichiers OTF, mais pas ceux dont les contours PostScript sont variables (CFF2). La même police est souvent proposée aussi en TTF."
 }

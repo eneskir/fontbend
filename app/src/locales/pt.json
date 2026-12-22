@@ -531,6 +531,6 @@
   "open.tooBigBody": "O Fontbend abre fontes de até {max}. A maioria dos sites de fontes também oferece um arquivo menor, só com letras latinas.",
   "open.broken": "Não foi possível ler {file}",
   "open.brokenBody": "Não é um arquivo de fonte ou está danificado. Se for uma fonte, baixe de novo.",
-  "open.outlines": "{file} usa contornos PostScript",
-  "open.outlinesBody": "O Fontbend altera fontes com contornos TrueType. A mesma fonte costuma ser oferecida também como TTF."
+  "open.outlines": "{file} usa contornos PostScript variáveis",
+  "open.outlinesBody": "O Fontbend abre outros arquivos OTF, mas não os que têm contornos PostScript variáveis (CFF2). A mesma fonte costuma ser oferecida também como TTF."
 }

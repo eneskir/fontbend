@@ -7,7 +7,7 @@ import { segments, type Segment } from "./glyf";
 import { region, reversed, united, type Contours } from "./planar";
 import { cubicToQuads, readOutline, type Outline, type Pt } from "./svg";
 
-/** A point of a shape, in thousandths of an em, y up. A side without a handle runs straight. */
+/** A point of a shape, in whole thousandths of an em, y up. A side without a handle runs straight. */
 export type Node = {
   readonly x: number;
   readonly y: number;
@@ -24,6 +24,40 @@ export type Shape = { readonly ink: "add" | "cut"; readonly nodes: readonly Node
 
 /** A letter's shapes and its advance, in thousandths of an em, room on the left included. */
 export type Drawn = { readonly shapes: readonly Shape[]; readonly advance: number };
+
+const point = (p: Pt) => `${p.x},${p.y}`;
+
+/** "a50,0;170,0;170,740o200,740s…c…": each shape a letter for what it does, then its points, each with its handles. */
+const shapeText = ({ ink, nodes }: Shape): string => (ink === "add" ? "a" : "c")
+  + nodes.map((n) => point(n) + (n.in ? `i${point(n.in)}` : "") + (n.out ? `o${point(n.out)}` : "") + (n.smooth ? "s" : "")).join(";");
+
+/** "62.a…c…|6f.a…": the shapes of each letter that keeps them, under its code point (hex); "" for none. */
+export const shapesText = (drawings: Readonly<Record<string, { readonly shapes?: readonly Shape[] }>>): string =>
+  Object.entries(drawings).flatMap(([c, { shapes }]) => (shapes?.length ? [`${c.codePointAt(0)!.toString(16)}.${shapes.map(shapeText).join("")}`] : [])).join("|");
+
+const NODE = /^(-?[0-9]{1,5}),(-?[0-9]{1,5})(?:i(-?[0-9]{1,5}),(-?[0-9]{1,5}))?(?:o(-?[0-9]{1,5}),(-?[0-9]{1,5}))?(s?)$/;
+
+function readNode(text: string): Node | null {
+  const m = NODE.exec(text);
+  if (!m) return null;
+  const at = (i: number): Pt => ({ x: Number(m[i]), y: Number(m[i + 1]) });
+  return { ...at(1), ...(m[3] !== undefined && { in: at(3) }), ...(m[5] !== undefined && { out: at(5) }), ...(m[7] && { smooth: true }) };
+}
+
+/** Each letter's shapes in `text`; a letter that can't be read is left out, and stays the outline it was saved as. */
+export function readShapes(text: string): ReadonlyMap<string, readonly Shape[]> {
+  const letters = new Map<string, readonly Shape[]>();
+  for (const letter of text.split("|")) {
+    const m = /^([0-9a-f]{1,6})[.]([ac].+)$/.exec(letter), code = m ? parseInt(m[1]!, 16) : Infinity;
+    if (!m || code > 0x10ffff) continue;
+    const shapes = m[2]!.split(/(?=[ac])/).flatMap((s): Shape[] => {
+      const read = s.slice(1).split(";").map(readNode), nodes = read.filter((n) => n !== null);
+      return nodes.length === read.length ? [{ ink: s[0] === "a" ? "add" : "cut", nodes }] : [];
+    });
+    if (shapes.length === m[2]!.match(/[ac]/g)!.length) letters.set(String.fromCodePoint(code), shapes);
+  }
+  return letters;
+}
 
 /** How far the letter's curves may lie from the drawn ones, in thousandths of an em. */
 const TOLERANCE = 0.3;
@@ -82,9 +116,9 @@ export function shapesOf(outline: Outline): Drawn | null {
   const shapes = [...clean].sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).map((contour): Shape => ({
     ink: area(contour) > 0 ? "add" : "cut",
     nodes: contour.map((s, i): Node => {
-      const before = contour.at(i - 1)!, at = { x: s.x0, y: s.y0 };
+      const before = contour.at(i - 1)!, at = { x: Math.round(s.x0), y: Math.round(s.y0) };
       // A quadratic curve is the cubic one with its handles two thirds of the way to its control point.
-      const handle = (c: Segment): Pt | undefined => (c.cx === null ? undefined : { x: at.x + (2 / 3) * (c.cx - at.x), y: at.y + (2 / 3) * (c.cy! - at.y) });
+      const handle = (c: Segment): Pt | undefined => (c.cx === null ? undefined : { x: Math.round(at.x + (2 / 3) * (c.cx - at.x)), y: Math.round(at.y + (2 / 3) * (c.cy! - at.y)) });
       const arrives = handle(before), leaves = handle(s);
       const a = { x: at.x - (before.cx ?? before.x0), y: at.y - (before.cy ?? before.y0) }, b = { x: (s.cx ?? s.x1) - at.x, y: (s.cy ?? s.y1) - at.y };
       const turn = Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y));

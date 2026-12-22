@@ -433,6 +433,8 @@
   "mine.chooseFile": "Choose file",
   "mine.off": "My fonts is off",
   "mine.offBody": "This browser doesn't let Fontbend keep anything, for example in a private window. The Copy link button still saves your settings in the link.",
+  "mine.full": "Not saved: storage is full",
+  "mine.fullBody": "This browser has no room left for your latest changes. Use “Save the project” under Download, then delete fonts you no longer need here.",
   "mine.empty": "No fonts yet",
   "mine.emptyBody": "Fonts you change are listed here. Font files you open aren't copied, so choose them again to continue.",
   "mine.note": "These fonts are kept in this browser's storage. Clearing the site's data removes them.",

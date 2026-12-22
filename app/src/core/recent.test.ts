@@ -22,6 +22,13 @@ describe("recent fonts", () => {
     expect(parseRecent(mixed)).toEqual(list([entry("a", 1)], [{ id: "e", at: 2 }]));
   });
 
+  it("brings a font back with the shapes of its drawn letters", () => {
+    const fonts = parseCatalog(data).fonts, e = { ...entry("a", 1), link: "v=1&f=inter&dr=6c.220.M50 0L50 700L170 700L170 0Z&sub=all&out=ttf", shapes: "6c.a50,0;170,0;170,700;50,700" };
+    expect(parseRecent(serializeRecent(list([e])))!.entries).toEqual([e]);
+    expect(entryState(fonts, e)!.settings.drawings.l!.shapes).toHaveLength(1);
+    expect(parseRecent(serializeRecent(list([{ ...e, shapes: 3 as unknown as string }])))!.entries).toEqual([]);
+  });
+
   it("reads a list written before fonts could be deleted", () => {
     expect(parseRecent(JSON.stringify({ v: 1, entries: [entry("a", 1)] }))).toEqual(list([entry("a", 1)]));
   });

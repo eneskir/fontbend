@@ -433,6 +433,8 @@
   "mine.chooseFile": "Datei wählen",
   "mine.off": "„Meine Schriften“ ist aus",
   "mine.offBody": "Dieser Browser lässt Fontbend nichts speichern, zum Beispiel in einem privaten Fenster. Die Schaltfläche Link kopieren speichert deine Einstellungen weiterhin im Link.",
+  "mine.full": "Nicht gespeichert: Speicher voll",
+  "mine.fullBody": "In diesem Browser ist kein Platz mehr für deine letzten Änderungen. Nutze „Projekt speichern“ beim Herunterladen und lösche dann hier Schriften, die du nicht mehr brauchst.",
   "mine.empty": "Noch keine Schriften",
   "mine.emptyBody": "Schriften, die du änderst, erscheinen hier. Geöffnete Schriftdateien werden nicht kopiert, wähle sie also erneut, um weiterzumachen.",
   "mine.note": "Diese Schriften liegen im Speicher dieses Browsers. Wenn du die Daten der Website löschst, sind sie weg.",

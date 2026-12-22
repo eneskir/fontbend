@@ -13,11 +13,15 @@ import type { Written } from "./gvar";
 import { widenGvar } from "./gvar";
 import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
+import type { Shape } from "./shapes";
 import { readOutline, type Outline } from "./svg";
 import { encodeSimple } from "./transform";
 
-/** Character → the outline drawn for it. */
-export type Drawings = Readonly<Record<string, Outline>>;
+/** A letter's outline, and the shapes it was made from when it was drawn here (core/shapes); a share link carries only the outline. */
+export type Drawing = Outline & { readonly shapes?: readonly Shape[] };
+
+/** Character → what is drawn for it. */
+export type Drawings = Readonly<Record<string, Drawing>>;
 
 /** The first Private Use Area code point, where new symbols go. */
 export const PRIVATE_USE = 0xe000;

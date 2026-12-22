@@ -3,7 +3,7 @@ import { blankFont } from "./blank";
 import { drawLetters } from "./draw";
 import { segments, type Segment } from "./glyf";
 import { pointAt } from "./planar";
-import { drawnOutline, shapesOf, type Node, type Shape } from "./shapes";
+import { drawnOutline, readShapes, shapesOf, shapesText, type Node, type Shape } from "./shapes";
 import { readOutline, type Outline } from "./svg";
 
 const box = (ink: Shape["ink"], l: number, b: number, r: number, t: number): Shape => ({ ink, nodes: [{ x: l, y: b }, { x: r, y: b }, { x: r, y: t }, { x: l, y: t }] });
@@ -66,6 +66,22 @@ describe("a letter from shapes", () => {
   it("goes into a font as a letter", () => {
     const b = drawnOutline({ shapes: bowl, advance: 600 })!;
     expect(drawLetters(blankFont(), { b }).length).toBeGreaterThan(blankFont().length);
+  });
+});
+
+describe("shapes as text", () => {
+  const whole = (s: Shape): Shape => ({ ...s, nodes: s.nodes.map((n) => ({ ...n, ...(n.in && { in: { x: Math.round(n.in.x), y: Math.round(n.in.y) } }), ...(n.out && { out: { x: Math.round(n.out.x), y: Math.round(n.out.y) } }) })) });
+  const shapes = bowl.map(whole);
+
+  it("reads back what it wrote", () => {
+    const text = shapesText({ b: { shapes }, "ğ": { shapes: [box("add", -20, -236, 80, 0)] }, c: {} });
+    expect(readShapes(text)).toEqual(new Map([["b", shapes], ["ğ", [box("add", -20, -236, 80, 0)]]]));
+    expect(shapesText({ c: {} })).toBe("");
+    expect(readShapes("").size).toBe(0);
+  });
+
+  it("leaves out only the letter it can't read", () => {
+    expect([...readShapes("61.a0,0;1x,2|62.a0,0;50,0;50,50|zz|110000.a0,0|63.b0,0").keys()]).toEqual(["b"]);
   });
 });
 

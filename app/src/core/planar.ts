@@ -74,6 +74,15 @@ function monotone(s: Segment): Segment[] {
   return t > 1e-6 && t < 1 - 1e-6 ? [part(s, 0, t), part(s, t, 1)] : [s];
 }
 
+/** Segments by the heights they reach, so a question about one height asks only those there. */
+function byHeight(segs: readonly Segment[]): (y: number) => readonly Segment[] {
+  const boxes = segs.map(boxOf), low = Math.min(...boxes.map((b) => b.b)), high = Math.max(...boxes.map((b) => b.t));
+  const step = (high - low) / Math.max(1, Math.ceil(segs.length / 4)) || 1, rows: Segment[][] = [];
+  const row = (y: number) => Math.floor((y - low) / step);
+  segs.forEach((s, i) => { for (let r = row(boxes[i]!.b); r <= row(boxes[i]!.t); r++) (rows[r] ??= []).push(s); });
+  return (y) => rows[row(y)] ?? [];
+}
+
 /** How many times the segments, each only rising or falling, run around the point; counterclockwise counts up. */
 function winding(segs: readonly Segment[], p: XY): number {
   let n = 0;
@@ -119,8 +128,9 @@ function crossings(a: Segment, b: Segment): [number, number][] {
   }
   // Two curves: where their chords cross, or nearly, brought onto both curves by Newton's method.
   const out: [number, number][] = [];
-  const bb = chordBoxes(b);
+  const bb = chordBoxes(b), whole = boxOf(b);
   chordBoxes(a).forEach((bp, i) => {
+    if (!touch(bp, whole, 0.5)) return;
     bb.forEach((bq, j) => {
       if (!touch(bp, bq, 0.5)) return;
       let t = (i + 0.5) / CHORDS, u = (j + 0.5) / CHORDS;
@@ -151,6 +161,9 @@ function nearShare(s: Segment, box: Box, p: XY): number | null {
   }
   let best = 0;
   for (let i = 1; i <= 16; i++) if (dist(i / 16) < dist(best)) best = i / 16;
+  // Between two of these places the curve goes no further than its control points let it.
+  const reach = (Math.hypot(s.cx - s.x0, s.cy! - s.y0) + Math.hypot(s.x1 - s.cx, s.y1 - s.cy!)) / 16;
+  if (dist(best) > SAME + reach) return null;
   for (let step = 1 / 32; step > 1e-7; step /= 2) for (const t of [best - step, best + step]) if (t >= 0 && t <= 1 && dist(t) < dist(best)) best = t;
   return dist(best) < SAME ? best : null;
 }
@@ -178,6 +191,7 @@ export function region(sets: readonly Contours[], fills: (turns: readonly number
     }
   });
 
+  const at = bySet.map(byHeight), filled = (p: XY) => fills(at.map((near) => winding(near(p.y), p)));
   const points: XY[] = [], cells = new Map<number, number[]>();
   const cell = (x: number, y: number) => x * 0x100000 + y;
   const vertex = (p: XY): number => {
@@ -198,7 +212,6 @@ export function region(sets: readonly Contours[], fills: (turns: readonly number
       const mid = pointAt(s, 0.5);
       if (from === to && Math.hypot(mid.x - s.x0, mid.y - s.y0) < SAME) return;
       const w = wayAt(s, 0.5), len = Math.hypot(w.x, w.y) || 1, nx = (-w.y / len) * BESIDE, ny = (w.x / len) * BESIDE;
-      const filled = (p: XY) => fills(bySet.map((segs) => winding(segs, p)));
       const left = filled({ x: mid.x + nx, y: mid.y + ny }), right = filled({ x: mid.x - nx, y: mid.y - ny });
       if (left === right) return;
       // Contours that run over each other give one edge.
@@ -299,6 +312,25 @@ export function inset(clean: Contours, by: number): Segment[][] | null {
 
 /** Clean contours with their edge moved `by` out. */
 export const grown = (clean: Contours, by: number): Segment[][] | null => region([aside(reversed(clean), by)], ([n]) => n! < 0);
+
+/**
+ * What clean contours (`united`) pass over on the way by (`x`, `y`), `gap` clear of the contours themselves. Only edges
+ * that face the way lead out of the ink, so theirs is all the ground it covers.
+ */
+export function cast(clean: Contours, x: number, y: number, gap: number): Segment[][] | null {
+  const around = grown(clean, gap), facing = (w: XY) => w.y * x - w.x * y;
+  if (!around) return null;
+  const ground = clean.flatMap((c) => c.flatMap((s) => {
+    // A curve that turns past the way is cut there, and each side is taken by itself.
+    const a = facing(wayAt(s, 0)), b = facing(wayAt(s, 1)), t = a / (a - b);
+    return s.cx !== null && a * b < 0 && t > 1e-6 && t < 1 - 1e-6 ? [part(s, 0, t), part(s, t, 1)] : [s];
+  })).filter((s) => facing(wayAt(s, 0.5)) > 1e-9).map((s) => {
+    const p = { x: s.x0, y: s.y0 }, q = { x: s.x1, y: s.y1 }, p2 = { x: p.x + x, y: p.y + y }, q2 = { x: q.x + x, y: q.y + y };
+    const far = { x0: p2.x, y0: p2.y, cx: s.cx === null ? null : s.cx + x, cy: s.cy === null ? null : s.cy + y, x1: q2.x, y1: q2.y };
+    return [...reversed([[s]])[0]!, line(p, p2), far, line(q2, q)];
+  });
+  return region([ground, around], ([n, letter]) => n! > 0 && letter === 0);
+}
 
 /** Each contour moved `by` to its left, its corners joined. */
 const aside = (contours: Contours, by: number): Segment[][] =>

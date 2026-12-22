@@ -104,6 +104,23 @@ describe("effects", () => {
     }
   });
 
+  it.each(["inter", "fraunces", "roboto-flex", "playfair"])("stands letters on a side with Shadow, the letter itself untouched: %s", (id) => {
+    const font = fixed(id), [short, long] = [40, 100].map((depth) => drawEffect(font, { id: "shadow", values: [depth, 20] })), em = view(readTables(font).get("head")!).getUint16(18);
+    expect(checksumOk(long!)).toBe(true);
+    const deep = (f: Uint8Array) => view(readTables(f).get("OS/2")!).getUint16(76);
+    expect(deep(long!) - deep(font)).toBe(Math.round(0.1 * em));
+    expect(view(readTables(long!).get("head")!).getInt16(38)).toBeLessThanOrEqual(Math.min(...glyphOf(long!, "g").points.map((p) => p.y)));
+    for (const c of "oBdg8") {
+      const [was, some, more] = [font, short!, long!].map((f) => glyphOf(f, c)), side = (of: "x" | "y", g: Glyph) => g.points.map((p) => p[of]);
+      expect(Math.min(...side("x", more!))).toBe(Math.min(...side("x", was!)));
+      expect(Math.max(...side("y", more!))).toBe(Math.max(...side("y", was!)));
+      expect(Math.abs(Math.max(...side("x", more!)) - Math.max(...side("x", was!)) - 0.1 * em)).toBeLessThanOrEqual(2);
+      expect(inkArea(some!)).toBeGreaterThan(inkArea(was!));
+      expect(inkArea(more!)).toBeGreaterThan(inkArea(some!));
+      expect(advance(long!, c) - advance(font, c)).toBe(Math.round(0.095 * em));
+    }
+  });
+
   it("leaves a letter whole with Inline where too little ink would be left", () => {
     const light = fixed("inter", 100);
     expect(inkArea(glyphOf(drawEffect(light, { id: "inline", values: [80] }), "o"))).toBeCloseTo(inkArea(glyphOf(light, "o")), 0);

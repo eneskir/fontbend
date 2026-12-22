@@ -17,21 +17,29 @@ export class MakeError extends Error {
   }
 }
 
-const build = jobWorker<BuildReply, BuiltFont>(
+const builder = () => jobWorker<BuildReply, BuiltFont>(
   () => new Worker(new URL("./build.worker.ts", import.meta.url), { type: "module" }),
   (r) => ("bytes" in r ? { bytes: r.bytes, turkishFix: r.turkishFix } : new MakeError(r.error, r.message)),
   () => new MakeError("WORKER_STOPPED", "the font builder stopped"),
 );
+// The preview's effects are made in a worker of their own, so a download never waits behind a drag.
+const build = builder(), buildPreview = builder();
+
+type Make = (font: CatalogFont, settings: Readonly<Record<string, AxisSetting>>, look: Look, names: MadeNames, subset: Subset, subsetText: string) => Promise<BuiltFont>;
 
 /** Makes the font file in a worker, from the file as it ships. */
-export async function makeFont(font: CatalogFont, settings: Readonly<Record<string, AxisSetting>>, look: Look, names: MadeNames, subset: Subset, subsetText: string): Promise<BuiltFont> {
+export const makeFont: Make = (...of) => make(build, ...of);
+/** The same for the screen (ui/effectFace.ts). */
+export const makePreview: Make = (...of) => make(buildPreview, ...of);
+
+async function make(run: typeof build, font: CatalogFont, settings: Readonly<Record<string, AxisSetting>>, look: Look, names: MadeNames, subset: Subset, subsetText: string): Promise<BuiltFont> {
   const original = await fontBytes(font.files.upright).catch(() => {
     throw new MakeError("FONT_FAILED", `${font.family} didn't load`);
   });
   // Drawn as the download draws it: both once either moves (core/build).
   const drawn = font.axes.some((a) => a.synthetic === "drawn" && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
   const dotted = await dottedFonts(font, drawn);
-  return build({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") } satisfies Omit<BuildRequest, "id">);
+  return run({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") } satisfies Omit<BuildRequest, "id">);
 }
 
 const convert = jobWorker<ConvertReply, Converted>(

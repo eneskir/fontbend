@@ -7,6 +7,7 @@ import { readMix, mixText, type Mix } from "./mixing";
 import { readTweaks, tweakText, type Tweaks } from "./tweak";
 import { drawingsText, readDrawings, type Drawings } from "./draw";
 import { kernText, readKerns, type Kerns } from "./kern";
+import { effectText, readEffect, type Effect } from "./effects";
 import { OPTION } from "./options";
 import { LEADING, TRACKING } from "./spacing";
 import { SUBSETS, SUBSET_TEXT_MAX, type Subset } from "./subsets";
@@ -35,22 +36,24 @@ export type FontSettings = {
   readonly drawings: Drawings;
   /** The room between pairs of characters, added to the font's own kerning (core/kern). */
   readonly kerns: Kerns;
+  /** The effect drawn into every letter (core/effects), null for none. */
+  readonly effect: Effect | null;
   readonly subset: Subset;
   /** The text whose characters the "text" set keeps; empty for any other set. */
   readonly subsetText: string;
   readonly formats: readonly (typeof FORMATS)[number][];
 };
 
-/** How the letters sit beside the axes: options, spacing and line height, which the download writes in. */
-export type Look = Pick<FontSettings, "options" | "tracking" | "leading">;
-export const lookOf = (s: FontSettings): Look => ({ options: s.options, tracking: s.tracking, leading: s.leading });
+/** How the letters look beside the axes: options, spacing, line height and the effect, which the download writes in. */
+export type Look = Pick<FontSettings, "options" | "tracking" | "leading" | "effect">;
+export const lookOf = (s: FontSettings): Look => ({ options: s.options, tracking: s.tracking, leading: s.leading, effect: s.effect });
 
 export type Decoded = { readonly ok: true; readonly settings: FontSettings } | { readonly ok: false; readonly error: string };
 
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2", "otf", "ufo"] as const;
-const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "tw", "dr", "kn", "sub", "subt", "out"]);
+const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "tw", "dr", "kn", "fx", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -70,6 +73,7 @@ export function encodeSettings(s: FontSettings): string {
   if (tweakText(s.tweaks)) p.set("tw", tweakText(s.tweaks));
   if (drawingsText(s.drawings)) p.set("dr", drawingsText(s.drawings));
   if (kernText(s.kerns)) p.set("kn", kernText(s.kerns));
+  if (s.effect) p.set("fx", effectText(s.effect));
   p.set("sub", s.subset);
   if (s.subset === "text") p.set("subt", s.subsetText);
   p.set("out", s.formats.join(","));
@@ -129,6 +133,9 @@ export function decodeSettings(text: string): Decoded {
   const kerns = readKerns(p.get("kn") ?? "");
   if (!kerns) return err(`bad pair spacing ${p.get("kn")}`);
 
+  const fx = p.get("fx"), effect = fx === null ? null : readEffect(fx);
+  if (fx !== null && !effect) return err(`bad effect ${fx}`);
+
   const subset = p.get("sub");
   if (!SUBSETS.includes(subset as Subset)) return err(`bad subset ${subset ?? "(none)"}`);
   const subsetText = p.get("subt") ?? "";
@@ -137,5 +144,5 @@ export function decodeSettings(text: string): Decoded {
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", tweaks, drawings, kerns, subset: subset as Subset, subsetText, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", tweaks, drawings, kerns, effect, subset: subset as Subset, subsetText, formats } };
 }

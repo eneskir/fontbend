@@ -7,7 +7,7 @@
 import type { Catalog } from "../core/catalog";
 import { axisValue, featureSettings, movesDrawn, variationSettings, type EditorState } from "../core/editor";
 import { linkText } from "../core/link";
-import { breakNotice, settingsSummary } from "../core/summary";
+import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
 import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { OPEN_MAX } from "../core/open";
@@ -15,6 +15,7 @@ import type { Store } from "../store";
 import { h, listStep } from "./dom";
 import { drawnSettings } from "./drawn";
 import { drawnFamily, loadPreview, previewFamily, startedLoad } from "./faces";
+import { effectThumb } from "./effectFace";
 import { menuButton } from "./menu";
 import { MB } from "./open";
 import { allFonts } from "./opened";
@@ -104,7 +105,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (now.font !== before.font) setCurrent(null);
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
-    if (Object.keys(now.settings.axes).length === 0) return;
+    if (!hasChanges(now)) return;
     current ??= crypto.randomUUID();
     const file = now.font.local?.fileName;
     list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file ? { file } : {}) }], deleted: [] });
@@ -133,11 +134,14 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (scale !== 1 || slant !== 0) sample.style.transform = `scaleX(${scale}) skewX(${slant}deg)`;
     // Serifs and Softness show once the preview has drawn them, with every added axis in the font;
     // a font is never drawn just for its thumbnail, as that takes seconds.
-    if (movesDrawn(s)) startedLoad(drawnFamily(s.font))?.then(() => {
+    if (movesDrawn(s) && !s.settings.effect) startedLoad(drawnFamily(s.font))?.then(() => {
       sample.style.fontFamily = `"${drawnFamily(s.font)}"`;
       sample.style.fontVariationSettings = drawnSettings(s);
       sample.style.transform = "";
     }, () => {});
+    // The font on screen has its effect drawn already (ui/preview.ts), another's is drawn for these two letters.
+    if (s.settings.effect && e.id === current) sample.style.fontFamily = `var(--fx, "fb-none"), ${sample.style.fontFamily}`;
+    else if (s.settings.effect) effectThumb(s, "Ag", e.link).then((family) => { sample.style.fontFamily = `"${family}"`; sample.style.transform = ""; }, () => {});
     // Hidden until its font arrives, so a fallback is never shown as the user's font.
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
     return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },

@@ -84,7 +84,7 @@ export function characterCheck(store: Store, back: () => void) {
   /** Letters in the preview's face, missing ones as this font's box. */
   const draw = (into: HTMLElement, letters: readonly string[], r: Extract<Result, { chars: Set<number> }>) => {
     const s = store.get();
-    into.style.fontFamily = sampleFamilies(s.font);
+    into.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
     into.style.fontVariationSettings = drawnSettings(s);
     into.style.fontFeatureSettings = featureSettings(s);
     into.replaceChildren(...letters.map((l) => (r.chars.has(l.codePointAt(0)!) ? l : box(r.notdef))));

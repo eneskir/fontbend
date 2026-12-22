@@ -139,7 +139,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   // The font's own axes kept as sliders in the file, by tag, kept in this browser for every font (core/family).
   const kept = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(VARIABLE_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
   const variableList = h("div", { class: "option-list" });
-  const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), h("p", { class: "meta" }, t("download.variableHint")), variableList);
+  const variableHint = h("p", { class: "meta" });
+  const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableHint, variableList);
   let variableFor: CatalogFont | null = null;
   // The range each kept axis spans in the file, by tag, until the page closes; the whole axis when none is set.
   const ranges: Record<string, readonly [number, number]> = {};
@@ -171,8 +172,8 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
       return h("div", { class: "variable-row" }, h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, axisLabel(a.tag))), span);
     }));
   };
-  /** The axis settings the download is made at: the sliders', with the axes kept as sliders over their ranges. */
-  const downloadAxes = () => { const s = store.get(); return keptVariable(s.font.axes, s.settings.axes, kept, ranges); };
+  /** The axis settings the download is made at: the sliders', with the axes kept as sliders over their ranges; an effect keeps none (core/effects). */
+  const downloadAxes = () => { const s = store.get(); return s.settings.effect ? s.settings.axes : keptVariable(s.font.axes, s.settings.axes, kept, ranges); };
   /** The settings of each font the download holds, the user's own first. */
   const members = () => {
     const s = store.get(), axes = downloadAxes(), offers = familyOffers(s.font.axes, axes);
@@ -370,11 +371,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
   const show = () => {
     const s = store.get();
     fillVariable(s.font);
+    variableList.hidden = !!s.settings.effect;
+    variableHint.textContent = t(s.settings.effect ? "download.variableEffect" : "download.variableHint");
     names = madeNames(s.font, s.name ?? "", s.font.axes, downloadAxes(), lookOf(s.settings), fontInfo(info));
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
-    preview.style.fontFamily = sampleFamilies(s.font);
+    preview.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
     preview.style.fontVariationSettings = drawnSettings(s);
     preview.style.fontFeatureSettings = featureSettings(s);
     const stem = fileStem(names);

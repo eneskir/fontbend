@@ -81,6 +81,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
     ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),
     ...own.map(row),
+    ...(state.settings.effect ? [{ label: t(`effect.${state.settings.effect.id}`), from: null, to: state.settings.effect.values.join(" / ") }] : []),
   ];
 }
 

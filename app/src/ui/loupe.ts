@@ -135,7 +135,7 @@ export function loupe(store: Store): HTMLButtonElement {
     letter.placeholder = auto;
     view.style.fontFamily = sampleFamilies(s.font);
     view.style.fontFeatureSettings = featureSettings(s);
-    for (const l of [mine, mineMask]) l.style.fontVariationSettings = drawnSettings(s);
+    for (const l of [mine, mineMask]) { l.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`; l.style.fontVariationSettings = drawnSettings(s); }
     const shipped = variationSettings(s, Object.fromEntries(s.font.axes.map((a) => [a.tag, a.default])));
     for (const l of [original, originalMask]) { l.style.fontVariationSettings = shipped; l.style.fontFeatureSettings = "normal"; }
     for (const l of layers) { l.textContent = text; l.style.fontSize = ""; }

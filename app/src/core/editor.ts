@@ -2,6 +2,7 @@ import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
 import { DRAWABLE } from "./draw";
+import { effectText, type Effect } from "./effects";
 import { KERN_RANGE, pairChars } from "./kern";
 import type { Outline } from "./svg";
 import { isPlain, type Tweak } from "./tweak";
@@ -45,6 +46,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   tweaks: {},
   drawings: {},
   kerns: {},
+  effect: null,
   formats: ["ttf", "woff2"],
 });
 
@@ -100,6 +102,12 @@ export function setKern(state: EditorState, pair: string, room: number): EditorS
   return { ...state, font: withOwn(state.font, { kerns }), settings: { ...state.settings, kerns } };
 }
 
+/** Draws every letter with `effect` (core/effects), or without one with null. */
+export function setEffect(state: EditorState, effect: Effect | null): EditorState {
+  const { effect: old } = state.settings;
+  return (old && effectText(old)) === (effect && effectText(effect)) ? state : { ...state, settings: { ...state.settings, effect } };
+}
+
 /** A value equal to the default is dropped, so "changed" means "has an entry". */
 export function setAxis(state: EditorState, tag: string, value: number): EditorState {
   const axis = state.font.axes.find((a) => a.tag === tag);
@@ -137,7 +145,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {} } };
+  return { ...state, font: uprightFont(baseFont(state.font)), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

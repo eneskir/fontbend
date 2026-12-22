@@ -117,6 +117,12 @@ describe("share link", () => {
     expect(opened).toEqual({ kind: "shared", changes: 1 });
   });
 
+  it("counts an effect and a pair's spacing as changes", () => {
+    const { state } = openLink(fonts, "v=1&f=inter&fx=glitch.60.3&sub=all&out=ttf");
+    expect(state.settings.effect).toEqual({ id: "glitch", values: [60, 3] });
+    expect(openLink(fonts, linkText({ ...state, settings: { ...state.settings, kerns: { AV: -40 } } })).opened).toEqual({ kind: "shared", changes: 2 });
+  });
+
   it("opens the first font as designed when the link can't be read", () => {
     const bads = { "v=1&f=fraunces&wght=heavy&sub=all&out=ttf": "damaged", "garbage": "damaged", "v=1&f=no-such-font&sub=all&out=ttf": "damaged",
       "v=9&f=fraunces": "newer", [`v=1&f=local:${"ab".repeat(32)}&sub=all&out=ttf`]: "noFile" };

@@ -1,13 +1,15 @@
 import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { applyStart, startOf, startsFor, type StartId } from "../core/starts";
+import { linkText } from "../core/link";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setKern, setMix, setOption, setTracking, setTweak, featureSettings, spacingStyle } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setKern, setMix, setOption, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
 import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
+import { EFFECTS, EFFECT_IDS, startingEffect, type Effect, type EffectId } from "../core/effects";
 import { fitOutline } from "../core/svg";
 import { KERN_RANGE, pairChars } from "../core/kern";
 import { heightsOf } from "../core/metrics";
@@ -24,6 +26,7 @@ import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 import { drawnSettings, loadStems } from "./drawn";
+import { effectFace } from "./effectFace";
 import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 const FOLDS_KEY = "fontbend.openSections";
@@ -462,7 +465,56 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
         letters);
     }));
   };
-  const [starts, ...sections] = foldable([[startsBox, "starts"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
+  // Effects (core/effects): a tile each, its letters drawn in the font at its values, and the chosen one's sliders under them.
+  const effectsState = h("span", { class: "count" });
+  const effectGrid = h("div", { class: "start-grid effect-grid" }), effectSliders = h("div", { class: "axis-list" });
+  const effectsBox = h("div", { class: "effects" },
+    h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.effects"), effectsState)),
+    h("p", { class: "meta options-note" }, t("effect.note")), effectGrid, effectSliders);
+  // A tile draws its letters small, so a bridge is wider there than the start gives it, or it would not show.
+  const TILE: Record<EffectId, Effect> = { stencil: { id: "stencil", values: [90] }, glitch: startingEffect("glitch") };
+  // An effect turned off and on again comes back at the values it had.
+  const lastValues = new Map<EffectId, Effect>();
+  const effectTiles = [null, ...EFFECT_IDS].map((id) => {
+    const letters = h("span", { class: "start-letters", "aria-hidden": "true" }, "Agra");
+    const tile = h("button", { class: "start", type: "button", onclick: () => store.update((s) => setEffect(s, id && (lastValues.get(id) ?? startingEffect(id)))) }, letters, h("span", { class: "start-name" }, t(`effect.${id ?? "none"}`)));
+    let family: string | null = null;
+    const plain = () => { letters.style.fontFamily = `${family ? `"${family}", ` : ""}${sampleFamilies(store.get().font)}`; };
+    const face = id && effectFace((f) => { family = f; plain(); });
+    return { id, tile, plain, letters, draw: (s: EditorState) => face?.({ state: setEffect(s, TILE[id!]), text: "Agra" }) };
+  });
+  effectGrid.append(...effectTiles.map(({ tile }) => tile));
+  let effectRulers: { id: EffectId; list: Slider[] } | null = null;
+  let tilesTimer = 0, tilesOf: EditorState | null = null;
+  const drawTiles = () => {
+    clearTimeout(tilesTimer);
+    tilesTimer = window.setTimeout(() => {
+      const s = setEffect(store.get(), null);
+      if (!effectGrid.checkVisibility() || (tilesOf?.font === s.font && linkText(tilesOf) === linkText(s))) return;
+      tilesOf = s;
+      for (const e of effectTiles) e.draw(s);
+    }, 250);
+  };
+  const syncEffects = () => {
+    const s = store.get(), effect = s.settings.effect;
+    if (effect) lastValues.set(effect.id, effect);
+    effectsState.textContent = effect ? t(`effect.${effect.id}`) : "";
+    for (const { id, tile, plain, letters } of effectTiles) {
+      tile.setAttribute("aria-pressed", String(id === (effect?.id ?? null)));
+      plain();
+      letters.style.fontVariationSettings = drawnSettings(s);
+      letters.style.fontFeatureSettings = featureSettings(s);
+    }
+    if (effectRulers?.id !== effect?.id) {
+      effectRulers = effect && { id: effect.id, list: EFFECTS[effect.id].map((r, i) => slider({ label: t(`effect.${r.key}`), axis: { tag: r.key, min: r.min, default: r.default, max: r.max, synthetic: "drawn" as const }, showRange: true,
+        onInput: (v) => store.update((st) => (st.settings.effect ? setEffect(st, { ...st.settings.effect, values: st.settings.effect.values.map((old, k) => (k === i ? Math.round(v) : old)) }) : st)) })) };
+      effectSliders.replaceChildren(...(effectRulers?.list ?? []).map((r) => r.el));
+    }
+    effectRulers?.list.forEach((r, i) => r.set(effect!.values[i]!));
+    drawTiles();
+  };
+  effectsBox.addEventListener("click", (e) => { if ((e.target as Element).closest(".fold-button")) drawTiles(); });
+  const [starts, ...sections] = foldable([[startsBox, "starts"], [effectsBox, "effects"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     starts!, italicRow,
@@ -538,7 +590,8 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     const state = store.get();
     syncStarts();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
-    reset.disabled = Object.keys(state.settings.axes).length === 0 && state.settings.options.length === 0 && state.settings.tracking === 0 && state.settings.leading === null;
+    reset.disabled = Object.keys(state.settings.axes).length === 0 && state.settings.options.length === 0 && state.settings.tracking === 0 && state.settings.leading === null && !state.settings.effect;
+    syncEffects();
     if (spacing) { spacing.tracking.set(state.settings.tracking); spacing.leading.set(state.settings.leading ?? spacing.own); }
     const family = sampleFamilies(state.font), axes = drawnSettings(state);
     for (const { tag, box, letters } of optionRows) {

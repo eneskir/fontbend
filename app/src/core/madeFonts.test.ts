@@ -35,7 +35,7 @@ const dir = process.env.MADE_FONTS_DIR;
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable (Serifs and Softness too),
 // with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
-// the same of the font as one drawing with no axes, and with letters of the next catalog font drawn in. Some also as OTF.
+// the same of the font as one drawing with no axes, with letters of the next catalog font drawn in, and with each effect at its strongest. Some also as OTF.
 it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
   mkdirSync(dir!, { recursive: true });
   const hb = await loadInstancer(await initWasm({}));
@@ -47,7 +47,7 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     const own = font.axes.filter((a) => !a.synthetic);
     const write = (kind: string, bytes: Uint8Array) => {
       writeFileSync(`${dir}/${font.id}--${kind}.ttf`, bytes);
-      if (["max", "options", "drawing-min", "mix-max"].includes(kind)) writeFileSync(`${dir}/${font.id}--${kind}.otf`, toOtf(bytes));
+      if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch"].includes(kind)) writeFileSync(`${dir}/${font.id}--${kind}.otf`, toOtf(bytes));
     };
     write("preview", previewFont(file, font.axes, font.category, false));
     write("min", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
@@ -77,6 +77,8 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("mix-preview", previewFont(mixed, font.axes, font.category, false));
     write("mix-min", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("mix-max", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
+    write("stencil", mixMaker({}, names, "all", { effect: { id: "stencil", values: [120] } }).bytes);
+    write("glitch", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 40, effect: { id: "glitch", values: [150, 10] } }).bytes);
     if (own.length) write("mix-variable", mixMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }
   // The blank alphabet (core/blank) with a drawn letter, a drawn symbol and a pair spaced, and downloads at its axes' ends.

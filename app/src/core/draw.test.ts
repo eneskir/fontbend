@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { glyphMap } from "./cmap";
-import { drawLetters, drawingsKey, drawingsText, readDrawings } from "./draw";
+import { blankFont } from "./blank";
+import { drawLetters, withXHeight, drawingsKey, drawingsText, readDrawings } from "./draw";
 import { catalogFiles } from "./fixtures";
 import { advanceOffset } from "./newaxes";
 import { readTables, view } from "./sfnt";
@@ -45,5 +46,12 @@ describe("the user's drawings as letters", () => {
     }
     expect(variableGlyph(made, 0x62)!({ wght: 900 })).toEqual(variableGlyph(font, 0x62)!({ wght: 900 }));
     expect(drawLetters(font, {})).toBe(font);
+  });
+  it("raise the heights Windows cuts ink off at to a letter that passes them, and leave the line height", () => {
+    const heights = (f: Uint8Array) => { const o = view(readTables(f).get("OS/2")!), h = view(readTables(f).get("hhea")!); return { cut: [o.getUint16(74), o.getUint16(76)], line: [o.getInt16(68), o.getInt16(70), h.getInt16(4), h.getInt16(6)] }; };
+    const box = (foot: number, top: number) => ({ d: `M0 ${foot}L0 ${top}L100 ${top}L100 ${foot}Z`, advance: 100 }), blank = blankFont(), was = heights(blank);
+    expect(heights(drawLetters(blank, { a: box(0, 500) }))).toEqual(was);
+    expect(heights(drawLetters(blank, { a: box(-340, 1040) }))).toEqual({ cut: [1040, 340], line: was.line });
+    expect(view(readTables(withXHeight(blank, 560)).get("OS/2")!).getInt16(86)).toBe(560);
   });
 });

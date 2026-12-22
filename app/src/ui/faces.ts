@@ -2,7 +2,7 @@ import type { CatalogFont, FontFile } from "../core/catalog";
 import { codePoints } from "../core/cmap";
 import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
-import { drawLetters } from "../core/draw";
+import { drawLetters, withXHeight } from "../core/draw";
 import { kitDrawings } from "../core/kit";
 import { addPairs, evenPairs } from "../core/evenPairs";
 import { kernLetters } from "../core/kern";
@@ -70,7 +70,8 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   }));
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
-  return kernLetters(followAccents(tweakLetters(drawLetters(mixLetters(await fontBytes(base.files.upright), donors), drawings), tweaks), changed), pairs).slice();
+  const plain = await fontBytes(base.files.upright);
+  return kernLetters(followAccents(tweakLetters(drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings), tweaks), changed), pairs).slice();
 }
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */

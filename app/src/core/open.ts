@@ -5,9 +5,13 @@
 import { withSynthetic, type Axis } from "./axis";
 import { TAG, type CatalogFont } from "./catalog";
 import { cffToTrueType } from "./cff";
+import { isGlyphs, readGlyphs } from "./glyphsRead";
 import { readNames, type NameRecord } from "./names";
 import { isStatic, seedVariable } from "./seed";
 import { readTables, tagAt, view } from "./sfnt";
+import { sourceFont } from "./source";
+import { readUfo, ufoFolders } from "./ufoRead";
+import { readZip } from "./zip";
 
 /** The largest file Fontbend opens; most font sites also offer a smaller, Latin-only one. */
 export const OPEN_MAX = 20 * 1024 * 1024;
@@ -32,7 +36,12 @@ export type OpenedFile = {
   /** The font's own axes, as its fvar table declares them. */
   readonly axes: readonly Axis[];
   readonly license: License;
+  /** For a zip or a font source: what was opened of it and what was not. */
+  readonly picked?: Picked;
 };
+
+/** `name` is the one font opened of `of`; `features` is whether the source has feature code, which is not read. */
+export type Picked = { readonly name: string; readonly of: number; readonly features: boolean };
 
 export type OpenProblem =
   | { readonly kind: "too-big"; readonly bytes: number }
@@ -45,12 +54,47 @@ export type Opened = { readonly ok: true; readonly file: OpenedFile } | { readon
 const broken = (why: string): Opened => ({ ok: false, problem: { kind: "broken", why } });
 
 /**
- * Reads a TTF, OTF, WOFF or WOFF2 file. `woff2` unpacks WOFF2, which needs Brotli; it is passed
+ * Reads a TTF, OTF, WOFF or WOFF2 file, a UFO or Glyphs source, or a zip with one of them. `woff2` unpacks WOFF2, which needs Brotli; it is passed
  * in so the page loads the decoder only for such a file.
  */
 export async function readFontFile(input: Uint8Array, woff2: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<Opened> {
   if (input.length > OPEN_MAX) return { ok: false, problem: { kind: "too-big", bytes: input.length } };
   if (input.length < 12) return broken("too short to be a font");
+  let inside: { bytes: Uint8Array; picked: Picked } | null;
+  try { inside = await unpackSource(input); } catch (err) { return broken(err instanceof Error ? err.message : String(err)); }
+  if (!inside) return readBinary(input, woff2);
+  const opened = await readBinary(inside.bytes, woff2);
+  return opened.ok ? { ok: true, file: { ...opened.file, picked: inside.picked } } : opened;
+}
+
+/** The regular one of several fonts by path, else the one named first; folders deeper down count for less. */
+const regular = (paths: readonly string[]): string => {
+  const order = [...paths].sort((a, b) => a.split("/").length - b.split("/").length || (a < b ? -1 : 1));
+  return order.find((p) => /(^|[^a-z])(regular|roman|book)[^/a-z]*\.?[^/]*\/?$/i.test(p)) ?? order[0]!;
+};
+
+/** The font a zip or a font source holds, as a font file; null for a file that is neither. */
+async function unpackSource(input: Uint8Array): Promise<{ bytes: Uint8Array; picked: Picked } | null> {
+  const glyphs = (bytes: Uint8Array) => {
+    const { source, masters, features } = readGlyphs(new TextDecoder().decode(bytes));
+    return { bytes: sourceFont(source), picked: { name: source.style, of: masters, features } };
+  };
+  if (input[0] !== 0x50 || input[1] !== 0x4b) return isGlyphs(new TextDecoder().decode(input.subarray(0, 400))) ? glyphs(input) : null;
+  const files = await readZip(input), named = (p: string) => p.replace(/\/$/, "").split("/").at(-1)!, ufos = ufoFolders(files);
+  if (ufos.length) {
+    const at = regular(ufos), { source, features } = readUfo(files, at);
+    return { bytes: sourceFont(source), picked: { name: named(at) || source.style, of: ufos.length, features } };
+  }
+  const of = (kind: RegExp) => [...files.keys()].filter((p) => kind.test(p) && !p.startsWith("__MACOSX/"));
+  const sources = of(/\.glyphs$/i), fonts = of(/\.(ttf|otf)$/i), packed = of(/\.woff2?$/i);
+  if (sources.length && !fonts.length) return glyphs(files.get(regular(sources))!);
+  const all = fonts.length ? fonts : packed;
+  if (!all.length) throw new Error("a zip without a font");
+  const at = regular(all);
+  return { bytes: files.get(at)!, picked: { name: named(at), of: all.length, features: false } };
+}
+
+async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<Opened> {
   const magic = tagAt(input, 0);
   let bytes: Uint8Array;
   try {

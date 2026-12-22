@@ -3,10 +3,10 @@
  * each glyph's charstring is run, its cubic curves become quadratic ones close to them, and the tables that hold
  * or count outlines are written anew. Names, spacing and features go over unchanged.
  */
-import type { Point } from "./glyf";
-import { CFF_STRINGS } from "./glyphNames";
+import { trueTypePoints, type Drawn } from "./curves";
+import { CFF_STRINGS, writePost } from "./glyphNames";
 import { readTables, view, writeFont } from "./sfnt";
-import { cubicToQuads, type Contour, type Pt } from "./svg";
+import type { Pt } from "./svg";
 import { encodeSimple } from "./transform";
 
 /** Tables that describe PostScript outlines, or a file that is no longer the same. */
@@ -58,18 +58,17 @@ function readDict(d: Uint8Array): Map<number, number[]> {
   return out;
 }
 
-type Cubic = { start: Pt; segs: ({ to: Pt } | { a: Pt; b: Pt; to: Pt })[] };
 type Subrs = readonly Uint8Array[];
 
 /** A subroutine's number is written this much smaller than it is. */
 const bias = (subrs: Subrs) => (subrs.length < 1240 ? 107 : subrs.length < 33900 ? 1131 : 32768);
 
 /** Runs a Type 2 charstring. `accent` gives the glyph of a code in Adobe's standard encoding, for old letters put together from two. */
-function run(code: Uint8Array, global: Subrs, local: Subrs, accent: (code: number) => Uint8Array | null): Cubic[] {
-  const contours: Cubic[] = [], stack: number[] = [];
-  let x = 0, y = 0, hints = 0, open: Cubic | null = null, done = false, widthRead = false;
+function run(code: Uint8Array, global: Subrs, local: Subrs, accent: (code: number) => Uint8Array | null): Drawn[] {
+  const contours: Drawn[] = [], stack: number[] = [];
+  let x = 0, y = 0, hints = 0, open: Drawn | null = null, done = false, widthRead = false;
   const move = (dx: number, dy: number) => { x += dx; y += dy; open = { start: { x, y }, segs: [] }; contours.push(open); };
-  const pen = (): Cubic => open ?? (() => { throw new Error("CFF: a line before a start"); })();
+  const pen = (): Drawn => open ?? (() => { throw new Error("CFF: a line before a start"); })();
   const line = (dx: number, dy: number) => { x += dx; y += dy; pen().segs.push({ to: { x, y } }); };
   const curve = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => {
     const a = { x: x + ax, y: y + ay }, b = { x: a.x + bx, y: a.y + by };
@@ -149,7 +148,7 @@ function run(code: Uint8Array, global: Subrs, local: Subrs, accent: (code: numbe
             const [dx, dy, base, mark] = a.slice(-4) as [number, number, number, number], b0 = accent(base), m0 = accent(mark);
             if (!b0 || !m0) throw new Error("CFF: a letter made from parts the font lacks");
             const at = (p: Pt) => ({ x: p.x + dx, y: p.y + dy });
-            contours.push(...run(b0, global, local, () => null), ...run(m0, global, local, () => null).map((k): Cubic => ({
+            contours.push(...run(b0, global, local, () => null), ...run(m0, global, local, () => null).map((k): Drawn => ({
               start: at(k.start), segs: k.segs.map((s) => ("a" in s ? { a: at(s.a), b: at(s.b), to: at(s.to) } : { to: at(s.to) })),
             })));
           }
@@ -192,30 +191,6 @@ function run(code: Uint8Array, global: Subrs, local: Subrs, accent: (code: numbe
   return contours;
 }
 
-/** Cubic contours as TrueType points: quadratics within `tolerance`, turned to run clockwise as TrueType's do. */
-function points(contours: readonly Cubic[], scale: number, tolerance: number): { points: Point[]; ends: number[] } {
-  const out: Point[] = [], ends: number[] = [], k = (p: Pt) => ({ x: p.x * scale, y: p.y * scale });
-  for (const c of contours) {
-    const segs: Contour["segs"] = [];
-    let from = k(c.start);
-    for (const s of c.segs) {
-      const to = k(s.to);
-      if ("a" in s) cubicToQuads(from, k(s.a), k(s.b), to, tolerance, segs);
-      else segs.push({ kind: "L", to });
-      from = to;
-    }
-    const ring: Point[] = [{ ...k(c.start), on: true }];
-    for (const s of segs) { if (s.kind === "Q") ring.push({ ...s.c, on: false }); ring.push({ ...s.to, on: true }); }
-    const whole = ring.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), on: p.on })).filter((p, i, all) => { const q = all[i - 1]; return !(q && p.on && q.on && p.x === q.x && p.y === q.y); });
-    const first = whole[0]!, last = whole.at(-1)!;
-    if (whole.length > 1 && last.on && last.x === first.x && last.y === first.y) whole.pop();
-    if (whole.length < 3) continue;
-    out.push(whole[0]!, ...whole.slice(1).reverse());
-    ends.push(out.length - 1);
-  }
-  return { points: out, ends };
-}
-
 /** Each glyph's name number (or CID), by the charset at `at`; 0 is the format's own list, in order. */
 function readCharset(cff: Uint8Array, at: number, count: number): number[] {
   if (at < 3) return Array.from({ length: count }, (_, g) => g);
@@ -250,24 +225,6 @@ const HIGH = new Map([
     202, 203, 205, 206, 207, 208, 225, 227, 232, 233, 234, 235, 241, 245, 248, 249, 250, 251].map((code, i) => [code, 96 + i] as const),
 ]);
 
-/** post with every glyph's name in it, or without names where the font has none to give. */
-function writePost(old: Uint8Array | undefined, names: readonly string[] | null): Uint8Array {
-  const head = new Uint8Array(32);
-  if (old) head.set(old.subarray(0, 32));
-  if (!names || names.length + 258 > 0xffff || names.some((n) => !n || n.length > 63)) { view(head).setUint32(0, 0x00030000); return head; }
-  view(head).setUint32(0, 0x00020000);
-  const out = new Uint8Array(34 + names.length * 2 + names.reduce((n, s) => n + 1 + s.length, 0)), w = view(out);
-  out.set(head);
-  w.setUint16(32, names.length);
-  let at = 34 + names.length * 2;
-  names.forEach((name, g) => {
-    w.setUint16(34 + g * 2, 258 + g);
-    out[at++] = name.length;
-    for (const c of name) out[at++] = c.charCodeAt(0) & 0xff;
-  });
-  return out;
-}
-
 /** The font with its CFF outlines as TrueType ones. Throws when the outlines can't be read. */
 export function cffToTrueType(font: Uint8Array): Uint8Array {
   const tables = readTables(font), cff = tables.get("CFF "), head = tables.get("head"), maxp = tables.get("maxp"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx");
@@ -296,7 +253,8 @@ export function cffToTrueType(font: Uint8Array): Uint8Array {
     // A font may say how its units meet the em; most leave it out, and then they are the em's own.
     const said = [whole.scale, cid ? p.scale : undefined].filter((s) => s !== undefined), k = said.length ? said.reduce((a, b) => a * b, em) : 1;
     const scale = k < 0.01 || Math.abs(k - 1) < 1e-3 ? 1 : k;
-    const glyph = points(run(code, global, p.local, accent), scale, em / 2000);
+    // PostScript outlines run the other way round.
+    const glyph = trueTypePoints(run(code, global, p.local, accent), scale, em / 2000, true);
     if (glyph.points.some((q) => Math.abs(q.x) > 32767 || Math.abs(q.y) > 32767)) throw new Error("CFF: a point too far out");
     return { glyph, data: glyph.points.length ? encodeSimple(glyph, false) : new Uint8Array(0) };
   });

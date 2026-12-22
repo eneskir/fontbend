@@ -368,7 +368,7 @@ const f2dot14 = (x: number) => {
 };
 
 /** A composite with word offsets and the smallest matrix form; its bounds are filled in later. */
-function encodeComposite(parts: readonly Part[]): Uint8Array {
+export function encodeComposite(parts: readonly Part[]): Uint8Array {
   const bytes: number[] = [];
   const u16 = (x: number) => bytes.push((x >> 8) & 0xff, x & 0xff);
   u16(0xffff); for (let i = 0; i < 4; i++) u16(0);

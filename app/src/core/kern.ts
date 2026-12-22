@@ -47,7 +47,7 @@ export function readKerns(text: string): Kerns | null {
 }
 
 /** A PairPos format 1 subtable moving the first glyph's advance by `room` units for each pair. */
-function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>): Uint8Array {
+export function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>): Uint8Array {
   const firsts = [...pairs.keys()].sort((a, b) => a - b);
   const parts: number[] = [];
   const u16 = (n: number) => parts.push((n >> 8) & 0xff, n & 0xff);
@@ -68,7 +68,7 @@ function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>): 
 }
 
 /** An empty GPOS, for a font without one: no scripts, features or lookups yet. */
-const EMPTY: Gsub = { bytes: new Uint8Array(0), minor: 0, variations: 0, scripts: [], features: [], lookups: [] };
+export const EMPTY: Gsub = { bytes: new Uint8Array(0), minor: 0, variations: 0, scripts: [], features: [], lookups: [] };
 
 /** `font` with the pairs in `kerns` moved; pairs with a character the font lacks are left out. */
 export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {

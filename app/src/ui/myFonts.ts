@@ -8,6 +8,7 @@ import type { Catalog } from "../core/catalog";
 import { axisValue, featureSettings, movesDrawn, variationSettings, type EditorState } from "../core/editor";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
+import { baseFont } from "../core/mixing";
 import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { shapesText } from "../core/shapes";
@@ -105,7 +106,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
 
   store.subscribe((now, before) => {
     if (opening) return;
-    if (now.font !== before.font) setCurrent(null);
+    // A letter drawn, taken or changed makes a font of its own (core/mixing) but stays in the same entry.
+    if (baseFont(now.font) !== baseFont(before.font)) setCurrent(null);
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
     if (!hasChanges(now)) return;

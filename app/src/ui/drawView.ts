@@ -4,7 +4,7 @@
  * a strip at the left. The letter and what is selected live on the desk (ui/desk).
  */
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
-import { outlineOf, inkOf, type Node, type Shape } from "../core/shapes";
+import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { SAMPLES } from "../core/samples";
 import type { Pt } from "../core/svg";
 import { num, t, type Key } from "../i18n";
@@ -225,6 +225,16 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
     drag = move;
     dropped = done;
   };
+  // Two fingers move and zoom the canvas; what the first one had begun to change is put back.
+  const fingers = new Map<number, Pt>();
+  let begun: { drawn: Drawn; pen: Node[] } | null = null, pinch: { view: typeof view; mid: Pt; gap: number } | null = null;
+  const spread = () => { const [a, b] = [...fingers.values()] as [Pt, Pt]; return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, gap: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }; };
+  const pinched = () => {
+    const now = spread(), from = pinch!, r = svg.getBoundingClientRect(), k = Math.min(12, Math.max(0.08, (from.view.k * now.gap) / from.gap)), f = k / from.view.k;
+    view = { k, x: now.mid.x - r.left - (from.mid.x - r.left - from.view.x) * f, y: now.mid.y - r.top - (from.mid.y - r.top - from.view.y) * f };
+    own = true;
+    draw();
+  };
   const start = (e: PointerEvent) => {
     if (drag || !desk.ready) return;
     svg.focus({ preventScroll: true });
@@ -349,13 +359,32 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
     } else draw();
   }
 
-  svg.addEventListener("pointerdown", start);
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2) {
+        e.preventDefault();
+        svg.setPointerCapture(e.pointerId);
+        if (begun) { pen = begun.pen; desk.show(begun.drawn); }
+        drag = dropped = marquee = null;
+        snaps = { x: null, y: null };
+        pinch = { view, ...spread() };
+      }
+      if (fingers.size > 1) return;
+      begun = { drawn: desk.drawn, pen };
+    }
+    start(e);
+  });
   svg.addEventListener("pointermove", (e) => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { if (fingers.size === 2) pinched(); return; }
     const p = point(e);
     if (drag) { drag(p, e); return; }
     if (pen.length) { at = place(p, e); draw(); }
   });
-  const end = () => {
+  const end = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (pinch) { if (!fingers.size) pinch = null; return; }
     const done = dropped;
     drag = dropped = null;
     snaps = { x: null, y: null };
@@ -389,7 +418,8 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
   document.addEventListener("keyup", (e) => { if (e.key === " ") setPanning(false); });
   document.addEventListener("keydown", (e) => {
     const focus = document.activeElement, here = focus === svg || focus === document.body;
-    if (!shown || e.defaultPrevented || typing(focus)) return;
+    // In a menu of choices the letters pick one.
+    if (!shown || e.defaultPrevented || typing(focus) || focus instanceof HTMLSelectElement) return;
     const { shapes } = desk.drawn, { shape, spots } = desk.selection, key = e.key.toLowerCase(), command = e.ctrlKey || e.metaKey;
     const whole = (i: number) => shapes[i]!.nodes.map((_, node) => ({ shape: i, node })), chosen = spots.length ? spots : shape !== null && shapes[shape] ? whole(shape) : [];
     const does = (): boolean => {

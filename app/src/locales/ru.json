@@ -298,6 +298,8 @@
   "picture.ink.light": "Светлый",
   "picture.name": "Подписать названием шрифта",
   "picture.save": "Скачать PNG",
+  "picture.saveSvg": "Скачать SVG",
+  "picture.svgMissing": "В SVG могут быть только буквы, которые есть в шрифте.",
   "download.fontName": "Название шрифта",
   "download.info": "Сведения о шрифте",
   "download.infoNote": "Необязательно. Исходный копирайт и OFL остаются, ваше имя добавляется рядом. Этот браузер запомнит введённое.",

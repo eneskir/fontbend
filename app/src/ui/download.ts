@@ -10,7 +10,7 @@ import { linkText } from "../core/link";
 import { baseFont } from "../core/mixing";
 import { uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
-import type { CatalogFont } from "../core/catalog";
+import type { Catalog, CatalogFont } from "../core/catalog";
 import { featureSettings, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
 import { ADDRESS, VERSION, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
@@ -25,7 +25,7 @@ import { h, tabArrows } from "./dom";
 import { picturePanel } from "./picture";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fetchBytes, firstLookFamily, fontBytes, fontChars, sampleFamilies, startedLoad } from "./faces";
-import { MakeError, convertFont, makeFont, makeWoff2, stopWoff2 } from "./maker";
+import { MakeError, convertFont, makeFont, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
 
@@ -96,8 +96,11 @@ const fontInfo = (t: InfoText): FontInfo => ({
   ...(VERSION.test(t.version.trim()) ? { version: t.version.trim() } : {}),
 });
 
+/** The interface's own cut of Recursive (scripts/build-site-font.py), at the weight the picture's font name is set in. */
+const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
+
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
-export function download(store: Store): { button: HTMLElement; panel: HTMLElement } {
+export function download(store: Store, catalog: Catalog): { button: HTMLElement; panel: HTMLElement } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
@@ -322,6 +325,13 @@ export function download(store: Store): { button: HTMLElement; panel: HTMLElemen
     failText: (e) => failText(e instanceof MakeError ? e : new MakeError("INSTANCE_FAILED", String(e)), store.get().font.family),
     missing: (words) => { const set = charsOf(store.get().font); return set ? [...new Set(words)].filter((c) => /\S/u.test(c) && !set.has(c.codePointAt(0)!)) : []; },
     save: (blob, name) => saveBlob(blob, name),
+    svg: makeSvg,
+    label: async () => {
+      const font = catalog.fonts.find((f) => f.id === "recursive");
+      if (!font) return null;
+      const axes = Object.fromEntries(Object.entries(LABEL).filter(([tag]) => font.axes.some((a) => a.tag === tag))), look = { options: [], tracking: 0, leading: null, effect: null };
+      return (await makeFont(font, axes, look, madeNames(font, "", font.axes, axes), "all", "")).bytes;
+    },
   });
   let onPicture = false;
   const tabs = (["font", "picture"] as const).map((id) => h("button", { class: "download-tab", id: `download-tab-${id}`, type: "button", role: "tab", "aria-controls": `download-${id}`, onclick: () => openTab(id === "picture") }, t(`download.tab.${id}`)));

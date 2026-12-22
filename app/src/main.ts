@@ -66,7 +66,7 @@ const name = () => {
 };
 name();
 store.subscribe((now, before) => { if (now.font !== before.font || now.name !== before.name) name(); });
-const dl = download(store);
+const dl = download(store, catalog);
 
 const fonts = fontList(store, catalog, () => opener.choose());
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.

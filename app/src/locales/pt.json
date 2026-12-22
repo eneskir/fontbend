@@ -298,6 +298,8 @@
   "picture.ink.light": "Claro",
   "picture.name": "Escrever o nome da fonte embaixo",
   "picture.save": "Baixar PNG",
+  "picture.saveSvg": "Baixar SVG",
+  "picture.svgMissing": "Um SVG só pode conter letras que a fonte tem.",
   "download.fontName": "Nome da fonte",
   "download.info": "Dados da fonte",
   "download.infoNote": "Opcional. O copyright original e a OFL ficam; seu nome é adicionado ao lado. Este navegador lembra o que você digita.",

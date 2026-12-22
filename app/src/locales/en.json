@@ -298,6 +298,8 @@
   "picture.ink.light": "Light",
   "picture.name": "Write the font's name under it",
   "picture.save": "Download PNG",
+  "picture.saveSvg": "Download SVG",
+  "picture.svgMissing": "An SVG can hold only letters the font has.",
   "download.fontName": "Font name",
   "download.info": "Font details",
   "download.infoNote": "Optional. The original copyright and the OFL stay; your name is added beside them. This browser remembers what you type.",

@@ -1,6 +1,7 @@
 import { SAMPLES } from "../core/samples";
 import { fitText, GROUNDS, INKS, SHAPES, type GroundId, type Ink, type Measure, type Shape, type ShapeId } from "../core/picture";
 import { t, type Key } from "../i18n";
+import type { Picture } from "../core/pictureSvg";
 import type { Store } from "../store";
 import { h } from "./dom";
 
@@ -55,17 +56,27 @@ type Maker = {
   /** The letters of a text the font lacks. */
   readonly missing: (text: string) => readonly string[];
   readonly save: (blob: Blob, name: string) => void;
+  readonly svg: (picture: Picture) => Promise<string | null>;
+  /** The interface's font as a file, which the font's name under the text is set in; null when there is none. */
+  readonly label: () => Promise<Uint8Array | null>;
 };
 
 /**
- * The Download window's Picture tab: a text in the made font as a PNG. The canvas on show is the picture itself, drawn
- * with the font file a download holds, so spacing, letter options and drawn letters are in it.
+ * The Download window's Picture tab: a text in the made font as a PNG or an SVG. The canvas on show is the PNG itself,
+ * drawn with the font file a download holds, so spacing, letter options and drawn letters are in it; the SVG sets the
+ * same lines at the same size as outlines (core/pictureSvg).
  */
 export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; show: () => void; hide: () => void; changed: (remake: boolean) => void } {
   let choice = savedChoice();
   /** The picture's own text once the user types one; null follows the canvas. */
   let own: string | null = null;
   let face: FontFace | null = null;
+  let file: Uint8Array | null = null;
+  /** What is on the canvas, as the SVG needs it; the name's font joins it at the download. */
+  let shown: Picture | null = null;
+  /** What Try again does. */
+  let retry = () => void remake();
+  let writing = false;
   let job = 0, timer = 0, made = 0;
 
   const canvas = h("canvas", { class: "picture-canvas", role: "img" });
@@ -73,7 +84,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
   const text = h("textarea", { class: "input picture-text", id: "picture-text", rows: 2, maxlength: TEXT_MAX, spellcheck: "false" });
   text.addEventListener("input", () => { own = text.value.trim() ? text.value : null; draw(); });
   text.addEventListener("change", () => { if (own === null) text.value = shownText(); });
-  const missing = h("p", { class: "meta", hidden: true });
+  const missing = h("p", { class: "meta", id: "picture-missing", hidden: true });
 
   const pick = (now: Partial<Choice>) => {
     choice = { ...choice, ...now };
@@ -97,16 +108,17 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
   const progress = h("div", { class: "download-progress", hidden: true }, h("div", { class: "progress-bar" }), h("p", { class: "meta" }, t("download.making")));
   const errorText = h("p", { class: "meta" });
   const notice = h("div", { class: "notice", role: "alert", hidden: true }, h("p", { class: "label notice-title" }, t("download.failed")), errorText,
-    h("div", { class: "notice-actions" }, h("button", { class: "text-button", type: "button", onclick: () => void remake() }, t("common.tryAgain"))));
+    h("div", { class: "notice-actions" }, h("button", { class: "text-button", type: "button", onclick: () => retry() }, t("common.tryAgain"))));
   const save = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => {
     const name = `${maker.stem()}-${choice.shape}.png`;
     canvas.toBlob((blob) => { if (blob) maker.save(blob, name); else fail(new Error("the browser made no picture")); }, "image/png");
   } }, t("picture.save"));
+  const saveSvg = h("button", { class: "secondary-button", type: "button", disabled: true, "aria-describedby": "picture-missing", onclick: () => void writeSvg() }, t("picture.saveSvg"));
   const el = h("div", { class: "download-main picture-main", id: "download-picture", role: "tabpanel", "aria-labelledby": "download-tab-picture", hidden: true },
     h("div", { class: "download-body" }, frame,
       h("div", { class: "download-field" }, h("label", { class: "meta", for: "picture-text" }, t("picture.text")), text, missing),
       shapes, grounds, inks, nameRow),
-    h("div", { class: "download-foot" }, progress, notice, save));
+    h("div", { class: "download-foot" }, progress, notice, h("div", { class: "picture-saves" }, save, saveSvg)));
 
   const shownText = () => { const s = store.get(); return own ?? s.text ?? SAMPLES[s.sample].line; };
 
@@ -123,7 +135,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
     nameRow.hidden = !!shape.trim;
     const lacks = maker.missing(words);
     missing.hidden = lacks.length === 0;
-    missing.textContent = lacks.length ? t("check.missing", { letters: lacks.join(" ") }) : "";
+    missing.textContent = lacks.length ? `${t("check.missing", { letters: lacks.join(" ") })}. ${t("picture.svgMissing")}` : "";
     canvas.setAttribute("aria-label", words);
     canvas.lang = SAMPLES[s.sample].lang;
     frame.classList.toggle("is-clear", ground.color === null);
@@ -139,14 +151,21 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
     const named = choice.name && !shape.trim;
     const set = fitText(words, { width: shape.width - 2 * shape.pad.x, height: shape.height - shape.pad.top - shape.pad.bottom - (named ? NAME_SIZE + NAME_GAP : 0) }, measure, s.settings.leading);
     save.disabled = !set;
+    saveSvg.disabled = !set || writing || lacks.length > 0;
     if (!set) return;
     canvas.width = shape.trim ? Math.ceil(set.ink.right - set.ink.left) + 2 * SOFT_EDGE : shape.width;
     canvas.height = shape.trim ? Math.ceil(set.ink.bottom - set.ink.top) + 2 * SOFT_EDGE : shape.height;
     const x = shape.trim ? SOFT_EDGE - set.ink.left : shape.pad.x, y = shape.trim ? SOFT_EDGE - set.ink.top : shape.pad.top;
-    ctx.fillStyle = INKS[ground.ink ?? choice.ink];
+    const ink = INKS[ground.ink ?? choice.ink], nameAt = { x: shape.pad.x, y: shape.height - shape.pad.bottom - NAME_SIZE * 0.25, widest: shape.width - 2 * shape.pad.x };
+    shown = {
+      width: shape.width, height: shape.height, trim: !!shape.trim, ground: ground.color, ink,
+      text: { font: file!, lang: canvas.lang, size: set.size, lines: set.lines.map((line) => ({ text: line.text, x, y: y + line.y })) },
+      name: named ? { font: null, lang: "en", size: NAME_SIZE, lines: [{ text: family, x: nameAt.x, y: nameAt.y }], widest: nameAt.widest } : null,
+    };
+    ctx.fillStyle = ink;
     ctx.font = `${set.size}px ${letters}`;
     for (const line of set.lines) ctx.fillText(line.text, x, y + line.y);
-    if (named) { ctx.font = label; ctx.fillText(family, shape.pad.x, shape.height - shape.pad.bottom - NAME_SIZE * 0.25, shape.width - 2 * shape.pad.x); }
+    if (named) { ctx.font = label; ctx.fillText(family, nameAt.x, nameAt.y, nameAt.widest); }
     if (shape.trim) cutToInk(ctx);
     // The ground goes under the letters last, so the cut reads the letters alone.
     if (ground.color !== null) {
@@ -156,12 +175,33 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
     }
   }
 
+  async function writeSvg() {
+    if (!shown || writing) return;
+    const picture = shown, name = `${maker.stem()}-${choice.shape}.svg`, id = job;
+    writing = true;
+    saveSvg.disabled = true;
+    progress.hidden = false;
+    notice.hidden = true;
+    try {
+      const svg = await maker.svg(picture.name ? { ...picture, name: { ...picture.name, font: await maker.label() } } : picture);
+      if (svg === null) throw new Error("the font lacks a letter of the text");
+      maker.save(new Blob([svg], { type: "image/svg+xml" }), name);
+      if (id === job) progress.hidden = true;
+    } catch (error) {
+      if (id === job) { fail(error); retry = () => void writeSvg(); }
+    } finally {
+      writing = false;
+      if (id === job) draw();
+    }
+  }
+
   async function remake() {
+    retry = () => void remake();
     const id = ++job;
     clearTimeout(timer);
     progress.hidden = false;
     notice.hidden = true;
-    save.disabled = true;
+    save.disabled = saveSvg.disabled = true;
     try {
       const bytes = await maker.make();
       const next = new FontFace(`fb-picture-${++made}`, bytes as BufferSource);
@@ -169,6 +209,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
       if (id !== job) return;
       if (face) document.fonts.delete(face);
       document.fonts.add((face = next));
+      file = bytes;
       progress.hidden = true;
       draw();
     } catch (error) {
@@ -189,7 +230,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
       if (!again) return;
       stop();
       progress.hidden = false;
-      save.disabled = true;
+      save.disabled = saveSvg.disabled = true;
       timer = window.setTimeout(() => void remake(), 250);
     },
   };

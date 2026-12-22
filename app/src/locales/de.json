@@ -298,6 +298,8 @@
   "picture.ink.light": "Hell",
   "picture.name": "Schriftname darunter setzen",
   "picture.save": "PNG herunterladen",
+  "picture.saveSvg": "SVG herunterladen",
+  "picture.svgMissing": "Eine SVG kann nur Buchstaben enthalten, die die Schrift hat.",
   "download.fontName": "Name der Schrift",
   "download.info": "Schriftangaben",
   "download.infoNote": "Optional. Das ursprüngliche Copyright und die OFL bleiben; dein Name kommt dazu. Dieser Browser merkt sich deine Eingaben.",

@@ -298,6 +298,8 @@
   "picture.ink.light": "Terang",
   "picture.name": "Tulis nama font di bawahnya",
   "picture.save": "Unduh PNG",
+  "picture.saveSvg": "Unduh SVG",
+  "picture.svgMissing": "SVG hanya bisa memuat huruf yang ada di font.",
   "download.fontName": "Nama font",
   "download.info": "Detail font",
   "download.infoNote": "Opsional. Hak cipta asli dan OFL tetap ada; namamu ditambahkan di sampingnya. Browser ini mengingat yang kamu ketik.",

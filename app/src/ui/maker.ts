@@ -5,6 +5,8 @@ import type { AxisSetting, Look } from "../core/settings";
 import type { Subset } from "../core/subsets";
 import type { BuildReply, BuildRequest } from "./build.worker";
 import type { Woff2Reply, Woff2Request } from "./woff2.worker";
+import type { Picture } from "../core/pictureSvg";
+import type { SvgReply, SvgRequest } from "./svg.worker";
 import type { ConvertReply, ConvertRequest, Converted } from "./convert.worker";
 import { dottedFonts, fontBytes } from "./faces";
 import { jobWorker } from "./jobs";
@@ -51,6 +53,15 @@ const convert = jobWorker<ConvertReply, Converted>(
 /** A made TTF with no sliders as an OTF, a UFO's files, or both, each named after `stem`. */
 export const convertFont = (ttf: Uint8Array, stem: string, otf: boolean, ufo: boolean): Promise<Converted> =>
   convert({ ttf, stem, otf, ufo } satisfies Omit<ConvertRequest, "id">);
+
+const svg = jobWorker<SvgReply, string | null>(
+  () => new Worker(new URL("./svg.worker.ts", import.meta.url), { type: "module" }),
+  (r) => ("error" in r ? new MakeError(r.error, r.message) : r.svg),
+  () => new MakeError("WORKER_STOPPED", "the SVG maker stopped"),
+);
+
+/** The picture as an SVG file's text; null when the font lacks a letter of it. */
+export const makeSvg = (picture: Picture): Promise<string | null> => svg({ picture } satisfies Omit<SvgRequest, "id">);
 
 let woff2: { worker: Worker; id: number; no: (e: MakeError) => void } | null = null;
 let nextWoff2 = 0;

@@ -2,7 +2,8 @@ import "./styles.css";
 import data from "./catalog.json";
 import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
-import { selectFont, startEditing, withShapes } from "./core/editor";
+import { selectFont, setKit, startEditing, withShapes } from "./core/editor";
+import { KIT } from "./core/kit";
 import { madeNames } from "./core/download";
 import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
@@ -50,7 +51,9 @@ const opener = fileOpener(catalog, (font) => {
 });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
 const startBlank = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
-const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), startBlank, opener.status);
+// An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
+const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(selectFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
+const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), startBlank, startAlphabet, opener.status);
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was before a language change, else the latest font in My
 // fonts comes back; all before anything is drawn, so no font is fetched for nothing.
@@ -81,7 +84,7 @@ const steps = undoControls(store);
 // The Draw view: its canvas in the sample's place, its letters in the drawer, its panel in Adjust's. The parts it covers
 // hear of the drawing once it closes, so the font is not made again at every step.
 const desk = createDesk(store), covered = pausable(store);
-const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk);
+const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, () => { store.update((s) => setKit(s, KIT)); closeDraw(); });
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
@@ -91,7 +94,7 @@ const tabs = drawerTabs([
 
 // Draw opens the drawer's letters and goes back to the list that was there.
 let listBefore = "fonts";
-const { canvas, toolbar, status, guides, openDraw } = preview(covered, links.banner, drawView(store, desk, mine.full), (on) => {
+const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered, links.banner, drawView(store, desk, mine.full), (on) => {
   covered.pause(on);
   adjust.el.hidden = on;
   panel.hidden = !on;

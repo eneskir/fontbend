@@ -14,7 +14,7 @@ function kind({ nodes }: Shape): Key {
   return nodes.length === 4 && level ? "desk.rectangle" : nodes.length === 4 && nodes.every((p) => p.smooth) ? "desk.oval" : "desk.shape";
 }
 
-export function letterPanel(desk: Desk): HTMLElement {
+export function letterPanel(desk: Desk, alphabet: () => void): HTMLElement {
   const title = h("h2", { class: "title" });
   const reset = h("button", { class: "text-button", type: "button", onclick: () => desk.reset() }, t("desk.reset"));
   const note = h("p", { class: "meta" });
@@ -78,8 +78,10 @@ export function letterPanel(desk: Desk): HTMLElement {
   const turns = choice("desk.points", [["sharp", "desk.sharp"], ["smooth", "desk.smooth"], ["free", "desk.free"]], (id) => desk.editShapes(desk.selection.spots.reduce((shapes, spot) => setTurn(shapes, spot, id as Turn), [...desk.drawn.shapes])));
   const pointBox = h("div", {}, h("div", { class: "panel-head is-sub" }, pointTitle, h("button", { class: "text-button", type: "button", onclick: () => desk.editShapes(removeNodes(desk.drawn.shapes, desk.selection.spots), { shape: null, spots: [] }) }, t("desk.delete"))), turns.el);
 
+  const ready = h("button", { class: "text-button letter-ready", type: "button", onclick: alphabet }, t("desk.ready"));
+
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset), note, rooms, shapesBox, pointBox, shapeBox);
+    h("div", { class: "panel-head" }, title, reset), note, ready, rooms, shapesBox, pointBox, shapeBox);
 
   let rowsFor = "";
   function fill() {
@@ -89,6 +91,7 @@ export function letterPanel(desk: Desk): HTMLElement {
     reset.hidden = !drawn;
     note.textContent = desk.blank ? (shapes.length ? "" : t("desk.start")) : t(drawn ? "desk.yours" : "desk.fonts");
     note.hidden = !note.textContent;
+    ready.hidden = !desk.blank;
     const room = roomOf(desk.drawn);
     if (!sliding && !rooms.contains(document.activeElement) && from !== JSON.stringify(room)) buildRooms();
     if (room && sliders) { sliders.left.set(room.left); sliders.right.set(room.right); }

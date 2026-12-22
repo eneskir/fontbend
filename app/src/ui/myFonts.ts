@@ -62,10 +62,10 @@ export type MyFonts = {
 };
 
 /**
- * `browse` shows the font list; `choose` asks for a font file; `blank` starts a blank alphabet (core/blank).
+ * `browse` shows the font list; `choose` asks for a font file; `blank` starts a blank alphabet (core/blank), `alphabet` one made from numbers (core/kit).
  * `status` is the box that follows a font file being opened (ui/open), shown under New font.
  */
-export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, blank: () => void, status: HTMLElement): MyFonts {
+export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, blank: () => void, alphabet: () => void, status: HTMLElement): MyFonts {
   let storage = kept();
   const stored = parseRecent(storage?.read() ?? null);
   // A later version's list stays as it is: this one neither shows nor writes it.
@@ -176,6 +176,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     h("button", { class: "menu-action", type: "button", onclick: pick(browse) }, h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), t("mine.fromList")),
     h("button", { class: "menu-action", type: "button", onclick: pick(choose) }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("mine.fromFile")),
     h("button", { class: "menu-action", type: "button", onclick: pick(blank) }, h("span", { class: "icon-text icon-blank", "aria-hidden": "true" }, "A"), t("mine.blank")),
+    h("button", { class: "menu-action", type: "button", onclick: pick(alphabet) }, h("span", { class: "icon icon-sliders", "aria-hidden": "true" }), t("mine.alphabet")),
     h("hr", { class: "menu-rule" }),
     h("p", { class: "meta menu-note" }, `${t("open.formats", { size: MB(OPEN_MAX) })} ${t("open.orDrop")}`),
     h("p", { class: "meta menu-note" }, t("open.allowedOnly")),

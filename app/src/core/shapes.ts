@@ -83,13 +83,12 @@ export function edgeOf({ nodes }: Shape): Segment[] {
 
 /** The clean edge of the ink the shapes leave, the ink on its left; null when the pieces do not close. */
 export function inkOf(shapes: readonly Shape[]): Contours | null {
-  let ink: Contours | null = [];
-  for (const shape of shapes) {
-    const adds = shape.ink === "add";
-    if (!ink || shape.nodes.length < 2 || (!adds && !ink.length)) continue;
-    ink = region([ink, [edgeOf(shape)]], ([before, here]) => (adds ? before !== 0 || here !== 0 : before !== 0 && here === 0));
-  }
-  return ink;
+  const whole = shapes.filter((s) => s.nodes.length > 1);
+  if (!whole.length) return [];
+  // In one pass over all of them: at each point the last shape that covers it says whether there is ink.
+  const ink = region(whole.map((s) => [edgeOf(s)]), (turns) => turns.reduce((on, n, i) => (n === 0 ? on : whole[i]!.ink === "add"), false));
+  // Edges that nearly run into one line can leave a gap when all meet at once; two at a time they close.
+  return ink ?? whole.reduce<Contours | null>((before, s) => before && region([before, [edgeOf(s)]], ([was, here]) => (here === 0 ? was !== 0 : s.ink === "add")), []);
 }
 
 /** A clean edge as an Outline's path, in whole units, clockwise around the ink. */

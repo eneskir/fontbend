@@ -7,6 +7,7 @@ import { accentOf } from "../core/accents";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
 import { movesDrawn, setDrawing, setTweak, type EditorState } from "../core/editor";
+import { kitLetters } from "../core/kit";
 import { lettersOf, type Letters } from "../core/letters";
 import { heightsOf, type Heights } from "../core/metrics";
 import { baseFont, withOwn } from "../core/mixing";
@@ -44,7 +45,8 @@ export function createDesk(store: Store) {
   let kept: object | null | undefined, settled: Drawn = NEW;
 
   const plain = (s: EditorState) => withOwn(s.font, { drawings: {} });
-  const blank = (s = store.get()) => baseFont(s.font).local?.sha256 === BLANK_SHA256;
+  const fromBlank = (s = store.get()) => baseFont(s.font).local?.sha256 === BLANK_SHA256;
+  const blank = (s = store.get()) => fromBlank(s) && !s.settings.kit;
   const values = (s = store.get()) => drawnValues({ ...s, font: plain(s) });
   const drawingOf = (c: string) => store.get().settings.drawings[c];
   const following = (c: string) => { const a = accentOf(c); return !!a && !!drawingOf(a.base === "ı" && !drawingOf("ı") ? "i" : a.base); };
@@ -56,6 +58,7 @@ export function createDesk(store: Store) {
       const d = drawing.shapes ? { shapes: drawing.shapes, advance: drawing.advance } : shapesOf(drawing) ?? { shapes: [], advance: drawing.advance };
       return tweak ? tweaked(d, tweak) : d;
     }
+    if (s.settings.kit) return kitLetters(s.settings.kit, s.settings.drawings, [char]).get(char) ?? NEW;
     if (blank(s)) return NEW;
     const letter = own?.letters(char, values());
     return letter ? shapesFrom(letter) : NEW;
@@ -213,7 +216,7 @@ export function createDesk(store: Store) {
       return look;
     },
     /** Where the font's letters reach. */
-    get heights(): Heights | null { return blank() ? BLANK_HEIGHTS : own?.at?.(values()) ?? null; },
+    get heights(): Heights | null { return fromBlank() ? { ...BLANK_HEIGHTS, xHeight: store.get().settings.kit?.small ?? BLANK_HEIGHTS.xHeight } : own?.at?.(values()) ?? null; },
     subscribe(l: (news: News) => void) { listeners.push(l); },
   };
 }

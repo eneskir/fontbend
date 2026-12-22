@@ -3,6 +3,7 @@ import { codePoints } from "../core/cmap";
 import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
 import { drawLetters } from "../core/draw";
+import { kitDrawings } from "../core/kit";
 import { kernLetters } from "../core/kern";
 import { followAccents, takenChars } from "../core/accents";
 import { mixedAt } from "../core/mixing";
@@ -56,7 +57,7 @@ export const setDonors = (fonts: readonly CatalogFont[]) => { catalogFonts = fon
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, tweaks, drawings, kerns } = font.mixed;
+  const { base, mix, kit, tweaks, drawings: own, kerns } = font.mixed, drawings = kit ? { ...kitDrawings(kit, own), ...own } : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => {
@@ -65,7 +66,7 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
     return { bytes: await fontBytes(donor.files.upright), chars };
   }));
   // Accented letters the font draws whole follow their changed letter (core/accents).
-  const changed = new Set([...Object.keys(mix), ...Object.keys(drawings), ...Object.keys(tweaks)]);
+  const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
   return kernLetters(followAccents(tweakLetters(drawLetters(mixLetters(await fontBytes(base.files.upright), donors), drawings), tweaks), changed), kerns).slice();
 }
 
@@ -88,7 +89,7 @@ const faces = new Map<string, Promise<void>>();
 const load = (family: string, source: () => Promise<string | BufferSource>, made: boolean, descriptors?: FontFaceDescriptors) =>
   once(faces, family, () => source().then((s) => new FontFace(family, s, descriptors).load().catch((e: unknown) => {
     throw made ? new StretchError(String(e)) : e;
-  })).then((f) => void document.fonts.add(f)));
+  })).then((f) => { if (faces.has(family)) document.fonts.add(f); }));
 
 /** The load of a family already under way or done, to wait on without starting one; null when none was asked for. */
 export const startedLoad = (family: string): Promise<void> | null => faces.get(family) ?? null;
@@ -165,6 +166,15 @@ const charSets = new Map<string, Promise<Set<number>>>();
 export const forgetFont = (font: CatalogFont) => {
   fontFiles.delete(font.files.upright.path);
   for (const kept of [stretchedBytes, drawnBytes, charSets]) kept.delete(font.id);
+};
+
+/** Lets a font made on the way to a later one go, its faces too; one asked for again is made again. */
+export const releaseFont = (font: CatalogFont) => {
+  forgetFont(font);
+  for (const family of [previewFamily(font), stretchedFamily(font), drawnFamily(font)]) {
+    faces.delete(family);
+    for (const face of [...document.fonts]) if (face.family.replace(/["']/g, "") === family) document.fonts.delete(face);
+  }
 };
 
 /** The characters the font draws, from its cmap. */

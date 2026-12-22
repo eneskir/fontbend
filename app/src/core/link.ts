@@ -3,6 +3,7 @@
  * server. Opening one starts the editor at those settings and says what came through.
  */
 import { clampToReach } from "./axis";
+import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { startEditing, type EditorState } from "./editor";
 import { mixedFont } from "./mixing";
@@ -54,6 +55,8 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
   // The font's own italic, where it still has one.
   const italic = s.italic ? italicFont(font) : null;
   if (s.italic && !italic) skipped.push("it");
-  const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, s)), settings: { ...s, axes, mix, italic: italic !== null } };
-  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) } };
+  const kit = font.local?.sha256 === BLANK_SHA256 ? s.kit : null;
+  if (s.kit && !kit) skipped.push("kit");
+  const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, { ...s, kit })), settings: { ...s, kit, axes, mix, italic: italic !== null } };
+  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) + (kit ? 1 : 0) } };
 }

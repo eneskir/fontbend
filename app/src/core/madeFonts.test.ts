@@ -18,6 +18,7 @@ import { drawLetters } from "./draw";
 import { kernLetters } from "./kern";
 import { followAccents } from "./accents";
 import { blankFont } from "./blank";
+import { KITS, kitDrawings } from "./kit";
 import { fitOutline } from "./svg";
 import { letterOptions } from "./options";
 import { toOtf } from "./otf";
@@ -99,5 +100,11 @@ describe.skipIf(!dir)("made fonts", () => {
     const blankMax = blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names, "basic").bytes;
     writeFileSync(`${dir}/blank--max.ttf`, blankMax);
     writeFileSync(`${dir}/blank--max.otf`, toOtf(blankMax));
+    // Every ready alphabet (core/kit), as it ships and at the axes' ends.
+    for (const [id, kit] of Object.entries(KITS)) {
+      const alphabet = drawLetters(blank.file.bytes, kitDrawings(kit)), made = fontMaker(hb, { original: alphabet, category: null, axes: blankAxes });
+      writeFileSync(`${dir}/blank--kit-${id}.ttf`, made({}, names).bytes);
+      writeFileSync(`${dir}/blank--kit-${id}-max.ttf`, made(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names).bytes);
+    }
   }, 60000);
 });

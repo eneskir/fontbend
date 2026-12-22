@@ -37,7 +37,7 @@ const dir = process.env.MADE_FONTS_DIR;
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable (Serifs and Softness too),
 // with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
-// the same of the font as one drawing with no axes, with letters of the next catalog font drawn in, and with each effect at its strongest. Some also as OTF.
+// the same of the font as one drawing with no axes, that drawing opened from an OTF, with letters of the next catalog font drawn in, and with each effect at its strongest. Some also as OTF.
 // A test per font, so the time limit holds for one and a failure names it.
 describe.skipIf(!dir)("made fonts", () => {
   const names = { family: "Test Fontbend", style: "Regular" as const };
@@ -71,13 +71,17 @@ describe.skipIf(!dir)("made fonts", () => {
     const drawnAxes = font.axes.filter((a) => a.synthetic === "drawn");
     if (drawnAxes.length) write("variable-drawn", maker(Object.fromEntries([...own.map((a) => [a.tag, [a.min, (a.min + a.max) / 2] as [number, number]]), ...drawnAxes.map((a) => [a.tag, [a.min, a.max] as [number, number]])]), names).bytes);
     // The same font as one drawing with no axes, as a font editor exports it (core/seed).
-    const opened = await readFontFile(hb.instance(file, Object.fromEntries(own.map((a) => [a.tag, a.default])), {}, null), async (b) => b);
+    const plain = hb.instance(file, Object.fromEntries(own.map((a) => [a.tag, a.default])), {}, null), opened = await readFontFile(plain, async (b) => b);
     if (!opened.ok) throw new Error(`${font.id} as one drawing: ${opened.problem.kind}`);
     const axes = withSynthetic(opened.file.axes, false), drawing = fontMaker(hb, { original: opened.file.bytes, category: null, axes });
     write("drawing-preview", previewFont(opened.file.bytes, axes, null, true));
     write("drawing", drawing({}, names).bytes);
     write("drawing-min", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.min])), names).bytes);
     write("drawing-max", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 300, leading: 300 }).bytes);
+    // The same drawing saved as an OTF and opened again (core/cff).
+    const otf = await readFontFile(toOtf(plain), async (b) => b);
+    if (!otf.ok) throw new Error(`${font.id} as an OTF: ${otf.problem.kind}`);
+    write("from-otf", fontMaker(hb, { original: otf.file.bytes, category: null, axes })(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names).bytes);
     const next = fonts[(k + 1) % fonts.length]!, donor = catalogFiles.find(([f]) => f.startsWith(`${next.id}.`))![1];
     const mixed = kernLetters(followAccents(tweakLetters(drawLetters(mixLetters(file, [{ bytes: donor, chars: "agR7" }]), DRAWN), { a: { size: 130, width: 80, up: -40, left: 20, right: 60 }, n: { size: 90, width: 120, up: 30, left: -20, right: 0 } }), new Set(["a", "g", "R", "7", "b", "n"])), { AV: -60, To: 40, "a\u{E000}": 100 }), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
     write("mix-preview", previewFont(mixed, font.axes, font.category, false));

@@ -517,7 +517,7 @@
   "mine.deleteYes": "Удалить",
   "mine.keep": "Оставить",
 
-  "open.formats": "TTF, OTF, WOFF или WOFF2, до {size}.",
+  "open.formats": "TTF, OTF, WOFF или WOFF2, исходник UFO или Glyphs либо zip, до {size}.",
   "open.orDrop": "Или перетащите файл на холст.",
   "open.allowedOnly": "Открывайте только шрифты, которые вам разрешено менять, например из Google Fonts. Файл остаётся на вашем компьютере.",
   "open.chooseAnother": "Выбрать другой файл",
@@ -532,5 +532,7 @@
   "open.broken": "Не удаётся прочитать {file}",
   "open.brokenBody": "Это не файл шрифта, или он повреждён. Если это шрифт, скачайте его заново.",
   "open.outlines": "{file} использует вариативные контуры PostScript",
-  "open.outlinesBody": "Fontbend открывает другие файлы OTF, но не те, где контуры PostScript вариативные (CFF2). Тот же шрифт часто есть и в формате TTF."
+  "open.outlinesBody": "Fontbend открывает другие файлы OTF, но не те, где контуры PostScript вариативные (CFF2). Тот же шрифт часто есть и в формате TTF.",
+  "open.picked": "Шрифтов в файле: {n}. Fontbend открыл {name}.",
+  "open.noFeatures": "Код функций исходника, например лигатуры и варианты букв, не переносится."
 }

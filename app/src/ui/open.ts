@@ -7,6 +7,7 @@ import { BLANK_FAMILY, blankFont } from "../core/blank";
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { PROJECT_EXTENSION, readProject, type Project } from "../core/project";
 import { OPEN_MAX, type OpenProblem } from "../core/open";
+import { makeZip, type ZipEntry } from "../core/zip";
 import { t } from "../i18n";
 import { h } from "./dom";
 import { addFont, readFile, type ReadFile } from "./opened";
@@ -28,7 +29,7 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
  * `status` sits, forward for a file dropped on the canvas while the font list is showing.
  */
 export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void) {
-  const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,${PROJECT_EXTENSION}`, hidden: true });
+  const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,${PROJECT_EXTENSION}`, hidden: true });
   const status = h("div", { class: "open-status", hidden: true });
   const choose = () => { input.value = ""; input.click(); };
   const chooseButton = (label: string, primary: boolean) =>
@@ -67,6 +68,11 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
   const finish = (read: Extract<ReadFile, { ok: true }>, then: (font: CatalogFont) => void) => {
     clear();
     then(addFont(read, catalog));
+    const { picked } = read.file;
+    if (!picked || (picked.of < 2 && !picked.features)) return;
+    say(read.fileName, true, h("div", { class: "notice", role: "status" },
+      ...(picked.of > 1 ? [h("p", { class: "meta" }, t("open.picked", { name: picked.name, n: picked.of }))] : []),
+      ...(picked.features ? [h("p", { class: "meta" }, t("open.noFeatures"))] : [])));
   };
 
   /** Opens a font file, then hands the font to `then`; a project file opens its own font file first, if it has one. */
@@ -86,6 +92,14 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     else if (read.file.license === "unknown") ask(read, then);
     else finish(read, then);
   };
+  const openFolder = async (folder: FileSystemDirectoryEntry) => {
+    const id = ++job;
+    say(folder.name, false, h("p", { class: "meta", role: "status" }, t("open.reading")));
+    const file = await zipFolder(folder).catch(() => null);
+    if (id !== job) return;
+    if (file instanceof File) return openFile(file);
+    failed(file === null ? { kind: "broken", why: "the folder couldn't be read" } : { kind: "too-big", bytes: file }, folder.name);
+  };
   input.addEventListener("change", () => { const f = input.files?.[0]; if (f) void openFile(f); });
 
   /** The blank alphabet (core/blank), made and opened as a file of the user's own, so no license question. */
@@ -97,11 +111,37 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
 
   // Some browsers open the file picker only for an input in the page.
   document.body.append(input);
-  return { status, choose, openFile, addBlank };
+  return { status, choose, openFile, openFolder, addBlank };
 }
 
-/** Lets a font file be dropped on `target`, which shows "Drop to open" while one is over it. */
-export function dropFiles(target: HTMLElement, onFile: (file: File) => void): void {
+/** The most a dropped folder may hold, unpacked: a large family's sources. */
+const FOLDER_MAX = OPEN_MAX * 5;
+
+/** A dropped folder, a UFO or one with fonts in it, as one zip file; the same folder always gives the same file. Its size alone where that is over FOLDER_MAX. */
+async function zipFolder(folder: FileSystemDirectoryEntry): Promise<File | number> {
+  const files: { name: string; file: File }[] = [];
+  const walk = async (at: FileSystemDirectoryEntry, path: string): Promise<void> => {
+    const reader = at.createReader();
+    // A reader gives a folder's entries in parts, and an empty part at the end.
+    for (;;) {
+      const part = await new Promise<FileSystemEntry[]>((ok, no) => reader.readEntries(ok, no));
+      if (!part.length) return;
+      await Promise.all(part.map(async (e) => {
+        if (e.isDirectory) return walk(e as FileSystemDirectoryEntry, `${path}${e.name}/`);
+        files.push({ name: `${path}${e.name}`, file: await new Promise<File>((ok, no) => (e as FileSystemFileEntry).file(ok, no)) });
+      }));
+    }
+  };
+  await walk(folder, `${folder.name}/`);
+  const size = files.reduce((n, f) => n + f.file.size, 0);
+  if (size > FOLDER_MAX) return size;
+  files.sort((a, b) => (a.name < b.name ? -1 : 1));
+  const entries = await Promise.all(files.map(async (f): Promise<ZipEntry> => ({ name: f.name, bytes: new Uint8Array(await f.file.arrayBuffer()) })));
+  return new File([(await makeZip(entries, new Date(2000, 0, 1))) as BlobPart], folder.name);
+}
+
+/** Lets a font file or a folder be dropped on `target`, which shows "Drop to open" while one is over it. */
+export function dropFiles(target: HTMLElement, onFile: (file: File) => void, onFolder: (folder: FileSystemDirectoryEntry) => void): void {
   const hasFile = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
   let depth = 0;
   target.dataset.drop = t("open.drop");
@@ -112,6 +152,8 @@ export function dropFiles(target: HTMLElement, onFile: (file: File) => void): vo
     e.preventDefault();
     depth = 0;
     target.classList.remove("is-dropping");
+    const folder = e.dataTransfer?.items[0]?.webkitGetAsEntry();
+    if (folder?.isDirectory) return onFolder(folder as FileSystemDirectoryEntry);
     const file = e.dataTransfer?.files[0];
     if (file) onFile(file);
   });

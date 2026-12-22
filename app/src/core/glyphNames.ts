@@ -76,3 +76,21 @@ export function glyphNames(tables: ReadonlyMap<string, Uint8Array>): string[] {
     return name;
   });
 }
+
+/** post with every glyph's name in it, or without names where the font has none to give. */
+export function writePost(old: Uint8Array | undefined, names: readonly string[] | null): Uint8Array {
+  const head = new Uint8Array(32);
+  if (old) head.set(old.subarray(0, 32));
+  if (!names || names.length + 258 > 0xffff || names.some((n) => !n || n.length > 63)) { view(head).setUint32(0, 0x00030000); return head; }
+  view(head).setUint32(0, 0x00020000);
+  const out = new Uint8Array(34 + names.length * 2 + names.reduce((n, s) => n + 1 + s.length, 0)), w = view(out);
+  out.set(head);
+  w.setUint16(32, names.length);
+  let at = 34 + names.length * 2;
+  names.forEach((name, g) => {
+    w.setUint16(34 + g * 2, 258 + g);
+    out[at++] = name.length;
+    for (const c of name) out[at++] = c.charCodeAt(0) & 0xff;
+  });
+  return out;
+}

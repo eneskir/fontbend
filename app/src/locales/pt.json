@@ -517,7 +517,7 @@
   "mine.deleteYes": "Excluir",
   "mine.keep": "Manter",
 
-  "open.formats": "TTF, OTF, WOFF ou WOFF2, até {size}.",
+  "open.formats": "TTF, OTF, WOFF ou WOFF2, uma fonte original em UFO ou Glyphs, ou um zip, até {size}.",
   "open.orDrop": "Ou solte o arquivo na tela.",
   "open.allowedOnly": "Abra só fontes que você pode alterar, como as do Google Fonts. O arquivo fica no seu computador.",
   "open.chooseAnother": "Escolher outro arquivo",
@@ -532,5 +532,7 @@
   "open.broken": "Não foi possível ler {file}",
   "open.brokenBody": "Não é um arquivo de fonte ou está danificado. Se for uma fonte, baixe de novo.",
   "open.outlines": "{file} usa contornos PostScript variáveis",
-  "open.outlinesBody": "O Fontbend abre outros arquivos OTF, mas não os que têm contornos PostScript variáveis (CFF2). A mesma fonte costuma ser oferecida também como TTF."
+  "open.outlinesBody": "O Fontbend abre outros arquivos OTF, mas não os que têm contornos PostScript variáveis (CFF2). A mesma fonte costuma ser oferecida também como TTF.",
+  "open.picked": "O arquivo contém {n} fontes. O Fontbend abriu {name}.",
+  "open.noFeatures": "O código de recursos do original, como ligaduras e variantes de letras, não é incluído."
 }

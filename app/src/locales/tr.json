@@ -517,7 +517,7 @@
   "mine.deleteYes": "Sil",
   "mine.keep": "Kalsın",
 
-  "open.formats": "TTF, OTF, WOFF ya da WOFF2, en çok {size}.",
+  "open.formats": "TTF, OTF, WOFF ya da WOFF2, UFO ya da Glyphs kaynağı ya da zip, en çok {size}.",
   "open.orDrop": "Ya da dosyayı tuvale bırak.",
   "open.allowedOnly": "Yalnız değiştirmene izin verilen fontları aç (Google Fonts'takiler gibi). Dosya bilgisayarında kalır.",
   "open.chooseAnother": "Başka dosya seç",
@@ -532,5 +532,7 @@
   "open.broken": "Dosya okunamıyor",
   "open.brokenBody": "Font dosyası değil ya da bozuk. Fontsa yeniden indir.",
   "open.outlines": "Bu font değişken PostScript konturları kullanıyor",
-  "open.outlinesBody": "Fontbend diğer OTF dosyalarını açar, PostScript konturları değişken olanı (CFF2) açamaz. Aynı font çoğu zaman TTF olarak da sunulur."
+  "open.outlinesBody": "Fontbend diğer OTF dosyalarını açar, PostScript konturları değişken olanı (CFF2) açamaz. Aynı font çoğu zaman TTF olarak da sunulur.",
+  "open.picked": "Dosyada {n} font var. Fontbend {name} fontunu açtı.",
+  "open.noFeatures": "Kaynağın bitişik harf ve harf seçeneği gibi özellik kodları alınmadı."
 }

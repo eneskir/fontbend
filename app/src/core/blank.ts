@@ -30,13 +30,13 @@ function box(width: number, top: number): Glyph {
 const heightOf = (c: string) => ((c === c.toLowerCase() && c !== c.toUpperCase()) || ".,:;-".includes(c) ? X_HEIGHT : CAP);
 
 /** Big-endian writer of fixed fields. */
-function table(size: number, fill: (w: DataView) => void): Uint8Array {
+export function table(size: number, fill: (w: DataView) => void): Uint8Array {
   const out = new Uint8Array(size);
   fill(new DataView(out.buffer));
   return out;
 }
 
-function nameTable(records: readonly [number, string][]): Uint8Array {
+export function nameTable(records: readonly [number, string][]): Uint8Array {
   const strings = records.map(([, s]) => Uint8Array.from([...s].flatMap((c) => { const n = c.charCodeAt(0); return [n >> 8, n & 0xff]; })));
   const head = 6 + records.length * 12, total = strings.reduce((n, s) => n + s.length, 0);
   const out = new Uint8Array(head + total), w = new DataView(out.buffer);
@@ -53,7 +53,7 @@ function nameTable(records: readonly [number, string][]): Uint8Array {
 }
 
 /** The tables laid out with checksums, as writeFont does for an existing font. */
-function sfnt(tables: ReadonlyMap<string, Uint8Array>): Uint8Array {
+export function sfnt(tables: ReadonlyMap<string, Uint8Array>): Uint8Array {
   const tags = [...tables.keys()].sort(), n = tags.length;
   let size = 12 + n * 16;
   const placed = tags.map((tag) => { const at = size; size += (tables.get(tag)!.length + 3) & ~3; return at; });

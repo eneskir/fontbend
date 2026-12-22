@@ -49,11 +49,13 @@ export function drawerTabs(views: readonly DrawerView[], first: string, startOpe
   };
   const bar = h("div", { class: "drawer-tabs", role: "tablist", "aria-label": t("drawer.tabs"), onkeydown: tabArrows(() => tabs, (_, i) => select(views[i]!.id)) }, ...tabs);
   select(first);
-  // Longer words (Meine Schriften) don't fit beside the icons on a phone's row of tabs: the icons go first.
+  // Longer words (Meine Schriften) don't fit on a phone's row of tabs: first the icons go, then the closed tabs' words.
   const fit = () => {
-    bar.classList.remove("is-compact");
-    const cut = bar.scrollWidth > bar.clientWidth + 1 || [...bar.querySelectorAll(".tab-label")].some((l) => l.scrollWidth > l.clientWidth + 1);
-    bar.classList.toggle("is-compact", cut);
+    const cut = () => bar.scrollWidth > bar.clientWidth + 1 || [...bar.querySelectorAll(".tab-label")].some((l) => l.scrollWidth > l.clientWidth + 1);
+    bar.classList.remove("is-compact", "is-icons");
+    if (!cut()) return;
+    bar.classList.add("is-compact");
+    if (cut()) bar.classList.replace("is-compact", "is-icons");
   };
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(bar);
   document.fonts?.addEventListener("loadingdone", fit);

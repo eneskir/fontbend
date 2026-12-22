@@ -74,6 +74,8 @@ ul { list-style: none; }
 /* How strongly the metric guides show (ui/preview.ts): in the status bar, ending where the canvas ends. */
 .guide-control { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 calc(400px - 16px) 0 auto; }
 .guide-opacity { width: 72px; accent-color: var(--ink-muted); }
+.guide-control { margin-left: auto; }
+.guide-opacity { height: 24px; }
 .guide-strength { display: flex; align-items: center; gap: 6px; }
 .guide-names { height: 20px; padding: 0 6px; }
 /* The document's tab: the canvas grows up into it, with concave corners where the two meet. */
@@ -110,8 +112,9 @@ ul { list-style: none; }
 .loupe-toggle { height: 24px; padding: 0 8px; }
 .loupe-toggle[aria-pressed="true"] { background: var(--paper); }
 .text-button:disabled .icon { opacity: .45; }
-.status-bar { grid-column: 3 / 5; grid-row: 3; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 16px; }
-.status-bar .status-row { flex: 1; min-width: 0; min-height: 0; margin: 0; align-items: center; padding: 4px 0 6px; }
+.status-bar { grid-column: 3 / 5; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; padding: 0 16px; }
+/* In a narrow window the words take a line of their own over the controls instead of a thin column beside them. */
+.status-bar .status-row { flex: 1 1 280px; min-width: 0; min-height: 0; margin: 0; align-items: center; padding: 4px 0 6px; }
 .status-bar .status { font-size: 12px; line-height: 18px; }
 .doc-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .doc-name-short { display: none; }
@@ -166,8 +169,6 @@ ul { list-style: none; }
 .foot-button:hover, .foot-button:focus-visible, .foot-button[aria-expanded="true"], :is(.drawer-tab, .slider-tab)[aria-selected="true"], .drawer-tab:focus-visible { background: var(--paper); color: var(--ink); }
 /* Top of the drawer: its views as tabs (design: drawer tabs). */
 .drawer-tabs { flex: none; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; }
-.drawer-tabs.is-compact .drawer-tab { min-width: 0; padding: 0 4px; }
-.drawer-tabs.is-compact .drawer-tab > :not(.tab-label) { display: none; }
 .tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-text { flex: none; width: 16px; font-size: 11px; line-height: 16px; text-align: center; font-weight: 600; }
 .icon-file { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 2.2h5.4L12 4.8v9H4z M9.4 2.2v2.6H12 M6.2 9.4h3.6' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -196,7 +197,7 @@ ul { list-style: none; }
 /* Language menu: each language in its own name, its code at the right; then a link to suggest a translation. */
 .foot-item { display: contents; }
 /* The caret beside Surprise (ui/adjust.ts) opens the list of sliders it moves. */
-.text-button.is-caret-only { display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; margin-left: -4px; }
+.text-button.is-caret-only { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; padding: 0 6px; margin-left: -4px; }
 .text-button.has-caret::after { content: ""; width: 10px; height: 10px; background: currentColor; mask: var(--tri) center / 8px no-repeat; }
 .menu-legend { padding: 4px 8px; }
 .foot-code { flex: none; width: 16px; font-family: var(--mono); font-size: 11px; line-height: 16px; text-align: center; font-weight: 600; }
@@ -272,13 +273,18 @@ hr.menu-rule { margin: 4px 0; }
 /* Folded sections (ui/adjust.ts): one row each, the title opening it, its count or state at the right. */
 .panel > .section { margin-top: 0; }
 .section > .panel-head.is-sub { margin-top: 0; padding-top: 0; }
-.section > .panel-head.is-sub > h3 { flex: 1; min-width: 0; }
+.section > .panel-head.is-sub > h3 { flex: 1; min-width: 0; white-space: normal; }
 .fold-summary { margin: -6px 0 10px 12px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .use-help { margin: 4px 0; }
 .css-code { margin: 6px 0 0; padding: 8px; max-height: 160px; overflow: auto; font: 12px/16px var(--mono); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre; }
 .license-line { margin: 4px 0; }
 .slider-more { display: none; }
-.use-help > summary { cursor: pointer; font-weight: 500; }
+/* One triangle for all that opens in the Download window, the panel sections' own. */
+.use-help > summary, .fold summary { display: flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 500; cursor: pointer; list-style: none; }
+.use-help > summary::-webkit-details-marker, .fold summary::-webkit-details-marker { display: none; }
+.use-help > summary::before, .fold summary::before { content: ""; flex: none; width: 0; height: 0; border-left: 5px solid var(--ink-muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform 0.12s; }
+.use-help[open] > summary::before, .fold[open] summary::before { transform: rotate(90deg); }
+:is(.use-help > summary, .fold summary):is(:hover, :focus-visible)::before { border-left-color: var(--ink); }
 .use-help ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; }
 .line.is-main { cursor: text; }
 .line.is-main:hover:not(:focus) { text-decoration: underline dotted color-mix(in srgb, var(--ink) 35%, transparent); text-decoration-thickness: 1px; text-underline-offset: .12em; }
@@ -306,6 +312,7 @@ hr.menu-rule { margin: 4px 0; }
 .range-ends { display: flex; align-items: center; gap: 4px; }
 .range-ends .range-end { flex: none; width: 64px; text-align: right; }
 .variable-row .option-row { flex: 1; min-width: 0; }
+.draw-add + .text-button { margin-left: -8px; }
 .draw-hand { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .draw-hand-buttons { display: flex; flex-wrap: wrap; margin-left: -8px; }
 .print-sheet { display: none; }
@@ -713,9 +720,10 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .select-field .input { appearance: none; padding-right: 28px; cursor: pointer; }
 .select-field::after { content: ""; position: absolute; top: 15px; right: 12px; width: 10px; height: 10px; background: currentColor; mask: var(--tri) center / 8px no-repeat; pointer-events: none; }
 .files { display: flex; flex-direction: column; }
-.file { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 0 4px; font-family: var(--mono); font-size: 12px; }
+.file { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 4px; font-family: var(--mono); font-size: 12px; }
 .file .meta { font-family: "Recursive Text", system-ui, sans-serif; }
 .file-name { overflow-wrap: anywhere; }
+.is-locked > .file-name { flex: none; }
 /* What OTF and UFO are for, under the name rather than the box. */
 .file-hint { margin: -4px 0 8px 28px; }
 .use-help .files { display: flex; gap: 0; padding: 0; margin: 4px 0 0; }
@@ -729,10 +737,7 @@ label.file:has(:disabled) { cursor: default; }
 .file-size { margin-left: auto; color: var(--ink-muted); white-space: nowrap; }
 .lock { flex: none; width: 16px; height: 16px; background: var(--ink-muted); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.25 7.5V5.5a2.75 2.75 0 0 1 5.5 0v2' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Crect x='3.5' y='7.5' width='9' height='6.25'/%3E%3C/svg%3E") center / contain no-repeat; }
 .fold { border-top: 1px solid var(--line); }
-.fold summary { display: flex; align-items: center; gap: 4px; min-height: 40px; cursor: pointer; list-style: none; }
-.fold summary::-webkit-details-marker { display: none; }
-.fold summary::before { content: ""; width: 16px; height: 16px; background: var(--ink-muted); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l5 4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
-.fold[open] summary::before { transform: rotate(90deg); }
+.fold summary { min-height: 40px; }
 .fold p + p { margin-top: 8px; }
 /* Same as the About page's links: ink, semibold, underlined on hover. */
 .fold a { color: var(--ink); font-weight: 600; text-decoration: none; }
@@ -745,6 +750,8 @@ label.file:has(:disabled) { cursor: default; }
 .notice-title { color: var(--red); }
 .notice-code { font-family: var(--mono); white-space: nowrap; }
 .notice-actions { display: flex; gap: 8px; padding-top: 8px; }
+/* Bare words line up with the text above them. */
+.notice-actions:not(:has(> .primary-button:not([hidden]))) { margin-left: -8px; }
 
 @media (width > 760px) {
   [data-input="keys"] .big-sliders:focus-within + .slider-keys { display: block; }
@@ -796,18 +803,29 @@ label.file:has(:disabled) { cursor: default; }
   /* Every box on a phone starts 16 px from the edge, so tabs, fields, the list and the slider card line up (design 19.12). */
   .strip .drawer-head, .strip .drawer-tabs, .strip .drawer-foot { flex-direction: row; gap: 4px; padding: 0 16px; min-height: 40px; }
   .strip .drawer-head { padding: 0; }
-  .strip .drawer-tools { padding-right: 16px; }
   .strip .drawer-tab, .strip .drawer-foot .foot-button { width: auto; height: var(--control); padding: 0 8px 0 4px; }
   .strip .tab-label, .strip .foot-label { display: inline; }
   .strip .foot-code { display: block; }
+  /* Where the tabs do not fit (ui/drawer.ts) their icons go; where the words alone do not, a closed tab is its icon and the open one its word. */
+  .strip .is-compact .drawer-tab { min-width: 0; padding: 0 4px; }
+  .strip .is-compact .drawer-tab > :not(.tab-label) { display: none; }
+  .strip .is-icons .drawer-tab { flex: none; min-width: var(--control); padding: 0 8px; }
+  .strip .is-icons .drawer-tab[aria-expanded="true"] { flex: 0 1 auto; }
+  .strip .is-icons .drawer-tab[aria-expanded="true"] > :not(.tab-label) { display: none; }
+  .strip .is-icons .drawer-tab:not([aria-expanded="true"]) > .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .drawer-title, .drawer-grip { display: none !important; }
+  .strip .drawer-tools { padding-right: 8px; }
   .canvas { border-radius: 0; overflow: visible; }
   .panel-tools { position: static; margin: 0 -16px; }
   .download { top: calc(var(--control) + 5px); max-height: calc(100vh - var(--control) - 13px); }
   .input, .primary-button.is-wide, .download-tab { height: var(--control); }
   .input.picture-text { height: auto; }
   .picture-swatch { width: 40px; height: 40px; }
-  .fold summary { min-height: var(--control); }
+  .fold summary, .use-help > summary { min-height: var(--control); }
+  .history-item { align-items: center; min-height: var(--control); }
+  /* The shared link's words take the width, its Reset all goes under them. */
+  .banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding-left: 16px; }
+  .banner > .text-button { grid-row: 2; justify-self: start; margin-left: -8px; }
   #app { height: auto; }
   /* The slider reaches 44 px for a finger above and below its drawn 22 px. */
   .slider-track input { inset: -11px 0; height: auto; }
@@ -859,3 +877,10 @@ label.file:has(:disabled) { cursor: default; }
   html { scroll-padding-bottom: var(--strip, 0px); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } .progress-bar::after { animation: none; width: 100%; } }
+/* The narrowest phones: Download shows its icon, so the font's name stays whole. */
+@media (max-width: 380px) {
+  .primary-button .icon-download { display: block; }
+  .primary-button .bar-word.is-last { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bar-end > .primary-button { gap: 4px; }
+  .strip .foot-code { display: none; }
+}

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import data from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { codePoints } from "./cmap";
+import { followAccents, takenChars } from "./accents";
+import { codePoints, glyphMap } from "./cmap";
 import { resetAxes, setMix, startEditing } from "./editor";
 import { catalogFiles, fraunces, inter } from "./fixtures";
+import { outline } from "./glyf";
 import { linkText, openLink } from "./link";
 import { mixLetters } from "./mix";
 import { mixText, readMix } from "./mixing";
@@ -81,5 +83,29 @@ describe("drawing letters from another font", () => {
   it("sizes a capital to the font's cap height", () => {
     const own = box(inter, "H"), R = box(mixLetters(inter, [{ bytes: file("playfair"), chars: "R" }]), "R");
     expect(Math.abs(R.top - own.top)).toBeLessThan(40);
+  });
+});
+
+describe("which characters come from another font", () => {
+  // The outline each character draws, so the characters that really changed can be counted.
+  const outlines = (bytes: Uint8Array) => {
+    const tables = readTables(bytes);
+    return new Map([...glyphMap(tables.get("cmap")!)].map(([c, g]) => [c, JSON.stringify(outline(tables, g))]));
+  };
+  it.each(["inter", "roboto-flex", "literata", "caveat"])("marks the letters taken and every one drawn with them, and no other: %s", (id) => {
+    const mix = { a: "fraunces", g: "fraunces", R: "playfair", s: "fraunces" };
+    const mixed = followAccents(mixLetters(file(id), [{ bytes: fraunces, chars: "ags" }, { bytes: file("playfair"), chars: "R" }]), new Set(Object.keys(mix)));
+    const before = outlines(file(id)), after = outlines(mixed);
+    const changed = [...after].filter(([c, o]) => o !== before.get(c)).map(([c]) => String.fromCodePoint(c)).sort();
+    const taken = takenChars(mixed, mix);
+    expect([...taken.keys()].map((c) => String.fromCodePoint(c)).sort()).toEqual(changed);
+    expect(changed).toEqual(expect.arrayContaining(["a", "à", "ğ", "ş", "R"]));
+    expect(taken.get("ğ".codePointAt(0)!)).toBe("fraunces");
+    expect(taken.get("R".codePointAt(0)!)).toBe("playfair");
+  });
+
+  it("leaves out a letter the user drew over", () => {
+    const mixed = mixLetters(inter, [{ bytes: fraunces, chars: "a" }]);
+    expect(takenChars(mixed, { a: "fraunces" }, new Set(["a"])).size).toBe(0);
   });
 });

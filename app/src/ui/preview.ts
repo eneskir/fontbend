@@ -13,7 +13,7 @@ import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
-import { drawnFamily, firstLookFamily, fontChars, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
+import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 /** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
@@ -136,7 +136,9 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
   // Glyphs: every character the font draws, in its settings, in place of the sample lines; a click copies one.
   const glyphGrid = h("div", { class: "glyph-grid" });
   const glyphNote = h("p", { class: "meta glyph-note" }, t("preview.glyphsHint"));
-  const glyphBox = h("div", { class: "glyphs", hidden: true }, glyphNote, glyphGrid);
+  // A dot marks each character that comes from another font (core/mixing), with the font named in its label.
+  const takenNote = h("p", { class: "meta glyph-note is-taken", hidden: true }, t("preview.glyphsTaken"));
+  const glyphBox = h("div", { class: "glyphs", hidden: true }, glyphNote, takenNote, glyphGrid);
   let gridOf: ReadonlySet<number> | null = null;
   const fillGlyphs = () => {
     if (glyphBox.hidden || !chars || gridOf === chars) return;
@@ -145,6 +147,18 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
       const ch = String.fromCodePoint(c);
       return h("button", { class: "glyph", type: "button", title: codeName(c), "aria-label": `${ch} ${codeName(c)}` }, ch);
     }));
+    takenNote.hidden = true;
+    const font = store.get().font, grid = chars;
+    fontTaken(font).then((taken) => {
+      if (gridOf !== grid || !taken.size) return;
+      takenNote.hidden = false;
+      for (const cell of glyphGrid.children) {
+        const ch = cell.textContent ?? "", from = taken.get(ch.codePointAt(0)!);
+        if (from === undefined) continue;
+        cell.classList.add("is-taken");
+        cell.setAttribute("aria-label", `${cell.getAttribute("aria-label")}, ${font.mixed?.families[from] ?? from}`);
+      }
+    }, () => { /* unread: the grid stays unmarked */ });
   };
   glyphGrid.addEventListener("click", (e) => {
     const cell = (e.target as Element).closest<HTMLElement>(".glyph");

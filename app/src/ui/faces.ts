@@ -4,7 +4,7 @@ import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
 import { drawLetters } from "../core/draw";
 import { kernLetters } from "../core/kern";
-import { followAccents } from "../core/accents";
+import { followAccents, takenChars } from "../core/accents";
 import { mixedAt } from "../core/mixing";
 import { readTables } from "../core/sfnt";
 import { readAll } from "../core/stream";
@@ -164,6 +164,12 @@ export const fontChars = (font: CatalogFont) =>
     if (!cmap) throw new Error(`no cmap in ${font.id}`);
     return codePoints(cmap);
   }));
+
+/** Which characters of the font come from another one, by the donor's id (core/accents). */
+export const fontTaken = (font: CatalogFont): Promise<ReadonlyMap<number, string>> =>
+  font.mixed && Object.keys(font.mixed.mix).length
+    ? fontBytes(font.files.upright).then((b) => takenChars(b, font.mixed!.mix, new Set(Object.keys(font.mixed!.drawings))))
+    : Promise.resolve(new Map());
 
 /** A few kilobytes that draw only the letters of the family name, for the font list. */
 export const nameFamily = (font: CatalogFont) => `fb-name-${font.id}`;

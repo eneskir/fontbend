@@ -433,6 +433,8 @@
   "mine.chooseFile": "Elegir archivo",
   "mine.off": "Mis fuentes está desactivado",
   "mine.offBody": "Este navegador no deja que Fontbend guarde nada, por ejemplo en una ventana privada. El botón Copiar enlace sigue guardando tus ajustes en el enlace.",
+  "mine.full": "Sin guardar: no queda espacio",
+  "mine.fullBody": "Este navegador no tiene espacio para tus últimos cambios. Usa «Guardar el proyecto» en la descarga y borra después las fuentes que ya no necesites aquí.",
   "mine.empty": "Aún no hay fuentes",
   "mine.emptyBody": "Las fuentes que modificas aparecen aquí. Los archivos de fuente que abres no se copian, así que elígelos otra vez para continuar.",
   "mine.note": "Estas fuentes se guardan en el almacenamiento de este navegador. Si borras los datos del sitio, desaparecen.",

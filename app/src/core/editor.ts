@@ -1,13 +1,13 @@
 import { clampToReach } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
-import { DRAWABLE } from "./draw";
+import { DRAWABLE, type Drawing } from "./draw";
 import { effectText, type Effect } from "./effects";
 import { KERN_RANGE, pairChars } from "./kern";
-import type { Outline } from "./svg";
 import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
+import { readShapes } from "./shapes";
 import { LEADING, TRACKING } from "./spacing";
 import { SUBSET_TEXT_MAX, type Subset } from "./subsets";
 import { SAMPLES, type SampleId } from "./samples";
@@ -83,13 +83,21 @@ export function setTweak(state: EditorState, char: string, tweak: Tweak | null):
   return { ...state, font: withOwn(state.font, { tweaks }), settings: { ...state.settings, tweaks } };
 }
 
-/** `char` drawn as `outline` (core/draw), or back to the font's own with null. */
-export function setDrawing(state: EditorState, char: string, outline: Outline | null): EditorState {
+/** `char` drawn as `drawing` (core/draw), or back to the font's own with null. */
+export function setDrawing(state: EditorState, char: string, drawing: Drawing | null): EditorState {
   if (!DRAWABLE.test(char)) return state;
   const { [char]: old, ...rest } = state.settings.drawings;
-  if (!old && !outline) return state;
-  const drawings = outline ? { ...rest, [char]: outline } : rest;
-  return { ...state, font: withOwn(state.font, { drawings }), settings: { ...state.settings, drawings } };
+  if (!old && !drawing) return state;
+  return withDrawings(state, drawing ? { ...rest, [char]: drawing } : rest);
+}
+
+const withDrawings = (state: EditorState, drawings: FontSettings["drawings"]): EditorState =>
+  ({ ...state, font: withOwn(state.font, { drawings }), settings: { ...state.settings, drawings } });
+
+/** The state of a share link with the shapes kept beside it (core/shapes), so its drawn letters stay editable. */
+export function withShapes(state: EditorState, text: string | undefined): EditorState {
+  const kept = [...readShapes(text ?? "")].filter(([c]) => c in state.settings.drawings);
+  return kept.length ? withDrawings(state, { ...state.settings.drawings, ...Object.fromEntries(kept.map(([c, shapes]) => [c, { ...state.settings.drawings[c]!, shapes }])) }) : state;
 }
 
 /** The room between the two characters of `pair` (core/kern), held inside its range; 0 gives the font's own back. */

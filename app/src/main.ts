@@ -2,7 +2,7 @@ import "./styles.css";
 import data from "./catalog.json";
 import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
-import { selectFont, startEditing } from "./core/editor";
+import { selectFont, startEditing, withShapes } from "./core/editor";
 import { madeNames } from "./core/download";
 import { createStore } from "./store";
 import { adjustPanel } from "./ui/adjust";
@@ -41,7 +41,7 @@ const opener = fileOpener(catalog, (font) => {
   // A project goes on as a new entry in My fonts, with its own name, sample, text and size.
   const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
   mine.detach();
-  store.update(() => ({ ...state, name: p.name, sample: p.sample, text: p.text, size: p.size }));
+  store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   tabs.select("fonts");
 });
 // A blank alphabet starts as a new entry of My fonts.

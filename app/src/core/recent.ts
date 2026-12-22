@@ -4,7 +4,7 @@
  * file is never stored.
  */
 import type { CatalogFont } from "./catalog";
-import type { EditorState } from "./editor";
+import { withShapes, type EditorState } from "./editor";
 import { openLink } from "./link";
 import { t } from "../i18n";
 
@@ -17,6 +17,8 @@ export type RecentEntry = {
   readonly at: number;
   /** The settings as a share link's text. */
   readonly link: string;
+  /** The shapes of the letters drawn here (core/shapes), which the link leaves out. */
+  readonly shapes?: string;
   /** The name the user gave the font; null keeps the suggestion. */
   readonly name: string | null;
   /** For a font file the user opened, its file name, to ask for it again: the file itself isn't kept. */
@@ -39,7 +41,7 @@ const isDeleted = (x: unknown): x is Deleted => {
 const isEntry = (x: unknown): x is RecentEntry => {
   if (!isDeleted(x)) return false;
   const e = x as Record<string, unknown>;
-  return typeof e.link === "string" && (e.name === null || typeof e.name === "string") && (e.file === undefined || typeof e.file === "string");
+  return typeof e.link === "string" && (e.name === null || typeof e.name === "string") && [e.file, e.shapes].every((x) => x === undefined || typeof x === "string");
 };
 
 /**
@@ -48,7 +50,7 @@ const isEntry = (x: unknown): x is RecentEntry => {
  */
 export function entryState(fonts: readonly CatalogFont[], e: RecentEntry): EditorState | null {
   const { state, opened } = openLink(fonts, e.link);
-  return opened.kind === "shared" || opened.kind === "older" ? { ...state, name: e.name } : null;
+  return opened.kind === "shared" || opened.kind === "older" ? { ...withShapes(state, e.shapes), name: e.name } : null;
 }
 
 /**

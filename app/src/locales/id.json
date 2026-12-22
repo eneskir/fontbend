@@ -433,6 +433,8 @@
   "mine.chooseFile": "Pilih file",
   "mine.off": "Font saya nonaktif",
   "mine.offBody": "Browser ini tidak mengizinkan Fontbend menyimpan apa pun, misalnya di jendela pribadi. Tombol Salin tautan tetap menyimpan pengaturanmu di tautan.",
+  "mine.full": "Tidak tersimpan: penyimpanan penuh",
+  "mine.fullBody": "Browser ini tidak punya ruang lagi untuk perubahan terakhirmu. Pakai “Simpan proyek” di bagian unduh, lalu hapus font yang tidak kamu perlukan lagi di sini.",
   "mine.empty": "Belum ada font",
   "mine.emptyBody": "Font yang kamu ubah muncul di sini. File font yang kamu buka tidak disalin, jadi pilih lagi untuk melanjutkan.",
   "mine.note": "Font ini disimpan di penyimpanan browser ini. Menghapus data situs akan menghapusnya.",

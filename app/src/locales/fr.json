@@ -433,6 +433,8 @@
   "mine.chooseFile": "Choisir le fichier",
   "mine.off": "« Mes polices » est désactivé",
   "mine.offBody": "Ce navigateur ne laisse Fontbend rien garder, par exemple dans une fenêtre privée. Le bouton Copier le lien enregistre toujours tes réglages dans le lien.",
+  "mine.full": "Non enregistré : stockage plein",
+  "mine.fullBody": "Ce navigateur n’a plus de place pour tes dernières modifications. Utilise « Enregistrer le projet » dans le téléchargement, puis supprime ici les polices dont tu n’as plus besoin.",
   "mine.empty": "Pas encore de polices",
   "mine.emptyBody": "Les polices que tu modifies apparaissent ici. Les fichiers de police que tu ouvres ne sont pas copiés, donc choisis-les à nouveau pour continuer.",
   "mine.note": "Ces polices sont gardées dans le stockage de ce navigateur. Effacer les données du site les supprime.",

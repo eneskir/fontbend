@@ -10,6 +10,7 @@ import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
 import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
+import { shapesText } from "../core/shapes";
 import { OPEN_MAX } from "../core/open";
 import type { Store } from "../store";
 import { h, listStep } from "./dom";
@@ -68,7 +69,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   if (stored === null) storage = null;
   let list: RecentList = stored ?? NO_FONTS;
   // `asking`: the entry whose Delete waits for a yes.
-  let current: string | null = null, asking: string | null = null, opening = false, saving = 0;
+  let current: string | null = null, asking: string | null = null, opening = false, saving = 0, full = false;
   // The list marks the entry being edited, so it is redrawn whenever that entry changes.
   const setCurrent = (id: string | null) => { if (id !== current) { current = id; render(); } };
 
@@ -91,12 +92,14 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const save = () => {
     clearTimeout(saving);
     if (!storage) return;
+    full = true;
     try {
       const theirs = parseRecent(storage.read());
       if (theirs === null) { storage = null; render(); return; }
       list = mergeRecent(list, theirs);
       storage.write(serializeRecent(list));
-    } catch { /* full or blocked: the list still holds until the page closes */ }
+      full = false;
+    } catch { /* the list still holds until the page closes, and says so */ }
     render();
   };
 
@@ -107,8 +110,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
     if (!hasChanges(now)) return;
     current ??= crypto.randomUUID();
-    const file = now.font.local?.fileName;
-    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file ? { file } : {}) }], deleted: [] });
+    const file = now.font.local?.fileName, shapes = shapesText(now.settings.drawings);
+    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(save, SAVE_AFTER);
   });
@@ -236,7 +239,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     }
     const states = new Map(rows.map(({ e, s }) => [e.id, s]));
     let i = 0;
-    rowsBox.replaceChildren(...byDay(rows.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
+    rowsBox.replaceChildren(...(full ? [h("div", { class: "notice mine-full", role: "alert" }, h("p", { class: "label" }, t("mine.full")), h("p", { class: "banner-body" }, t("mine.fullBody")))] : []), ...byDay(rows.map(({ e }) => e), new Date(), (d) => date.format(d)).map((g) =>
       h("section", { class: "mine-day" }, h("h3", { class: "meta" }, g.label), ...g.entries.map((e) => row(e, states.get(e.id) ?? null, i++)))));
     rove();
     note.hidden = false;

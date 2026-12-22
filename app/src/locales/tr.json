@@ -433,6 +433,8 @@
   "mine.chooseFile": "Dosya seç",
   "mine.off": "Fontlarım kapalı",
   "mine.offBody": "Bu tarayıcı (örneğin gizli pencere) Fontbend'in bir şey saklamasına izin vermiyor. Ayarların “Bağlantıyı kopyala” ile yine bağlantıya kaydolur.",
+  "mine.full": "Kaydedilemedi: depo dolu",
+  "mine.fullBody": "Bu tarayıcıda son değişikliklerine yer kalmadı. İndir bölümünden “Projeyi kaydet” ile dosyaya al, sonra burada işin kalmayan fontları sil.",
   "mine.empty": "Henüz değiştirdiğin font yok",
   "mine.emptyBody": "Değiştirdiğin fontlar burada listelenir. Açtığın font dosyaları kopyalanmaz, devam etmek için onları yeniden seçmelisin.",
   "mine.note": "Buradaki fontlar bu tarayıcının deposunda durur. Sitenin verilerini temizlersen onlar da gider.",

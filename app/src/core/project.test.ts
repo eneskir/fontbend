@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { setAxis, setMix, setTweak, startEditing } from "./editor";
+import { setAxis, setDrawing, setMix, setTweak, startEditing, withShapes } from "./editor";
 import { linkText, openLink } from "./link";
 import { readProject, withLocalFont, writeProject } from "./project";
+import { drawnOutline, type Shape } from "./shapes";
 
 const fonts = parseCatalog(catalog).fonts;
 
@@ -17,6 +18,15 @@ describe("project files", () => {
     const opened = openLink(fonts, p.link).state;
     expect(opened.font.id).toBe(state.font.id);
     expect(opened.settings).toEqual(state.settings);
+  });
+
+  it("keep the shapes of a drawn letter, so it can still be edited", () => {
+    const shapes: Shape[] = [{ ink: "add", nodes: [{ x: 50, y: 0 }, { x: 170, y: 0 }, { x: 170, y: 700 }, { x: 50, y: 700 }] }];
+    const state = setDrawing(startEditing(fonts[0]!), "l", { ...drawnOutline({ shapes, advance: 220 })!, shapes });
+    const p = readProject(writeProject(state, linkText(state), null))!, opened = openLink(fonts, p.link).state;
+    expect(opened.settings.drawings.l!.shapes).toBeUndefined();
+    expect(withShapes(opened, p.shapes).settings).toEqual(state.settings);
+    expect(withShapes(opened, p.shapes).font.id).toBe(state.font.id);
   });
 
   it("carry the user's own font file byte for byte", () => {

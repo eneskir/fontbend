@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Segment } from "./glyf";
-import { grown, inset, reversed, united, type Contours } from "./planar";
+import { cast, grown, inset, reversed, united, type Contours } from "./planar";
 
 /** A box, its ink on the left of its edge. */
 const box = (l: number, b: number, r: number, t: number): Segment[] => {
@@ -38,6 +38,15 @@ describe("planar regions", () => {
     const left = inset(united([box(0, 0, 200, 30), box(0, 0, 80, 200)])!, 20);
     expect(left).toHaveLength(1);
     expect(Math.max(...left!.flat().map((s) => s.x0))).toBeLessThan(81);
+  });
+
+  it("casts a box's side down to the right, clear of the box", () => {
+    // The ground the box passes over: a band along its two facing sides.
+    expect(area(cast([box(0, 0, 100, 60)], 30, -30, 0.5))).toBeGreaterThan(0.95 * 30 * 160);
+    const side = cast([box(0, 0, 100, 60)], 30, -30, 10)!, xs = side.flat().map((s) => s.x0), ys = side.flat().map((s) => s.y0);
+    expect(Math.max(...xs)).toBeCloseTo(130);
+    expect(Math.min(...ys)).toBeCloseTo(-30);
+    expect(side.flat().every((s) => s.x0 > 109.9 || s.y0 < -9.9)).toBe(true);
   });
 
   it("moves an edge out, corners kept, so in and out again gives the shape back", () => {

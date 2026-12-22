@@ -1,15 +1,15 @@
 /**
  * Effects drawn into the finished letters: Outline keeps their edge, Inline opens a line along the middle of
- * their strokes, Stencil opens their counters with bridges, Glitch moves slices of them sideways. A cut puts points
- * where the letter has none, and how many depends on its weight, so an effect is drawn on a font of fixed values,
- * after HarfBuzz pinned them (core/build).
+ * their strokes, Stencil opens their counters with bridges, Shadow stands them on a side of their own, Glitch moves
+ * slices of them sideways. A cut puts points where the letter has none, and how many depends on its weight, so an
+ * effect is drawn on a font of fixed values, after HarfBuzz pinned them (core/build).
  * Lengths are in thousandths of an em, as letter spacing is, so a value means the same in any font.
  */
 import { glyphMap } from "./cmap";
 import { moved, side, toGlyph, without } from "./cut";
 import { glyphData, outline, segments, type Segment } from "./glyf";
 import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
-import { grown, inset, pointAt, reversed, united, wayAt } from "./planar";
+import { cast, grown, inset, pointAt, reversed, united, wayAt } from "./planar";
 import { polygons, ray, type Poly } from "./polygons";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
@@ -21,6 +21,7 @@ export const EFFECTS = {
   outline: [{ key: "line", min: 8, default: 28, max: 80 }],
   inline: [{ key: "line", min: 8, default: 28, max: 80 }],
   stencil: [{ key: "gap", min: 15, default: 45, max: 120 }],
+  shadow: [{ key: "depth", min: 20, default: 70, max: 150 }, { key: "gap", min: 8, default: 22, max: 50 }],
   glitch: [{ key: "shift", min: 10, default: 60, max: 150 }, { key: "slices", min: 1, default: 3, max: 10 }],
 } as const satisfies Record<string, readonly Range[]>;
 
@@ -175,6 +176,9 @@ function stencil(letter: Contours, polys: readonly Poly[], [gap]: readonly numbe
   return bridges(letter, polys, em, round).reduce((rest: Contours, b) => without(rest, { left: edge(b.x - half), right: edge(b.x + half), bottom: edge(b.bottom), top: edge(b.top) }), letter);
 }
 
+/** A contour's width or height, the larger. */
+const across = (c: readonly Segment[]) => Math.max(...(["x0", "y0"] as const).map((a) => Math.max(...c.map((s) => s[a])) - Math.min(...c.map((s) => s[a]))));
+
 /** The letter's edge alone, `width` thick inside it; strokes thinner than two of them stay solid. */
 function outlined(letter: Contours, [width]: readonly number[], em: number): Contours {
   const clean = united(letter), inside = clean && inset(clean, (width! * em) / 1000);
@@ -215,7 +219,6 @@ const REACHED = 0.4;
 function inlined(letter: Contours, { clean, thick }: Strokes, [width]: readonly number[], em: number, stroke: number): Contours {
   const unit = em / 1000;
   if (!clean) return letter;
-  const size = (c: readonly Segment[], a: "x0" | "y0") => Math.max(...c.map((s) => s[a])) - Math.min(...c.map((s) => s[a]));
   const long = (contours: Contours) => contours.flat().reduce((n, s) => n + Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0);
   const hair = (HAIR / 2) * width! * unit, first = Math.min(stroke, thick), edge = long(clean);
   // Uneven strokes, or many corners, can hide the line; along thinner ones it runs through more of the letter. Tried
@@ -232,8 +235,25 @@ function inlined(letter: Contours, { clean, thick }: Strokes, [width]: readonly 
   if (by < BESIDE_LINE * unit) return letter;
   const core = inset(clean, by + hair);
   // In a dot, and where strokes meet, the line would be a speck.
-  const inside = ((core && grown(core, hair)) ?? []).filter((c) => Math.max(size(c, "x0"), size(c, "y0")) > 2.5 * width! * unit);
+  const inside = ((core && grown(core, hair)) ?? []).filter((c) => across(c) > 2.5 * width! * unit);
   return inside.length ? [...reversed(clean), ...inside] : letter;
+}
+
+/** The thinnest the side gets, in thousandths of an em: along a straight edge that nearly runs its way it would taper to a hair. */
+const THIN_SIDE = 6;
+/** How near the way such an edge runs, as the sine of the angle between them. */
+const NEARLY = 0.35;
+
+/** The letter with its side drawn down to the right, `depth` long and a `gap` of white clear of it. */
+function shadowed(letter: Contours, [depth, gap]: readonly number[], em: number): Contours {
+  const unit = em / 1000, clean = united(letter), side = clean && cast(clean, depth! * unit, -depth! * unit, gap! * unit);
+  if (!side?.length) return letter;
+  const tapers = clean!.some((c) => c.some((s) => {
+    const x = s.x1 - s.x0, y = s.y1 - s.y0, long = Math.hypot(x, y);
+    return s.cx === null && long > gap! * unit && Math.abs(x + y) < NEARLY * Math.SQRT2 * long;
+  }));
+  const core = tapers ? inset(side, (THIN_SIDE / 2) * unit) : null, even = core && grown(core, (THIN_SIDE / 2) * unit);
+  return [...reversed(clean!), ...reversed((even ?? side).filter((c) => across(c) > 3 * THIN_SIDE * unit))];
 }
 
 /** `font`, of fixed values, with the effect drawn into every letter. */
@@ -271,6 +291,7 @@ export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
       outline: () => outlined(letter, effect.values, em),
       inline: () => inlined(letter, strokesOf(g), effect.values, em, stroke),
       stencil: () => stencil(letter, polygons(glyph), effect.values, em, heights.get(g) ?? null),
+      shadow: () => shadowed(letter, effect.values, em),
       glitch: () => glitch(letter, effect.values, em),
     }[effect.id]());
     if (!drawn.points.length) continue;
@@ -281,9 +302,10 @@ export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
   }
   const out = new Map(tables);
   writeGlyphs(tables, out, replaced);
-  if (effect.id === "glitch") {
-    // Room for the slices that stick out; an accent of no width keeps none.
-    const room = Math.round((effect.values[0]! * em) / 4000), metrics = view(out.get("hmtx")!);
+  const sticksOut = { glitch: 0.25, shadow: 0.95 }[effect.id as string];
+  if (sticksOut) {
+    // Room for the slices or the side that stick out; an accent of no width keeps none.
+    const room = Math.round((effect.values[0]! * em * sticksOut) / 1000), metrics = view(out.get("hmtx")!);
     for (let g = 0; g < view(hhea).getUint16(34); g++) {
       const was = view(hmtx).getUint16(advanceOffset(hhea, g));
       if (was) metrics.setUint16(advanceOffset(hhea, g), was + room);
@@ -291,6 +313,15 @@ export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
     const wide = hhea.slice();
     view(wide).setUint16(10, view(hhea).getUint16(10) + room);
     out.set("hhea", wide);
+  }
+  // The box round all letters, and how far down Windows shows them, take in what the effect drew outside them.
+  const head = out.get("head")!.slice(), box = view(head), least = (at: number, v: number) => box.setInt16(at, Math.min(box.getInt16(at), v)), most = (at: number, v: number) => box.setInt16(at, Math.max(box.getInt16(at), v));
+  for (const { data } of replaced.values()) { const g = view(data); least(36, g.getInt16(2)); least(38, g.getInt16(4)); most(40, g.getInt16(6)); most(42, g.getInt16(8)); }
+  out.set("head", head);
+  if (effect.id === "shadow" && tables.has("OS/2")) {
+    const os2 = need("OS/2").slice();
+    view(os2).setUint16(76, view(os2).getUint16(76) + Math.round((effect.values[0]! * em) / 1000));
+    out.set("OS/2", os2);
   }
   // Written for the old outlines.
   for (const tag of ["hdmx", "LTSH", "VDMX"]) out.delete(tag);

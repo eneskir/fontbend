@@ -4,7 +4,7 @@
  * which runs them through OpenType Sanitizer, the checker browsers load web fonts with. It runs
  * only when that tool sets MADE_FONTS_DIR.
  */
-import { it } from "vitest";
+import { beforeAll, describe, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
@@ -36,12 +36,16 @@ const dir = process.env.MADE_FONTS_DIR;
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable (Serifs and Softness too),
 // with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
 // the same of the font as one drawing with no axes, with letters of the next catalog font drawn in, and with each effect at its strongest. Some also as OTF.
-it.skipIf(!dir)("writes the preview and downloads of every catalog font", async () => {
-  mkdirSync(dir!, { recursive: true });
-  const hb = await loadInstancer(await initWasm({}));
+// A test per font, so the time limit holds for one and a failure names it.
+describe.skipIf(!dir)("made fonts", () => {
   const names = { family: "Test Fontbend", style: "Regular" as const };
   const fonts = parseCatalog(data).fonts;
-  for (const [k, font] of fonts.entries()) {
+  let hb: Awaited<ReturnType<typeof loadInstancer>>;
+  beforeAll(async () => {
+    mkdirSync(dir!, { recursive: true });
+    hb = await loadInstancer(await initWasm({}));
+  });
+  it.each(fonts.map((font, k) => [font.id, font, k] as const))("writes the preview and downloads of %s", async (_, font, k) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
     const maker = fontMaker(hb, { original: file, category: font.category, axes: font.axes });
     const own = font.axes.filter((a) => !a.synthetic);
@@ -80,17 +84,20 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("stencil", mixMaker({}, names, "all", { effect: { id: "stencil", values: [120] } }).bytes);
     write("outline", mixMaker({}, names, "all", { effect: { id: "outline", values: [80] } }).bytes);
     write("inline", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "all", { effect: { id: "inline", values: [8] } }).bytes);
+    write("shadow", mixMaker({}, names, "all", { effect: { id: "shadow", values: [150, 8] } }).bytes);
     write("glitch", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 40, effect: { id: "glitch", values: [150, 10] } }).bytes);
     if (own.length) write("mix-variable", mixMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
-  }
+  }, 180000);
   // The blank alphabet (core/blank) with a drawn letter, a drawn symbol and a pair spaced, and downloads at its axes' ends.
-  const blank = await readFontFile(blankFont(), async (b) => b);
-  if (!blank.ok) throw new Error(`the blank alphabet: ${blank.problem.kind}`);
-  const blankAxes = withSynthetic(blank.file.axes, false), filled = kernLetters(drawLetters(blank.file.bytes, DRAWN), { bA: -40 });
-  const blankMaker = fontMaker(hb, { original: filled, category: null, axes: blankAxes });
-  writeFileSync(`${dir}/blank--preview.ttf`, previewFont(filled, blankAxes, null, true));
-  writeFileSync(`${dir}/blank--min.ttf`, blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.min])), names).bytes);
-  const blankMax = blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names, "basic").bytes;
-  writeFileSync(`${dir}/blank--max.ttf`, blankMax);
-  writeFileSync(`${dir}/blank--max.otf`, toOtf(blankMax));
-}, 600000);
+  it("writes the blank alphabet", async () => {
+    const blank = await readFontFile(blankFont(), async (b) => b);
+    if (!blank.ok) throw new Error(`the blank alphabet: ${blank.problem.kind}`);
+    const blankAxes = withSynthetic(blank.file.axes, false), filled = kernLetters(drawLetters(blank.file.bytes, DRAWN), { bA: -40 });
+    const blankMaker = fontMaker(hb, { original: filled, category: null, axes: blankAxes });
+    writeFileSync(`${dir}/blank--preview.ttf`, previewFont(filled, blankAxes, null, true));
+    writeFileSync(`${dir}/blank--min.ttf`, blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.min])), names).bytes);
+    const blankMax = blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names, "basic").bytes;
+    writeFileSync(`${dir}/blank--max.ttf`, blankMax);
+    writeFileSync(`${dir}/blank--max.otf`, toOtf(blankMax));
+  }, 60000);
+});

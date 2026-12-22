@@ -472,7 +472,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.effects"), effectsState)),
     h("p", { class: "meta options-note" }, t("effect.note")), effectGrid, effectSliders);
   // A tile draws its letters small, so a line or a bridge is wider there than the start gives it, or it would not show.
-  const TILE: Record<EffectId, Effect> = { outline: { id: "outline", values: [36] }, inline: { id: "inline", values: [44] }, stencil: { id: "stencil", values: [90] }, glitch: startingEffect("glitch") };
+  const TILE: Record<EffectId, Effect> = { outline: { id: "outline", values: [36] }, inline: { id: "inline", values: [44] }, stencil: { id: "stencil", values: [90] }, shadow: { id: "shadow", values: [90, 30] }, glitch: startingEffect("glitch") };
   // An effect turned off and on again comes back at the values it had.
   const lastValues = new Map<EffectId, Effect>();
   const effectTiles = [null, ...EFFECT_IDS].map((id) => {

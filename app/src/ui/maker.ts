@@ -5,6 +5,7 @@ import type { AxisSetting, Look } from "../core/settings";
 import type { Subset } from "../core/subsets";
 import type { BuildReply, BuildRequest } from "./build.worker";
 import type { Woff2Reply, Woff2Request } from "./woff2.worker";
+import type { ConvertReply, ConvertRequest, Converted } from "./convert.worker";
 import { dottedFonts, fontBytes } from "./faces";
 import { jobWorker } from "./jobs";
 
@@ -32,6 +33,16 @@ export async function makeFont(font: CatalogFont, settings: Readonly<Record<stri
   const dotted = await dottedFonts(font, drawn);
   return build({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") } satisfies Omit<BuildRequest, "id">);
 }
+
+const convert = jobWorker<ConvertReply, Converted>(
+  () => new Worker(new URL("./convert.worker.ts", import.meta.url), { type: "module" }),
+  (r) => ("error" in r ? new MakeError("CONVERT_FAILED", r.error) : { ...(r.otf ? { otf: r.otf } : {}), ...(r.ufo ? { ufo: r.ufo } : {}) }),
+  () => new MakeError("WORKER_STOPPED", "the OTF and UFO maker stopped"),
+);
+
+/** A made TTF with no sliders as an OTF, a UFO's files, or both, each named after `stem`. */
+export const convertFont = (ttf: Uint8Array, stem: string, otf: boolean, ufo: boolean): Promise<Converted> =>
+  convert({ ttf, stem, otf, ufo } satisfies Omit<ConvertRequest, "id">);
 
 let woff2: { worker: Worker; id: number; no: (e: MakeError) => void } | null = null;
 let nextWoff2 = 0;

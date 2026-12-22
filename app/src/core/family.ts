@@ -81,6 +81,17 @@ export function keptVariable(axes: readonly Axis[], settings: Readonly<Record<st
 }
 
 /**
+ * The settings with every kept slider back at one value, the user's own or the axis's default: what an OTF
+ * or a UFO, which hold no sliders, is made at.
+ */
+export function fixedSettings(settings: Settings, own: Settings): Readonly<Record<string, number>> {
+  return Object.fromEntries(Object.entries(settings).flatMap(([tag, v]): [string, number][] => {
+    const one = typeof v === "number" ? v : own[tag];
+    return typeof one === "number" ? [[tag, one]] : [];
+  }));
+}
+
+/**
  * The font a family member other than the user's own is made from: a leaning member of a font with its own
  * italic file is drawn from that file, without the slant Fontbend would add; any other member from the font as it is.
  */

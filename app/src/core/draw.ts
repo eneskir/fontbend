@@ -116,6 +116,30 @@ export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, numbe
   return out;
 }
 
+/** The post table with a name for each added character's glyph, so every other glyph keeps its own; a table without names stays without. */
+function namedPost(post: Uint8Array, added: readonly number[]): Uint8Array {
+  const v = view(post);
+  if (v.getUint32(0) !== 0x00020000) {
+    const bare = post.slice(0, 32);
+    view(bare).setUint32(0, 0x00030000);
+    return bare;
+  }
+  const count = v.getUint16(32), textAt = 34 + count * 2;
+  let own = 0, end = textAt;
+  while (end < post.length && end + 1 + post[end]! <= post.length) { end += 1 + post[end]!; own++; }
+  const names = added.map((c) => { const hex = c.toString(16).toUpperCase().padStart(4, "0"); return new TextEncoder().encode(hex.length > 4 ? `u${hex}` : `uni${hex}`); });
+  const out = new Uint8Array(end + added.length * 2 + names.reduce((n, x) => n + 1 + x.length, 0)), w = view(out);
+  out.set(post.subarray(0, textAt));
+  w.setUint16(32, count + added.length);
+  // The first 258 numbers are the standard names every such table shares.
+  added.forEach((_, i) => w.setUint16(textAt + i * 2, 258 + own + i));
+  let at = textAt + added.length * 2;
+  out.set(post.subarray(textAt, end), at);
+  at += end - textAt;
+  for (const n of names) { out[at] = n.length; out.set(n, at + 1); at += 1 + n.length; }
+  return out;
+}
+
 /** `font` with each drawing as its character's glyph; the same bytes when there are none. */
 export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
   const chars = Object.keys(drawings);
@@ -145,9 +169,7 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
     for (const c of added) cmap.set(c.codePointAt(0)!, gids.get(c)!);
     out.set("cmap", writeCmap(need("cmap"), cmap)).set("hhea", hhea);
     if (tables.has("post")) {
-      const post = need("post").slice(0, 32);
-      view(post).setUint32(0, 0x00030000);
-      out.set("post", post);
+      out.set("post", namedPost(need("post"), added.map((c) => c.codePointAt(0)!)));
     }
     // OS/2 names the lowest and highest character the font maps.
     const os2 = tables.get("OS/2");

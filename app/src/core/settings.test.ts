@@ -41,7 +41,7 @@ describe("settings text", () => {
       "v=1&f=fraunces&sub=cyrillic&out=ttf",
       "v=1&f=fraunces&opt=liga&sub=all&out=ttf", // not a letter option
       "v=1&f=fraunces&opt=ss01,ss01&sub=all&out=ttf",
-      "v=1&f=fraunces&sub=all&out=otf",
+      "v=1&f=fraunces&sub=all&out=eot",
     ]) expect(decodeSettings(bad).ok, bad).toBe(false);
   });
 });

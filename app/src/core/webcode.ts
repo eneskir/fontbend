@@ -26,16 +26,22 @@ function weightOf(axes: readonly Axis[], settings: WebFace["settings"]): string 
 /** A CSS string: the text in double quotes, with backslashes and quotes escaped. */
 const quoted = (text: string) => `"${text.replace(/["\\]/g, (c) => `\\${c}`)}"`;
 
+/** The font files a page can load, the smallest first, with CSS's word for each. */
+const WEB_FORMATS = [["woff2", "woff2"], ["ttf", "truetype"], ["otf", "opentype"]] as const;
+/** The file of a download its web code loads; null when it holds none a page can load. */
+export const webFormat = (formats: readonly string[]) => WEB_FORMATS.find(([f]) => formats.includes(f))?.[0] ?? null;
+
 /**
- * The @font-face rules for the files of a download, WOFF2 when it is made, else TTF, then the line that
+ * The @font-face rules for the files of a download in the format `webFormat` picks, then the line that
  * uses the family. The file paths are the ZIP's names, beside the CSS.
  */
-export function webCss(faces: readonly WebFace[], axes: readonly Axis[], category: Category | null, woff2: boolean): string {
+export function webCss(faces: readonly WebFace[], axes: readonly Axis[], category: Category | null, format: (typeof WEB_FORMATS)[number][0]): string {
+  const word = WEB_FORMATS.find(([f]) => f === format)![1];
   const family = quoted(faces[0]?.names.family ?? "");
   const rules = faces.map((f) => [
     "@font-face {",
     `  font-family: ${family};`,
-    `  src: url(${quoted(`${fileStem(f.names)}.${woff2 ? "woff2" : "ttf"}`)}) format(${woff2 ? '"woff2"' : '"truetype"'});`,
+    `  src: url(${quoted(`${fileStem(f.names)}.${format}`)}) format("${word}");`,
     `  font-weight: ${weightOf(axes, f.settings)};`,
     `  font-style: ${f.names.style === "Italic" ? "italic" : "normal"};`,
     "  font-display: swap;",

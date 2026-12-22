@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { blankFont } from "./blank";
+import { drawLetters } from "./draw";
+import { segments, type Segment } from "./glyf";
+import { pointAt } from "./planar";
+import { drawnOutline, shapesOf, type Node, type Shape } from "./shapes";
+import { readOutline, type Outline } from "./svg";
+
+const box = (ink: Shape["ink"], l: number, b: number, r: number, t: number): Shape => ({ ink, nodes: [{ x: l, y: b }, { x: r, y: b }, { x: r, y: t }, { x: l, y: t }] });
+/** The handle length, as a share of the radius, that makes four cubic curves a circle. */
+const ROUND = 0.5523;
+const oval = (ink: Shape["ink"], x: number, y: number, rx: number, ry: number): Shape => ({
+  ink,
+  nodes: ([[1, 0], [0, 1], [-1, 0], [0, -1]] as const).map(([i, j]): Node => {
+    const at = { x: x + i * rx, y: y + j * ry }, h = { x: -j * rx * ROUND, y: i * ry * ROUND };
+    return { ...at, in: { x: at.x - h.x, y: at.y - h.y }, out: { x: at.x + h.x, y: at.y + h.y }, smooth: true };
+  }),
+});
+const contours = (o: Outline | null) => segments(readOutline(o!.d, 1000)!);
+/** Ink less holes, from points along each edge; the format's ink runs clockwise. */
+const inkArea = (o: Outline | null) => contours(o).flat().reduce((n, s: Segment) => {
+  for (let i = 0; i < 32; i++) { const p = pointAt(s, i / 32), q = pointAt(s, (i + 1) / 32); n -= (p.x * q.y - q.x * p.y) / 2; }
+  return n;
+}, 0);
+
+const bowl = [oval("add", 300, 260, 250, 270), box("add", 50, 0, 170, 740), oval("cut", 300, 260, 130, 170)];
+
+describe("a letter from shapes", () => {
+  it("joins shapes that add into one outline", () => {
+    const l = drawnOutline({ shapes: [box("add", 50, 0, 170, 700), box("add", 50, 0, 400, 100)], advance: 430 });
+    expect(contours(l)).toHaveLength(1);
+    expect(inkArea(l)).toBeCloseTo(120 * 700 + 230 * 100, -1);
+    expect(l!.advance).toBe(430);
+  });
+
+  it("cuts only what lies under it, so a shape added later covers the cut", () => {
+    const stem = box("add", 0, 0, 100, 700), hole = box("cut", 0, 300, 100, 400), patch = box("add", 40, 300, 60, 400);
+    expect(inkArea(drawnOutline({ shapes: [stem, hole], advance: 100 }))).toBeCloseTo(100 * 600, -1);
+    expect(inkArea(drawnOutline({ shapes: [stem, hole, patch], advance: 100 }))).toBeCloseTo(100 * 600 + 20 * 100, -1);
+    expect(inkArea(drawnOutline({ shapes: [hole, stem], advance: 100 }))).toBeCloseTo(100 * 700, -1);
+  });
+
+  it("keeps drawn curves within two units of where they were drawn", () => {
+    const o = drawnOutline({ shapes: [oval("add", 300, 260, 250, 270), oval("cut", 300, 260, 130, 170)], advance: 600 });
+    expect(contours(o)).toHaveLength(2);
+    const off = contours(o).flat().flatMap((s) => [0, 0.25, 0.5, 0.75].map((t) => {
+      const p = pointAt(s, t), from = (rx: number, ry: number) => Math.abs(Math.hypot((p.x - 300) / rx, (p.y - 260) / ry) - 1) * Math.max(rx, ry);
+      return Math.min(from(250, 270), from(130, 170));
+    }));
+    expect(Math.max(...off)).toBeLessThan(2);
+  });
+
+  it("takes a shape drawn either way round", () => {
+    const back = (s: Shape): Shape => ({ ...s, nodes: [...s.nodes].reverse().map(({ in: arrives, out, ...n }) => ({ ...n, ...(out && { in: out }), ...(arrives && { out: arrives }) })) });
+    const one = inkArea(drawnOutline({ shapes: bowl, advance: 600 }));
+    expect(one).toBeGreaterThan(0);
+    expect(inkArea(drawnOutline({ shapes: bowl.map(back), advance: 600 })) / one).toBeCloseTo(1, 2);
+  });
+
+  it("has no letter for no ink", () => {
+    expect(drawnOutline({ shapes: [], advance: 300 })).toBeNull();
+    expect(drawnOutline({ shapes: [box("add", 0, 0, 50, 50), box("cut", -10, -10, 60, 60)], advance: 300 })).toBeNull();
+    expect(drawnOutline({ shapes: [{ ink: "add", nodes: [{ x: 0, y: 0 }] }], advance: 300 })).toBeNull();
+  });
+
+  it("goes into a font as a letter", () => {
+    const b = drawnOutline({ shapes: bowl, advance: 600 })!;
+    expect(drawLetters(blankFont(), { b }).length).toBeGreaterThan(blankFont().length);
+  });
+});
+
+describe("a letter taken apart", () => {
+  const b = drawnOutline({ shapes: bowl, advance: 600 })!;
+
+  it("gives its ink and holes as shapes, and the same letter back", () => {
+    const apart = shapesOf(b)!;
+    expect(apart.shapes.map((s) => s.ink)).toEqual(["add", "cut"]);
+    expect(apart.advance).toBe(600);
+    expect(inkArea(drawnOutline(apart)) / inkArea(b)).toBeCloseTo(1, 2);
+  });
+
+  it("keeps an island inside a hole", () => {
+    const ring = drawnOutline({ shapes: [box("add", 0, 0, 500, 500), box("cut", 100, 100, 400, 400), box("add", 200, 200, 300, 300)], advance: 500 })!;
+    expect(shapesOf(ring)!.shapes.map((s) => s.ink)).toEqual(["add", "cut", "add"]);
+    expect(inkArea(drawnOutline(shapesOf(ring)!))).toBeCloseTo(500 * 500 - 300 * 300 + 100 * 100, -1);
+  });
+
+  it("joins contours that overlap, as a variable font's do", () => {
+    const cross: Outline = { d: "M0 200L0 300L500 300L500 200ZM200 0L200 500L300 500L300 0Z", advance: 500 };
+    expect(shapesOf(cross)!.shapes).toHaveLength(1);
+  });
+
+  it("knows a round point from a corner", () => {
+    const [ink] = shapesOf(b)!.shapes, at = (x: number, y: number) => ink!.nodes.find((n) => Math.hypot(n.x - x, n.y - y) < 2);
+    expect(at(550, 260)!.smooth).toBe(true);
+    expect(at(50, 740)!.smooth).toBeUndefined();
+  });
+});

@@ -122,7 +122,7 @@ export function lsbOffset(hhea: Uint8Array, g: number): number {
   return g < metrics ? g * 4 + 2 : metrics * 4 + (g - metrics) * 2;
 }
 
-/** glyf and loca with some glyphs replaced, their side bearings, and maxp's point counts (composites' with their parts'). */
+/** glyf and loca with some glyphs replaced, their side bearings, the boxes of composites drawn with them, and maxp's point counts (composites' with their parts'). */
 export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Uint8Array>, replaced: ReadonlyMap<number, { data: Uint8Array; lsb: number }>) {
   const maxp = tables.get("maxp")!, count = view(maxp).getUint16(4), hhea = tables.get("hhea")!;
   const datas = Array.from({ length: count }, (_, g) => replaced.get(g)?.data ?? glyphData(tables, g) ?? new Uint8Array(0));
@@ -135,6 +135,22 @@ export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Ui
   const hmtx = tables.get("hmtx")!.slice();
   for (const [g, f] of replaced) view(hmtx).setInt16(lsbOffset(hhea, g), f.lsb);
   out.set("glyf", glyf); out.set("loca", loca); out.set("head", head); out.set("hmtx", hmtx);
+  const drawn = new Map(tables).set("glyf", glyf).set("loca", loca).set("head", head);
+  const composites = datas.flatMap((d, g) => {
+    const o = d.length >= 10 && view(d).getInt16(0) < 0 ? outline(drawn, g) : null;
+    return o ? [{ g, o }] : [];
+  });
+  // A composite's left edge moves with its part's, and its side bearing by as much: FreeType places a letter by the two.
+  for (const { g, o } of composites) {
+    if (replaced.has(g) || !o.points.length) continue;
+    const xs = o.points.map((p) => p.x), ys = o.points.map((p) => p.y), v = view(glyphData(drawn, g)!);
+    const box = [Math.floor(Math.min(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...xs)), Math.ceil(Math.max(...ys))];
+    // A scaled part's box may be a unit off by rounding alone.
+    if (box.every((n, k) => Math.abs(n - v.getInt16(2 + k * 2)) <= 1)) continue;
+    const at = lsbOffset(hhea, g);
+    view(hmtx).setInt16(at, view(hmtx).getInt16(at) + box[0]! - v.getInt16(2));
+    box.forEach((n, k) => v.setInt16(2 + k * 2, n));
+  }
   if (view(maxp).getUint32(0) === 0x00010000) {
     const m = maxp.slice(), v = view(m);
     for (const f of replaced.values()) {
@@ -143,11 +159,7 @@ export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Ui
       const points = view(f.data).getUint16(10 + (contours - 1) * 2) + 1;
       v.setUint16(6, Math.max(v.getUint16(6), points)); v.setUint16(8, Math.max(v.getUint16(8), contours));
     }
-    const drawn = new Map(tables).set("glyf", glyf).set("loca", loca).set("head", head);
-    datas.forEach((d, g) => {
-      const o = d.length >= 10 && view(d).getInt16(0) < 0 ? outline(drawn, g) : null;
-      if (o) { v.setUint16(10, Math.max(v.getUint16(10), o.points.length)); v.setUint16(12, Math.max(v.getUint16(12), o.ends.length)); }
-    });
+    for (const { o } of composites) { v.setUint16(10, Math.max(v.getUint16(10), o.points.length)); v.setUint16(12, Math.max(v.getUint16(12), o.ends.length)); }
     out.set("maxp", m);
   }
 }

@@ -99,9 +99,13 @@ watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);
 const foot = h("div", { class: "drawer-foot" }, helpMenu(), theme, language), tools = h("div", { class: "drawer-tools" });
-const phone = matchMedia("(max-width: 760px)");
-const place = () => (phone.matches ? tools : foot).append(theme, language);
-phone.addEventListener("change", place);
+// The narrowest phones need Theme's room for the open tab's word, so it stays at the foot there.
+const phone = matchMedia("(max-width: 760px)"), small = matchMedia("(max-width: 380px)");
+const place = () => {
+  (phone.matches && !small.matches ? tools : foot).append(theme);
+  (phone.matches ? tools : foot).append(language);
+};
+for (const q of [phone, small]) q.addEventListener("change", place);
 place();
 // Where the list covers the sample (a phone, a window under 900 px), picking a font folds it and the sample shows.
 for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {

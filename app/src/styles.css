@@ -100,7 +100,8 @@ ul { list-style: none; }
 .is-short-2 .field-group > .meta { display: none; }
 .is-short-2, .is-short-2 .toolbar, .is-short-2 .bar-end { gap: 4px; }
 .is-short-2 > .toolbar { margin-left: 4px; }
-.is-short-3 .doc-name { max-width: 112px; }
+.is-short-3 .doc-name { max-width: 160px; }
+.is-short-5 .doc-name { flex: 0 1 auto; min-width: 72px; max-width: 240px; }
 .icon-glyphs { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.75 2.75h10.5v10.5H2.75zM8 2.75v10.5M2.75 8h10.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-usage { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.75 2.75h8.5v10.5h-8.5zM6 5.75h4M6 8.25h4' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-compare { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.75 3.75h4.5v8.5h-4.5zM9.75 3.75h4.5v8.5h-4.5z' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -137,8 +138,10 @@ ul { list-style: none; }
 #app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
 /* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
 /* The drawer's handle stands in the bar, just before the document's tab. */
-.drawer-grip { display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: 28px; margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
+.drawer-grip { position: relative; display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: 28px; margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
 .drawer-grip::before { content: ""; display: block; width: 10px; height: 10px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* The pointer reaches 24 px across, the arrow's own box stays narrow. */
+.drawer-grip::after { content: ""; position: absolute; inset: 0 -4px; }
 .drawer-grip:hover, .drawer-grip:focus-visible { color: var(--ink); }
 #app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before { transform: scaleX(-1); }
 .drawer, .stage, .panel { overflow: auto; }
@@ -797,6 +800,7 @@ label.file:has(:disabled) { cursor: default; }
   .bar-end > .history { order: -1; }
   .app-bar > .bar-end { order: 2; margin-left: 0; }
   .app-bar > .toolbar { order: 3; flex-basis: calc(100% + 32px); flex-wrap: wrap; margin: 0 -16px; padding: 8px 16px; border-top: 1px solid var(--line); }
+  .history .text-button, .copy-link { min-width: var(--control); justify-content: center; }
   .history .bar-word, .copy-link .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .status-bar { order: 0; padding: 0 16px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .strip { display: contents; }
@@ -819,6 +823,7 @@ label.file:has(:disabled) { cursor: default; }
   .panel-tools { position: static; margin: 0 -16px; }
   .download { top: calc(var(--control) + 5px); max-height: calc(100vh - var(--control) - 13px); }
   .input, .primary-button.is-wide, .download-tab { height: var(--control); }
+  .download-tab { min-width: var(--control); text-align: left; }
   .input.picture-text { height: auto; }
   .picture-swatch { width: 40px; height: 40px; }
   .fold summary, .use-help > summary { min-height: var(--control); }
@@ -877,8 +882,9 @@ label.file:has(:disabled) { cursor: default; }
   html { scroll-padding-bottom: var(--strip, 0px); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } .progress-bar::after { animation: none; width: 100%; } }
-/* The narrowest phones: Download shows its icon, so the font's name stays whole. */
+/* The narrowest phones: Download shows its icon and the gaps close, so the font's name stays whole beside it. */
 @media (max-width: 380px) {
+  .app-bar, .bar-end { gap: 1px 4px; }
   .primary-button .icon-download { display: block; }
   .primary-button .bar-word.is-last { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bar-end > .primary-button { gap: 4px; }

@@ -185,10 +185,12 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
     for (const tag of ["hdmx", "LTSH", "vhea", "vmtx", "VVAR", "VORG", "DSIG"]) out.delete(tag);
   }
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), advances = new Map<number, number>();
+  let top = 0, foot = 0;
   for (const c of chars) {
     const outline = readOutline(drawings[c]!.d, em)!;
     const data = encodeSimple({ points: outline.points, ends: outline.ends }, true);
     const g = gids.get(c)!;
+    for (const { y } of outline.points) { top = Math.max(top, y); foot = Math.min(foot, y); }
     replaced.set(g, { data, lsb: view(data).getInt16(2) });
     advances.set(g, Math.round((drawings[c]!.advance * em) / 1000));
   }
@@ -201,5 +203,22 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
   const gvar = tables.get("gvar");
   if (gvar) out.set("gvar", widenGvar(gvar, 0, new Map(), new Map([...replaced.keys()].map((g) => [g, [] as Written[]])), total));
   out.delete("HVAR");
+  // Windows cuts off ink past these two; the line height comes from other fields.
+  const os2 = out.get("OS/2") ?? tables.get("OS/2");
+  if (os2 && os2.length >= 78) {
+    const o = os2.slice(), w = view(o);
+    w.setUint16(74, Math.max(w.getUint16(74), Math.ceil(top)));
+    w.setUint16(76, Math.max(w.getUint16(76), Math.ceil(-foot)));
+    out.set("OS/2", o);
+  }
   return writeFont(font, out);
+}
+
+/** `font` saying its small letters are `xHeight` tall (thousandths of an em), as slant, serifs and accents read it. */
+export function withXHeight(font: Uint8Array, xHeight: number): Uint8Array {
+  const tables = readTables(font), os2 = tables.get("OS/2"), head = tables.get("head");
+  if (!os2 || !head || os2.length < 90) return font;
+  const o = os2.slice();
+  view(o).setInt16(86, Math.round((xHeight * view(head).getUint16(18)) / 1000));
+  return writeFont(font, new Map(tables).set("OS/2", o));
 }

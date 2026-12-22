@@ -80,6 +80,35 @@ describe("effects", () => {
     }
   });
 
+  it.each(["inter", "fraunces", "roboto-flex", "caveat"])("leaves the edge alone with Outline: the same size, a hole along every stroke, more ink with a thicker line: %s", (id) => {
+    const font = fixed(id), [thin, thick] = [20, 34].map((line) => drawEffect(font, { id: "outline", values: [line] }));
+    expect(checksumOk(thin!)).toBe(true);
+    for (const c of "oeBdg8") {
+      const [was, some, more] = [font, thin!, thick!].map((f) => glyphOf(f, c)), xs = (g: Glyph) => g.points.map((p) => p.x);
+      expect(Math.abs(Math.min(...xs(some!)) - Math.min(...xs(was!)))).toBeLessThanOrEqual(1);
+      expect(Math.abs(Math.max(...xs(some!)) - Math.max(...xs(was!)))).toBeLessThanOrEqual(1);
+      expect(closedIn(some!), `${id} ${c}`).toBeGreaterThan(closedIn(was!));
+      expect(inkArea(some!)).toBeLessThan(inkArea(was!));
+      expect(inkArea(more!)).toBeGreaterThan(inkArea(some!));
+      expect(advance(thin!, c)).toBe(advance(font, c));
+    }
+  });
+
+  it.each(["inter", "fraunces", "roboto-flex", "playfair"])("opens a line in every letter with Inline, wider when set so: %s", (id) => {
+    const font = fixed(id), [thin, wide] = [16, 32].map((line) => drawEffect(font, { id: "inline", values: [line] }));
+    expect(checksumOk(thin!)).toBe(true);
+    for (const c of "oedabgpqBDR068") {
+      const [was, some, more] = [font, thin!, wide!].map((f) => inkArea(glyphOf(f, c)));
+      expect(some!, `${id} ${c}`).toBeLessThan(was!);
+      expect(more!, `${id} ${c}`).toBeLessThan(some!);
+    }
+  });
+
+  it("leaves a letter whole with Inline where too little ink would be left", () => {
+    const light = fixed("inter", 100);
+    expect(inkArea(glyphOf(drawEffect(light, { id: "inline", values: [80] }), "o"))).toBeCloseTo(inkArea(glyphOf(light, "o")), 0);
+  });
+
   it("moves slices with Glitch and keeps the ink and the height, every letter with the same extra room", () => {
     for (const id of ["inter", "fraunces", "roboto-flex"]) {
       const font = fixed(id), effect: Effect = { id: "glitch", values: [80, 4] }, made = drawEffect(font, effect), em = view(readTables(font).get("head")!).getUint16(18);

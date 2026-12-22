@@ -1,14 +1,16 @@
 /**
- * Effects drawn into the finished letters: Glitch moves slices of them sideways, Stencil opens their
- * counters with bridges. A cut puts points where the letter has none, and how many depends on its
- * weight, so an effect is drawn on a font of fixed values, after HarfBuzz pinned them (core/build).
+ * Effects drawn into the finished letters: Outline keeps their edge, Inline opens a line along the middle of
+ * their strokes, Stencil opens their counters with bridges, Glitch moves slices of them sideways. A cut puts points
+ * where the letter has none, and how many depends on its weight, so an effect is drawn on a font of fixed values,
+ * after HarfBuzz pinned them (core/build).
  * Lengths are in thousandths of an em, as letter spacing is, so a value means the same in any font.
  */
 import { glyphMap } from "./cmap";
 import { moved, side, toGlyph, without } from "./cut";
 import { glyphData, outline, segments, type Segment } from "./glyf";
 import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
-import { polygons, type Poly } from "./polygons";
+import { grown, inset, pointAt, reversed, united, wayAt } from "./planar";
+import { polygons, ray, type Poly } from "./polygons";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
 
@@ -16,6 +18,8 @@ type Range = { readonly key: string; readonly min: number; readonly default: num
 
 /** The effects and what each lets the user set. */
 export const EFFECTS = {
+  outline: [{ key: "line", min: 8, default: 28, max: 80 }],
+  inline: [{ key: "line", min: 8, default: 28, max: 80 }],
   stencil: [{ key: "gap", min: 15, default: 45, max: 120 }],
   glitch: [{ key: "shift", min: 10, default: 60, max: 150 }, { key: "slices", min: 1, default: 3, max: 10 }],
 } as const satisfies Record<string, readonly Range[]>;
@@ -171,6 +175,67 @@ function stencil(letter: Contours, polys: readonly Poly[], [gap]: readonly numbe
   return bridges(letter, polys, em, round).reduce((rest: Contours, b) => without(rest, { left: edge(b.x - half), right: edge(b.x + half), bottom: edge(b.bottom), top: edge(b.top) }), letter);
 }
 
+/** The letter's edge alone, `width` thick inside it; strokes thinner than two of them stay solid. */
+function outlined(letter: Contours, [width]: readonly number[], em: number): Contours {
+  const clean = united(letter), inside = clean && inset(clean, (width! * em) / 1000);
+  // The edge with its ink on the right, as TrueType has it, and what lies inside it running the other way: a hole.
+  return inside?.length ? [...reversed(clean!), ...inside] : letter;
+}
+
+/** How thick the letter's main strokes are, straight across. */
+function thickness(clean: Contours): number {
+  const polys = clean.map((c) => c.flatMap((s) => [1, 2, 3, 4].map((k) => pointAt(s, s.cx === null ? 1 : k / 4)))), found: { t: number; long: number }[] = [];
+  for (const s of clean.flat()) for (const at of [0.25, 0.75]) {
+    const p = pointAt(s, at), w = wayAt(s, at), len = Math.hypot(w.x, w.y);
+    const t = len ? ray(polys, p, { x: -w.y / len, y: w.x / len }) : Infinity;
+    if (t < Infinity) found.push({ t, long: Math.hypot(s.x1 - s.x0, s.y1 - s.y0) });
+  }
+  found.sort((a, b) => a.t - b.t);
+  const at = (share: number, of: typeof found) => {
+    let left = share * of.reduce((n, f) => n + f.long, 0);
+    return of.find((f) => (left -= f.long) <= 0)?.t ?? 0;
+  };
+  // The stems first, as most of the edge is on them; of what is near as thick, the thinner third, so the line runs through that too.
+  const stem = at(0.6, found);
+  return at(0.3, found.filter((f) => f.t > 0.7 * stem && f.t < 1.4 * stem));
+}
+
+/** A letter's clean edge, and how thick its strokes are. */
+type Strokes = { readonly clean: Contours | null; readonly thick: number };
+/** Letters whose strokes stand for the font's. */
+const STROKES = "aenohdubpHEOTR";
+/** The least ink beside the line, in thousandths of an em; a letter too thin for it keeps no line. */
+const BESIDE_LINE = 12;
+/** Where a stroke leaves less than this share of the line's width, a hair of white, it stays solid. */
+const HAIR = 0.4;
+/** A line along the strokes has an edge at least this share of the letter's own. */
+const REACHED = 0.4;
+
+/** A line along the strokes left white, `width` wide in a stroke of `stroke`; the ink beside it is as thick in every letter, so a text reads as one tone. */
+function inlined(letter: Contours, { clean, thick }: Strokes, [width]: readonly number[], em: number, stroke: number): Contours {
+  const unit = em / 1000;
+  if (!clean) return letter;
+  const size = (c: readonly Segment[], a: "x0" | "y0") => Math.max(...c.map((s) => s[a])) - Math.min(...c.map((s) => s[a]));
+  const long = (contours: Contours) => contours.flat().reduce((n, s) => n + Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0);
+  const hair = (HAIR / 2) * width! * unit, first = Math.min(stroke, thick), edge = long(clean);
+  // Uneven strokes, or many corners, can hide the line; along thinner ones it runs through more of the letter. Tried
+  // with the thinnest line there is, not the one asked for, so a wider line never leaves more ink.
+  const thinnest = EFFECTS.inline[0].min * unit * (1 - HAIR);
+  let along = first, some = 0;
+  for (; along > 2 * BESIDE_LINE * unit + thinnest; along *= 0.88) {
+    const share = long(inset(clean, (along - thinnest) / 2) ?? []) / edge;
+    if (share >= REACHED) break;
+    if (!some && share >= REACHED / 2) some = along;
+  }
+  if (along <= 2 * BESIDE_LINE * unit + thinnest) along = some || first;
+  const by = (along - width! * unit) / 2;
+  if (by < BESIDE_LINE * unit) return letter;
+  const core = inset(clean, by + hair);
+  // In a dot, and where strokes meet, the line would be a speck.
+  const inside = ((core && grown(core, hair)) ?? []).filter((c) => Math.max(size(c, "x0"), size(c, "y0")) > 2.5 * width! * unit);
+  return inside.length ? [...reversed(clean), ...inside] : letter;
+}
+
 /** `font`, of fixed values, with the effect drawn into every letter. */
 export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
   const tables = readTables(font);
@@ -187,12 +252,27 @@ export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
     const own = outline(tables, map.get(base.codePointAt(0)!) ?? g)?.points.map((p) => p.y);
     if (own?.length) heights.set(g, [own.reduce((a, b) => Math.min(a, b)) - 1, own.reduce((a, b) => Math.max(a, b)) + 1]);
   }
+  // Half of the letters are thinner than this and half thicker; a font of other letters goes by each one's own strokes.
+  const known = new Map<number, Strokes>();
+  const strokesOf = (g: number): Strokes => {
+    const glyph = known.has(g) ? null : outline(tables, g), clean = glyph?.points.length ? united(segments(glyph)) : null;
+    const found = known.get(g) ?? { clean, thick: clean ? thickness(clean) : 0 };
+    known.set(g, found);
+    return found;
+  };
+  const strokes = effect.id !== "inline" ? [] : [...STROKES].flatMap((c) => strokesOf(map.get(c.codePointAt(0)!) ?? 0).thick || []).sort((a, b) => a - b);
+  const stroke = strokes[strokes.length >> 1] ?? Infinity;
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>();
   for (let g = 0; g < count; g++) {
     const glyph = outline(tables, g);
     if (!glyph?.points.length) continue;
     const letter = segments(glyph);
-    const drawn = toGlyph(effect.id === "glitch" ? glitch(letter, effect.values, em) : stencil(letter, polygons(glyph), effect.values, em, heights.get(g) ?? null));
+    const drawn = toGlyph({
+      outline: () => outlined(letter, effect.values, em),
+      inline: () => inlined(letter, strokesOf(g), effect.values, em, stroke),
+      stencil: () => stencil(letter, polygons(glyph), effect.values, em, heights.get(g) ?? null),
+      glitch: () => glitch(letter, effect.values, em),
+    }[effect.id]());
     if (!drawn.points.length) continue;
     const data = encodeSimple(drawn, true);
     // Renderers place a letter by its left edge and its side bearing, so the two keep their distance.

@@ -78,6 +78,8 @@ it.skipIf(!dir)("writes the preview and downloads of every catalog font", async 
     write("mix-min", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("mix-max", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
     write("stencil", mixMaker({}, names, "all", { effect: { id: "stencil", values: [120] } }).bytes);
+    write("outline", mixMaker({}, names, "all", { effect: { id: "outline", values: [80] } }).bytes);
+    write("inline", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "all", { effect: { id: "inline", values: [8] } }).bytes);
     write("glitch", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 40, effect: { id: "glitch", values: [150, 10] } }).bytes);
     if (own.length) write("mix-variable", mixMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }

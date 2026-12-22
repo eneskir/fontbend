@@ -3,23 +3,11 @@
  * Contours of a letter may lie over each other, as in a variable font.
  */
 import type { Glyph, Point, Segment } from "./glyf";
+import { part } from "./planar";
 
 type Axis = "x" | "y";
 
 const key = (s: Segment, axis: Axis): readonly [number, number | null, number] => (axis === "x" ? [s.x0, s.cx, s.x1] : [s.y0, s.cy, s.y1]);
-
-/** The part of a segment from `a` to `b` of its way. */
-function part(s: Segment, a: number, b: number): Segment {
-  if (s.cx === null || s.cy === null) {
-    const at = (t: number) => ({ x: s.x0 + (s.x1 - s.x0) * t, y: s.y0 + (s.y1 - s.y0) * t });
-    const p = at(a), q = at(b);
-    return { x0: p.x, y0: p.y, cx: null, cy: null, x1: q.x, y1: q.y };
-  }
-  // The curve's blossom: its ends at (a, a) and (b, b), its control point at (a, b).
-  const blossom = (p0: number, c: number, p1: number, u: number, v: number) => (1 - u) * (1 - v) * p0 + (u * (1 - v) + v * (1 - u)) * c + u * v * p1;
-  const x = (u: number, v: number) => blossom(s.x0, s.cx!, s.x1, u, v), y = (u: number, v: number) => blossom(s.y0, s.cy!, s.y1, u, v);
-  return { x0: x(a, a), y0: y(a, a), cx: x(a, b), cy: y(a, b), x1: x(b, b), y1: y(b, b) };
-}
 
 /** Where the segment meets the line, as shares of its way, in order. */
 function meets([p0, c, p1]: readonly [number, number | null, number], line: number): number[] {

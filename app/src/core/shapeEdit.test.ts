@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { addNode, boxOf, flipped, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, reordered, resized, roomOf, setRoom, setTurn, turnOf } from "./shapeEdit";
+import { drawnOutline, type Node, type Shape } from "./shapes";
+
+const box = rectangle("add", { x: 50, y: 0 }, { x: 170, y: 700 }), round = oval("add", { x: 0, y: 0 }, { x: 400, y: 500 });
+const turned = (n: Node) => { const a = Math.atan2(n.y - n.in!.y, n.x - n.in!.x), b = Math.atan2(n.out!.y - n.y, n.out!.x - n.x); return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); };
+
+describe("points", () => {
+  it("move with their handles and leave the rest", () => {
+    const [moved] = moveNodes([round], [{ shape: 0, node: 0 }], 10, -5);
+    expect(moved!.nodes[0]).toEqual({ x: 410, y: 245, in: { x: 410, y: 107 }, out: { x: 410, y: 383 }, smooth: true });
+    expect(moved!.nodes[1]).toEqual(round.nodes[1]);
+    expect(moveNodes([round, box], [{ shape: 1, node: 0 }], 1, 1)[0]).toBe(round);
+  });
+
+  it("turn both handles of a smooth point, and only one of a free one", () => {
+    const [smooth] = moveHandle([round], { shape: 0, node: 0 }, "out", { x: 500, y: 350 });
+    expect(turned(smooth!.nodes[0]!)).toBeLessThan(0.02);
+    expect(Math.hypot(smooth!.nodes[0]!.in!.x - 400, smooth!.nodes[0]!.in!.y - 250)).toBeCloseTo(138, -1);
+    const free = setTurn([round], { shape: 0, node: 0 }, "free"), [own] = moveHandle(free, { shape: 0, node: 0 }, "out", { x: 500, y: 350 });
+    expect(own!.nodes[0]!.in).toEqual(round.nodes[0]!.in);
+  });
+
+  it("keep a smooth point's one handle on the line it meets", () => {
+    const shape: Shape = { ink: "add", nodes: [{ x: 0, y: 0 }, { x: 0, y: 300, out: { x: 0, y: 400 }, smooth: true }, { x: 200, y: 500, in: { x: 100, y: 500 } }] };
+    expect(moveHandle([shape], { shape: 0, node: 1 }, "out", { x: 80, y: 420 })[0]!.nodes[1]!.out).toEqual({ x: 0, y: 420 });
+  });
+
+  it("become sharp, free or smooth", () => {
+    const at = { shape: 0, node: 1 };
+    for (const turn of ["free", "smooth", "sharp"] as const) expect(turnOf(setTurn([box], at, turn)[0]!.nodes[1]!)).toBe(turn);
+    expect(turned(setTurn([box], at, "smooth")[0]!.nodes[1]!)).toBeLessThan(0.02);
+  });
+
+  it("are added on an edge without changing its form", () => {
+    const before = boxOf([round])!, more = addNode([round], { shape: 0, node: 0 }, 0.4);
+    expect(more[0]!.nodes).toHaveLength(5);
+    expect(boxOf(more)).toEqual(before);
+    const flat = (s: readonly Shape[]) => nearestEdge(s, { x: 341, y: 427 })!.far;
+    expect(Math.abs(flat(more) - flat([round]))).toBeLessThan(1);
+    expect(addNode([box], { shape: 0, node: 3 }, 0.5)[0]!.nodes[4]).toEqual({ x: 50, y: 350 });
+  });
+
+  it("are removed, and an empty shape with them", () => {
+    expect(removeNodes([box], [{ shape: 0, node: 0 }])[0]!.nodes).toHaveLength(3);
+    expect(removeNodes([box, round], [{ shape: 0, node: 0 }, { shape: 0, node: 1 }])).toEqual([round]);
+    expect(removeNodes([round], [0, 1].map((node) => ({ shape: 0, node })))[0]!.nodes).toHaveLength(2);
+  });
+});
+
+describe("shapes", () => {
+  it("are found by their nearest edge", () => {
+    expect(nearestEdge([box], { x: 175, y: 350 })).toMatchObject({ shape: 0, node: 1, far: 5 });
+    expect(nearestEdge([box, box], { x: 175, y: 350 })!.shape).toBe(1);
+    expect(nearestEdge([], { x: 0, y: 0 })).toBeNull();
+  });
+
+  it("know how far their curves reach, not their handles", () => {
+    expect(boxOf([round])).toEqual({ l: 0, b: 0, r: 400, t: 500 });
+    expect(boxOf([])).toBeNull();
+  });
+
+  it("stretch into a box and turn over", () => {
+    const wide = resized(round, boxOf([round])!, { l: 100, b: 0, r: 200, t: 1000 });
+    expect(boxOf([wide])).toEqual({ l: 100, b: 0, r: 200, t: 1000 });
+    const pair = [box, rectangle("add", { x: 50, y: 0 }, { x: 400, y: 100 })], over = flipped(pair, "across");
+    expect(boxOf(over)).toEqual(boxOf(pair));
+    expect(boxOf([over[0]!])).toEqual({ l: 280, b: 0, r: 400, t: 700 });
+    expect(boxOf([flipped(pair, "down")[1]!])).toEqual({ l: 50, b: 600, r: 400, t: 700 });
+  });
+
+  it("change places in their order", () => {
+    expect(reordered([box, round, box], 1, 0)).toEqual([round, box, box]);
+  });
+});
+
+describe("room beside a letter", () => {
+  const drawn = { shapes: [box, rectangle("cut", { x: 0, y: 0 }, { x: 60, y: 700 })], advance: 220 };
+
+  it("is measured from the ink that is left, not from the shapes", () => {
+    expect(roomOf(drawn)).toEqual({ left: 60, right: 50 });
+    expect(roomOf({ shapes: [], advance: 200 })).toBeNull();
+  });
+
+  it("changes on one side only", () => {
+    const left = setRoom(drawn, "left", 20), right = setRoom(drawn, "right", 0);
+    expect(roomOf(left)).toEqual({ left: 20, right: 50 });
+    expect(left.advance).toBe(180);
+    expect(roomOf(right)).toEqual({ left: 60, right: 0 });
+    expect(drawnOutline(right)!.d).toBe(drawnOutline(drawn)!.d);
+  });
+});

@@ -3,6 +3,7 @@
  * shapes stay as the user draws them, with cubic curves; the letter they make is one clean Outline (core/svg), which
  * goes on like any other drawing (core/draw).
  */
+import { CORNER, fewer, turn } from "./fit";
 import { segments, type Segment } from "./glyf";
 import { region, reversed, united, type Contours } from "./planar";
 import { cubicToQuads, readOutline, type Outline, type Pt } from "./svg";
@@ -61,13 +62,11 @@ export function readShapes(text: string): ReadonlyMap<string, readonly Shape[]> 
 
 /** How far the letter's curves may lie from the drawn ones, in thousandths of an em. */
 const TOLERANCE = 0.3;
-/** Handles that turn less than this, in radians, count as one line. */
-const STRAIGHT = 0.03;
 
 const line = (a: Pt, b: Pt): Segment => ({ x0: a.x, y0: a.y, cx: null, cy: null, x1: b.x, y1: b.y });
 
 /** The shape's edge as the lines and curves a font draws. */
-function edge({ nodes }: Shape): Segment[] {
+export function edgeOf({ nodes }: Shape): Segment[] {
   return nodes.flatMap((a, i) => {
     const b = nodes[(i + 1) % nodes.length]!;
     if (!a.out && !b.in) return [line(a, b)];
@@ -88,7 +87,7 @@ export function inkOf(shapes: readonly Shape[]): Contours | null {
   for (const shape of shapes) {
     const adds = shape.ink === "add";
     if (!ink || shape.nodes.length < 2 || (!adds && !ink.length)) continue;
-    ink = region([ink, [edge(shape)]], ([before, here]) => (adds ? before !== 0 || here !== 0 : before !== 0 && here === 0));
+    ink = region([ink, [edgeOf(shape)]], ([before, here]) => (adds ? before !== 0 || here !== 0 : before !== 0 && here === 0));
   }
   return ink;
 }
@@ -108,22 +107,28 @@ const area = (contour: readonly Segment[]) => contour.reduce((n, s) => {
   return n + s.x0 * cy - cx * s.y0 + cx * s.y1 - s.x1 * cy;
 }, 0);
 
-/** A finished letter taken apart to be edited: its ink as shapes that add, its holes as shapes that cut. */
-export function shapesOf(outline: Outline): Drawn | null {
-  const glyph = readOutline(outline.d, 1000), clean = glyph && united(segments(glyph));
-  if (!clean?.length) return null;
+/** A clean edge, its ink on the left, taken apart to be edited: its ink as shapes that add, its holes as shapes that cut. */
+export function shapesFrom({ ink, advance }: { readonly ink: Contours; readonly advance: number }): Drawn {
+  const whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  // Parts of a font that overlap can leave slivers no wider than a unit, which are no shapes to edit.
+  const wide = (c: readonly Segment[]) => Math.abs(area(c)) > 2 * c.reduce((n, s) => n + Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0);
   // An outer edge holds more than what lies in it, so the larger comes first.
-  const shapes = [...clean].sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).map((contour): Shape => ({
-    ink: area(contour) > 0 ? "add" : "cut",
-    nodes: contour.map((s, i): Node => {
-      const before = contour.at(i - 1)!, at = { x: Math.round(s.x0), y: Math.round(s.y0) };
-      // A quadratic curve is the cubic one with its handles two thirds of the way to its control point.
-      const handle = (c: Segment): Pt | undefined => (c.cx === null ? undefined : { x: Math.round(at.x + (2 / 3) * (c.cx - at.x)), y: Math.round(at.y + (2 / 3) * (c.cy! - at.y)) });
-      const arrives = handle(before), leaves = handle(s);
-      const a = { x: at.x - (before.cx ?? before.x0), y: at.y - (before.cy ?? before.y0) }, b = { x: (s.cx ?? s.x1) - at.x, y: (s.cy ?? s.y1) - at.y };
-      const turn = Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y));
-      return { ...at, ...(arrives && { in: arrives }), ...(leaves && { out: leaves }), ...((arrives || leaves) && turn < STRAIGHT && { smooth: true }) };
-    }),
-  }));
-  return { shapes, advance: outline.advance };
+  const shapes = ink.filter(wide).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).map((contour): Shape => {
+    const curves = fewer(contour);
+    return {
+      ink: area(contour) > 0 ? "add" : "cut",
+      nodes: curves.map(({ from, out, to }, i): Node => {
+        const before = curves.at(i - 1)!, a = before.in ?? before.from, b = out ?? to;
+        const smooth = (before.in || out) && turn({ x: from.x - a.x, y: from.y - a.y }, { x: b.x - from.x, y: b.y - from.y }) < CORNER;
+        return { ...whole(from), ...(before.in && { in: whole(before.in) }), ...(out && { out: whole(out) }), ...(smooth && { smooth: true }) };
+      }),
+    };
+  });
+  return { shapes, advance: Math.round(advance) };
+}
+
+/** A finished letter taken apart to be edited; null when it has no ink. */
+export function shapesOf(outline: Outline): Drawn | null {
+  const glyph = readOutline(outline.d, 1000), ink = glyph && united(segments(glyph));
+  return ink?.length ? shapesFrom({ ink, advance: outline.advance }) : null;
 }

@@ -657,6 +657,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
 
 /** Whether the arrow keys are free for a slider: nothing has the focus, or a part of the panel that does not use them. */
 function freeForArrows(el: Element | null, panel: HTMLElement): boolean {
+  if (panel.hidden) return false;
   if (!el || el === document.body || el === document.documentElement) return true;
   return panel.contains(el) && !el.matches("input:not([type=range]), select, textarea, [contenteditable]");
 }

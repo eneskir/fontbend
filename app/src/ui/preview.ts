@@ -9,6 +9,7 @@ import { heightsOf, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
+import type { DrawView } from "./drawView";
 import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
@@ -18,7 +19,7 @@ import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirs
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 /** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
-export function preview(store: Store, banner: HTMLElement): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement } {
+export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void } {
   // The sample the font could not draw, named in the status line until the user picks a sample or a font has its letters.
   let fellBack: SampleId | null = null;
   // The characters of the font on show, once read.
@@ -86,6 +87,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
   let drawing: Drawing = NOT_DRAWN;
   const setStatus = (message = loadMessage) => {
     loadMessage = message;
+    if (view === "draw") return status.replaceChildren(desk.line);
     const s = store.get();
     const note = drawingNote(drawing, movesDrawn(s));
     const drawMessage = note ? t(note === "drawing" ? "preview.drawing" : "preview.noDraw", { family: s.font.family }) : "";
@@ -250,11 +252,15 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     const s = store.get();
     effect(s.settings.effect ? { state: s, text: view === "glyphs" ? null : [...new Set(PLAIN + sampleText())].join("") } : null);
   };
-  // The sample, Glyphs, In use or Compare; a view's button pressed again goes back to the sample.
-  type View = "sample" | "glyphs" | "usage" | "compare";
+  // The sample, Draw, Glyphs, In use or Compare; a view's button pressed again goes back to the sample.
+  type View = "sample" | "draw" | "glyphs" | "usage" | "compare";
   let view: View = "sample";
   const setView = (next: View) => {
+    const from = view;
     view = view === next ? "sample" : next;
+    desk.show(view === "draw");
+    stage.classList.toggle("is-draw", view === "draw");
+    drawButton.setAttribute("aria-pressed", String(view === "draw"));
     glyphBox.hidden = view !== "glyphs";
     usageBox.hidden = view !== "usage";
     compareBox.hidden = view !== "compare";
@@ -267,12 +273,16 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     if (view === "usage") fillUsage();
     fillCompare();
     fillEffect();
-    guidesControl.hidden = view !== "sample";
+    guidesControl.hidden = view !== "sample" && view !== "draw";
     drawGuides();
+    if ((from === "draw") === (view === "draw")) return;
+    viewed(view === "draw");
+    setStatus();
   };
   // Each has an icon for a top bar too short for its word (ui/appBar.ts).
   const viewButton = (to: Exclude<View, "sample">, label: Key) => h("button", { class: "text-button", type: "button", title: t(label), "aria-pressed": "false", onclick: () => setView(to) },
     h("span", { class: `icon icon-${to}`, "aria-hidden": "true" }), h("span", { class: "view-word" }, t(label)));
+  const drawButton = viewButton("draw", "preview.draw");
   const glyphsButton = viewButton("glyphs", "preview.glyphs");
   const usageButton = viewButton("usage", "preview.inUse");
   const compareViewButton = viewButton("compare", "preview.compareView");
@@ -289,11 +299,12 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
   const opacityInput = h("input", { type: "range", class: "guide-opacity", min: "0", max: "100", step: "5", value: String(opacity), "aria-label": t("preview.guidesOpacity"),
     oninput: () => {
       opacity = Number(opacityInput.value);
-      guides.style.opacity = String(opacity / 100);
+      showGuides();
       try { localStorage.setItem(GUIDE_KEY, String(opacity)); } catch { /* kept until the page closes */ }
       drawGuides();
     } }) as HTMLInputElement;
-  guides.style.opacity = String(opacity / 100);
+  // The sample and the Draw view read them from the canvas.
+  const showGuides = () => { document.documentElement.style.setProperty("--guides", String(opacity / 100)); document.documentElement.toggleAttribute("data-no-names", !named); };
   // The line names have a switch of their own beside the slider, kept between visits too (design 20.12).
   const NAMES_KEY = "fontbend.guideNames";
   let named = (() => { try { return localStorage.getItem(NAMES_KEY) !== "off"; } catch { return true; } })();
@@ -301,6 +312,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     onclick: () => {
       named = !named;
       namesButton.setAttribute("aria-pressed", String(named));
+      showGuides();
       try { localStorage.setItem(NAMES_KEY, named ? "on" : "off"); } catch { /* kept until the page closes */ }
       drawGuides();
     } }, t("preview.guideNames"));
@@ -309,6 +321,7 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
   // Every name always shows at the right end over its line, behind the text: a letter covers a name, never the
   // other way round. Names of lines closer than a name's height are pushed apart, in line order.
   const NAME = 16;
+  showGuides();
   const drawGuides = () => {
     const s = store.get(), at = heights.get(s.font.id);
     guides.hidden = opacity === 0 || !at || view !== "sample";
@@ -347,9 +360,10 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
   const toolbar = h("div", { class: "toolbar" },
     h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
     h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
-    h("span", { class: "view-group" }, glyphsButton, usageButton, compareViewButton),
+    h("span", { class: "view-group" }, drawButton, glyphsButton, usageButton, compareViewButton),
     compareButton(store));
-  const canvas = h("main", { class: "canvas" }, banner, h("div", { class: "stage" }, bar, sample));
+  const stage = h("div", { class: "stage" }, bar, sample, desk.el);
+  const canvas = h("main", { class: "canvas" }, banner, stage);
 
   const lineText = () => store.get().text ?? SAMPLES[store.get().sample].line;
   const sampleText = () => lineText() + SAMPLES[store.get().sample].paragraph;
@@ -566,5 +580,5 @@ export function preview(store: Store, banner: HTMLElement): { readonly canvas: H
     new ResizeObserver(() => drawGuides()).observe(mainRow);
     new ResizeObserver(() => fitCompare()).observe(compareBox);
   }
-  return { canvas, toolbar, status: statusRow, guides: guidesControl };
+  return { canvas, toolbar, status: statusRow, guides: guidesControl, openDraw: () => { if (view !== "draw") setView("draw"); } };
 }

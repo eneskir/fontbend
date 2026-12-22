@@ -42,6 +42,8 @@ function kept(): Kept | null {
 
 export type MyFonts = {
   readonly view: HTMLElement;
+  /** The latest changes found no room in this browser's storage. */
+  full(): boolean;
   /** Draws the list; called when the tab opens, so fonts load only for a user who looks. */
   render(): void;
   /** Opens the latest font; false when the list is empty. */
@@ -253,6 +255,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
     openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
     detach() { setCurrent(null); },
+    full: () => full,
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,
     openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },

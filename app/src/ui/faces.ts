@@ -155,7 +155,17 @@ export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => on
  */
 export const sampleFamilies = (font: CatalogFont) => `"${drawnFamily(font)}", "${stretchedFamily(font)}", "${previewFamily(font)}", sans-serif`;
 
+/** The stretched font's bytes, with Serifs and Softness drawn when they have `moved`, for the Draw view to read letters from. */
+export const fontForLetters = async (font: CatalogFont, moved: boolean): Promise<Uint8Array> =>
+  new Uint8Array(moved ? (await once(drawnBytes, font.id, () => job(font, true))).font : await stretchedFont(font));
+
 const charSets = new Map<string, Promise<Set<number>>>();
+
+/** Frees the bytes of a font made on the way to a later one; a font already on show keeps its face. */
+export const forgetFont = (font: CatalogFont) => {
+  fontFiles.delete(font.files.upright.path);
+  for (const kept of [stretchedBytes, drawnBytes, charSets]) kept.delete(font.id);
+};
 
 /** The characters the font draws, from its cmap. */
 export const fontChars = (font: CatalogFont) =>

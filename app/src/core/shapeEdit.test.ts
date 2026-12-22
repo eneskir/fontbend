@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addNode, boxOf, flipped, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, reordered, resized, roomOf, setRoom, setTurn, turnOf } from "./shapeEdit";
+import { addNode, boxOf, flipped, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, reordered, resized, roomOf, setRoom, setTurn, turnOf, tweaked } from "./shapeEdit";
 import { drawnOutline, type Node, type Shape } from "./shapes";
 
 const box = rectangle("add", { x: 50, y: 0 }, { x: 170, y: 700 }), round = oval("add", { x: 0, y: 0 }, { x: 400, y: 500 });
@@ -88,5 +88,13 @@ describe("room beside a letter", () => {
     expect(left.advance).toBe(180);
     expect(roomOf(right)).toEqual({ left: 60, right: 0 });
     expect(drawnOutline(right)!.d).toBe(drawnOutline(drawn)!.d);
+  });
+});
+
+describe("a letter with a change from Adjust", () => {
+  it("has it drawn into its shapes and its room", () => {
+    const { shapes, advance } = tweaked({ shapes: [box], advance: 220 }, { size: 50, width: 200, up: -10, left: 20, right: 5 });
+    expect(boxOf(shapes)).toEqual({ l: 70, r: 190, b: -10, t: 340 });
+    expect(advance).toBe(245);
   });
 });

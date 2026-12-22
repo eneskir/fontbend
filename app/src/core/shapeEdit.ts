@@ -6,6 +6,7 @@
 import { pointAt } from "./planar";
 import { edgeOf, inkOf, type Drawn, type Node, type Shape } from "./shapes";
 import type { Pt } from "./svg";
+import type { Tweak } from "./tweak";
 
 /** A point of a letter: its shape's place in the list, and its own in that shape. */
 export type Spot = { readonly shape: number; readonly node: number };
@@ -161,6 +162,12 @@ export function flipped(shapes: readonly Shape[], way: "across" | "down"): Shape
 
 /** The shape at `from` moved to place `to` in the order the shapes are applied. */
 export const reordered = (shapes: readonly Shape[], from: number, to: number): Shape[] => withAt(shapes.filter((_, i) => i !== from), to, shapes[from]!);
+
+/** The letter with a single-letter change (core/tweak) drawn into its shapes. */
+export function tweaked({ shapes, advance }: Drawn, t: Tweak): Drawn {
+  const y = t.size / 100, x = y * (t.width / 100);
+  return { advance: Math.max(0, n(advance * x) + t.left + t.right), shapes: shapes.map((s) => ({ ...s, nodes: s.nodes.map((p) => mapped(p, (q) => ({ x: n(q.x * x) + t.left, y: n(q.y * y) + t.up }))) })) };
+}
 
 /** The room on both sides of the letter's ink; null for a letter without ink. */
 export function roomOf({ shapes, advance }: Drawn): { readonly left: number; readonly right: number } | null {

@@ -1,0 +1,219 @@
+/**
+ * What the Draw view, its list of letters and its panel share: the letter being drawn, its shapes, what is selected,
+ * and every other letter as the font draws it now. A finished step goes to the store as a drawing (core/draw); while a
+ * point is dragged only the desk moves, so the font is not made again at each step.
+ */
+import { accentOf } from "../core/accents";
+import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
+import type { CatalogFont } from "../core/catalog";
+import { movesDrawn, setDrawing, setTweak, type EditorState } from "../core/editor";
+import { lettersOf, type Letters } from "../core/letters";
+import { heightsOf, type Heights } from "../core/metrics";
+import { baseFont, withOwn } from "../core/mixing";
+import { tweaked, type Spot } from "../core/shapeEdit";
+import { drawnOutline, outlineOf, shapesFrom, shapesOf, type Drawn, type Shape } from "../core/shapes";
+import type { Store } from "../store";
+import { drawnValues, loadStems } from "./drawn";
+import { fontForLetters, forgetFont } from "./faces";
+
+/** A letter to show: its outline (y up, thousandths of an em), and whether it is a slot of the blank alphabet still to be drawn. */
+export type Look = { readonly d: string; readonly advance: number; readonly empty: boolean };
+/** The shape the panel shows, and the points chosen, which may be of several shapes. */
+export type Selection = { readonly shape: number | null; readonly spots: readonly Spot[] };
+/** `letter`: another letter is open. `shapes`: it changed. `selection`. `letters`: the others may have. */
+export type News = "letter" | "shapes" | "selection" | "letters";
+
+const NOTHING: Selection = { shape: null, spots: [] };
+/** The room a new letter of the blank alphabet starts with. */
+const NEW: Drawn = { shapes: [], advance: 600 };
+/** Accented letters follow a drawn one in the made font, which is made once the drawing rests this long. */
+const REST_MS = 700;
+
+export type Desk = ReturnType<typeof createDesk>;
+
+export function createDesk(store: Store) {
+  const listeners: ((news: News) => void)[] = [];
+  const tell = (news: News) => { for (const l of listeners) l(news); };
+  let char = "a", drawn: Drawn = NEW, selection = NOTHING, awake = false;
+  // The font without the user's drawings, whose letters are taken apart, and the one with them, for the accented letters that follow.
+  let own: { font: CatalogFont; moved: boolean; letters: Letters; heights: Heights | null; at: ReturnType<typeof heightsOf> } | null = null;
+  let made: { font: CatalogFont; letters: Letters } | null = null;
+  let failed = false, asked = "", rest = 0, making = false;
+  const looks = new Map<string, Look | null>();
+  /** What the open letter was last put into the store as, to tell the user's own step from an undo. */
+  let kept: object | null | undefined, settled: Drawn = NEW;
+
+  const plain = (s: EditorState) => withOwn(s.font, { drawings: {} });
+  const blank = (s = store.get()) => baseFont(s.font).local?.sha256 === BLANK_SHA256;
+  const values = (s = store.get()) => drawnValues({ ...s, font: plain(s) });
+  const drawingOf = (c: string) => store.get().settings.drawings[c];
+  const following = (c: string) => { const a = accentOf(c); return !!a && !!drawingOf(a.base === "ı" && !drawingOf("ı") ? "i" : a.base); };
+
+  /** The letter's shapes as the store or the font has them. */
+  const read = (): Drawn => {
+    const s = store.get(), drawing = drawingOf(char), tweak = s.settings.tweaks[char];
+    if (drawing) {
+      const d = drawing.shapes ? { shapes: drawing.shapes, advance: drawing.advance } : shapesOf(drawing) ?? { shapes: [], advance: drawing.advance };
+      return tweak ? tweaked(d, tweak) : d;
+    }
+    if (blank(s)) return NEW;
+    const letter = own?.letters(char, values());
+    return letter ? shapesFrom(letter) : NEW;
+  };
+  const reopen = (keep: boolean) => {
+    kept = drawingOf(char) ?? null;
+    const before = drawn.shapes;
+    drawn = settled = read();
+    if (!keep || before.length !== drawn.shapes.length || before.some((s, i) => s.nodes.length !== drawn.shapes[i]!.nodes.length)) selection = NOTHING;
+  };
+
+  const refresh = () => {
+    if (!awake) return;
+    const s = store.get(), font = plain(s), moved = movesDrawn(s), key = `${font.id} ${moved}`;
+    if (asked === key) return;
+    asked = key;
+    failed = false;
+    // Another font's letters never stand in for this one's.
+    if (own && baseFont(own.font) !== baseFont(font)) { own = made = null; looks.clear(); }
+    Promise.all([fontForLetters(font, moved), loadStems(font)]).then(([bytes]) => {
+      if (asked !== key) return;
+      const heights = heightsOf(bytes);
+      own = { font, moved, letters: lettersOf(bytes), heights: null, at: heights };
+      settle();
+    }, () => {
+      if (asked !== key) return;
+      failed = true;
+      tell("letters");
+    });
+  };
+  /** Everything read again: another font has come, or an axis moved. */
+  const settle = () => {
+    looks.clear();
+    reopen(true);
+    tell("letter");
+    tell("letters");
+  };
+
+  // The made font, for the accented letters that follow a drawn one; one at a time, the newest state last.
+  const make = () => {
+    clearTimeout(rest);
+    if (!awake || !Object.keys(store.get().settings.drawings).length) return;
+    rest = window.setTimeout(async () => {
+      if (making) return make();
+      const s = store.get(), before = made;
+      if (made?.font === s.font) return;
+      making = true;
+      try {
+        const bytes = await fontForLetters(s.font, movesDrawn(s));
+        made = { font: s.font, letters: lettersOf(bytes) };
+        if (before && before.font !== store.get().font) forgetFont(before.font);
+        for (const c of [...looks.keys()]) if (following(c)) looks.delete(c);
+        tell("letters");
+      } catch { /* the accented letters show as the font draws them */ } finally { making = false; }
+      if (store.get().font !== s.font) make();
+    }, REST_MS);
+  };
+
+  store.subscribe((now, before) => {
+    if (!awake) return;
+    if (now.font === before.font && now.settings === before.settings) return;
+    const changed = now.settings.drawings !== before.settings.drawings;
+    if (changed) {
+      for (const c of new Set([...Object.keys(now.settings.drawings), ...Object.keys(before.settings.drawings)])) if (now.settings.drawings[c] !== before.settings.drawings[c]) looks.delete(c);
+      make();
+    }
+    refresh();
+    const same = own && plain(now) === own.font;
+    if (same && now.settings.axes !== before.settings.axes) return settle();
+    if (same && (now.settings.drawings[char] ?? null) !== kept) {
+      reopen(true);
+      tell("letter");
+    }
+    if (changed) tell("letters");
+  });
+
+  const commit = () => {
+    const outline = drawnOutline(drawn), c = char, had = drawingOf(c);
+    settled = drawn;
+    looks.delete(c);
+    if (outline && had && had.d === outline.d && had.advance === outline.advance && had.shapes === drawn.shapes) return;
+    const drawing = outline && { ...outline, shapes: drawn.shapes };
+    // Without ink there is no letter to keep: the font's own stays until something is drawn.
+    kept = drawing;
+    if (drawing || had) store.update((s) => setTweak(setDrawing(s, c, drawing), c, null));
+    tell("shapes");
+  };
+
+  return {
+    get char() { return char; },
+    get drawn() { return drawn; },
+    get selection() { return selection; },
+    /** The font can be drawn on; before that only what the user drew shows. */
+    get ready() { return own !== null || blank(); },
+    get failed() { return failed; },
+    get blank() { return blank(); },
+    isDrawn: (c: string) => drawingOf(c) !== undefined,
+    /** Starts reading the font; until then nothing is fetched or worked out. */
+    wake() {
+      if (awake) return;
+      awake = true;
+      refresh();
+      reopen(false);
+      make();
+    },
+    open(c: string) {
+      // A step still under way, such as a slider just let go, is kept with its own letter.
+      if (drawn !== settled) commit();
+      char = c;
+      reopen(false);
+      tell("letter");
+    },
+    /** The letter as it is while something is dragged. */
+    show(next: Drawn) {
+      drawn = next;
+      looks.delete(char);
+      tell("shapes");
+    },
+    /** A finished step, kept in the font. */
+    edit(next: Drawn, select?: Selection) {
+      drawn = next;
+      if (select) selection = select;
+      commit();
+      if (select) tell("selection");
+    },
+    commit,
+    editShapes(shapes: readonly Shape[], select?: Selection) { this.edit({ ...drawn, shapes }, select); },
+    select(next: Selection) {
+      selection = next;
+      tell("selection");
+    },
+    /** The letter back as the font draws it. */
+    reset() {
+      const c = char;
+      selection = NOTHING;
+      if (drawingOf(c)) store.update((s) => setDrawing(s, c, null));
+      else { reopen(false); tell("letter"); }
+    },
+    /** Any letter as it is now, the open one mid-drag too. */
+    look(c: string): Look | null {
+      const known = looks.get(c);
+      if (known !== undefined) return known;
+      const drawing = drawingOf(c);
+      let look: Look | null = null;
+      if (c === char && drawn.shapes.length) {
+        const o = drawnOutline(drawn);
+        look = { d: o?.d ?? "", advance: drawn.advance, empty: false };
+      } else if (drawing) look = { d: drawing.d, advance: drawing.advance, empty: false };
+      else {
+        const letter = (following(c) && made?.letters(c, values())) || own?.letters(c, values());
+        if (letter) look = { d: outlineOf(letter.ink), advance: letter.advance, empty: blank() && letter.ink.length > 0 };
+        else if (!own) return null;
+      }
+      looks.set(c, look);
+      return look;
+    },
+    /** Where the font's letters reach. */
+    get heights(): Heights | null { return blank() ? BLANK_HEIGHTS : own?.at?.(values()) ?? null; },
+    subscribe(l: (news: News) => void) { listeners.push(l); },
+  };
+}

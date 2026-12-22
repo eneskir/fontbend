@@ -103,7 +103,7 @@ export function transformFont(input: Uint8Array, t: Shear): Uint8Array {
     if (moved[i]!.kind === "simple") return readBounds(g);
     const o = outline(out, i);
     const box = o && o.points.length ? boxOf(o.points) : mappedBox(readBounds(g), t);
-    const v = view(g);
+    const v = view(glyphData(out, i)!); // in the glyf table itself, as HarfBuzz reads it for the side bearing
     v.setInt16(2, box.xMin); v.setInt16(4, box.yMin); v.setInt16(6, box.xMax); v.setInt16(8, box.yMax);
     return box;
   });

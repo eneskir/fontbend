@@ -5,8 +5,11 @@ import { SYNTHETIC_AXES } from "./axis";
 import { balanceSettings } from "./balance";
 import { BuildError, fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
+import { mixLetters } from "./mix";
+import { tweakLetters } from "./tweak";
 import { loadInstancer } from "./harfbuzz";
-import { fvarTags as axesOf } from "./newaxes";
+import { glyphData, outline } from "./glyf";
+import { fvarTags as axesOf, lsbOffset } from "./newaxes";
 import { SIGNATURE, menuFamily, postScriptName, readNames } from "./names";
 import { catalogFiles, checksumOk, drawn, fraunces as original, outlineGap } from "./fixtures";
 import { previewFont } from "./previewFont";
@@ -140,6 +143,32 @@ describe("fontMaker", () => {
     expect(readTables(made).get("glyf")).toEqual(readTables(want).get("glyf"));
     expect(readTables(made).get("hmtx")).toEqual(readTables(want).get("hmtx"));
     expect(() => fontMaker(hb, { original, category: null, axes: withAdded })({ wdth: [80, 120] }, names)).toThrow(/only be set to one value/);
+  });
+
+  it.each(catalogFiles)("starts every letter of %s where its side bearing says, accented ones too, however it was drawn", (_, file) => {
+    const wrong = (font: Uint8Array) => {
+      const t = readTables(font), count = view(t.get("maxp")!).getUint16(4), out: number[] = [];
+      for (let g = 0; g < count; g++) {
+        const points = outline(t, g)?.points ?? [];
+        if (!points.length) continue;
+        const left = Math.min(...points.map((p) => p.x)), box = view(glyphData(t, g)!).getInt16(2);
+        // HarfBuzz rounds a scaled part's place and its box apart: 1.03 units in Fraunces as it ships.
+        if (Math.abs(left - box) > 1.5 || Math.abs(left - view(t.get("hmtx")!).getInt16(lsbOffset(t.get("hhea")!, g))) > 1.5) out.push(g);
+      }
+      return out;
+    };
+    const s = slant(file, 10), leaning = transformFont(file, { a: 0.9, b: s.b, c: s.c });
+    expect(wrong(file)).toEqual([]);
+    expect(wrong(leaning)).toEqual([]);
+    expect(wrong(hb.instance(leaning, {}))).toEqual([]);
+    expect(wrong(hb.instance(leaning, { wght: 700 }))).toEqual([]);
+    expect(wrong(hb.instance(leaning, {}, axesOf(file).includes("wght") ? { wght: [500, 700] } : {}))).toEqual([]);
+    expect(wrong(hb.instance(leaning, {}, {}, [0x41, 0xc7, 0x11e, 0x25]))).toEqual([]);
+    // The accented letters drawn with a letter taken from another font, or moved by the user.
+    const mixed = tweakLetters(mixLetters(file, [{ bytes: original, chars: "agR" }]), { n: { size: 90, width: 120, up: 30, left: -20, right: 0 }, E: { size: 100, width: 100, up: 0, left: 60, right: 0 } });
+    expect(wrong(mixed)).toEqual([]);
+    expect(wrong(hb.instance(mixed, { wght: 700 }))).toEqual([]);
+    expect(wrong(hb.instance(mixed, {}, axesOf(file).includes("wght") ? { wght: [500, 700] } : {}))).toEqual([]);
   });
 
   it("keeps an axis variable when a range is chosen", () => {

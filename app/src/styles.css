@@ -324,6 +324,19 @@ hr.menu-rule { margin: 4px 0; }
 .draw-row .icon-button { grid-column: 3; }
 .mix-list { display: flex; flex-direction: column; margin-top: 8px; }
 .mix-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: var(--control); }
+.taken-font + .taken-font { margin-top: 8px; }
+.taken-head { display: flex; align-items: center; gap: 8px; min-height: var(--control); }
+.taken-name { min-width: 0; overflow-wrap: anywhere; }
+.taken-head .meta { flex: 1; white-space: nowrap; }
+.taken-head .text-button { flex: none; }
+.taken-letters { display: grid; grid-template-columns: repeat(auto-fill, 52px); padding: 1px 0 0 1px; }
+.taken-letter { position: relative; display: grid; place-items: center; width: 53px; height: 53px; margin: -1px 0 0 -1px; padding: 0; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 30px; line-height: 1; cursor: pointer; }
+.taken-letter:hover, .taken-letter:focus-visible { background: var(--line); }
+.taken-letter:focus-visible { z-index: 1; outline: 2px solid var(--ink); outline-offset: -2px; }
+.taken-cross { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 16px; height: 16px; background: var(--ink); color: var(--paper); opacity: 0; }
+.taken-cross .icon { width: 12px; height: 12px; }
+:is(.taken-letter:hover, .taken-letter:focus-visible) .taken-cross { opacity: 1; }
+@media (hover: none) { .taken-cross { opacity: 1; background: none; color: var(--ink-muted); } }
 .spacing[hidden] { display: none; }
 .options[hidden] { display: none; }
 .options-note { margin: 4px 0 8px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
@@ -501,6 +514,11 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .glyph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .glyph { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 32px; line-height: 1; cursor: copy; }
 .glyph:hover { background: var(--surface); }
+.glyph.is-taken { position: relative; }
+.glyph.is-taken::after, .glyph-note.is-taken::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--changed); }
+.glyph.is-taken::after { position: absolute; top: 5px; right: 5px; }
+.glyph-note.is-taken::before { display: inline-block; margin-right: 6px; vertical-align: middle; }
+.glyph-note[hidden] { display: none; }
 .glyph:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 /* In use (ui/preview.ts): the font set as a poster, an article and an interface, each on a card. */
 .usage { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 300px)); gap: 16px; align-items: start; }

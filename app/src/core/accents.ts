@@ -47,6 +47,31 @@ function uses(tables: Map<string, Uint8Array>, gid: number, depth = 0): Set<numb
   return out;
 }
 
+/**
+ * Where the characters of a mixed `font` come from: each letter in `mix` and every character drawn with one
+ * (á on a), as code point to donor. A character in `own` is the user's drawing, not the donor's.
+ */
+export function takenChars(font: Uint8Array, mix: Readonly<Record<string, string>>, own: ReadonlySet<string> = new Set()): Map<number, string> {
+  const out = new Map<number, string>(), tables = readTables(font), cmap = tables.get("cmap");
+  if (!cmap) return out;
+  const map = glyphMap(cmap), byGlyph = new Map<number, string>();
+  for (const [c, from] of Object.entries(mix)) {
+    const g = map.get(c.codePointAt(0)!);
+    if (g !== undefined && !own.has(c)) byGlyph.set(g, from);
+  }
+  if (!byGlyph.size) return out;
+  for (const [code, g] of map) {
+    const c = String.fromCodePoint(code);
+    if (own.has(c)) continue;
+    const part = byGlyph.has(g) ? g : [...uses(tables, g)].find((u) => byGlyph.has(u));
+    if (part !== undefined) { out.set(code, byGlyph.get(part)!); continue; }
+    // One the font drew whole, built again by followAccents.
+    const a = accentOf(c), base = a && map.get(a.base.codePointAt(0)!);
+    if (a && base !== undefined && base !== null && byGlyph.has(base) && map.has(a.mark)) out.set(code, byGlyph.get(base)!);
+  }
+  return out;
+}
+
 /** `font` with the accented letters of the `changed` letters that don't follow them built again; `kept` are left as they are. */
 export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, kept: ReadonlySet<string> = changed): Uint8Array {
   if (!changed.size) return font;

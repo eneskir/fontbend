@@ -18,7 +18,7 @@ import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
-import { num, t, type Key } from "../i18n";
+import { num, t, tn, type Key } from "../i18n";
 import type { Store } from "../store";
 import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
@@ -430,6 +430,13 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     e.preventDefault(); e.stopPropagation();
     void takeSvgs(svgs);
   });
+  /** Gives letters back to the font; the focus goes to the cell that takes the place of the one that left. */
+  const giveBack = (cs: readonly string[]) => {
+    const at = [...mixList.querySelectorAll(".taken-letter")].indexOf(document.activeElement as Element);
+    store.update((s) => cs.reduce((x, c) => setMix(x, c, null, catalog), s));
+    const left = mixList.querySelectorAll<HTMLElement>(".taken-letter");
+    (left[Math.min(Math.max(at, 0), left.length - 1)] ?? mixLetters).focus({ preventScroll: true });
+  };
   let mixFor: object | null = null;
   const buildMix = () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
@@ -443,12 +450,16 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     for (const [c, from] of Object.entries(s.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
     mixList.replaceChildren(...[...by].map(([from, cs]) => {
       const donor = catalog.find((f) => f.id === from);
-      const letters = h("span", { class: "option-letters mix-sample", "aria-hidden": "true" }, cs.join(" "));
-      if (donor) loadPreview(donor).then(() => { letters.style.fontFamily = `"${previewFamily(donor)}"`; }, () => { /* the letters show in the interface font */ });
       const family = donor?.family ?? from;
-      return h("div", { class: "mix-row" }, letters, h("span", { class: "option-name" }, t("mix.row", { chars: cs.join(" "), family })),
-        h("button", { class: "icon-button", type: "button", "aria-label": t("mix.remove", { chars: cs.join(" "), family }),
-          onclick: () => store.update((st) => cs.reduce((x, c) => setMix(x, c, null, catalog), st)) }, h("span", { class: "icon icon-close", "aria-hidden": "true" })));
+      // A letter's cell gives that letter back; its cross shows on hover and focus, always on a touch screen.
+      const letters = h("div", { class: "taken-letters" }, ...cs.map((c) =>
+        h("button", { class: "taken-letter", type: "button", title: t("mix.remove", { chars: c, family }), "aria-label": t("mix.remove", { chars: c, family }), onclick: () => giveBack([c]) },
+          c, h("span", { class: "taken-cross", "aria-hidden": "true" }, h("span", { class: "icon icon-close" })))));
+      if (donor) loadPreview(donor).then(() => { letters.style.fontFamily = `"${previewFamily(donor)}"`; }, () => { /* the letters show in the interface font */ });
+      return h("div", { class: "taken-font" },
+        h("div", { class: "taken-head" }, h("span", { class: "taken-name label" }, family), h("span", { class: "meta" }, tn("mix.count", cs.length)),
+          h("button", { class: "text-button", type: "button", "aria-label": `${t("mix.removeAll")}: ${family}`, onclick: () => giveBack(cs) }, t("mix.removeAll"))),
+        letters);
     }));
   };
   const [starts, ...sections] = foldable([[startsBox, "starts"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);

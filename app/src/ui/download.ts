@@ -9,6 +9,7 @@ const WEB_CSS = "fonts.css";
 import { PROJECT_EXTENSION, writeProject } from "../core/project";
 import { linkText } from "../core/link";
 import { baseFont, creditsOf } from "../core/mixing";
+import { scriptChars } from "../core/scripts";
 import { uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { Catalog, CatalogFont } from "../core/catalog";
@@ -476,9 +477,9 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     breakLine.hidden = holdButton.hidden = !broken;
     breakLine.textContent = broken ? breakText(broken) : "";
     // The letters the person reads and writes: the interface's and the sample's languages, and the browser's.
-    const set = charsOf(s.font);
+    const set = charsOf(s.font), added = scriptChars(s.settings.scripts);
     const dropped = set ? warnedLanguages(currentLang(), SAMPLES[s.sample].lang, navigator.languages).flatMap(({ lang, fromBrowser }) => {
-      const language = LANGUAGE_LETTERS[lang], letters = droppedLetters(s.settings.subset, lang, set);
+      const language = LANGUAGE_LETTERS[lang], letters = droppedLetters(s.settings.subset, lang, set, added);
       return language && letters.length > 0 ? [{ name: language.name, letters, fromBrowser }] : [];
     }) : [];
     droppedLines.replaceChildren(...dropped.map((d) => h("p", { class: "meta" }, droppedText(d.name, d.letters, d.fromBrowser))));

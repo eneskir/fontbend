@@ -11,7 +11,7 @@ const ONE = 16384; // 1.0 in F2Dot14
 const EMBEDDED_PEAK = 0x8000, INTERMEDIATE = 0x4000, PRIVATE_POINTS = 0x2000, TUPLE_INDEX = 0x0fff;
 const SHARED_POINTS = 0x8000, TUPLE_COUNT = 0x0fff;
 
-type FvarAxis = { tag: string; min: number; def: number; max: number };
+export type FvarAxis = { tag: string; min: number; def: number; max: number };
 export type Tuple = { peak: number[]; start: number[] | null; end: number[] | null; points: number[] | null; dx: number[]; dy: number[] };
 
 /** The glyph of a character as a function of axis values (user units, by tag); null when missing or a composite. */
@@ -40,6 +40,23 @@ export function normalizer(t: Map<string, Uint8Array>): (values: Readonly<Record
     if (avar?.[k]) n = mapAvar(avar[k]!, n);
     return Math.round(n * ONE);
   });
+}
+
+/** The axes of a variable font: tag, least, default and most. */
+export const axisRanges = (t: ReadonlyMap<string, Uint8Array>): readonly FvarAxis[] => (t.has("fvar") ? readFvar(t.get("fvar")!) : []);
+
+/** Normalized coordinates back to axis values (user units, by tag). */
+export function userValues(t: Map<string, Uint8Array>): (coords: readonly number[]) => Record<string, number> {
+  const axes = axisRanges(t), place = axes.length ? normalizer(t) : null;
+  return (coords) => Object.fromEntries(axes.map((a, k) => {
+    const goal = coords[k] ?? 0, at = (v: number) => place!({ [a.tag]: v })[k]!;
+    if (!goal) return [a.tag, a.def];
+    let [lo, hi] = goal > 0 ? [a.def, a.max] : [a.min, a.def];
+    if (goal >= at(hi)) return [a.tag, hi];
+    if (goal <= at(lo)) return [a.tag, lo];
+    for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (at(mid) < goal) lo = mid; else hi = mid; }
+    return [a.tag, (lo + hi) / 2];
+  }));
 }
 
 /** A simple glyph's outline at normalized coordinates (F2Dot14, after avar), as a renderer draws it. */

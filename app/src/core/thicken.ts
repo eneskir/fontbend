@@ -258,6 +258,10 @@ function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: nu
   return { dx: to.map((p, i) => Math.round(p.x + shift - glyph.points[i]!.x)), dy: to.map((p, i) => Math.round(p.y - pts[i]!.y)), width, shift: made.fixed ? 0 : width / 2 };
 }
 
+/** Moves of the points of a letter whose edges go out of its ink by `by` (into it: negative), in a font measured as `made`. */
+export const reweighed = (glyph: Glyph, made: Omit<Build, "weight">, by: number, frame: { readonly left: number; readonly right: number }): Pick<Shape, "dx" | "dy" | "width"> | null =>
+  drawn(glyph, { ...made, weight: 0 }, { x: by, y: by * LEVEL * made.level ** LEVEL_BEND }, frame);
+
 /** How far places move, by where they are: even between two knots, as at the end knot past the ends. */
 type Knots = readonly (readonly [place: number, move: number])[];
 function at(knots: Knots, v: number): number {

@@ -47,35 +47,39 @@ export function subsetCodePoints(subset: Subset, text = "", drawn = ""): readonl
 const keeps = (subset: Exclude<Subset, "text">, letter: string) => KEPT[subset]?.includes(letter.codePointAt(0)!) ?? true;
 const group = (name: string) => GROUPS.find((g) => g.name === name)!.letters.filter((l) => /\p{L}/u.test(l));
 
+/** A language of the interface, or one more a sample is in. */
+export type TextLang = Lang | "el";
+
 /**
- * The letters beyond ASCII each interface language writes, with the key of the language's name; English
+ * The letters beyond ASCII each interface language and Greek write, with the key of the language's name; English
  * and Indonesian need none. German leaves out ẞ: German writes SS in capitals as well, and no set but
  * All keeps ẞ, so it would make every other set a problem.
  */
-export const LANGUAGE_LETTERS: Readonly<Partial<Record<Lang, { readonly name: Key; readonly letters: readonly string[] }>>> = {
+export const LANGUAGE_LETTERS: Readonly<Partial<Record<TextLang, { readonly name: Key; readonly letters: readonly string[] }>>> = {
   tr: { name: "group.Turkish", letters: group("Turkish") },
   de: { name: "group.German", letters: group("German").filter((l) => l !== "ẞ") },
   es: { name: "group.Spanish", letters: group("Spanish") },
   fr: { name: "group.French", letters: group("French") },
   pt: { name: "group.Portuguese", letters: group("Portuguese") },
   ru: { name: "group.Russian", letters: [..."АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"] },
+  el: { name: "group.Greek", letters: [..."ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρσςτυφχψωΆΈΉΊΌΎΏάέήίόύώ"] },
 };
 
 /**
- * Letters of a language that the font draws and the set leaves out of the made file. None for a text set:
- * the user chose its letters.
+ * Letters of a language that the font draws and the set leaves out of the made file; `drawn`, as in subsetCodePoints. None
+ * for a text set: the user chose its letters.
  */
-export function droppedLetters(subset: Subset, lang: Lang, fontChars: ReadonlySet<number>): string[] {
+export function droppedLetters(subset: Subset, lang: TextLang, fontChars: ReadonlySet<number>, drawn = ""): string[] {
   if (subset === "text") return [];
-  return (LANGUAGE_LETTERS[lang]?.letters ?? []).filter((l) => fontChars.has(l.codePointAt(0)!) && !keeps(subset, l));
+  return (LANGUAGE_LETTERS[lang]?.letters ?? []).filter((l) => fontChars.has(l.codePointAt(0)!) && !keeps(subset, l) && !drawn.includes(l));
 }
 
 /**
  * The languages whose letters the download warns about: the interface's, the sample's, then those of the
  * browser's language list Fontbend speaks (navigator.languages, as "tr-TR"), each once.
  */
-export function warnedLanguages(ui: Lang, sample: Lang, browser: readonly string[]): { lang: Lang; fromBrowser: boolean }[] {
-  const out = [{ lang: ui, fromBrowser: false }];
+export function warnedLanguages(ui: Lang, sample: TextLang, browser: readonly string[]): { lang: TextLang; fromBrowser: boolean }[] {
+  const out: { lang: TextLang; fromBrowser: boolean }[] = [{ lang: ui, fromBrowser: false }];
   if (sample !== ui) out.push({ lang: sample, fromBrowser: false });
   for (const code of browser) {
     const lang = LANGS.find((l) => l.code === code.toLowerCase().split("-")[0])?.code;

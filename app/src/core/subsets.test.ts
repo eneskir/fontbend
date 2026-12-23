@@ -116,7 +116,7 @@ describe("letters a character set leaves out", () => {
     let falseAlarms = 0;
     for (const { code } of LANGS) for (const subset of SUBSETS) for (const list of LISTS) {
       const warned = warnedLanguages(code, "en", list).filter(({ lang }) => droppedLetters(subset, lang, everything).length > 0);
-      for (const { lang } of warned) if (!(lang === code || lang === "en" || list.includes(lang)) || expected[lang][subset] === 0) falseAlarms++;
+      for (const { lang } of warned) if (!(lang === code || lang === "en" || list.includes(lang)) || expected[lang as Lang][subset] === 0) falseAlarms++;
       counts.push(`${code} ${subset} [${list.join(" ")}]: ${warned.map((w) => w.lang).join(" ") || "-"}`);
     }
     expect(falseAlarms).toBe(0);

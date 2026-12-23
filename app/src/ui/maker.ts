@@ -2,6 +2,7 @@ import type { BuiltFont } from "../core/build";
 import type { CatalogFont } from "../core/catalog";
 import { codingChars } from "../core/coding";
 import type { MadeNames } from "../core/download";
+import { scriptChars } from "../core/scripts";
 import type { AxisSetting, Look } from "../core/settings";
 import type { Subset } from "../core/subsets";
 import type { BuildReply, BuildRequest } from "./build.worker";
@@ -44,7 +45,7 @@ async function make(run: typeof build, font: CatalogFont, settings: Readonly<Rec
   // Drawn as the download draws it: both once either moves (core/build).
   const drawn = font.axes.some((a) => a.synthetic === "drawn" && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
   const dotted = await dottedFonts(font, drawn);
-  return run({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) } satisfies Omit<BuildRequest, "id">);
+  return run({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {}) } satisfies Omit<BuildRequest, "id">);
 }
 
 const convert = jobWorker<ConvertReply, Converted>(

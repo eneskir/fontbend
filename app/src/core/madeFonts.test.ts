@@ -18,8 +18,10 @@ import { tweakLetters } from "./tweak";
 import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
 import { fillFont } from "./fill";
+import { addScript } from "./addScript";
 import { codingChars, codingFont, codingOffers } from "./coding";
 import { livingFont, type Living } from "./living";
+import { SCRIPT_IDS, scriptChars, scriptDonors, scriptOffers, type Scripts } from "./scripts";
 import { SIGNS } from "./signs";
 import { readTables, view, writeFont } from "./sfnt";
 import { evenFont, followedIn } from "./evenPairs";
@@ -60,7 +62,7 @@ describe.skipIf(!dir)("made fonts", () => {
   });
   const writer = (id: string) => (kind: string, bytes: Uint8Array) => {
     writeFileSync(`${dir}/${id}--${kind}.ttf`, bytes);
-    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living", "coding", "filled"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
+    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living", "coding", "alphabets", "filled"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
   };
   it.each(fonts.map((font, k) => [font.id, font, k] as const))("writes the preview and downloads of %s", async (_, font, k) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
@@ -121,6 +123,15 @@ describe.skipIf(!dir)("made fonts", () => {
       write("coding", coded({}, names).bytes);
       write("coding-max", coded(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }, "", codingChars(coding)).bytes);
       write("coding-variable", coded(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    }
+    // Cyrillic and Greek for a font without them, fitted from another (core/addScript).
+    const { lacks, serif } = scriptOffers(file);
+    if (lacks.length) {
+      const from = Object.fromEntries(lacks.map((s) => [s, scriptDonors(font, s, fonts, serif)[0]!.id])) as Scripts;
+      const wider = SCRIPT_IDS.reduce((f, s) => (from[s] ? addScript(f, s, catalogFiles.find(([n]) => n.startsWith(`${from[s]}.`))![1]) : f), file), widened = fontMaker(hb, { original: wider, category: font.category, axes: font.axes });
+      write("alphabets", widened({}, names).bytes);
+      write("alphabets-max", widened(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }, "", scriptChars(from)).bytes);
+      if (own.length) write("alphabets-variable", widened(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
     }
   }, 180000);
   it.each(fonts.map((font) => [font.id, font] as const))("writes %s as a font of one drawing", async (_, font) => {

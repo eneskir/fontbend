@@ -38,7 +38,14 @@ export function fitted(run: readonly Segment[]): Curve[] {
     const { cx, cy } = run[0]!, third = (c: number, p: number) => p + (2 / 3) * (c - p);
     return [cx === null ? { from: a, out: null, in: null, to: d } : { from: a, out: { x: third(cx, a.x), y: third(cy!, a.y) }, in: { x: third(cx, d.x), y: third(cy!, d.y) }, to: d }];
   }
-  const points = run.flatMap((s) => [1, 2, 3, 4, 5, 6].map((k) => pointAt(s, k / 6))).slice(0, -1);
+  const { curve, off } = along(run.flatMap((s) => [1, 2, 3, 4, 5, 6].map((k) => pointAt(s, k / 6))).slice(0, -1), a, out, d, back);
+  if (curve && off <= TOLERANCE) return [curve];
+  const middle = run.length >> 1;
+  return [...fitted(run.slice(0, middle)), ...fitted(run.slice(middle))];
+}
+
+/** The cubic curve from `a`, leaving along `out`, to `d`, arriving along `back`, that lies nearest to the points between them, and how far it strays from them. */
+export function along(points: readonly Pt[], a: Pt, out: Pt, d: Pt, back: Pt): { readonly curve: Curve | null; readonly off: number } {
   let sum = 0, last = a;
   let at = points.map((p) => { sum += Math.hypot(p.x - last.x, p.y - last.y); last = p; return sum; });
   sum += Math.hypot(d.x - last.x, d.y - last.y);
@@ -69,9 +76,7 @@ export function fitted(run: readonly Segment[]): Curve[] {
     if (worst < off) { off = worst; best = { from: a, out: b, in: c, to: d }; }
     if (worst < TOLERANCE / 4) break;
   }
-  if (best && off <= TOLERANCE) return [best];
-  const middle = run.length >> 1;
-  return [...fitted(run.slice(0, middle)), ...fitted(run.slice(middle))];
+  return { curve: best, off };
 }
 
 /** The closed contour as lines and as few cubic curves as follow it. */

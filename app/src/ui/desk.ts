@@ -23,8 +23,9 @@ import { fontForLetters, forgetFont } from "./faces";
 export type Look = { readonly d: string; readonly advance: number; readonly empty: boolean };
 /** The shape the panel shows, and the points chosen, which may be of several shapes. */
 export type Selection = { readonly shape: number | null; readonly spots: readonly Spot[] };
-/** `letter`: another letter is open. `shapes`: it changed. `selection`. `letters`: the others may have. */
-export type News = "letter" | "shapes" | "selection" | "letters";
+/** `letter`: another letter is open. `shapes`: it changed. `selection`. `letters`: the others may have. `tool`: another is in hand, or the brush is another. */
+export type News = "letter" | "shapes" | "selection" | "letters" | "tool";
+export type Tool = "move" | "pen" | "brush" | "rectangle" | "oval" | "picture";
 
 const NOTHING: Selection = { shape: null, spots: [] };
 /** The room a new letter of the blank alphabet starts with. */
@@ -37,7 +38,7 @@ export type Desk = ReturnType<typeof createDesk>;
 export function createDesk(store: Store) {
   const listeners: ((news: News) => void)[] = [];
   const tell = (news: News) => { for (const l of listeners) l(news); };
-  let char = "a", drawn: Drawn = NEW, selection = NOTHING, awake = false;
+  let char = "a", drawn: Drawn = NEW, selection = NOTHING, awake = false, tool: Tool = "move", nib = 80;
   // The font without the user's drawings, whose letters are taken apart, and the one with them, for the accented letters that follow.
   let own: { font: CatalogFont; moved: boolean; letters: Letters; heights: Heights | null; at: ReturnType<typeof heightsOf> } | null = null;
   let made: { font: CatalogFont; letters: Letters } | null = null;
@@ -168,6 +169,11 @@ export function createDesk(store: Store) {
     get char() { return char; },
     get drawn() { return drawn; },
     get selection() { return selection; },
+    get tool() { return tool; },
+    take(next: Tool) { tool = next; tell("tool"); },
+    /** How wide the brush draws, in thousandths of an em. */
+    get nib() { return nib; },
+    setNib(next: number) { nib = next; tell("tool"); },
     /** The font can be drawn on; before that only what the user drew shows. */
     get ready() { return own !== null || blank(); },
     get failed() { return failed; },

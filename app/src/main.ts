@@ -20,6 +20,7 @@ import { openLink } from "./core/link";
 import { withLocalFont } from "./core/project";
 import { setDonors } from "./ui/faces";
 import { preview } from "./ui/preview";
+import { createBackdrop } from "./ui/backdrop";
 import { createDesk } from "./ui/desk";
 import { drawView } from "./ui/drawView";
 import { letterList } from "./ui/letterList";
@@ -84,8 +85,8 @@ const narrow = matchMedia("(max-width: 900px)");
 const steps = undoControls(store);
 // The Draw view: its canvas in the sample's place, its letters in the drawer, its panel in Adjust's. The parts it covers
 // hear of the drawing once it closes, so the font is not made again at every step.
-const desk = createDesk(store), covered = pausable(store);
-const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, () => { store.update((s) => setKit(s, KIT)); closeDraw(); });
+const desk = createDesk(store), backdrop = createBackdrop(), covered = pausable(store);
+const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, backdrop, () => { store.update((s) => setKit(s, KIT)); closeDraw(); });
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
@@ -95,7 +96,7 @@ const tabs = drawerTabs([
 
 // Draw opens the drawer's letters and goes back to the list that was there.
 let listBefore = "fonts";
-const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered, links.banner, drawView(store, desk, mine.full), (on) => {
+const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered, links.banner, drawView(store, desk, backdrop, mine.full), (on) => {
   covered.pause(on);
   adjust.el.hidden = on;
   panel.hidden = !on;

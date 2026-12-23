@@ -323,7 +323,7 @@ function blur(ink: Uint8Array, w: number, h: number, sigma: number): { values: F
 }
 
 /** The closed lines where the field crosses one half (marching squares), each a list of points in field pixels. */
-function trace(field: { values: Float32Array }, W: number, H: number): Pt[][] {
+export function trace(field: { readonly values: Float32Array }, W: number, H: number): Pt[][] {
   const v = field.values, iso = 0.5;
   const value = (x: number, y: number) => v[y * W + x]!;
   // An edge's id: horizontal edges (x, y)-(x+1, y) are even, vertical ones (x, y)-(x, y+1) odd.

@@ -237,6 +237,28 @@ hr.menu-rule { margin: 4px 0; }
 .chip { height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: none; color: var(--ink-muted); font: inherit; font-size: 12px; cursor: pointer; }
 .chip:hover { color: var(--ink); }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+/* Find by picture (ui/match.ts), between the search and the fonts. */
+.match-open { flex: none; margin-top: 8px; }
+.match { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; padding: 12px 0; border-block: 1px solid var(--line); }
+.match[hidden] { display: none; }
+.match-picture { position: relative; background: var(--surface); }
+.match-picture canvas { display: block; width: 100%; height: auto; }
+.match-picture svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.match-picture g { cursor: pointer; }
+.match-picture rect { fill: #fff0; stroke: #000; stroke-width: 1; vector-effect: non-scaling-stroke; paint-order: stroke; filter: drop-shadow(0 0 1px #fff); }
+.match-picture g[aria-checked="false"] rect { fill: #0008; }
+.match-picture path { stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.match-form { display: flex; flex-direction: column; gap: 8px; }
+.match-form[hidden], .match-results[hidden] { display: none; }
+.match progress { width: 100%; height: 4px; accent-color: var(--ink); }
+.match-results { display: flex; flex-direction: column; gap: 8px; }
+.match-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.match-font { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 16px; text-align: left; }
+.match-font svg { width: 100%; height: 40px; fill: currentColor; }
+.match-font b { font-weight: 600; }
+.match-font:hover, .match-font:focus-visible { background: var(--line); }
+.match-font[aria-current] { background: var(--ink); color: var(--paper); }
+.match-font[aria-current] .meta { color: inherit; opacity: 0.75; }
 .font-groups { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
 .font-group h3 { padding: 0 0 4px; }
 /* Fonts as cells of a type case, two to a row, hairlines between them (design 19.12, Kasa). */

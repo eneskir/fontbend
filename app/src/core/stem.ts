@@ -41,18 +41,19 @@ function segments(glyph: Glyph): [number, number, number, number][] {
   return out;
 }
 
-/** The narrowest stretch of ink at height `y`, or null where the line meets no ink. */
-export function stemAt(glyph: Glyph, y: number): number | null {
+/** Where each stretch of ink at height `y` starts and ends, from the left. */
+export function inkAt(glyph: Glyph, y: number): (readonly [from: number, to: number])[] {
   const xs: number[] = [];
   for (const [x0, y0, x1, y1] of segments(glyph)) {
     if ((y0 <= y) === (y1 <= y)) continue;
     xs.push(x0 + ((y - y0) / (y1 - y0)) * (x1 - x0));
   }
   xs.sort((a, b) => a - b);
-  let best: number | null = null;
-  for (let i = 0; i + 1 < xs.length; i += 2) {
-    const w = xs[i + 1]! - xs[i]!;
-    if (w > 0 && (best === null || w < best)) best = w;
-  }
-  return best;
+  return xs.flatMap((x, i) => (i % 2 === 0 && xs[i + 1]! > x ? [[x, xs[i + 1]!] as const] : []));
+}
+
+/** The narrowest stretch of ink at height `y`, or null where the line meets no ink. */
+export function stemAt(glyph: Glyph, y: number): number | null {
+  const widths = inkAt(glyph, y).map(([from, to]) => to - from);
+  return widths.length ? Math.min(...widths) : null;
 }

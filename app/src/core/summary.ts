@@ -1,4 +1,5 @@
 /** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
+import { SCRIPT_IDS } from "./scripts";
 import { charName } from "./draw";
 import { num, t, withUnit } from "../i18n";
 import { breakPast, brokenLetters, DOTG, DOTS, DOTZ, type Axis } from "./axis";
@@ -86,6 +87,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     ...(state.settings.pairing.even && !state.settings.kit ? [{ label: t("kern.even"), from: null, to: "" }] : []),
     ...(state.settings.living ? [{ label: t("living.title"), from: null, to: state.settings.living.kind === "hand" ? `${state.settings.living.amount}%` : state.font.mixed?.families[state.settings.living.from] ?? state.settings.living.from }] : []),
     ...(state.settings.coding ? [{ label: t("coding.title"), from: null, to: "" }] : []),
+    ...SCRIPT_IDS.flatMap((s) => { const from = state.settings.scripts[s]; return from ? [{ label: t(`scripts.${s}`), from: null, to: state.font.mixed?.families[from] ?? from }] : []; }),
     ...(state.settings.fill ? [{ label: t("doctor.filled"), from: null, to: "" }] : []),
     ...(state.settings.level ? [{ label: t("doctor.leveled"), from: null, to: "" }] : []),
     ...axes.map(row),

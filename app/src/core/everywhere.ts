@@ -35,8 +35,11 @@ export function reach(d: Drawn): Reach {
 
 type Region = Pick<Tuple, "peak" | "start" | "end">;
 
-/** The masters of the glyphs named, and those glyphs at each; `read` gives null for one the font draws in a way that cannot be taken apart. */
-export function masters(tables: Map<string, Uint8Array>, gids: readonly number[]): { read: (gid: number) => Own | null; same: (n: number) => V; written: (d: Drawn, advance: V) => { glyph: Glyph; advance: number; tuples: Written[] } } {
+/**
+ * The masters of the glyphs named, and those glyphs at each; `read` gives null for one the font draws in a way that
+ * cannot be taken apart. `places`: where on the axes each is, as the font counts them (F2Dot14, after avar).
+ */
+export function masters(tables: Map<string, Uint8Array>, gids: readonly number[]): { places: readonly (readonly number[])[]; read: (gid: number) => Own | null; same: (n: number) => V; written: (d: Drawn, advance: V) => { glyph: Glyph; advance: number; tuples: Written[] } } {
   const gvar = tables.get("gvar"), hhea = tables.get("hhea")!, hmtx = view(tables.get("hmtx")!), axes = gvar ? view(gvar).getUint16(4) : 0;
   const flat = new Map([...new Set(gids)].map((g) => {
     const plain = gvar ? null : outline(tables, g);
@@ -81,5 +84,5 @@ export function masters(tables: Map<string, Uint8Array>, gids: readonly number[]
     });
     return { glyph, advance: wide, tuples: axes ? tuples : [] };
   };
-  return { read, same: (n) => at.map(() => n), written };
+  return { places: at.map((m) => m?.peak ?? Array.from({ length: axes }, () => 0)), read, same: (n) => at.map(() => n), written };
 }

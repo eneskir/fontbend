@@ -6,6 +6,7 @@ import { drawable, type Drawing } from "./draw";
 import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
 import { codingText, type Coding } from "./coding";
+import type { Script } from "./scripts";
 import { livingText, type Living } from "./living";
 import { KERN_RANGE, kernRoom, pairChars, PAIRING, type Pairing } from "./kern";
 import { isPlain, type Tweak } from "./tweak";
@@ -55,6 +56,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   living: null,
   coding: null,
   fill: false,
+  scripts: {},
   level: false,
   effect: null,
   formats: ["ttf", "woff2"],
@@ -139,8 +141,8 @@ export function setPairing(state: EditorState, change: Partial<Pairing>): Editor
 export function setLiving(state: EditorState, living: Living | null, fonts: readonly CatalogFont[]): EditorState {
   const { living: old, mix } = state.settings;
   if ((old && livingText(old)) === (living && livingText(living)) || (living?.kind === "font" && living.from === uprightFont(baseFont(state.font)).id)) return state;
-  const { kit, tweaks, drawings, kerns, pairing, coding, fill } = state.settings;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill }), settings: { ...state.settings, living } };
+  const { kit, tweaks, drawings, kerns, pairing, coding, fill, scripts } = state.settings;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, scripts }), settings: { ...state.settings, living } };
 }
 
 /** The signs of code, the zero and the terminal's marks (core/coding); one that asks for nothing is none. */
@@ -152,6 +154,14 @@ export function setCoding(state: EditorState, coding: Coding | null): EditorStat
 /** Builds the letters and signs the font lacks from its own (core/fill), or leaves them out. */
 export const setFill = (state: EditorState, fill: boolean): EditorState =>
   state.settings.fill === fill ? state : { ...state, font: withOwn(state.font, { fill }), settings: { ...state.settings, fill } };
+
+/** An alphabet the font lacks (core/scripts), its letters taken from the catalog font `from`, or left out again with null; nothing for the font itself. */
+export function setScript(state: EditorState, script: Script, from: string | null, fonts: readonly CatalogFont[]): EditorState {
+  const { [script]: old, ...rest } = state.settings.scripts;
+  if ((old ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
+  const { mix, kit, tweaks, drawings, kerns, pairing, living, coding, fill } = state.settings, scripts = from ? { ...rest, [script]: from } : rest;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, scripts }), settings: { ...state.settings, scripts } };
+}
 
 /** Lines as tall on every system, with text in their middle (core/spacing), or as the font has them. */
 export const setLevel = (state: EditorState, level: boolean): EditorState =>
@@ -200,7 +210,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays, as do the faults put right in it. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, scripts: {}, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

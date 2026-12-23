@@ -31,9 +31,9 @@ describe("a font's first look", () => {
   const fonts = parseCatalog(data).fonts;
   const text = (id: keyof typeof SAMPLES) => SAMPLES[id].line + SAMPLES[id].paragraph;
 
-  it("draws every sample but the Russian one and code, in every catalog font", () => {
+  it("draws every sample but the Russian and Greek ones and code, in every catalog font", () => {
     for (const font of fonts) {
-      for (const id of SAMPLE_IDS) expect(firstLookDraws(font, text(id)), `${font.id} ${id}`).toBe(id !== "russian" && id !== "code");
+      for (const id of SAMPLE_IDS) expect(firstLookDraws(font, text(id)), `${font.id} ${id}`).toBe(id !== "russian" && id !== "greek" && id !== "code");
     }
   });
 

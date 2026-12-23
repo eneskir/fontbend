@@ -12,6 +12,9 @@ import { otherPairs, withWeights } from "../core/kitWeights";
 import { fillFont } from "../core/fill";
 import { followAccents, takenChars } from "../core/accents";
 import { creditsOf, mixedAt } from "../core/mixing";
+import { italicFont } from "../core/italic";
+import { scriptsText, type Script, type Scripts } from "../core/scripts";
+import type { ScriptReply, ScriptRequest } from "./scripts.worker";
 import { addCopyright } from "../core/names";
 import { readTables, view } from "../core/sfnt";
 import { readAll } from "../core/stream";
@@ -100,17 +103,36 @@ function filled({ files: { upright } }: CatalogFont): Promise<Uint8Array> {
   return lastFilled.font;
 }
 
+const scriptJob = jobWorker<ScriptReply, Uint8Array>(
+  () => new Worker(new URL("./scripts.worker.ts", import.meta.url), { type: "module" }),
+  (r) => ("font" in r ? r.font : new Error(r.error)),
+  () => new Error("the alphabet worker stopped"),
+);
+let lastScripted: { readonly key: string; readonly font: Promise<Uint8Array> } | null = null;
+/** A font's file with the alphabets it lacks added (core/scripts), an italic's from italics; the last one is kept. */
+function scripted(base: CatalogFont, fill: boolean, scripts: Scripts): Promise<Uint8Array> {
+  const from = (id: string) => { const donor = catalogFonts.find((f) => f.id === id); return donor && base.italicOf ? fontBytes((italicFont(donor) ?? donor).files.upright) : donorBytes(id); };
+  const key = `${base.files.upright.path} ${fill} ${scriptsText(scripts)}`;
+  if (lastScripted?.key !== key) {
+    const adds = Promise.all((Object.entries(scripts) as [Script, string][]).map(async ([script, id]) => ({ script, donor: await from(id) })));
+    const made = { key, font: Promise.all([fill ? filled(base) : fontBytes(base.files.upright), adds]).then(([font, all]) => scriptJob({ font, adds: all } satisfies Omit<ScriptRequest, "id">)) };
+    made.font.catch(() => { if (lastScripted === made) lastScripted = null; });
+    lastScripted = made;
+  }
+  return lastScripted.font;
+}
+
 /** A mixed font's file: its base with the letters of each donor drawn in (core/mix). */
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, coding, fill, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, coding, fill, scripts, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await donorBytes(from), chars })));
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
-  const plain = addCopyright(fill ? await filled(base) : await fontBytes(base.files.upright), creditsOf(font));
+  const plain = addCopyright(scripts && scriptsText(scripts) ? await scripted(base, !!fill, scripts) : fill ? await filled(base) : await fontBytes(base.files.upright), creditsOf(font));
   const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.

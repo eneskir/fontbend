@@ -7,6 +7,7 @@ import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { startEditing, type EditorState } from "./editor";
 import { mixedFont } from "./mixing";
+import { scriptDonors, type Script } from "./scripts";
 import { italicFont } from "./italic";
 import { decodeSettings, encodeSettings, type AxisSetting } from "./settings";
 
@@ -59,6 +60,8 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
   if (s.kit && !kit) skipped.push("kit");
   const other = s.living?.kind === "font" ? s.living.from : null, living = other && !fonts.some((f) => !f.local && f.id === other) ? null : s.living;
   if (s.living && !living) skipped.push(`live:${other}`);
-  const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, { ...s, kit, living })), settings: { ...s, kit, living, axes, mix, italic: italic !== null } };
-  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) + (living ? 1 : 0) + (s.coding ? 1 : 0) + (s.fill ? 1 : 0) + (s.level ? 1 : 0) + (s.pairing.even && !kit ? 1 : 0) + (kit ? 1 : 0) } };
+  const scripts = Object.fromEntries(Object.entries(s.scripts).filter(([script, from]) => from !== font.id && scriptDonors(font, script as Script, fonts, false).some((f) => f.id === from)));
+  for (const [script, from] of Object.entries(s.scripts)) if (!(script in scripts) || kit) skipped.push(`add:${script}.${from}`);
+  const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, { ...s, kit, living, scripts })), settings: { ...s, kit, living, scripts: kit ? {} : scripts, axes, mix, italic: italic !== null } };
+  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) + (living ? 1 : 0) + (s.coding ? 1 : 0) + (s.fill ? 1 : 0) + Object.keys(scripts).length + (s.level ? 1 : 0) + (s.pairing.even && !kit ? 1 : 0) + (kit ? 1 : 0) } };
 }

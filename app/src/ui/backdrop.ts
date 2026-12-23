@@ -27,7 +27,7 @@ async function opened(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
 }
 
 /** The picture drawn on a canvas, and its pixels as brightness; what is see-through counts as paper. */
-async function pixelsOf(file: Blob) {
+export async function pixelsOf(file: Blob) {
   const image = await opened(file), natural = image instanceof HTMLImageElement ? { w: image.naturalWidth, h: image.naturalHeight } : { w: image.width, h: image.height };
   // An SVG file may have no size of its own.
   const w = natural.w || 1000, h = natural.h || 1000, scale = Math.min(1, MAX_SIDE / Math.max(w, h)), width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));

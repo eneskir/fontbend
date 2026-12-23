@@ -8,8 +8,8 @@ import { trace, type Gray } from "./handwriting";
 import type { Node, Shape } from "./shapes";
 import type { Pt } from "./svg";
 
-/** A picture's ink, 0 on the paper to 1, and the parts that hang together: their number in `label`, counted from 1, 0 on the paper. */
-export type Ink = { readonly width: number; readonly height: number; readonly values: Float32Array; readonly label: Int32Array; readonly parts: readonly Part[] };
+/** A picture's ink, 0 on the paper to 1, how dark each place is as it was seen, and the parts that hang together: their number in `label`, counted from 1, 0 on the paper. */
+export type Ink = { readonly width: number; readonly height: number; readonly values: Float32Array; readonly dark: Float32Array; readonly label: Int32Array; readonly parts: readonly Part[] };
 /** One part's box in pixels, its far sides one past the last pixel, and its size. */
 export type Part = { readonly l: number; readonly t: number; readonly r: number; readonly b: number; readonly area: number };
 /** Where the picture lies under the letter: its middle, in thousandths of an em, how many of them a pixel takes, and its turn in radians, against the clock. */
@@ -92,6 +92,7 @@ export function inkIn({ width, height, data }: Gray): Ink | null {
   }
   const from = parting(shades), inked = shades.map((n, v) => (v > from ? n : 0)), full = levelAt(inked, inked.reduce((a, b) => a + b, 0), 0.5) / 255;
   if (full < FAINT) return null;
+  const dark = values.slice();
   for (let i = 0; i < size; i++) values[i] = Math.min(1, values[i]! / full);
 
   const label = new Int32Array(size), parts: Part[] = [], stack: number[] = [];
@@ -112,7 +113,7 @@ export function inkIn({ width, height, data }: Gray): Ink | null {
     if (group.length < DUST) for (const p of group) { label[p] = -1; values[p] = 0; }
     else parts.push({ l, t, r, b, area: group.length });
   }
-  return parts.length ? { width, height, values, label, parts } : null;
+  return parts.length ? { width, height, values, dark, label, parts } : null;
 }
 
 /** Whether a small part belongs over or under a larger one, as a dot or an accent does. */
@@ -134,8 +135,12 @@ export function letterAt({ width, height, label, parts }: Ink, p: Pt, reach: num
   }
   // In a letter's counter there is paper; the smallest box around the place is that letter's.
   if (!found) parts.forEach((q, i) => { const area = (q.r - q.l) * (q.b - q.t); if (p.x >= q.l && p.x < q.r && p.y >= q.t && p.y < q.b && area < best) { best = area; found = i + 1; } });
-  if (!found) return [];
-  const all = [found];
+  return found ? withMarks({ parts }, found) : [];
+}
+
+/** A part with its dots and accents. */
+export function withMarks({ parts }: Pick<Ink, "parts">, part: number): number[] {
+  const all = [part];
   for (let i = 0; i < all.length; i++) parts.forEach((q, k) => { if (!all.includes(k + 1) && goesWith(parts[all[i]! - 1]!, q)) all.push(k + 1); });
   return all;
 }

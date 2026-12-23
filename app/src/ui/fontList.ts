@@ -7,6 +7,7 @@ import { uprightFont } from "../core/italic";
 import { fold, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { h, listStep, tabArrows } from "./dom";
+import { matchBox } from "./match";
 import { loadName, nameFamily } from "./faces";
 import { onOpened, openedFonts } from "./opened";
 
@@ -34,6 +35,8 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
   const list = h("div", { class: "font-groups" });
   const emptyText = h("p", { class: "label" });
   const empty = h("div", { class: "empty", hidden: true }, emptyText);
+
+  const match = matchBox(store, catalog);
 
   const buttons = new Map<string, HTMLButtonElement>();
   const item = (font: CatalogFont) => {
@@ -115,5 +118,5 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
 
   // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.
   const openOwn = h("button", { class: "secondary-button open-own", type: "button", onclick: open }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("fonts.openFile"));
-  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, keys, list, empty, openOwn);
+  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, match.button, match.box, keys, list, empty, openOwn);
 }

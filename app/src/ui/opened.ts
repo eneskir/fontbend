@@ -20,7 +20,7 @@ export type ReadFile =
   | { readonly ok: false; readonly problem: OpenProblem; readonly fileName: string };
 
 /** A WOFF2 file unpacked to TTF in a worker of its own, which loads only for such a file. */
-const unpackWoff2 = (bytes: Uint8Array) => new Promise<Uint8Array>((ok, no) => {
+export const unpackWoff2 = (bytes: Uint8Array) => new Promise<Uint8Array>((ok, no) => {
   const worker = new Worker(new URL("./unwoff2.worker.ts", import.meta.url), { type: "module" });
   worker.onmessage = (e: MessageEvent<Woff2Reply>) => {
     worker.terminate();

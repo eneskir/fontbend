@@ -16,7 +16,7 @@ const fraunces: FontSettings = {
   drawings: {},
   kerns: {},
   pairing: { accents: true, even: false },
-  living: null, fill: false, level: false,
+  living: null, coding: null, fill: false, level: false,
   effect: null,
   formats: ["ttf", "woff2"],
 };

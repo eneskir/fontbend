@@ -64,6 +64,12 @@ export const SAMPLES = {
     source: "",
     lang: "en",
   },
+  code: {
+    line: "(a, b) => a !== b && a >= 0",
+    paragraph: "if (x <= 10 || y == null) { i++; } // next --> std::vector<int> v := [1, ...rest]; /* 0xFF, 0b10 */ return a ?? b?.id |> f; // 0O 1lI",
+    source: "",
+    lang: "en",
+  },
 } as const;
 
 export type SampleId = keyof typeof SAMPLES;

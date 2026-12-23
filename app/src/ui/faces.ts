@@ -7,6 +7,7 @@ import { drawLetters, withSpaces, withXHeight } from "../core/draw";
 import { wholeAlphabet } from "../core/kitExtras";
 import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { hasPairs, kernLetters } from "../core/kern";
+import { codingFont } from "../core/coding";
 import { otherPairs, withWeights } from "../core/kitWeights";
 import { fillFont } from "../core/fill";
 import { followAccents, takenChars } from "../core/accents";
@@ -103,7 +104,7 @@ function filled({ files: { upright } }: CatalogFont): Promise<Uint8Array> {
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, fill, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, coding, fill, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await donorBytes(from), chars })));
@@ -114,7 +115,7 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
   const spaced = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
-  const kerned = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns);
+  const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;
   if (!living) return kerned.slice();
   const donor = living.kind === "font" ? await donorBytes(living.from) : null;
   return (await livingJob({ font: kerned, living, since: view(readTables(plain).get("maxp")!).getUint16(4), donor } satisfies Omit<LivingRequest, "id">)).slice();

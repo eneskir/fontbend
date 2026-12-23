@@ -18,7 +18,9 @@ import { tweakLetters } from "./tweak";
 import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
 import { fillFont } from "./fill";
+import { codingChars, codingFont, codingOffers } from "./coding";
 import { livingFont, type Living } from "./living";
+import { SIGNS } from "./signs";
 import { readTables, view, writeFont } from "./sfnt";
 import { evenFont, followedIn } from "./evenPairs";
 import { kernLetters } from "./kern";
@@ -58,7 +60,7 @@ describe.skipIf(!dir)("made fonts", () => {
   });
   const writer = (id: string) => (kind: string, bytes: Uint8Array) => {
     writeFileSync(`${dir}/${id}--${kind}.ttf`, bytes);
-    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living", "filled"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
+    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living", "coding", "filled"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
   };
   it.each(fonts.map((font, k) => [font.id, font, k] as const))("writes the preview and downloads of %s", async (_, font, k) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
@@ -113,6 +115,13 @@ describe.skipIf(!dir)("made fonts", () => {
     write("living-max", hand(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }).bytes);
     if (own.length) write("living-variable", hand(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
     write("living-font", alive({ kind: "font", from: next.id, every: 2 }, donor)({}, names).bytes);
+    // Signs that join, and a terminal's lines and marks (core/coding).
+    if (codingOffers(file)) {
+      const coding = { signs: SIGNS.map((s) => s.text), zero: "slash", terminal: true } as const, coded = fontMaker(hb, { original: codingFont(file, coding), category: font.category, axes: font.axes });
+      write("coding", coded({}, names).bytes);
+      write("coding-max", coded(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }, "", codingChars(coding)).bytes);
+      write("coding-variable", coded(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    }
   }, 180000);
   it.each(fonts.map((font) => [font.id, font] as const))("writes %s as a font of one drawing", async (_, font) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1], own = font.axes.filter((a) => !a.synthetic), write = writer(font.id);

@@ -4,7 +4,7 @@ English | [Türkçe](README.tr.md)
 
 A free, open-source font maker that runs in your browser. Pick a font from the catalog, shape it with sliders, see which languages it covers and download it with its license. The sliders move the font's weight, width and slant, add slab serifs or fold a serif font's serifs into its strokes, and round its corners. In the Draw view you change any letter point by point, or draw a whole alphabet from nothing; eight sliders can also make the whole alphabet for you.
 
-It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sources, and zips with fonts in them. They never leave your computer.
+It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sources, and zips with fonts in them. They never leave your computer. A font that comes in one weight gets a Weight slider too, from Thin to Black.
 
 The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
 

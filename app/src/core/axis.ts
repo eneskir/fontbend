@@ -12,7 +12,7 @@ export type Axis = {
   /**
    * Not in the font file: Fontbend adds it to the font it draws with. "map" moves the outlines by
    * a linear map (core/synth, core/transform) and goes on past its ends like the font's own axes;
-   * "drawn" is a shape drawn at each of the font's masters (core/softness, core/serifs) and stops at its ends;
+   * "drawn" is a shape drawn at each of the font's masters (core/thicken, core/softness, core/serifs) and stops at its ends;
    * "switch" is on (1) or off (0), a box rather than a slider (core/dots); "dot" moves only the dots of
    * i and j (core/dots) and stops at its ends.
    */
@@ -76,7 +76,7 @@ export const STRETCH = 0.5;
 /**
  * The range a slider covers: each side grows by half its span, and a side with no range of
  * its own (default at an end) borrows the other side's span, so every axis can go both ways. A
- * drawn axis (Softness, Serifs) stops at its own ends: past them nothing was drawn.
+ * drawn axis (Weight on a font without one, Softness, Serifs) stops at its own ends: past them nothing was drawn.
  */
 export function reach(axis: Axis, extra = STRETCH): { readonly min: number; readonly max: number } {
   const { min, default: def, max } = axis;

@@ -68,7 +68,7 @@ export function writeFvar(fvar: Uint8Array, axes: readonly NewAxis[]): Uint8Arra
   w.setUint16(8, total); w.setUint16(10, 20); w.setUint16(12, instances); w.setUint16(14, newSize);
   for (let k = 0; k < count; k++) out.set(fvar.subarray(axesAt + k * axisSize, axesAt + k * axisSize + 20), 16 + k * 20);
   // The new axes borrow the first axis's name record, or the first ID fvar may use in a font that
-  // had none; only the browser reads this font.
+  // had none, until core/axisNames names them; the browser needs no names.
   const nameId = count ? v.getUint16(axesAt + 18) : 256;
   axes.forEach((a, j) => {
     const r = 16 + (count + j) * 20;

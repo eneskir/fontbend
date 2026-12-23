@@ -5,6 +5,7 @@
 import type { Axis } from "./axis";
 import type { Category } from "./catalog";
 import { fileStem, type MadeNames } from "./download";
+import { leans } from "./names";
 import type { AxisSetting } from "./settings";
 
 export type WebFace = { readonly names: MadeNames; readonly settings: Readonly<Record<string, AxisSetting>> };
@@ -44,7 +45,7 @@ export function webCss(faces: readonly WebFace[], axes: readonly Axis[], categor
     `  font-family: ${family};`,
     `  src: url(${quoted(`${fileStem(f.names)}.${format}`)}) format("${word}");`,
     `  font-weight: ${weightOf(axes, f)};`,
-    `  font-style: ${f.names.style === "Italic" ? "italic" : "normal"};`,
+    `  font-style: ${leans(f.names.style) ? "italic" : "normal"};`,
     "  font-display: swap;",
     "}",
   ].join("\n"));
@@ -66,7 +67,7 @@ export function specimenHtml(faces: readonly WebFace[], axes: readonly Axis[], c
   const text = html(words.trim() || "Hamburgefonstiv");
   const lines = SIZES.map((s) => `<p style="font-size: ${s}px">${text}</p>`);
   const shown = faces.length > 1 ? faces.map((f) => {
-    const weight = weightOf(axes, f).split(" ")[0], style = f.names.style === "Italic" ? "italic" : "normal";
+    const weight = weightOf(axes, f).split(" ")[0], style = leans(f.names.style) ? "italic" : "normal";
     return `<p class="face" style="font-weight: ${weight}; font-style: ${style}"><small>${html(f.names.style)} ${weight}</small>${text}</p>`;
   }) : [];
   return `<!doctype html>

@@ -40,6 +40,13 @@ describe("width balance", () => {
     expect(read).toBe(0);
   });
 
+  it("leaves a font drawn at one weight as it is, its Weight being Fontbend's own", () => {
+    const axes = fraunces.axes.map((a) => (a.tag === "wght" ? { ...a, synthetic: "drawn" as const } : a));
+    const settings = { wdth: 80, wght: 700 };
+    expect(balanceSettings(axes, settings, () => { throw new Error("not read"); })).toBe(settings);
+    expect(balancedWeight(axes, { ...defaults, ...settings }, stem)).toBeNull();
+  });
+
   it("leaves the font's own width alone, and 100%", () => {
     const flex = fonts.find((f) => f.id === "roboto-flex")!;
     expect(balancedWeight(flex.axes, { wght: 400, wdth: 80 }, stem)).toBeNull();

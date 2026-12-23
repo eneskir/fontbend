@@ -11,6 +11,7 @@ import { isStatic, seedVariable } from "./seed";
 import { readTables, tagAt, view } from "./sfnt";
 import { sourceFont } from "./source";
 import { readUfo, ufoFolders } from "./ufoRead";
+import { weightAxis } from "./thicken";
 import { readZip } from "./zip";
 
 /** The largest file Fontbend opens; most font sites also offer a smaller, Latin-only one. */
@@ -35,6 +36,8 @@ export type OpenedFile = {
   readonly glyphs: number;
   /** The font's own axes, as its fvar table declares them. */
   readonly axes: readonly Axis[];
+  /** The Weight Fontbend draws for a font without one (core/thicken); null for a font that has it or has no letter to measure. */
+  readonly weight: Axis | null;
   readonly license: License;
   /** For a zip or a font source: what was opened of it and what was not. */
   readonly picked?: Picked;
@@ -137,6 +140,7 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
         trademark: nameText(names, 7) !== "",
         glyphs: view(tables.get("maxp")!).getUint16(4),
         axes,
+        weight: weightAxis(bytes),
         license: licenseOf(copyright, `${nameText(names, 13)} ${nameText(names, 14)}`),
       },
     };
@@ -237,7 +241,7 @@ export function openedFont(file: OpenedFile, origin: { readonly sha256: string; 
     copyright: file.copyright,
     trademark: file.trademark,
     glyphs: file.glyphs,
-    axes: withSynthetic(file.axes, false),
+    axes: withSynthetic(file.weight ? [...file.axes, file.weight] : file.axes, false),
     files: { upright: { path: origin.url, source: origin.fileName, bytes: file.bytes.length } },
     licenseFile: origin.oflTemplate,
     nameFile: origin.url,

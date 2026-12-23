@@ -18,7 +18,7 @@ const STEPS = 30;
  */
 export function balancedWeight(axes: readonly Axis[], values: Readonly<Record<string, number>>, stem: (values: Readonly<Record<string, number>>) => number | null): number | null {
   const width = axes.find((a) => a.tag === "wdth"), weight = axes.find((a) => a.tag === "wght");
-  if (!width?.synthetic || !weight) return null;
+  if (!width?.synthetic || !weight || weight.synthetic) return null;
   const scale = (values.wdth ?? width.default) / width.default, w = values.wght ?? weight.default;
   if (scale === 1) return null;
   const upright = { ...values, wdth: width.default };
@@ -49,6 +49,8 @@ export function balancedWeight(axes: readonly Axis[], values: Readonly<Record<st
  */
 export function balanceSettings(axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, font: () => Uint8Array): Readonly<Record<string, AxisSetting>> {
   const width = axes.find((a) => a.tag === "wdth"), wdth = settings.wdth, wght = settings.wght;
+  // A Weight Fontbend draws itself balances nothing: a font of one weight stays as it was drawn.
+  if (axes.find((a) => a.tag === "wght")?.synthetic) return settings;
   if (!width?.synthetic || typeof wdth !== "number" || wdth === width.default || Array.isArray(wght)) return settings;
   const H = variableGlyph(font(), 0x48);
   if (!H) return settings;

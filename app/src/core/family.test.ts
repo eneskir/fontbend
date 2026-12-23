@@ -67,6 +67,21 @@ describe("family download", () => {
     expect(new Set(named.map(fileStem)).size).toBe(8);
   });
 
+  it("names the members as one family whose Regular, Italic, Bold and Bold Italic are linked, the user's own by what else it moved", () => {
+    const { axes } = font("inter"), named = (settings: Parameters<typeof familyMembers>[1], choice: Parameters<typeof familyMembers>[2]) =>
+      familyMembers(font("inter"), settings, choice).map((m) => { const n = madeNames(m.font, "Firstname", axes, m.settings, {}, undefined, m.weight, m.linked); return [n.style, n.code, fileStem(n)]; });
+    expect(named({}, { weights: true, italics: true })).toEqual([
+      ["Regular", "", "Firstname-Regular"], ["Regular", "Thin", "Firstname-Thin"], ["Italic", "Thin", "Firstname-ThinItalic"], ["Italic", "", "Firstname-Italic"],
+      ["Bold", "", "Firstname-Bold"], ["Bold Italic", "", "Firstname-BoldItalic"], ["Regular", "Black", "Firstname-Black"], ["Italic", "Black", "Firstname-BlackItalic"],
+    ]);
+    // A setting of the user's own is on every member, so it is in every name.
+    expect(named({ wght: 550, opsz: 20 }, { weights: true, italics: false }).map((n) => n[2])).toEqual(["Firstname-wght550opsz20", "Firstname-Thinopsz20", "Firstname-opsz20", "Firstname-opsz20Bold", "Firstname-Blackopsz20"]);
+    // Without the weights the user's own weight stays in the name, upright and leaning.
+    expect(named({ wght: 700 }, { weights: false, italics: true }).map((n) => n.slice(0, 2))).toEqual([["Regular", "wght700"], ["Italic", "wght700"]]);
+    // One font alone keeps the name it always had.
+    expect(named({ wght: 700 }, { weights: false, italics: false })).toEqual([["Regular", "wght700", "Firstname-wght700"]]);
+  });
+
   it("leans as far as the font's own Slant goes, or as the user already leans", () => {
     expect(familySettings(font("recursive").axes, {}, { weights: false, italics: true }).map((s) => s.slnt)).toEqual([undefined, -15]);
     expect(familySettings(font("inter").axes, { slnt: -6 }, { weights: false, italics: true }).map((s) => s.slnt)).toEqual([-6, 0]);
@@ -101,7 +116,7 @@ describe("the family of an alphabet made from numbers", () => {
     const blank = openedFont(read.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blob:blank", oflTemplate: "" });
     const { font: own, settings } = setKit(startEditing(blank), KITS.heavy);
     expect(offersWeights(own, settings.axes)).toBe(true);
-    const names = (choice: Parameters<typeof familyMembers>[2]) => familyMembers(own, settings.axes, choice).map((m) => fileStem(madeNames(m.font, "Mine", m.font.axes, m.settings, {}, undefined, m.weight)));
+    const names = (choice: Parameters<typeof familyMembers>[2]) => familyMembers(own, settings.axes, choice).map((m) => fileStem(madeNames(m.font, "Mine", m.font.axes, m.settings, {}, undefined, m.weight, m.linked)));
     expect(names({ weights: false, italics: false })).toEqual(["Mine-Regular"]);
     expect(names({ weights: true, italics: false })).toEqual(["Mine-Black", "Mine-Thin", "Mine-Regular", "Mine-Bold"]);
     const members = familyMembers(own, settings.axes, { weights: true, italics: true });

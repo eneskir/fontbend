@@ -67,7 +67,7 @@ export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFo
   const families = Object.fromEntries([...new Set(Object.values(mix))].map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.family ?? from]));
   // Every copy of a font carries the copyright line of each font its letters come from (OFL 1.1, condition 2).
   const credits = Object.fromEntries(Object.keys(families).map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.copyright ?? ""]));
-  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length + EXTRA_KEYS.length - [...BLANK_CHARS].length }), ...(weights && { axes: [weightAxis(kit), ...base.axes] }), mixed: { weights, base, mix, families, credits, kit, tweaks, drawings, kerns, pairing } };
+  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length + EXTRA_KEYS.length - [...BLANK_CHARS].length }), ...(kit && { axes: [...(weights ? [weightAxis(kit)] : []), ...base.axes.filter((a) => a.tag !== "wght")] }), mixed: { weights, base, mix, families, credits, kit, tweaks, drawings, kerns, pairing } };
   made.set(path, font);
   return font;
 }

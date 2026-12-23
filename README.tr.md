@@ -6,6 +6,8 @@ Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Katalogda
 
 Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kaynakları, içinde font olan zip dosyaları. Dosyaların bilgisayarından çıkmaz. Tek kalınlığı olan bir font da en inceden en kalına giden bir Kalınlık sürgüsü alır. Font kontrolü, kullanırken ortaya çıkan kusurları bulup düzeltir: eksik harfler, harf çifti aralığının olmaması, düğmede aşağıda duran yazı. Eksik aksanlı harfleri fontun kendi harflerinden kurar. Fontbend bir fontta göze batan harf çiftlerini de, örneğin fazla açık kalmış bir LW'yi, bulup düzeltir.
 
+Web sitesi için indirilen zip'te fontun yanında CSS ve bir deneme sayfası da var. Font dillere bölünebilir: o zaman İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler. Font yüklenirken sayfada genişliği ve yüksekliği ona göre ayarlanmış bir sistem fontu görünür, yani yazı yerinden oynamaz.
+
 Arayüz Türkçe ve İngilizce. Almanca, İspanyolca, Fransızca, Endonezce, Portekizce ve Rusça makine çevirisi, henüz kimse gözden geçirmedi. Düzeltmeleri [çeviri formuyla](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) gönderebilirsin.
 
 Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor; Windows için Microsoft Store'da da var.

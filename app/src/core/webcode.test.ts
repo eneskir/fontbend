@@ -3,7 +3,8 @@ import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { madeNames } from "./download";
 import { familySettings } from "./family";
-import { specimenHtml, webCss, webFormat } from "./webcode";
+import { catalogFiles, only } from "./fixtures";
+import { specimenHtml, standIn, standIns, webCss, webFormat } from "./webcode";
 
 const fonts = parseCatalog(catalog).fonts;
 const font = (id: string) => fonts.find((f) => f.id === id)!;
@@ -48,7 +49,47 @@ body {
   });
 });
 
+describe("web code for a page that loads fast", () => {
+  const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
+
+  it("names each part of a font with the characters it holds", () => {
+    const [face] = faces("inter", { wght: 640 }), parts = [{ id: "latin", range: "U+20-7E" }, { id: "greek", range: "U+370-3FF" }];
+    const css = webCss([{ ...face!, parts }], font("inter").axes, "sans", "woff2");
+    expect([...css.matchAll(/url\("([^"]+)"\)[^}]*unicode-range: ([^;]+);/g)].map((m) => [m[1], m[2]])).toEqual([["web/Firstname-wght640-latin.woff2", "U+20-7E"], ["web/Firstname-wght640-greek.woff2", "U+370-3FF"]]);
+    expect(css.match(/font-weight: 640;/g)).toHaveLength(2);
+  });
+
+  it("sizes a system font to the user's: the same line widths and heights", () => {
+    const inter = standIn(file("inter"), "sans", 400)!;
+    // Inter runs wider than Arial; its line reaches 0.96875 em over and 0.2412 em under the baseline.
+    expect(inter.size).toBeGreaterThan(1.03);
+    expect(inter.size).toBeLessThan(1.12);
+    expect(inter.ascent * inter.size).toBeCloseTo(0.96875, 3);
+    expect(inter.descent * inter.size).toBeCloseTo(0.2412, 3);
+    for (const f of fonts) { const s = standIn(file(f.id), f.category, 400)!; expect(s.size, f.id).toBeGreaterThan(0.5); expect(s.size, f.id).toBeLessThan(1.5); }
+    expect(standIn(only(file("inter"), (c) => c < 0x44), "sans", 400)).toBeNull();
+  });
+
+  it("uses the system font's bold where the download has both, and puts it before the last resort", () => {
+    const all = faces("inter", {}, { weights: true, italics: true }), stands = standIns(all.map((face) => ({ face, font: file("inter") })), font("inter").axes, "sans");
+    expect(stands.map((s) => s.bold)).toEqual([false, true]);
+    const css = webCss(all, font("inter").axes, "sans", "woff2", stands);
+    expect(css).toContain('src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arimo Bold");\n  font-weight: 700;');
+    expect(css).toContain('font-family: "Firstname", "Firstname stand-in", sans-serif;');
+    const one = faces("inter", { wght: 800 });
+    expect(standIns([{ face: one[0]!, font: file("inter") }], font("inter").axes, "sans").map((s) => s.bold)).toEqual([true]);
+  });
+});
+
 describe("specimen page", () => {
+  it("gives a slider to each axis the file keeps, and none to a font without any", () => {
+    const { axes } = font("inter"), page = specimenHtml(faces("inter", { wght: [300, 700], slnt: 0 }), axes, "fonts.css", "Hi", (tag) => (tag === "wght" ? "Weight" : tag));
+    expect([...page.matchAll(/<label>(\w+) <input type="range" name="(\w+)" min="(\d+)" max="(\d+)" value="(\d+)"/g)].map((m) => m.slice(1))).toEqual([["Weight", "wght", "300", "700", "400"]]);
+    expect(specimenHtml(faces("inter", { wght: 640 }), axes, "fonts.css", "Hi")).not.toContain("<script>");
+    // The slider sets the weight, so the faces are named without one.
+    expect([...specimenHtml(faces("inter", { wght: [300, 700] }, { weights: false, italics: true }), axes, "fonts.css", "Hi").matchAll(/<small>([^<]+)</g)].map((m) => m[1])).toEqual(["Regular", "Italic"]);
+  });
+
   it("links the CSS beside it, shows the words at five sizes, and escapes what HTML would read", () => {
     const page = specimenHtml(faces("inter", { wght: 640 }), font("inter").axes, "Firstname.css", `<b>"Tom & Jerry"</b>`);
     expect(page).toContain(`<link rel="stylesheet" href="Firstname.css">`);

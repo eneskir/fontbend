@@ -6,6 +6,8 @@ A free, open-source font maker that runs in your browser. Pick a font from the c
 
 It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sources, and zips with fonts in them. They never leave your computer. A font that comes in one weight gets a Weight slider too, from Thin to Black. The font check finds what goes wrong with a font in use, such as missing letters, no pair spacing or text that sits low in a button, and puts it right: missing accented letters are built from the font's own. It can also find the letter pairs that stand out in a font, such as an LW left too open, and close them up.
 
+For a website, the download has the CSS and a test page beside the font. It can split the font by language: a page in English then loads 33 KB of Inter in place of 116 KB. While the font loads, the page shows a system font set to the same widths and heights, so the text does not jump.
+
 The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
 
 Fontbend runs at [fontbend.com](https://fontbend.com) and is in the Microsoft Store for Windows.

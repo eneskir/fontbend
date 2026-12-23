@@ -6,6 +6,7 @@ import type { Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
 import { t, num, type Key } from "../i18n";
 import type { Desk } from "./desk";
+import { choice } from "./choice";
 import { h, listStep } from "./dom";
 import { slider, type Slider } from "./slider";
 
@@ -51,10 +52,6 @@ export function letterPanel(desk: Desk, alphabet: () => void): HTMLElement {
   });
   const shapesBox = h("div", {}, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.shapes"))), rows);
 
-  const choice = (label: Key, picks: readonly (readonly [string, Key])[], pick: (id: string) => void) => {
-    const buttons = picks.map(([id, key]) => h("button", { class: "choice-button", type: "button", "aria-pressed": "false", onclick: () => pick(id) }, t(key)));
-    return { el: h("div", { class: "choice", role: "group", "aria-label": t(label) }, ...buttons), set: (on: string | null) => buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(picks[i]![0] === on))) };
-  };
   const change = (to: (s: Shape) => Shape) => { const { shape } = desk.selection; if (shape !== null) desk.editShapes(desk.drawn.shapes.map((s, i) => (i === shape ? to(s) : s))); };
   const inks = choice("desk.does", [["add", "desk.adds"], ["cut", "desk.cuts"]], (id) => change((s) => ({ ...s, ink: id as Shape["ink"] })));
   const field = (key: Key, set: (v: number) => void) => {

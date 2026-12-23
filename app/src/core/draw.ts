@@ -3,15 +3,14 @@
  * as a new glyph when the font has none, a Private Use Area symbol for one. A drawing has no variations,
  * so it stays as drawn at every axis value; single-letter changes (core/tweak) apply to it like any letter.
  *
- * Adding glyphs grows every table that counts them: maxp, hmtx (all advances written out), gvar, cmap
- * (written anew, its variation sequences kept), post (version 3, without glyph names). Tables that list
- * every glyph and would be one short are dropped: hdmx, LTSH, the vertical metrics, and HVAR, whose advances
- * the drawings change anyway.
+ * Adding glyphs (core/moreGlyphs) also grows gvar and the cmap (written anew, its variation sequences kept).
+ * HVAR goes, as the drawings change its advances.
  */
 import { glyphMap } from "./cmap";
 import type { Written } from "./gvar";
 import { widenGvar } from "./gvar";
-import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
+import { moreGlyphs } from "./moreGlyphs";
+import { advanceOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { formOf, withForms } from "./forms";
 import { joins, keyText, readKey, withJoins } from "./ligatures";
@@ -132,30 +131,6 @@ const glyphName = (key: string): string => formOf(key) ? `${glyphName([...key][0
   return all.length > 1 && /[A-Za-z]/.test(c) ? c : hex.length > 4 ? `u${hex}` : `uni${hex}`;
 }).join("_");
 
-/** The post table with a name for each added character's glyph, so every other glyph keeps its own; a table without names stays without. */
-function namedPost(post: Uint8Array, added: readonly string[]): Uint8Array {
-  const v = view(post);
-  if (v.getUint32(0) !== 0x00020000) {
-    const bare = post.slice(0, 32);
-    view(bare).setUint32(0, 0x00030000);
-    return bare;
-  }
-  const count = v.getUint16(32), textAt = 34 + count * 2;
-  let own = 0, end = textAt;
-  while (end < post.length && end + 1 + post[end]! <= post.length) { end += 1 + post[end]!; own++; }
-  const names = added.map((c) => new TextEncoder().encode(glyphName(c)));
-  const out = new Uint8Array(end + added.length * 2 + names.reduce((n, x) => n + 1 + x.length, 0)), w = view(out);
-  out.set(post.subarray(0, textAt));
-  w.setUint16(32, count + added.length);
-  // The first 258 numbers are the standard names every such table shares.
-  added.forEach((_, i) => w.setUint16(textAt + i * 2, 258 + own + i));
-  let at = textAt + added.length * 2;
-  out.set(post.subarray(textAt, end), at);
-  at += end - textAt;
-  for (const n of names) { out[at] = n.length; out.set(n, at + 1); at += 1 + n.length; }
-  return out;
-}
-
 /** `font` with each drawing as its character's glyph; the same bytes when there are none. */
 export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
   if (!Object.keys(drawings).length) return font;
@@ -172,32 +147,19 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
   }));
   const others = drawn.filter((c) => variantOf(c) && glyphOf(variantOf(c)!.char) !== undefined), forms = drawn.filter((c) => formOf(c) && glyphOf(formOf(c)!.char) !== undefined);
   const chars = [...single, ...joining.keys(), ...others, ...forms], added = [...fresh, ...joining.keys(), ...others, ...forms];
-  if (count + added.length > 0xffff) throw new Error("drawLetters: too many glyphs");
   const total = count + added.length;
   const place = new Map(added.map((c, i) => [c, count + i])), gids = new Map(chars.map((c) => [c, place.get(c) ?? glyphOf(c)!]));
 
   // The tables that count glyphs, grown first, so the glyphs below are written into them.
-  const grown = new Map(tables), out = new Map(tables);
+  let grown = new Map(tables), out = new Map(tables);
   if (added.length) {
-    const hhea = need("hhea").slice(), hmtx = need("hmtx");
-    const full = new Uint8Array(total * 4), fv = view(full);
-    for (let g = 0; g < count; g++) {
-      fv.setUint16(g * 4, view(hmtx).getUint16(advanceOffset(need("hhea"), g)));
-      fv.setInt16(g * 4 + 2, view(hmtx).getInt16(lsbOffset(need("hhea"), g)));
-    }
-    view(hhea).setUint16(34, total);
-    const maxp = need("maxp").slice();
-    view(maxp).setUint16(4, total);
-    grown.set("hhea", hhea).set("hmtx", full).set("maxp", maxp);
+    ({ grown, out } = moreGlyphs(tables, added.map(glyphName)));
     const cmap = new Map(map);
     for (const c of fresh) cmap.set(c.codePointAt(0)!, gids.get(c)!);
     if (forms.length) out.set("GSUB", withForms(tables.get("GSUB"), cmap, new Map(forms.map((c) => [c, gids.get(c)!]))));
     if (joining.size) out.set("GSUB", withJoins(out.get("GSUB"), [...joining].map(([c, parts]) => [parts, gids.get(c)!] as const)));
     if (others.length) out.set("GSUB", withVariants(out.get("GSUB"), others.map((c) => [variantOf(c)!.set, glyphOf(variantOf(c)!.char)!, gids.get(c)!] as const)));
-    out.set("cmap", writeCmap(need("cmap"), cmap)).set("hhea", hhea);
-    if (tables.has("post")) {
-      out.set("post", namedPost(need("post"), added));
-    }
+    out.set("cmap", writeCmap(need("cmap"), cmap));
     // OS/2 names the lowest and highest character the font maps.
     const os2 = tables.get("OS/2");
     if (os2 && os2.length >= 68) {
@@ -205,7 +167,6 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
       view(o).setUint16(64, Math.min(...codes)); view(o).setUint16(66, Math.max(...codes));
       out.set("OS/2", o);
     }
-    for (const tag of ["hdmx", "LTSH", "vhea", "vmtx", "VVAR", "VORG", "DSIG"]) out.delete(tag);
   }
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), advances = new Map<number, number>();
   let top = 0, foot = 0;

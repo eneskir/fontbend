@@ -11,9 +11,10 @@ import { otherPairs, withWeights } from "../core/kitWeights";
 import { followAccents, takenChars } from "../core/accents";
 import { creditsOf, mixedAt } from "../core/mixing";
 import { addCopyright } from "../core/names";
-import { readTables } from "../core/sfnt";
+import { readTables, view } from "../core/sfnt";
 import { readAll } from "../core/stream";
 import type { EvenReply, EvenRequest } from "./even.worker";
+import type { LivingReply, LivingRequest } from "./living.worker";
 import { jobWorker, once } from "./jobs";
 
 const url = (path: string) => new URL(path, document.baseURI).href;
@@ -75,18 +76,25 @@ function evened({ base, mix, tweaks, drawings }: NonNullable<CatalogFont["mixed"
   return lastEven.font;
 }
 
+const livingJob = jobWorker<LivingReply, Uint8Array>(
+  () => new Worker(new URL("./living.worker.ts", import.meta.url), { type: "module" }),
+  (r) => ("font" in r ? r.font : new Error(r.error)),
+  () => new Error("the changing letters worker stopped"),
+);
+/** The file of a catalog font letters come from. */
+const donorBytes = (id: string): Promise<Uint8Array> => {
+  const donor = catalogFonts.find((f) => f.id === id);
+  return donor ? fontBytes(donor.files.upright) : Promise.reject(new Error(`no font ${id} to take letters from`));
+};
+
 /** A mixed font's file: its base with the letters of each donor drawn in (core/mix). */
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
-  const donors = await Promise.all([...by].map(async ([from, chars]) => {
-    const donor = catalogFonts.find((f) => f.id === from);
-    if (!donor) throw new Error(`no font ${from} to take ${chars} from`);
-    return { bytes: await fontBytes(donor.files.upright), chars };
-  }));
+  const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await donorBytes(from), chars })));
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
   const plain = addCopyright(await fontBytes(base.files.upright), creditsOf(font));
@@ -94,7 +102,10 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
   const spaced = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
-  return kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns).slice();
+  const kerned = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns);
+  if (!living) return kerned.slice();
+  const donor = living.kind === "font" ? await donorBytes(living.from) : null;
+  return (await livingJob({ font: kerned, living, since: view(readTables(plain).get("maxp")!).getUint16(4), donor } satisfies Omit<LivingRequest, "id">)).slice();
 }
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */

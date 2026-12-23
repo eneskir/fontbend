@@ -54,7 +54,8 @@ function fail(why: string): never {
 
 // Composite flags (glyf).
 const WORDS = 1, XY_VALUES = 2, ROUND_XY = 4, SCALE = 8, MORE = 0x20, XY_SCALE = 0x40, TWO_BY_TWO = 0x80;
-const MY_METRICS = 0x200, OVERLAP_COMPOUND = 0x400, SCALED_OFFSET = 0x800, UNSCALED_OFFSET = 0x1000;
+export const MY_METRICS = 0x200;
+const OVERLAP_COMPOUND = 0x400, SCALED_OFFSET = 0x800, UNSCALED_OFFSET = 0x1000;
 // Simple glyph flags.
 const ON_CURVE = 1, X_SHORT = 2, Y_SHORT = 4, REPEAT = 8, X_SAME = 16, Y_SAME = 32, OVERLAP_SIMPLE = 0x40;
 const DROPPED = ["fpgm", "prep", "cvt ", "cvar", "hdmx", "LTSH", "VDMX", "HVAR", "VVAR", "DSIG"];

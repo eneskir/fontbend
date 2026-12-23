@@ -28,6 +28,7 @@ import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 import { drawnSettings, loadStems } from "./drawn";
 import { effectFace } from "./effectFace";
+import { livingSection } from "./living";
 import { fontBytes, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 const FOLDS_KEY = "fontbend.openSections";
@@ -542,7 +543,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     drawTiles();
   };
   effectsBox.addEventListener("click", (e) => { if ((e.target as Element).closest(".fold-button")) drawTiles(); });
-  const [alphabet, starts, ...sections] = foldable([[alphabetSection(store), "alphabet"], [startsBox, "starts"], [effectsBox, "effects"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
+  const [alphabet, starts, ...sections] = foldable([[alphabetSection(store), "alphabet"], [startsBox, "starts"], [effectsBox, "effects"], [livingSection(store, catalog), "living"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     alphabet!, starts!, italicRow,
@@ -618,7 +619,8 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     const state = store.get();
     syncStarts();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
-    reset.disabled = Object.keys(state.settings.axes).length === 0 && state.settings.options.length === 0 && state.settings.tracking === 0 && state.settings.leading === null && !state.settings.effect;
+    const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, leading, pairing, living, effect, italic } = state.settings;
+    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options].some((all) => Object.keys(all).length) && tracking === 0 && leading === null && !pairing.even && !living && !effect && !italic;
     syncEffects();
     if (spacing) { spacing.tracking.set(state.settings.tracking); spacing.leading.set(state.settings.leading ?? spacing.own); }
     const family = sampleFamilies(state.font), axes = drawnSettings(state);

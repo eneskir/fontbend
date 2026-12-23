@@ -5,13 +5,12 @@
 import { BLANK_SHA256 } from "../core/blank";
 import { setKit } from "../core/editor";
 import { KIT, KITS, KIT_IDS, KIT_PARTS, KIT_RANGE, kitLetters, kitText, type Kit, type KitPart } from "../core/kit";
-import type { CatalogFont } from "../core/catalog";
 import { baseFont } from "../core/mixing";
 import { drawnOutline } from "../core/shapes";
 import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
-import { loadPreview, releaseFont } from "./faces";
+import { fontSteps } from "./fontSteps";
 import { slider } from "./slider";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -42,28 +41,11 @@ export function alphabetSection(store: Store): HTMLElement {
   const tiles = KIT_IDS.map((id) => ({ id, tile: h("button", { class: "start", type: "button", onclick: () => store.update((s) => setKit(s, KITS[id])) }, h("span", { class: "start-letters" }), h("span", { class: "start-name" }, t(`kit.${id}`))) }));
   const empty = h("button", { class: "start", type: "button", onclick: () => store.update((s) => setKit(s, null)) },
     h("span", { class: "start-letters", "aria-hidden": "true" }, ...[1, 2, 3].map(() => h("span", { class: "alphabet-slot" }))), h("span", { class: "start-name" }, t("kit.empty")));
-  // A dragged slider makes a font at each step: the next waits until the last one shows, the steps between are skipped,
-  // and the fonts on the way are let go.
-  let next: Kit | null = null, making = false, passing: CatalogFont | null = null;
-  const make = async () => {
-    if (making) return;
-    making = true;
-    while (next) {
-      const kit = next, last = passing;
-      next = null;
-      store.update((s) => (s.settings.kit ? setKit(s, kit) : s));
-      const font = passing = store.get().font;
-      await loadPreview(font).catch(() => { /* the preview says so */ });
-      if (last && last !== store.get().font) releaseFont(last);
-    }
-    making = false;
-  };
-  const slide = (part: KitPart, value: number) => {
-    const kit = next ?? store.get().settings.kit;
-    if (!kit) return;
-    next = { ...kit, [part]: Math.round(value) };
-    void make();
-  };
+  const steps = fontSteps<Kit>(store, (s, kit) => (s.settings.kit ? setKit(s, kit) : s));
+  const slide = (part: KitPart, value: number) => steps((waiting) => {
+    const kit = waiting ?? store.get().settings.kit;
+    return kit && { ...kit, [part]: Math.round(value) };
+  });
   const rulers = KIT_PARTS.map((part) => ({
     part, s: slider({ label: t(`kit.${part}`), axis: { tag: part, ...KIT_RANGE[part], default: KIT[part], synthetic: "drawn" as const }, unit: part === "width" || part === "second" || part === "room" ? "%" : "", showRange: true,
       onInput: (v) => slide(part, v) }),

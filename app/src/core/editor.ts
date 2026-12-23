@@ -5,6 +5,7 @@ import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
 import { drawable, type Drawing } from "./draw";
 import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
+import { livingText, type Living } from "./living";
 import { KERN_RANGE, kernRoom, pairChars, PAIRING, type Pairing } from "./kern";
 import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
@@ -50,6 +51,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   drawings: {},
   kerns: {},
   pairing: PAIRING,
+  living: null,
   effect: null,
   formats: ["ttf", "woff2"],
 });
@@ -129,6 +131,14 @@ export function setPairing(state: EditorState, change: Partial<Pairing>): Editor
   return { ...state, font: withOwn(state.font, { pairing }), settings: { ...state.settings, pairing } };
 }
 
+/** Letters that change as they repeat (core/living), or stay as they are with null; nothing for a font taking letters from itself. */
+export function setLiving(state: EditorState, living: Living | null, fonts: readonly CatalogFont[]): EditorState {
+  const { living: old, mix } = state.settings;
+  if ((old && livingText(old)) === (living && livingText(living)) || (living?.kind === "font" && living.from === uprightFont(baseFont(state.font)).id)) return state;
+  const { kit, tweaks, drawings, kerns, pairing } = state.settings;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living }), settings: { ...state.settings, living } };
+}
+
 /** Draws every letter with `effect` (core/effects), or without one with null. */
 export function setEffect(state: EditorState, effect: Effect | null): EditorState {
   const { effect: old } = state.settings;
@@ -172,7 +182,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

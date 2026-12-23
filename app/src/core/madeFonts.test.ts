@@ -16,7 +16,8 @@ import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
 import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
-import { readTables, writeFont } from "./sfnt";
+import { livingFont, type Living } from "./living";
+import { readTables, view, writeFont } from "./sfnt";
 import { evenFont, followedIn } from "./evenPairs";
 import { kernLetters } from "./kern";
 import { followAccents } from "./accents";
@@ -54,7 +55,7 @@ describe.skipIf(!dir)("made fonts", () => {
   });
   const writer = (id: string) => (kind: string, bytes: Uint8Array) => {
     writeFileSync(`${dir}/${id}--${kind}.ttf`, bytes);
-    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
+    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
   };
   it.each(fonts.map((font, k) => [font.id, font, k] as const))("writes the preview and downloads of %s", async (_, font, k) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
@@ -94,6 +95,14 @@ describe.skipIf(!dir)("made fonts", () => {
     const even = evenFont(writeFont(file, tables)), paired = kernLetters(even, followedIn(even, { AV: -60, To: 40 })), evenMaker = fontMaker(hb, { original: paired, category: font.category, axes: font.axes });
     write("even", evenMaker({}, names).bytes);
     if (own.length) write("even-variable", evenMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    // Letters that change as they repeat, by hand and from the next catalog font (core/living).
+    const first = view(readTables(file).get("maxp")!).getUint16(4);
+    const alive = (living: Living, other: Uint8Array | null) => fontMaker(hb, { original: livingFont(file, living, first, other), category: font.category, axes: font.axes });
+    const hand = alive({ kind: "hand", amount: 100 }, null);
+    write("living", hand({}, names).bytes);
+    write("living-max", hand(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }).bytes);
+    if (own.length) write("living-variable", hand(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    write("living-font", alive({ kind: "font", from: next.id, every: 2 }, donor)({}, names).bytes);
   }, 180000);
   it.each(fonts.map((font) => [font.id, font] as const))("writes %s as a font of one drawing", async (_, font) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1], own = font.axes.filter((a) => !a.synthetic), write = writer(font.id);

@@ -62,8 +62,11 @@ test("a curve that leaves a stem runs into it whole: no dent beside the stem, an
   const plain = kitDrawings(KIT);
   // Halfway up, n is its two stems and nothing more; the same for u, and r is one stem.
   for (const [c, stems] of [["n", 2], ["h", 2], ["u", 2], ["m", 3], ["r", 1]] as const) expect(cuts(plain[c]!.d, 250.5).map(Math.round), c).toEqual(Array(stems).fill(90));
-  // With a thin second stroke, d and its like are still one piece of ink around one space.
-  for (const kit of [KITS.deco, { ...KIT, second: 20 }, { ...KIT, stem: 20 }]) {
+  // A notch beside the stem leaves no tooth of ink: just under the arch there is the stem and the arch's own leg.
+  for (const kit of [KITS.heavy, KITS.narrow, { ...KIT, notch: 60 }]) expect(cuts(kitDrawings(kit).n!.d, kit.small + 11 - kit.bar - 3.5), kitText(kit)).toHaveLength(2);
+  // With a thin second stroke or the deepest notch, d and its like are still one piece of ink around one space.
+  const deepest = [KIT, ...Object.values(KITS), ...(["stem", "bar", "width", "round", "second"] as const).flatMap((k) => [{ ...KIT, [k]: KIT_RANGE[k].min }, { ...KIT, [k]: KIT_RANGE[k].max }])].map((kit) => ({ ...kit, notch: 100 }));
+  for (const kit of [KITS.deco, { ...KIT, second: 20 }, { ...KIT, stem: 20 }, ...deepest]) {
     const drawn = kitDrawings(kit);
     for (const c of "abdegpq") expect(drawn[c]!.d.split("M").length - 1, `${c} ${kitText(kit)}`).toBe(2);
     for (const c of "nhmur") expect(drawn[c]!.d.split("M").length - 1, `${c} ${kitText(kit)}`).toBe(1);

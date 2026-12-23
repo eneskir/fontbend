@@ -8,6 +8,8 @@ It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sour
 
 For a website, the download has the CSS and a test page beside the font. It can split the font by language: a page in English then loads 33 KB of Inter in place of 116 KB. While the font loads, the page shows a system font set to the same widths and heights, so the text does not jump.
 
+The same window gives a picture for a post (PNG or SVG) and a PDF that shows the font to a client or a printer: your words from 96 to 6 points, running text, the other weights and a table of the characters.
+
 The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
 
 Fontbend runs at [fontbend.com](https://fontbend.com) and is in the Microsoft Store for Windows.

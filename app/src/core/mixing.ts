@@ -3,10 +3,11 @@
  * its own font: its id and file path carry the mix, so every preview, cache and download made for
  * a font works for it unchanged, and its file is made the first time it is asked for (ui/faces).
  */
+import { BLANK_CHARS } from "./blank";
 import { ID, type CatalogFont } from "./catalog";
 import { tweakText, type Tweaks } from "./tweak";
 import { drawingsKey, type Drawings } from "./draw";
-import { kitText, type Kit } from "./kit";
+import { KIT_CHARS, kitText, type Kit } from "./kit";
 import { kernText, type Kerns } from "./kern";
 
 /** Character → the catalog id of the font it comes from. */
@@ -60,7 +61,7 @@ export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFo
   const id = `${base.id}~${text}${kit ? `~a${kitText(kit)}` : ""}${changed ? `~${changed}` : ""}${drawn ? `~d${drawn}` : ""}${kerned ? `~k${kerned}` : ""}`, path = `mix:${id}`;
   const { firstLook: _drawsOldLetters, ...rest } = base;
   const families = Object.fromEntries([...new Set(Object.values(mix))].map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.family ?? from]));
-  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, mixed: { base, mix, families, kit, tweaks, drawings, kerns } };
+  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length - [...BLANK_CHARS].length }), mixed: { base, mix, families, kit, tweaks, drawings, kerns } };
   made.set(path, font);
   return font;
 }

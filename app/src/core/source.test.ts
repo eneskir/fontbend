@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { blankFont } from "./blank";
 import { glyphMap } from "./cmap";
 import { drawLetters } from "./draw";
-import { evenPairs } from "./evenPairs";
+import { kitPairs, withKitPairs } from "./evenPairs";
 import { outline, type Glyph } from "./glyf";
 import { glyphNames } from "./glyphNames";
 import { isGlyphs, parseOpenStep } from "./glyphsRead";
 import { KIT, kitDrawings } from "./kit";
-import { kernLetters } from "./kern";
 import { readFontFile } from "./open";
 import { advances, nameText, toOtf } from "./otf";
 import { readTables, view } from "./sfnt";
@@ -41,14 +40,14 @@ const ufo = (glyphs: Glif[], more: Record<string, string> = {}, folder = "Test.u
 
 describe("a font source opened as a font", () => {
   it("brings back a font Fontbend saved as a UFO, point for point, with its pairs and names", async () => {
-    const letters = kitDrawings(KIT), ttf = kernLetters(drawLetters(blankFont(), letters), evenPairs(letters)), was = readTables(ttf);
+    const letters = kitDrawings(KIT), ttf = withKitPairs(drawLetters(blankFont(), letters), kitPairs(KIT, {})), was = readTables(ttf);
     const now = (await open(await makeZip(toUfo(ttf, "Blank-Regular.ufo")))).tables;
     expect(glyphNames(now)).toEqual(glyphNames(was));
     expect(advances(now)).toEqual(advances(was));
     // A point drawn twice in a row is kept once.
     const once = (g: Glyph) => g.points.filter((p, i) => { const q = g.points[i - 1]; return !(q && p.on && q.on && p.x === q.x && p.y === q.y); });
     for (let g = 1; g < advances(was).length; g++) expect(outline(now, g)!.points, `glyph ${g}`).toEqual(once(outline(was, g)!));
-    const pairs = (t: Map<string, Uint8Array>) => [...kernRows(t.get("GPOS"), advances(t).length)].map(([g, row]) => [g, [...row]]);
+    const pairs = (t: Map<string, Uint8Array>) => [...kernRows(t.get("GPOS"), advances(t).length)].map(([g, row]) => `${g}: ${[...row].flatMap((n, b) => (n ? [`${b} ${n}`] : [])).join(", ")}`).filter((r) => !r.endsWith(": ")).sort();
     expect(pairs(now)).toEqual(pairs(was));
     for (const id of [1, 2, 4, 6]) expect(nameText(now, id)).toBe(nameText(was, id));
     for (const field of [4, 6, 8]) expect(view(now.get("hhea")!).getInt16(field)).toBe(view(was.get("hhea")!).getInt16(field));

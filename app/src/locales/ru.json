@@ -234,6 +234,8 @@
   "desk.capitals": "Прописные",
   "desk.figures": "Цифры",
   "desk.marks": "Знаки",
+  "desk.moreLetters": "Другие буквы",
+  "desk.moreMarks": "Другие знаки",
   "desk.count": "{n} / {of}",
   "desk.shapes": "Фигуры",
   "desk.shape": "Фигура",

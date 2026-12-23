@@ -8,7 +8,10 @@ import type { Drawings } from "./draw";
 import { writeGvar, type Written } from "./gvar";
 import { evenPairs, type OtherPairs } from "./evenPairs";
 import type { Kerns } from "./kern";
+import { formGlyph, formOf } from "./forms";
+import { EMPTY, readGsub } from "./gsub";
 import { KIT_CHARS, KIT_RANGE, kitDrawings, kitKin, kitMaster, type Kit } from "./kit";
+import { EXTRA_KEYS, extrasMaster } from "./kitExtras";
 import { addNames } from "./names";
 import { advanceOffset, ONE, writeFvar, writeGlyphs } from "./newaxes";
 import { atWeights } from "./sameEdge";
@@ -58,13 +61,14 @@ export const weightAxis = (kit: Kit) => ({ tag: "wght", min: FAMILY_WEIGHTS[0]!,
 export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}): Promise<Uint8Array> {
   const tables = readTables(seedVariable(font)), out = new Map(tables), map = glyphMap(tables.get("cmap")!), hhea = tables.get("hhea")!, axis = weightAxis(kit), now = FAMILY_WEIGHTS.indexOf(axis.default);
   const alphabets: ReturnType<typeof kitMaster>[] = [];
-  for (const w of FAMILY_WEIGHTS) { alphabets.push(kitMaster(kitAt(kit, w), own)); await turn(); }
+  for (const w of FAMILY_WEIGHTS) { const at = kitAt(kit, w), letters = kitMaster(at, own); alphabets.push(new Map([...letters, ...extrasMaster(at, own, letters)])); await turn(); }
+  const gsub = tables.has("GSUB") ? readGsub(tables.get("GSUB")!) : EMPTY;
   const spans = spansOf(kit);
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), tuples: Written[][] = Array.from({ length: view(tables.get("maxp")!).getUint16(4) }, () => []), hmtx = tables.get("hmtx")!.slice();
   let since = performance.now();
-  for (const c of KIT_CHARS) {
+  for (const c of [...KIT_CHARS, ...EXTRA_KEYS]) {
     if (performance.now() - since > 12) { await turn(); since = performance.now(); }
-    const g = map.get(c.codePointAt(0)!), letters = alphabets.map((a) => a.get(c));
+    const g = formOf(c) ? formGlyph(gsub, map, c) : map.get(c.codePointAt(0)!), letters = alphabets.map((a) => a.get(c));
     if (g === undefined || letters.some((l) => !l)) continue;
     const edge = atWeights(letters.map((l) => l!), now);
     if (!edge) continue;

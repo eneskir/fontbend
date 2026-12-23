@@ -10,8 +10,8 @@ import { called, coverage, featureAlternates, readGsub, writeGsub, type Feature,
 import { readNames } from "./names";
 import { readTables, view } from "./sfnt";
 
-/** The features offered: stylistic sets, character variants, slashed zero, old-style and tabular figures. */
-export const OPTION = /^(?:ss(?:0[1-9]|1\d|20)|cv(?:0[1-9]|[1-9]\d)|zero|onum|tnum)$/;
+/** The features offered: stylistic sets, character variants, slashed zero, old-style and tabular figures, small capitals. */
+export const OPTION = /^(?:ss(?:0[1-9]|1\d|20)|cv(?:0[1-9]|[1-9]\d)|zero|onum|tnum|smcp)$/;
 
 export type LetterOption = {
   readonly tag: string;

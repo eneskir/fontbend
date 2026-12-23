@@ -305,6 +305,7 @@
   "tweak.remove": "{char} harfindeki değişiklikleri geri al",
   "adjust.tracking": "Harf aralığı",
   "adjust.leading": "Satır yüksekliği",
+  "option.smcp": "Küçük boy büyük harfler",
   "option.set": "Stil seti {n}",
   "option.variant": "Harf çeşidi {n}",
   "option.zero": "Çizgili sıfır",

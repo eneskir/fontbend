@@ -22,8 +22,11 @@ test("every ready alphabet, and one at each slider's end, draws every letter of 
     expect(Object.keys(letters).sort(), kitText(kit)).toEqual([...chars].sort());
     for (const [c, { d, advance }] of Object.entries(letters)) {
       const { l, r, b, t } = boxOf(d);
-      expect(advance, `${c} ${kitText(kit)}`).toBeGreaterThan(r - l);
-      expect(l, `${c} ${kitText(kit)}`).toBeGreaterThanOrEqual(0);
+      // A fraction's line reaches over the figures beside it.
+      if (c !== "⁄") {
+        expect(advance, `${c} ${kitText(kit)}`).toBeGreaterThan(r - l);
+        expect(l, `${c} ${kitText(kit)}`).toBeGreaterThanOrEqual(0);
+      }
       expect(b >= -260 && t <= 1100, `${c} ${kitText(kit)} reaches ${b} to ${t}`).toBe(true);
     }
   }

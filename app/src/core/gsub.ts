@@ -253,6 +253,32 @@ export function swapped(g: Gsub): ReadonlyMap<number, readonly number[]> {
   return out;
 }
 
+/** What a font's `tag` feature puts in the place of glyph `gid`; undefined where it leaves it. */
+export function singleOf(g: Gsub, tag: string, gid: number): number | undefined {
+  const v = view(g.bytes);
+  for (const i of new Set(g.features.filter((f) => f.tag === tag).flatMap((f) => f.lookups))) {
+    const l = g.lookups[i];
+    if (l?.type !== 1 || !("at" in l)) continue;
+    for (const at of l.at) { const k = coverage(v, at + v.getUint16(at + 2)).indexOf(gid); if (k >= 0) return singleTarget(v, at, gid, k); }
+  }
+  return undefined;
+}
+
+/** `font` with `lookup` at `index` of its `tag` feature in the Latin script's `languages` only, before the rules every language has. */
+export function addForLanguages(font: Gsub, languages: readonly string[], tag: string, lookup: Lookup, index: number): Gsub {
+  const g = opened(font, index), features = [...g.features], copies = new Map<number, number>();
+  const withLookup = (sys: LangSys): LangSys => ({ ...sys, features: sys.features.map((i) => {
+    if (g.features[i]!.tag !== tag) return i;
+    if (!copies.has(i)) copies.set(i, features.push({ ...g.features[i]!, lookups: [...g.features[i]!.lookups, index].sort((a, b) => a - b) }) - 1);
+    return copies.get(i)!;
+  }) });
+  const scripts = g.scripts.map((s) => (s.tag !== "latn" ? s : { ...s, langs: [
+    ...s.langs.map((l) => (languages.includes(l.tag) ? { ...l, sys: withLookup(l.sys) } : l)),
+    ...(s.base ? languages.filter((tag) => !s.langs.some((l) => l.tag === tag)).map((tag) => ({ tag, sys: withLookup(s.base!) })) : []),
+  ] }));
+  return { ...g, scripts, features, lookups: [...g.lookups.slice(0, index), lookup, ...g.lookups.slice(index)] };
+}
+
 /** A single substitution subtable: each glyph and the one put in its place. */
 export function writeSingles(swaps: readonly (readonly [from: number, to: number])[]): Uint8Array {
   const sorted = [...swaps].sort((a, b) => a[0] - b[0]), n = sorted.length, out = new Uint8Array(6 + n * 2 + 4 + n * 2), v = view(out);

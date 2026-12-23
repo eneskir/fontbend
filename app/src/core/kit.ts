@@ -110,8 +110,10 @@ const box = (l: number, b: number, r: number, t: number, ink: Shape["ink"] = "ad
 const poly = (ink: Shape["ink"], ...points: readonly (readonly [number, number])[]): Shape => ({ ink, nodes: points.map(([x, y]) => at(x, y)) });
 
 /** What is on a letter's side, which decides its room there. */
-type Side = "flat" | "round" | "open" | "slant" | "none";
-export type Letter = { readonly shapes: readonly Shape[]; readonly sides: readonly [Side, Side] };
+/** "back" takes the room beside an "open" side back. */
+type Side = "flat" | "round" | "open" | "slant" | "none" | "back";
+/** `pull`: room added to each side whatever the spacing, less than none for one that reaches over its neighbours. */
+export type Letter = { readonly shapes: readonly Shape[]; readonly sides: readonly [Side, Side]; readonly pull?: readonly [number, number] };
 
 /** The numbers worked out, and the strokes, bowls and parts every letter is put together from. */
 function tools(kit: Kit) {
@@ -395,14 +397,14 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
 }
 
 /** Room at a letter's side, as a share of the room beside a straight stem. */
-const SIDE: Readonly<Record<Side, number>> = { flat: 1, round: 0.56, open: 0.46, slant: 0.18, none: 0.1 };
+const SIDE: Readonly<Record<Side, number>> = { flat: 1, round: 0.56, open: 0.46, slant: 0.18, none: 0.1, back: -0.46 };
 
 /** Every character an alphabet draws: the blank alphabet's, then the rest of Europe's letters and signs. */
 export const KIT_CHARS: string = (() => { const all = letters(KIT); return [...BLANK_CHARS, ...Object.keys(all).filter((c) => !BLANK_CHARS.includes(c)).sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)].join(""); })();
 
 /** Moves a letter's shapes so its ink starts after the room on its left, and gives its width. */
-function place({ shapes, sides }: Letter, beside: number): Drawn & { readonly from: number } {
-  const [l, r] = reach(shapes), before = n(beside * SIDE[sides[0]]), after = n(beside * SIDE[sides[1]]);
+function place({ shapes, sides, pull = [0, 0] }: Letter, beside: number): Drawn & { readonly from: number } {
+  const [l, r] = reach(shapes), before = n(beside * SIDE[sides[0]] + pull[0]), after = n(beside * SIDE[sides[1]] + pull[1]);
   return { shapes: moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), before - l, 0), advance: before + r - l + after, from: before - l };
 }
 /** The room beside a straight stem: a line's rhythm has the room between two a little under the space inside n. */
@@ -453,7 +455,7 @@ function reach(shapes: readonly Shape[]): [number, number] {
   const xs = shapes.filter((s) => s.ink === "add").flatMap((s) => s.nodes.map((p) => p.x));
   return [Math.min(...xs), Math.max(...xs)];
 }
-const drawnOf = (d: Drawing): Drawn | null => (d.shapes ? { shapes: d.shapes, advance: d.advance } : shapesOf(d));
+export const drawnOf = (d: Drawing): Drawn | null => (d.shapes ? { shapes: d.shapes, advance: d.advance } : shapesOf(d));
 
 /** The alphabet as drawings (core/draw), without the letters in `own`. */
 export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): Drawings {

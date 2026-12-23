@@ -2,6 +2,9 @@
 import type { KitParts, Letter } from "./kit";
 import type { Shape } from "./shapes";
 
+/** A raised, lowered or fraction's figure beside a full one. */
+export const SMALL_FIGURE = 0.58;
+
 /** `small`: the same alphabet with heavier strokes, for letters drawn small that should not look thin. */
 export function kitSigns(p: KitParts, table: Readonly<Record<string, () => Letter>>, small: () => Readonly<Record<string, () => Letter>>): Record<string, () => Letter> {
   const { S, S2, H, X, C, F, OC, CAP, TALL, LOW, inside, over, top, ct, tail, box, poly, contour, letter, stroke, bowl, slant, lean, dot, dotHigh, round2, moved, mapped, turned, reach } = p;
@@ -38,11 +41,11 @@ export function kitSigns(p: KitParts, table: Readonly<Record<string, () => Lette
   const guillemet = (): Shape[] => { const h = Math.min(X * 0.32, 170), k = Math.min(S * 0.9, 130), w = h * 0.62, m = X * 0.5; return [poly("add", [0, m], [w, m + h], [w + k, m + h], [k, m], [w + k, m - h], [w, m - h])]; };
   const guillemets = () => { const one = guillemet(), w = reach(one)[1]; return [...one, ...moved(one, w * 0.62 + Math.max(0, Math.min(S * 0.9, 130) - w * 0.3), 0)]; };
 
-  const K = 0.58, lift = CAP * (1 - K);
-  const raisedFigure = (c: string) => () => letter(mini(c, K, 0, lift).shapes, "open");
-  const slashW = CAP * 0.42, slashT = Math.min(fine * 0.72, 96);
+  const K = SMALL_FIGURE, lift = CAP * (1 - K);
+  const raisedFigure = (c: string) => () => letter(mini(c, K, 0, lift).shapes, "open"), loweredFigure = (c: string) => () => letter(mini(c, K, 0, -CAP * 0.16).shapes, "open");
+  const slashW = CAP * 0.42, slashT = Math.min(fine * 0.72, 96), slashGap = Math.max(18, inside * 0.08);
   const fraction = (a: string, b: string) => () => {
-    const one = mini(a, K, 0, lift), at = one.w + Math.max(18, inside * 0.08), two = mini(b, K, at + slashW * 0.62 + slashT * 0.5, 0);
+    const one = mini(a, K, 0, lift), at = one.w + slashGap, two = mini(b, K, at + slashW * 0.62 + slashT * 0.5, 0);
     return letter([...one.shapes, slant(at - slashW * 0.2, 0, at + slashW * 0.8, CAP, slashT), ...two.shapes], "open");
   };
   const percent = (rings: number) => () => {
@@ -85,7 +88,8 @@ export function kitSigns(p: KitParts, table: Readonly<Record<string, () => Lette
     "^": () => { const w = Math.max(F * 0.9, S * 2.2), k = lean(w / 2, 300, S * 0.86); return letter([slant(k / 2, CAP - 300, w / 2, CAP, k), slant(w - k / 2, CAP - 300, w / 2, CAP, k)], "open"); },
     "/": () => letter([slant(0, -70, CAP * 0.5, TALL, lean(CAP * 0.5, 810, S * 0.82))], "none"),
     "\\": () => letter([slant(CAP * 0.5, -70, 0, TALL, lean(CAP * 0.5, 810, S * 0.82))], "none"),
-    "⁄": () => letter([slant(0, 0, slashW, CAP, slashT)], "none"),
+    // Between raised and lowered figures it stands as in ½: their own room is taken back.
+    "⁄": () => { const shapes = [slant(0, 0, slashW, CAP, slashT)], [l, r] = reach(shapes); return { ...letter(shapes, "back"), pull: [slashGap - slashW * 0.2 + l, slashW * 0.62 + slashT * 0.5 - (r - slashW * 0.2)] }; },
     "|": () => letter([box(0, low - 20, S * 0.8, high + 20)], "flat"),
     "¦": () => { const m = (low + high) / 2; return letter([box(0, low - 20, S * 0.8, m - 56), box(0, m + 56, S * 0.8, high + 20)], "flat"); },
     "[": () => letter(square(), "flat", "open"),
@@ -115,8 +119,8 @@ export function kitSigns(p: KitParts, table: Readonly<Record<string, () => Lette
     "«": () => letter(guillemets(), "open"), "»": () => letter(facing(guillemets()), "open"),
     "¡": () => { const s = of("!"); return letter(turned(s, S * 1.12, Math.max(X, CAP - 240)), "flat"); },
     "¿": () => { const s = of("?"); return letter(turned(s, reach(s)[1], Math.max(X, CAP - 240)), "open"); },
-    "¹": raisedFigure("1"), "²": raisedFigure("2"), "³": raisedFigure("3"),
-    "¼": fraction("1", "4"), "½": fraction("1", "2"), "¾": fraction("3", "4"),
+    ...Object.fromEntries([..."⁰¹²³⁴⁵⁶⁷⁸⁹"].map((c, i) => [c, raisedFigure(String(i))])), ...Object.fromEntries([..."₀₁₂₃₄₅₆₇₈₉"].map((c, i) => [c, loweredFigure(String(i))])),
+    ...Object.fromEntries([..."¼½¾⅓⅔⅛⅜⅝⅞"].map((c) => { const [a, b] = c.normalize("NFKC").split("⁄") as [string, string]; return [c, fraction(a, b)]; })),
     ª: () => letter(mini("a", 0.62, 0, CAP - X * 0.62).shapes, "open"),
     º: () => letter(mini("o", 0.62, 0, CAP - X * 0.62).shapes, "open"),
     "`": accent("à"), "´": accent("á"), "¨": accent("ä"), "¯": accent("ā"), "¸": accent("ç"), "ˆ": accent("â"), "˜": accent("ã"),

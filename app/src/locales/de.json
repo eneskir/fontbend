@@ -305,6 +305,7 @@
   "tweak.remove": "Änderungen an {char} zurücknehmen",
   "adjust.tracking": "Zeichenabstand",
   "adjust.leading": "Zeilenhöhe",
+  "option.smcp": "Kapitälchen",
   "option.set": "Satz {n}",
   "option.variant": "Variante {n}",
   "option.zero": "Null mit Strich",

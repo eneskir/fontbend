@@ -305,6 +305,7 @@
   "tweak.remove": "Batalkan perubahan pada {char}",
   "adjust.tracking": "Spasi huruf",
   "adjust.leading": "Tinggi baris",
+  "option.smcp": "Kapital kecil",
   "option.set": "Set {n}",
   "option.variant": "Varian {n}",
   "option.zero": "Nol bergaris",

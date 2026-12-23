@@ -1,7 +1,8 @@
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
+import type { LineFiles } from "../core/lines";
 import { PARTS_FOLDER, partFile, specimenHtml, standIns, webCss, webFormat, type StandIn, type WebFace } from "../core/webcode";
 import { webParts } from "../core/webparts";
 
@@ -29,7 +30,7 @@ import { sheetPanel } from "./sheet";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
 import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, sampleFamilies, startedLoad } from "./faces";
-import { MakeError, convertFont, cutFont, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
+import { MakeError, convertFont, cutFont, lineFiles, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
 
@@ -51,7 +52,7 @@ type MadeFont = {
   /** The same font with no sliders, which an OTF and a UFO are made from; the TTF itself when it keeps none. */
   fixed: { names: MadeNames; settings: Readonly<Record<string, number>>; ttf?: Uint8Array; files: FixedFile };
 };
-type Made = { fonts: MadeFont[]; license: Uint8Array | null; stands: StandIn[] };
+type Made = { fonts: MadeFont[]; license: Uint8Array | null; stands: StandIn[]; /** The fonts of single lines made of these, by file name. */ lines: Map<string, LineFiles> };
 
 // Whether the download holds the weights and italics too, kept in this browser for every font.
 const FAMILY_KEY = "fontbend.family";
@@ -127,7 +128,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const meta = h("span", { class: "file-size" });
     return { box, name, meta, el: h("li", {}, h("label", { class: "file" }, box, name, meta)) };
   };
-  const ttfRow = row("ttf"), woff2Row = row("woff2"), otfRow = row("otf"), ufoRow = row("ufo");
+  const ttfRow = row("ttf"), woff2Row = row("woff2"), otfRow = row("otf"), ufoRow = row("ufo"), lineRow = row("line");
   let split = (() => { try { return localStorage.getItem(SPLIT_KEY) === "1"; } catch { return false; } })();
   const splitBox = h("input", { type: "checkbox", class: "check", id: "split-woff2", "aria-describedby": "split-hint", onchange: () => {
     split = splitBox.checked;
@@ -147,7 +148,14 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     return r.el;
   };
   const moreFormats = h("details", { class: "use-help more-formats" }, h("summary", {}, t("download.more")),
-    h("ul", { class: "files" }, hinted(otfRow, "otf-hint", "download.otfHint"), hinted(ufoRow, "ufo-hint", "download.ufoHint")), fixedNote);
+    h("ul", { class: "files" }, hinted(otfRow, "otf-hint", "download.otfHint"), hinted(ufoRow, "ufo-hint", "download.ufoHint"), hinted(lineRow, "line-hint", "download.lineHint")), fixedNote);
+  // A word in the font's lines, since other programs show them as next to nothing.
+  const SVG = "http://www.w3.org/2000/svg", lineSample = document.createElementNS(SVG, "svg"), linePath = document.createElementNS(SVG, "path");
+  lineSample.setAttribute("class", "line-sample");
+  lineSample.setAttribute("aria-hidden", "true");
+  lineSample.append(linePath);
+  lineSample.toggleAttribute("hidden", true);
+  lineRow.el.append(lineSample);
   // What the SIL license allows, for a font that has it.
   const licenseLine = h("p", { class: "meta license-line" }, t("download.licenseLine"));
   let family = savedFamily();
@@ -446,6 +454,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   };
   const inParts = () => split && formats().includes("woff2") && splits();
   /** The faces the web code names: an OTF's hold no sliders. */
+  const lineNamesOf = (font: CatalogFont, settings: Readonly<Record<string, number>>) => { const s = store.get(); return lineNames(font, s.name ?? "", font.axes, settings, lookOf(s.settings), fontInfo(info)); };
   const webFaces = (web: string): readonly WebFace[] => made!.fonts.map((f) => (web === "otf" ? f.fixed : { names: f.names, settings: f.settings, ...(web === "woff2" && f.parts && inParts() ? { parts: f.parts } : {}) }));
   const cssNow = (web: NonNullable<ReturnType<typeof webFormat>>) => webCss(webFaces(web), source().axes, store.get().font.category, web, made!.stands);
 
@@ -470,6 +479,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const fixedStem = fileStem(madeNames(s.font, s.name ?? "", source().axes, fixedSettings(downloadAxes(), ownAxes()), lookOf(s.settings), fontInfo(info), weight, linked));
     otfRow.name.textContent = `${fixedStem}.otf`;
     ufoRow.name.textContent = `${fixedStem}.ufo`;
+    lineRow.name.textContent = `${fileStem(lineNamesOf(source(), fixedSettings(downloadAxes(), ownAxes())))}.ttf, .svg`;
     fixedNote.hidden = !hasSliders(downloadAxes());
     // An axis kept as a slider is in the file at its own range, not at the value that breaks letters.
     const found = breakNotice(s);
@@ -501,8 +511,8 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     nameHintLine.hidden = !hint;
     licenseTitle.textContent = t(license === "unknown" ? "download.licenseUnknown" : "download.licenseOfl");
     licenseBody.textContent = licenseText(s.font);
-    if (s.settings.formats.some((f) => f === "otf" || f === "ufo")) moreFormats.open = true;
-    for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"], [otfRow, "otf"], [ufoRow, "ufo"]] as const) {
+    if (s.settings.formats.some((f) => f === "otf" || f === "ufo" || f === "line")) moreFormats.open = true;
+    for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"], [otfRow, "otf"], [ufoRow, "ufo"], [lineRow, "line"]] as const) {
       r.box.checked = s.settings.formats.includes(f);
       // The last format left can't be turned off: a ZIP with only the license is no download.
       r.box.disabled = r.box.checked && s.settings.formats.length === 1;
@@ -586,7 +596,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       const license = await licensed;
       if (id !== job) return;
       const { axes } = source();
-      made = { fonts, license, stands: standIns(fonts.map((f) => ({ face: f, font: f.ttf })), axes, s.font.category) };
+      made = { fonts, license, stands: standIns(fonts.map((f) => ({ face: f, font: f.ttf })), axes, s.font.category), lines: new Map() };
       // The rows name the user's own font, so they give its size; the family line counts the rest.
       ttfRow.meta.textContent = size(fonts[0]!.ttf.length);
       licenseSize.textContent = license ? size(license.length) : "";
@@ -649,6 +659,34 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
         return;
       }
     }
+    const lines = new Map<string, LineFiles>();
+    if (chosen.includes("line")) {
+      try {
+        const s = store.get(), look = { ...lookOf(s.settings), effect: null };
+        for (const { font, fixed } of singles) {
+          const names = lineNamesOf(font, fixed.settings), stem = fileStem(names);
+          if (lines.has(stem)) continue;
+          if (!m.lines.has(stem)) {
+            state("fixed");
+            const { bytes } = await makeFont(font, lineSettings(font.axes, fixed.settings), look, names, s.settings.subset, s.settings.subsetText);
+            if (id !== job) return;
+            m.lines.set(stem, await lineFiles(bytes, stem, names.family));
+            if (id !== job) return;
+          }
+          lines.set(stem, m.lines.get(stem)!);
+        }
+      } catch (err) {
+        if (id === job) fail("failed", err instanceof MakeError ? err : new MakeError("CONVERT_FAILED", String(err)));
+        return;
+      }
+    }
+    const line = [...lines.values()][0];
+    if (line) {
+      lineRow.meta.textContent = size(line.files.reduce((n, f) => n + f.bytes.length, 0));
+      lineSample.setAttribute("viewBox", line.sample.box.join(" "));
+      linePath.setAttribute("d", line.sample.d);
+    }
+    lineSample.toggleAttribute("hidden", !line);
     const first = singles[0]!.fixed.files;
     if (first.otf) otfRow.meta.textContent = size(first.otf.bytes.length);
     if (first.ufo) ufoRow.meta.textContent = size(first.ufo.reduce((n, f) => n + f.bytes.length, 0));
@@ -660,7 +698,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       { name: WEB_CSS, bytes: encoder.encode(cssNow(web)) },
       { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), source().axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line, axisLabel)) },
     ] : [];
-    const bytes = await makeZip([...downloadFiles(files, m.license, singles.map(({ fixed: { files: f } }) => ({ ...(otf && f.otf ? { otf: f.otf } : {}), ...(ufo && f.ufo ? { ufo: f.ufo } : {}) }))), ...kit]);
+    const bytes = await makeZip([...downloadFiles(files, m.license, singles.map(({ fixed: { files: f } }) => ({ ...(otf && f.otf ? { otf: f.otf } : {}), ...(ufo && f.ufo ? { ufo: f.ufo } : {}) })), [...lines.values()].flatMap((l) => l.files)), ...kit]);
     if (id !== job) return;
     zip = new Blob([bytes as BlobPart], { type: "application/zip" });
     zipSize.textContent = size(bytes.length);

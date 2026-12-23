@@ -10,6 +10,7 @@ import type { Woff2Reply, Woff2Request } from "./woff2.worker";
 import type { Picture } from "../core/pictureSvg";
 import type { SvgReply, SvgRequest } from "./svg.worker";
 import type { ConvertReply, ConvertRequest, Converted } from "./convert.worker";
+import type { LineFiles } from "../core/lines";
 import type { CutPart, PartsReply, PartsRequest } from "./parts.worker";
 import type { MadeSheet, SheetReply, SheetRequest } from "./sheet.worker";
 import { dottedFonts, fontBytes } from "./faces";
@@ -50,13 +51,16 @@ async function make(run: typeof build, font: CatalogFont, settings: Readonly<Rec
 
 const convert = jobWorker<ConvertReply, Converted>(
   () => new Worker(new URL("./convert.worker.ts", import.meta.url), { type: "module" }),
-  (r) => ("error" in r ? new MakeError("CONVERT_FAILED", r.error) : { ...(r.otf ? { otf: r.otf } : {}), ...(r.ufo ? { ufo: r.ufo } : {}) }),
-  () => new MakeError("WORKER_STOPPED", "the OTF and UFO maker stopped"),
+  (r) => ("error" in r ? new MakeError("CONVERT_FAILED", r.error) : { ...(r.otf ? { otf: r.otf } : {}), ...(r.ufo ? { ufo: r.ufo } : {}), ...(r.line ? { line: r.line } : {}) }),
+  () => new MakeError("WORKER_STOPPED", "the maker of the other formats stopped"),
 );
 
 /** A made TTF with no sliders as an OTF, a UFO's files, or both, each named after `stem`. */
 export const convertFont = (ttf: Uint8Array, stem: string, otf: boolean, ufo: boolean): Promise<Converted> =>
   convert({ ttf, stem, otf, ufo } satisfies Omit<ConvertRequest, "id">);
+/** A made TTF with no sliders as a font of single lines, and `word` drawn with it. */
+export const lineFiles = async (ttf: Uint8Array, stem: string, word: string): Promise<LineFiles> =>
+  (await convert({ ttf, stem, otf: false, ufo: false, line: word } satisfies Omit<ConvertRequest, "id">)).line!;
 
 const parts = jobWorker<PartsReply, CutPart[]>(
   () => new Worker(new URL("./parts.worker.ts", import.meta.url), { type: "module" }),

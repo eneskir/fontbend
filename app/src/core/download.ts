@@ -82,13 +82,27 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
  */
 export const fileStem = (names: MadeNames) => stemOf(names.family.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]/gu, ""), names.style, names.code, names.linked);
 
+/**
+ * What a font of single lines (core/lines) is made at: the lightest weight, where the middle of a stroke is surest, and
+ * no effect. A weight Fontbend itself draws is not lighter than the font's own, so there the font stays as it is.
+ */
+export function lineSettings(axes: readonly Axis[], settings: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
+  const weight = axes.find((a) => a.tag === "wght");
+  return weight ? { ...settings, wght: weight.synthetic ? weight.default : weight.min } : settings;
+}
+/** Its names: the family's with "Line", and in the code only what still shows. */
+export function lineNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, number>>, look: Partial<Look>, info?: FontInfo): MadeNames {
+  const { family } = madeNames(font, typed, axes, {}), rest = Object.fromEntries(Object.entries(settings).filter(([tag]) => tag !== "wght"));
+  return madeNames(font, `${family.slice(0, FAMILY_MAX - 5).trim()} Line`, axes, rest, { ...look, effect: null }, info);
+}
+
 /** One font of the download: its names and the formats made of it. */
 export type MadeFile = { readonly names: MadeNames; readonly ttf?: Uint8Array; readonly woff2?: Uint8Array };
 /** A font made for the other formats, which hold no sliders: an OTF, and a UFO's many files (core/otf, core/ufo). */
 export type FixedFile = { readonly otf?: ZipEntry; readonly ufo?: readonly ZipEntry[] };
 
-/** The ZIP's files: each font in the formats the user kept, TTF first, then the OTFs, the UFOs and the license, which always goes with an OFL font (null for another license). */
-export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | null, fixed: readonly FixedFile[] = []): ZipEntry[] {
+/** The ZIP's files: each font in the formats the user kept, TTF first, then the OTFs, the UFOs, the fonts of lines and the license, which always goes with an OFL font (null for another license). */
+export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | null, fixed: readonly FixedFile[] = [], lines: readonly ZipEntry[] = []): ZipEntry[] {
   return [
     ...fonts.flatMap((f) => {
       const stem = fileStem(f.names);
@@ -96,6 +110,7 @@ export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | 
     }),
     ...fixed.flatMap((f) => (f.otf ? [f.otf] : [])),
     ...fixed.flatMap((f) => f.ufo ?? []),
+    ...lines,
     ...(license ? [{ name: "OFL.txt", bytes: license }] : []),
   ];
 }

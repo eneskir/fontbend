@@ -16,6 +16,8 @@ import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
 import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
+import { readTables, writeFont } from "./sfnt";
+import { evenFont, followedIn } from "./evenPairs";
 import { kernLetters } from "./kern";
 import { followAccents } from "./accents";
 import { blankFont } from "./blank";
@@ -94,6 +96,11 @@ describe.skipIf(!dir)("made fonts", () => {
     write("shadow", mixMaker({}, names, "all", { effect: { id: "shadow", values: [150, 8] } }).bytes);
     write("glitch", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 40, effect: { id: "glitch", values: [150, 10] } }).bytes);
     if (own.length) write("mix-variable", mixMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    // The font without its pair spacing, evened out, a pair set on top that accented letters follow (core/evenPairs).
+    const tables = new Map(readTables(file)); tables.delete("GPOS"); tables.delete("kern");
+    const even = evenFont(writeFont(file, tables)), paired = kernLetters(even, followedIn(even, { AV: -60, To: 40 })), evenMaker = fontMaker(hb, { original: paired, category: font.category, axes: font.axes });
+    write("even", evenMaker({}, names).bytes);
+    if (own.length) write("even-variable", evenMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
   }, 180000);
   // The blank alphabet (core/blank) with a drawn letter, a drawn symbol and a pair spaced, and downloads at its axes' ends.
   it("writes the blank alphabet", async () => {

@@ -1,16 +1,18 @@
 import type { CatalogFont, FontFile } from "../core/catalog";
 import { codePoints } from "../core/cmap";
+import { BLANK_SHA256 } from "../core/blank";
 import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
 import { drawLetters, withSpaces, withXHeight } from "../core/draw";
 import { kitDrawings } from "../core/kit";
-import { kitPairs, withKitPairs } from "../core/evenPairs";
+import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { kernLetters } from "../core/kern";
 import { otherPairs, withWeights } from "../core/kitWeights";
 import { followAccents, takenChars } from "../core/accents";
 import { mixedAt } from "../core/mixing";
 import { readTables } from "../core/sfnt";
 import { readAll } from "../core/stream";
+import type { EvenReply, EvenRequest } from "./even.worker";
 import { jobWorker, once } from "./jobs";
 
 const url = (path: string) => new URL(path, document.baseURI).href;
@@ -55,11 +57,28 @@ let catalogFonts: readonly CatalogFont[] = [];
 /** The catalog fonts letters may come from (core/mixing). */
 export const setDonors = (fonts: readonly CatalogFont[]) => { catalogFonts = fonts; };
 
+const evenJob = jobWorker<EvenReply, Uint8Array>(
+  () => new Worker(new URL("./even.worker.ts", import.meta.url), { type: "module" }),
+  (r) => ("font" in r ? r.font : new Error(r.error)),
+  () => new Error("the pair spacing worker stopped"),
+);
+let lastEven: { readonly of: readonly unknown[]; readonly font: Promise<Uint8Array> } | null = null;
+/** `drawn` with its pairs evened out; the last one is kept, so the user's own pairs move without the wait. */
+function evened({ base, mix, tweaks, drawings }: NonNullable<CatalogFont["mixed"]>, drawn: Uint8Array, own: readonly string[] | null): Promise<Uint8Array> {
+  const of = [base, mix, tweaks, drawings];
+  if (!lastEven || lastEven.of.some((o, i) => o !== of[i])) {
+    const made = { of, font: evenJob({ font: drawn, own } satisfies Omit<EvenRequest, "id">) };
+    made.font.catch(() => { if (lastEven === made) lastEven = null; });
+    lastEven = made;
+  }
+  return lastEven.font;
+}
+
 /** A mixed font's file: its base with the letters of each donor drawn in (core/mix). */
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, weights: every } = font.mixed, drawings = kit ? { ...kitDrawings(kit, own), ...own } : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, weights: every } = font.mixed, drawings = kit ? { ...kitDrawings(kit, own), ...own } : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => {
@@ -73,7 +92,8 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  return kernLetters(kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : drawn, kerns).slice();
+  const spaced = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
+  return kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns).slice();
 }
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */
@@ -166,12 +186,12 @@ export const sampleFamilies = (font: CatalogFont) => `"${drawnFamily(font)}", "$
 export const fontForLetters = async (font: CatalogFont, moved: boolean): Promise<Uint8Array> =>
   new Uint8Array(moved ? (await once(drawnBytes, font.id, () => job(font, true))).font : await stretchedFont(font));
 
-const charSets = new Map<string, Promise<Set<number>>>();
+const charSets = new Map<string, Promise<Set<number>>>(), uneven = new Map<string, Promise<boolean>>();
 
 /** Frees the bytes of a font made on the way to a later one; a font already on show keeps its face. */
 export const forgetFont = (font: CatalogFont) => {
   fontFiles.delete(font.files.upright.path);
-  for (const kept of [stretchedBytes, drawnBytes, charSets]) kept.delete(font.id);
+  for (const kept of [stretchedBytes, drawnBytes, charSets, uneven]) kept.delete(font.id);
 };
 
 /** Lets a font made on the way to a later one go, its faces too; one asked for again is made again. */
@@ -190,6 +210,9 @@ export const fontChars = (font: CatalogFont) =>
     if (!cmap) throw new Error(`no cmap in ${font.id}`);
     return codePoints(cmap);
   }));
+
+/** Whether the font's pairs can be evened out (core/evenPairs). */
+export const fontUneven = (font: CatalogFont) => once(uneven, font.id, () => fontBytes(font.files.upright).then(canEven));
 
 /** Which characters of the font come from another one, by the donor's id (core/accents). */
 export const fontTaken = (font: CatalogFont): Promise<ReadonlyMap<number, string>> =>

@@ -3,7 +3,7 @@ import type { License } from "./open";
 import type { Tweaks } from "./tweak";
 import type { Drawings } from "./draw";
 import type { Kit } from "./kit";
-import type { Kerns } from "./kern";
+import type { Kerns, Pairing } from "./kern";
 
 export type Category = "sans" | "serif" | "slab" | "display" | "mono" | "handwriting";
 
@@ -36,7 +36,7 @@ export type CatalogFont = {
   /** For a font's own italic (core/italic): the upright font it belongs to. */
   readonly italicOf?: CatalogFont;
   /** Set for a font with letters of other fonts (core/mixing): the font it was made from and which letters came from where. */
-  readonly mixed?: { readonly base: CatalogFont; readonly mix: Readonly<Record<string, string>>; readonly families: Readonly<Record<string, string>>; readonly kit: Kit | null; readonly tweaks: Tweaks; readonly drawings: Drawings; readonly kerns: Kerns; readonly weights: boolean };
+  readonly mixed?: { readonly base: CatalogFont; readonly mix: Readonly<Record<string, string>>; readonly families: Readonly<Record<string, string>>; readonly kit: Kit | null; readonly tweaks: Tweaks; readonly drawings: Drawings; readonly kerns: Kerns; readonly pairing: Pairing; readonly weights: boolean };
 };
 
 export type Catalog = { readonly source: { readonly repository: string; readonly commit: string }; readonly fonts: readonly CatalogFont[] };

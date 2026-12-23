@@ -5,7 +5,7 @@ import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
 import { DRAWABLE, type Drawing } from "./draw";
 import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
-import { KERN_RANGE, pairChars } from "./kern";
+import { KERN_RANGE, kernRoom, pairChars, PAIRING, type Pairing } from "./kern";
 import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
@@ -49,6 +49,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   tweaks: {},
   drawings: {},
   kerns: {},
+  pairing: PAIRING,
   effect: null,
   formats: ["ttf", "woff2"],
 });
@@ -110,14 +111,22 @@ export function withShapes(state: EditorState, text: string | undefined): Editor
   return kept.length ? withDrawings(state, { ...state.settings.drawings, ...Object.fromEntries(kept.map(([c, shapes]) => [c, { ...state.settings.drawings[c]!, shapes }])) }) : state;
 }
 
-/** The room between the two characters of `pair` (core/kern), held inside its range; 0 gives the font's own back. */
-export function setKern(state: EditorState, pair: string, room: number): EditorState {
-  if (!pairChars(pair)) return state;
-  const value = Math.round(Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)));
-  const { [pair]: old = 0, ...rest } = state.settings.kerns;
-  if (old === value) return state;
-  const kerns = value ? { ...rest, [pair]: value } : rest;
+/** The room between the two characters of `pair` (core/kern), held inside its range; null gives the font's own back, and so does 0 unless the pair would follow another. */
+export function setKern(state: EditorState, pair: string, room: number | null): EditorState {
+  const chars = pairChars(pair);
+  if (!chars) return state;
+  const { [pair]: old, ...rest } = state.settings.kerns;
+  const value = room === null ? null : Math.round(Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)));
+  const kept = !!value || (value === 0 && kernRoom(rest, state.settings.pairing.accents, ...chars) !== 0);
+  if ((kept ? value : undefined) === old) return state;
+  const kerns = kept ? { ...rest, [pair]: value } : rest;
   return { ...state, font: withOwn(state.font, { kerns }), settings: { ...state.settings, kerns } };
+}
+
+/** Whether pairs hold for accented letters too, and whether every pair is evened out (core/kern). */
+export function setPairing(state: EditorState, change: Partial<Pairing>): EditorState {
+  const pairing = { ...state.settings.pairing, ...change };
+  return { ...state, font: withOwn(state.font, { pairing }), settings: { ...state.settings, pairing } };
 }
 
 /** Draws every letter with `effect` (core/effects), or without one with null. */
@@ -163,7 +172,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

@@ -58,5 +58,5 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
   const kit = font.local?.sha256 === BLANK_SHA256 ? s.kit : null;
   if (s.kit && !kit) skipped.push("kit");
   const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, { ...s, kit })), settings: { ...s, kit, axes, mix, italic: italic !== null } };
-  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) + (kit ? 1 : 0) } };
+  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) + (s.pairing.even && !kit ? 1 : 0) + (kit ? 1 : 0) } };
 }

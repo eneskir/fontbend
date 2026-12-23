@@ -15,6 +15,7 @@ const fraunces: FontSettings = {
   kit: null, tweaks: {},
   drawings: {},
   kerns: {},
+  pairing: { accents: true, even: false },
   effect: null,
   formats: ["ttf", "woff2"],
 };

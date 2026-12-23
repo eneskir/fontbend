@@ -6,7 +6,7 @@
  * variations, so the pair moves by the same amount at every axis value.
  */
 import { glyphMap } from "./cmap";
-import { featureAlternates, readGsub, substitutes, writeGsub, type Feature, type Gsub, type LangSys, type Script } from "./gsub";
+import { addLookup, EMPTY, readGsub, substitutes, writeGsub } from "./gsub";
 import { addStore, type Moves } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
 
@@ -120,9 +120,6 @@ export function pairSubtables(pairs: ReadonlyMap<number, ReadonlyMap<number, num
   return data;
 }
 
-/** An empty GPOS, for a font without one: no scripts, features or lookups yet. */
-export const EMPTY: Gsub = { bytes: new Uint8Array(0), minor: 0, variations: 0, scripts: [], features: [], lookups: [] };
-
 /** `font` with the pairs in `kerns` moved; pairs with a character the font lacks are left out. */
 export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
   const tables = readTables(font);
@@ -157,30 +154,8 @@ export function hasPairs(font: Uint8Array): boolean {
 export function addPairs(font: Uint8Array, data: readonly Uint8Array[], moves: Moves | null = null): Uint8Array {
   const tables = readTables(font), old = tables.get("GPOS");
   const g = old ? readGsub(old, GPOS_EXTENSION) : EMPTY;
-  const kernFeatures = g.features.flatMap((f, i) => (f.tag === "kern" ? [i] : []));
-  // A kern feature that feature variations swap at some axis values would lose the lookup there.
-  if (g.variations && featureAlternates(view(g.bytes), g.variations).some((a) => kernFeatures.includes(a.feature))) {
-    throw new Error("addPairs: the font's kerning changes with its axes");
-  }
-  const lookup = g.lookups.length;
-  const features: Feature[] = g.features.map((f) => (f.tag === "kern" ? { ...f, lookups: [...f.lookups, lookup] } : f));
-  // One new kern feature for the language systems that have none.
-  const fresh = features.length;
-  let used = false;
-  const withKern = (sys: LangSys): LangSys => {
-    if (sys.features.some((f) => kernFeatures.includes(f))) return sys;
-    used = true;
-    return { ...sys, features: [...sys.features, fresh] };
-  };
-  let scripts: Script[] = g.scripts.map((s) => ({ ...s, base: s.base && withKern(s.base), langs: s.langs.map((l) => ({ ...l, sys: withKern(l.sys) })) }));
-  if (!scripts.length) {
-    scripts = ["DFLT", "latn"].map((tag) => ({ tag, base: { required: 0xffff, features: [fresh] }, langs: [] }));
-    used = true;
-  }
-  if (used) features.push({ tag: "kern", lookups: [lookup], params: null });
-  const gpos = writeGsub({ ...g, scripts, features, lookups: [...g.lookups, { type: PAIR, flag: 0, markSet: null, data: [...data] }] }, GPOS_EXTENSION);
   const out = new Map(tables);
-  out.set("GPOS", gpos);
+  out.set("GPOS", writeGsub(addLookup(g, "kern", { type: PAIR, flag: 0, markSet: null, data }), GPOS_EXTENSION));
   addStore(out, moves);
   return writeFont(font, out);
 }

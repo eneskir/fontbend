@@ -171,7 +171,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
   // The sample line in the letters as they are at this moment, the user's pair spacing in it.
   function paintWords() {
     const s = store.get(), { line: sentence, paragraph } = SAMPLES[s.sample], out: string[] = [];
-    const { kit, drawings, kerns, pairing } = s.settings;
+    const { kit, drawings, kerns, pairing } = s.settings, { joined } = desk;
     // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
     const text = s.text ?? sentence, more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
     const rows: [string, number, number, string][] = height > 420 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
@@ -182,8 +182,9 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
     for (const [row, size, y, cls] of rows) {
       const k = size / 1000;
       let x = 32, last = "";
-      for (const c of row) {
-        const look = desk.look(c);
+      for (let i = 0; i < row.length;) {
+        const c = joined.find((j) => row.startsWith(j, i)) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c);
+        i += c.length;
         x += (pairs ? pairRoom(pairs, own, last, c) : own[last + c] ?? 0) * k;
         if (x > width) break;
         if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));

@@ -3,6 +3,7 @@
  * shapes stay as the user draws them, with cubic curves; the letter they make is one clean Outline (core/svg), which
  * goes on like any other drawing (core/draw).
  */
+import { keyText, readKey } from "./ligatures";
 import { CORNER, fewer, turn } from "./fit";
 import { segments, type Segment } from "./glyf";
 import { region, reversed, united, type Contours } from "./planar";
@@ -34,7 +35,7 @@ const shapeText = ({ ink, nodes }: Shape): string => (ink === "add" ? "a" : "c")
 
 /** "62.a…c…|6f.a…": the shapes of each letter that keeps them, under its code point (hex); "" for none. */
 export const shapesText = (drawings: Readonly<Record<string, { readonly shapes?: readonly Shape[] }>>): string =>
-  Object.entries(drawings).flatMap(([c, { shapes }]) => (shapes?.length ? [`${c.codePointAt(0)!.toString(16)}.${shapes.map(shapeText).join("")}`] : [])).join("|");
+  Object.entries(drawings).flatMap(([c, { shapes }]) => (shapes?.length ? [`${keyText(c)}.${shapes.map(shapeText).join("")}`] : [])).join("|");
 
 const NODE = /^(-?[0-9]{1,5}),(-?[0-9]{1,5})(?:i(-?[0-9]{1,5}),(-?[0-9]{1,5}))?(?:o(-?[0-9]{1,5}),(-?[0-9]{1,5}))?(s?)$/;
 
@@ -49,13 +50,13 @@ function readNode(text: string): Node | null {
 export function readShapes(text: string): ReadonlyMap<string, readonly Shape[]> {
   const letters = new Map<string, readonly Shape[]>();
   for (const letter of text.split("|")) {
-    const m = /^([0-9a-f]{1,6})[.]([ac].+)$/.exec(letter), code = m ? parseInt(m[1]!, 16) : Infinity;
-    if (!m || code > 0x10ffff) continue;
+    const m = /^([0-9a-f-]+)[.]([ac].+)$/.exec(letter), key = m ? readKey(m[1]!) : "";
+    if (!m || !key) continue;
     const shapes = m[2]!.split(/(?=[ac])/).flatMap((s): Shape[] => {
       const read = s.slice(1).split(";").map(readNode), nodes = read.filter((n) => n !== null);
       return nodes.length === read.length ? [{ ink: s[0] === "a" ? "add" : "cut", nodes }] : [];
     });
-    if (shapes.length === m[2]!.match(/[ac]/g)!.length) letters.set(String.fromCodePoint(code), shapes);
+    if (shapes.length === m[2]!.match(/[ac]/g)!.length) letters.set(key, shapes);
   }
   return letters;
 }

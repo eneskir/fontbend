@@ -13,6 +13,7 @@ import type { Written } from "./gvar";
 import { widenGvar } from "./gvar";
 import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
+import { joins, keyText, readKey, withJoins } from "./ligatures";
 import type { Shape } from "./shapes";
 import { readOutline, type Outline } from "./svg";
 import { encodeSimple } from "./transform";
@@ -20,7 +21,7 @@ import { encodeSimple } from "./transform";
 /** A letter's outline, and the shapes it was made from when it was drawn here (core/shapes); a share link carries only the outline. */
 export type Drawing = Outline & { readonly shapes?: readonly Shape[] };
 
-/** Character → what is drawn for it. */
+/** Character, or the characters that join into one, such as fi → what is drawn for it. */
 export type Drawings = Readonly<Record<string, Drawing>>;
 
 /** The first Private Use Area code point, where new symbols go. */
@@ -28,7 +29,10 @@ export const PRIVATE_USE = 0xe000;
 export const PRIVATE_USE_END = 0xf8ff;
 
 /** A character a drawing may stand for: one code point, not a space or a control character. */
-export const DRAWABLE = /^[^\p{Z}\p{C}]$|^[\u{E000}-\u{F8FF}]$/u;
+const DRAWABLE = /^[^\p{Z}\p{C}]$|^[\u{E000}-\u{F8FF}]$/u;
+
+/** What a drawing may stand for: a character, or a few that join (core/ligatures). */
+export const drawable = (key: string): boolean => DRAWABLE.test(key) || joins(key);
 
 /** How a drawn character is named: itself, or its code point for a Private Use Area symbol, which only the font draws. */
 export const charName = (c: string): string => {
@@ -36,28 +40,27 @@ export const charName = (c: string): string => {
   return code >= PRIVATE_USE && code <= PRIVATE_USE_END ? `U+${code.toString(16).toUpperCase()}` : c;
 };
 
-/** The character an SVG file is named after: "A.svg", "U+0061.svg" or "uni0061.svg"; "" for any other name. */
+/** The character an SVG file is named after: "A.svg", "U+0061.svg" or "uni0061.svg", or the letters that join in it: "f_i.svg"; "" for any other name. */
 export function charOfFile(name: string): string {
   const stem = name.replace(/\.svg$/i, "");
   const code = /^(?:U\+|uni)([0-9A-F]{4,6})$/i.exec(stem);
   const c = code ? (parseInt(code[1]!, 16) <= 0x10ffff ? String.fromCodePoint(parseInt(code[1]!, 16)) : "") : stem;
-  return DRAWABLE.test(c) ? c : "";
+  const parts = c.split("_"), together = parts.join("");
+  return DRAWABLE.test(c) ? c : parts.every((p) => DRAWABLE.test(p)) && joins(together) ? together : "";
 }
 
 /** "e000.600.M50 0L…Z|61.540.M…": each drawing's code point (hex), advance and outline, in code order; "" for none. */
 export const drawingsText = (drawings: Drawings): string =>
-  Object.keys(drawings).sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)
-    .map((c) => `${c.codePointAt(0)!.toString(16)}.${drawings[c]!.advance}.${drawings[c]!.d}`).join("|");
+  Object.keys(drawings).sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)! || (a < b ? -1 : 1))
+    .map((c) => `${keyText(c)}.${drawings[c]!.advance}.${drawings[c]!.d}`).join("|");
 
 /** The drawings in `text`, or null when any part is not a drawable character with a whole advance and an outline fitOutline writes. */
 export function readDrawings(text: string): Drawings | null {
   if (text === "") return {};
   const out: Record<string, Outline> = {};
   for (const part of text.split("|")) {
-    const m = /^([0-9a-f]{1,6})\.(\d{1,5})\.(.+)$/.exec(part);
-    const code = m ? parseInt(m[1]!, 16) : -1;
-    const c = code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
-    if (!m || !DRAWABLE.test(c) || c in out || !readOutline(m[3]!, 1000)) return null;
+    const m = /^([0-9a-f-]+)\.(\d{1,5})\.(.+)$/.exec(part), c = m ? readKey(m[1]!) : "";
+    if (!m || !drawable(c) || c in out || !readOutline(m[3]!, 1000)) return null;
     out[c] = { advance: Number(m[2]), d: m[3]! };
   }
   return out;
@@ -120,8 +123,14 @@ export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, numbe
   return out;
 }
 
+/** A glyph's name for a character, or for a few that join: "uni20AC", "f_i". */
+const glyphName = (key: string): string => [...key].map((c, _, all) => {
+  const hex = c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0");
+  return all.length > 1 && /[A-Za-z]/.test(c) ? c : hex.length > 4 ? `u${hex}` : `uni${hex}`;
+}).join("_");
+
 /** The post table with a name for each added character's glyph, so every other glyph keeps its own; a table without names stays without. */
-function namedPost(post: Uint8Array, added: readonly number[]): Uint8Array {
+function namedPost(post: Uint8Array, added: readonly string[]): Uint8Array {
   const v = view(post);
   if (v.getUint32(0) !== 0x00020000) {
     const bare = post.slice(0, 32);
@@ -131,7 +140,7 @@ function namedPost(post: Uint8Array, added: readonly number[]): Uint8Array {
   const count = v.getUint16(32), textAt = 34 + count * 2;
   let own = 0, end = textAt;
   while (end < post.length && end + 1 + post[end]! <= post.length) { end += 1 + post[end]!; own++; }
-  const names = added.map((c) => { const hex = c.toString(16).toUpperCase().padStart(4, "0"); return new TextEncoder().encode(hex.length > 4 ? `u${hex}` : `uni${hex}`); });
+  const names = added.map((c) => new TextEncoder().encode(glyphName(c)));
   const out = new Uint8Array(end + added.length * 2 + names.reduce((n, x) => n + 1 + x.length, 0)), w = view(out);
   out.set(post.subarray(0, textAt));
   w.setUint16(32, count + added.length);
@@ -146,15 +155,22 @@ function namedPost(post: Uint8Array, added: readonly number[]): Uint8Array {
 
 /** `font` with each drawing as its character's glyph; the same bytes when there are none. */
 export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
-  const chars = Object.keys(drawings);
-  if (!chars.length) return font;
+  if (!Object.keys(drawings).length) return font;
   const tables = readTables(font);
   const need = (tag: string) => tables.get(tag) ?? (() => { throw new Error(`drawLetters: no ${tag} table`); })();
   const em = view(need("head")).getUint16(18), map = glyphMap(need("cmap")), count = view(need("maxp")).getUint16(4);
-  const added = chars.filter((c) => !map.has(c.codePointAt(0)!));
+  const drawn = Object.keys(drawings);
+  const single = drawn.filter((c) => !joins(c)), fresh = single.filter((c) => !map.has(c.codePointAt(0)!));
+  const glyphOf = (c: string) => map.get(c.codePointAt(0)!) ?? (fresh.includes(c) ? count + fresh.indexOf(c) : undefined);
+  // Letters that join need each of their letters in the font.
+  const joining = new Map(drawn.filter(joins).flatMap((c) => {
+    const parts = [...c].map(glyphOf);
+    return parts.every((p) => p !== undefined) ? [[c, parts] as const] : [];
+  }));
+  const chars = [...single, ...joining.keys()], added = [...fresh, ...joining.keys()];
   if (count + added.length > 0xffff) throw new Error("drawLetters: too many glyphs");
   const total = count + added.length;
-  const gids = new Map(chars.map((c) => [c, map.get(c.codePointAt(0)!) ?? count + added.indexOf(c)]));
+  const gids = new Map(chars.map((c) => [c, added.includes(c) ? count + added.indexOf(c) : glyphOf(c)!]));
 
   // The tables that count glyphs, grown first, so the glyphs below are written into them.
   const grown = new Map(tables), out = new Map(tables);
@@ -170,10 +186,11 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
     view(maxp).setUint16(4, total);
     grown.set("hhea", hhea).set("hmtx", full).set("maxp", maxp);
     const cmap = new Map(map);
-    for (const c of added) cmap.set(c.codePointAt(0)!, gids.get(c)!);
+    for (const c of fresh) cmap.set(c.codePointAt(0)!, gids.get(c)!);
+    if (joining.size) out.set("GSUB", withJoins(tables.get("GSUB"), [...joining].map(([c, parts]) => [parts, gids.get(c)!] as const)));
     out.set("cmap", writeCmap(need("cmap"), cmap)).set("hhea", hhea);
     if (tables.has("post")) {
-      out.set("post", namedPost(need("post"), added.map((c) => c.codePointAt(0)!)));
+      out.set("post", namedPost(need("post"), added));
     }
     // OS/2 names the lowest and highest character the font maps.
     const os2 = tables.get("OS/2");

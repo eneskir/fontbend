@@ -90,6 +90,22 @@ describe("the letter on the desk", () => {
     expect(store.get().settings.drawings).toEqual({});
     expect(desk.drawn.shapes).toEqual([]);
   });
+
+  it("opens letters that join side by side, as the user drew each, until they are drawn together", async () => {
+    const { store, desk } = await setUp();
+    const f = desk.look("f")!, i = desk.look("i")!;
+    desk.open("fi");
+    expect(Math.abs(desk.drawn.advance - f.advance - i.advance)).toBeLessThan(1.1);
+    expect(boxOf(desk.drawn.shapes)!.r).toBeGreaterThan(f.advance);
+    expect(store.get().settings.drawings).toEqual({});
+    expect(desk.look("fi")!.advance).toBeCloseTo(desk.drawn.advance);
+    store.update((s) => setDrawing(s, "f", { d: "M100 0L100 500L300 500L300 0Z", advance: 400 }));
+    expect(Math.abs(desk.look("fi")!.advance - 400 - i.advance)).toBeLessThan(1);
+    desk.open("fi");
+    desk.edit({ ...desk.drawn, advance: 900 });
+    expect(desk.joined).toEqual(["fi"]);
+    expect(desk.look("fi")!.advance).toBe(900);
+  });
 });
 
 describe("a part of the page out of sight", () => {

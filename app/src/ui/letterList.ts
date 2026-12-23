@@ -1,6 +1,7 @@
 /** The drawer's Letters: every letter as the font draws it now, by kind, with how many the user drew; a click opens one in the Draw view. */
 import { BLANK_CHARS } from "../core/blank";
 import { KIT_CHARS } from "../core/kit";
+import { joins } from "../core/ligatures";
 import { t, num } from "../i18n";
 import type { Desk } from "./desk";
 import { h } from "./dom";
@@ -17,6 +18,8 @@ const MORE = [
   ["desk.moreLetters", REST.filter((c) => LETTER.test(c)).sort((a, b) => a.localeCompare(b, "en"))],
   ["desk.moreMarks", REST.filter((c) => !LETTER.test(c))],
 ] as const;
+/** The letters most fonts join; the user's own come after them. */
+const JOINED = ["fi", "fl", "ff", "ffi", "ffl", "tt", "st"];
 /** A letter's cell, in thousandths of an em: its baseline and its height. */
 const FOOT = 300, TALL = 1300;
 
@@ -30,8 +33,18 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
     return el;
   };
   const counts = GROUPS.map(() => h("span", { class: "count" }));
+  // Letters that join: a drawing of one's own for any two to four of them.
+  const joinCount = h("span", { class: "count" }), joinCells = h("div", { class: "letter-cells" }, ...JOINED.map((c) => cell(c)));
+  const joinCell = (c: string) => { if (!cells.has(c)) joinCells.append(cell(c)); };
+  const joinText = h("input", { class: "input", type: "text", maxlength: 8, autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: t("desk.joinHint"), "aria-label": t("desk.joinText") }) as HTMLInputElement;
+  const typed = () => joinText.value.trim().normalize("NFC");
+  const join = () => { const c = typed(); if (!joins(c)) return; joinText.value = ""; joinButton.disabled = true; joinCell(c); open(c); };
+  const joinButton = h("button", { class: "text-button", type: "button", disabled: true, onclick: join }, t("desk.joinDraw")) as HTMLButtonElement;
+  joinText.addEventListener("input", () => { joinButton.disabled = !joins(typed()); });
+  joinText.addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
   const el = h("div", { class: "drawer letter-list", id: "drawer-letters", role: "tabpanel", "aria-label": t("drawer.letters"), hidden: true },
     ...GROUPS.map(([label, chars], i) => h("section", {}, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t(label)), counts[i]!), h("div", { class: "letter-cells" }, ...[...chars].map((c) => cell(c))))),
+    h("section", {}, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t("desk.joined")), joinCount), joinCells, h("div", { class: "letter-join" }, joinText, joinButton)),
     ...MORE.map(([label, chars]) => {
       const fold = h("details", { class: "use-help letter-fold" }, h("summary", {}, t(label)));
       fold.append(h("div", { class: "letter-cells" }, ...chars.map((c) => cell(c, fold))));
@@ -40,7 +53,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
     }));
   // One stop for Tab; the arrows go from letter to letter, across the groups.
   el.addEventListener("keydown", (e) => {
-    const all = [...cells.values()].filter((c) => !c.fold || c.fold.open).map((c) => c.cell), i = all.indexOf(document.activeElement as HTMLButtonElement);
+    const all = [...el.querySelectorAll<HTMLButtonElement>(".letter-cell")].filter((c) => c.closest("details")?.open !== false), i = all.indexOf(document.activeElement as HTMLButtonElement);
     const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 5, ArrowUp: -5 }[e.key];
     if (i < 0 || !by) return;
     e.preventDefault();
@@ -53,6 +66,8 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
+      const joined = desk.joined;
+      joined.forEach(joinCell);
       // A letter opened from the text shows where it is.
       if (shown !== desk.char) { shown = desk.char; const fold = cells.get(shown)?.fold; if (fold) fold.open = true; }
       for (const [c, item] of cells) {
@@ -71,6 +86,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
         item.box.innerHTML = `<path d="${look.d}" transform="scale(1 -1)"/>`;
       }
       GROUPS.forEach(([, chars], i) => { const drawn = [...chars].filter((c) => desk.isDrawn(c)).length; counts[i]!.textContent = desk.blank || drawn ? t("desk.count", { n: num(drawn), of: num([...chars].length) }) : ""; });
+      joinCount.textContent = desk.blank || joined.length ? t("desk.count", { n: num(joined.length), of: num(joinCells.children.length) }) : "";
       if (![...cells.keys()].includes(desk.char)) cells.values().next().value!.cell.tabIndex = 0;
     });
   };

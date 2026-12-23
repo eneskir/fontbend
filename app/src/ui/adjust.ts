@@ -7,7 +7,7 @@ import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
 import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setKern, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
-import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
+import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { EFFECTS, EFFECT_IDS, startingEffect, type Effect, type EffectId } from "../core/effects";
 import { fitOutline } from "../core/svg";
@@ -357,11 +357,11 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     h("p", { class: "meta options-note" }, t("kern.note")),
     h("div", { class: "mix-add" }, kernPair), kernRuler, kernAccents.row, kernList, kernEven.row, kernEvenNote);
   // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
-  const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
+  const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
   const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
   const drawNote = h("p", { class: "meta", role: "status", hidden: true });
   const drawList = h("div", { class: "mix-list" });
-  const drawTarget = () => [...drawChar.value].find((c) => DRAWABLE.test(c)) ?? "";
+  const drawTarget = () => { const typed = drawChar.value.trim(); return drawable(typed) ? typed : [...typed].find(drawable) ?? ""; };
   const freeSlot = h("button", { class: "text-button", type: "button", onclick: () => {
     const used = store.get().settings.drawings;
     let code = PRIVATE_USE;

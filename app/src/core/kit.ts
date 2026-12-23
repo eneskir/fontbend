@@ -112,6 +112,10 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
   const bend = (w: number, h: number) => { const ry = Math.min(h / 2, round * w * 0.56); return { rx: Math.min(round * w / 2, ry * 1.3), ry }; };
   /** Rounding on the side of a letter that runs into a stem `w` wide: tight enough that the curve is still there where the stem begins. */
   const meeting = ({ rx, ry }: { rx: number; ry: number }, w: number, bar: number) => { const u = 1 - Math.min(1, 0.45 * bar / Math.max(1, ry)); return { rx: Math.min(rx, w / (1 - Math.sqrt(1 - u * u))), ry }; };
+  /** How deep a notch reaches into a stroke that leaves a stem `w` wide: a share of the ink there, which is less than the bar where the outside has begun to curve down. */
+  const deep = (w: number) => { const { rx, ry } = meeting(bend(N, X + 2 * over), w, H), in0 = Math.max(0, rx - w) / Math.max(1, rx); return kit.notch / 100 * 0.72 * (H - ry * (1 - Math.sqrt(1 - in0 * in0))); };
+  /** One that cuts through a rounded corner would leave a tooth of ink, so with notches the inside's corner at the stem is square. */
+  const notched = Math.min(deep(S), deep(S2)) >= 4;
   const within = (r: number, thick: number, most: number) => Math.max(0, Math.min(most, Math.max(r - thick, r * 0.3)));
 
   /**
@@ -138,7 +142,7 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
       const box = bend(free(level ? i - 1 : i + 1, w), free(level ? i + 1 : i - 1, t)), square = sharp.includes(i);
       const rx = square ? 0 : box.rx, ry = square ? 0 : Math.min(box.ry, tall / 2, rx * 1.12);
       if (join.includes(i)) { const inside = turn > 0 ? l : r; inside.x -= HIDDEN * Math.sign(inside.x - x); }
-      const tight = join.includes(i) ? 0.45 : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight }, outer = join.includes(i) ? meeting({ rx, ry }, v, h) : { rx, ry };
+      const tight = join.includes(i) ? (notched ? 0 : 0.45) : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight }, outer = join.includes(i) ? meeting({ rx, ry }, v, h) : { rx, ry };
       left.push({ ...l, ...(turn > 0 ? inner : outer) });
       right.push({ ...r, ...(turn > 0 ? outer : inner) });
     });
@@ -150,7 +154,7 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
     const { rx, ry } = bend(r - l, t - b), wl = S, wr = S2;
     const o = (side: "left" | "right") => (flat === side ? {} : join === side ? meeting({ rx, ry }, side === "left" ? wl : wr, bar) : { rx, ry });
     const iw = (r - l - wl - wr) / 2, ih = (t - b) / 2 - bar;
-    const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side ? 0.5 : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k }; };
+    const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side ? (notched ? 0 : 0.5) : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k }; };
     const il = l + wl - (join === "left" ? HIDDEN : 0), ir = r - wr + (join === "right" ? HIDDEN : 0);
     return [
       contour([{ x: l, y: b, ...o("left") }, { x: l, y: t, ...o("left") }, { x: r, y: t, ...o("right") }, { x: r, y: b, ...o("right") }]),
@@ -158,10 +162,10 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
     ];
   };
 
-  /** A notch where a stroke leaves the stem at `x`: up or down from the inside's edge `y`, on its right or left. */
-  const notch = (x: number, y: number, up: 1 | -1, right: 1 | -1): Shape[] => {
-    const deep = kit.notch / 100 * H * 0.72, across = kit.notch / 100 * Math.min(S * 0.34, inside * 0.3);
-    return deep < 4 ? [] : [poly("cut", [x - right, y - up * H * 0.5], [x - right, y + up * deep], [x + right * across, y - up * H * 0.12], [x + right * across * 0.6, y - up * H * 0.5])];
+  /** A notch where a stroke leaves the stem `w` wide at `x`: up or down from the inside's edge `y`, on its right or left. */
+  const notch = (x: number, y: number, up: 1 | -1, right: 1 | -1, w: number): Shape[] => {
+    const across = kit.notch / 100 * Math.min(S * 0.34, inside * 0.3);
+    return !notched ? [] : [poly("cut", [x - right, y - up * H * 0.5], [x - right, y + up * deep(w)], [x + right * across, y - up * H * 0.12], [x + right * across * 0.6, y - up * H * 0.5])];
   };
 
   const letter = (shapes: readonly Shape[], left: Side, right: Side = left): Letter => ({ shapes, sides: [left, right] });
@@ -184,14 +188,14 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
 
   // ---- small letters
   const top = X + over, T = top - H / 2, B = -over + H / 2, x3 = three(X + 2 * over);
-  const arch = (l: number, w: number, from = S) => [stroke([[l + from / 2, X * 0.45], [l + from / 2, T], [l + w - S2 / 2, T], [l + w - S2 / 2, 0]], { mid: from === S ? l + w / 2 : -Infinity, join: [1] }), ...notch(l + from, top - H, 1, 1)];
-  const cup = (w: number) => [stroke([[S / 2, X], [S / 2, B], [w - S2 / 2, B], [w - S2 / 2, X * 0.55]], { mid: w / 2, join: [2] }), ...notch(w - S2, H - over, -1, -1)];
+  const arch = (l: number, w: number, from = S) => [stroke([[l + from / 2, X * 0.45], [l + from / 2, T], [l + w - S2 / 2, T], [l + w - S2 / 2, 0]], { mid: from === S ? l + w / 2 : -Infinity, join: [1] }), ...notch(l + from, top - H, 1, 1, from)];
+  const cup = (w: number) => [stroke([[S / 2, X], [S / 2, B], [w - S2 / 2, B], [w - S2 / 2, X * 0.55]], { mid: w / 2, join: [2] }), ...notch(w - S2, H - over, -1, -1, S2)];
   const O = N + 0.02 * inside, small = O * 0.96;
   /** Cuts the end of a stroke on the right or left of a letter `w` wide, between two heights. */
   const gap = (w: number, side: 1 | -1, low: number, high: number) => (side > 0 ? box(Math.min(w / 2, w - S2 - 4), low, w + 60, high, "cut") : box(-60, low, Math.max(w / 2, S + 4), high, "cut"));
   const stemmed = (left: number, foot: number, head: number, side: "left" | "right") => {
     const w = side === "left" ? S : S2, x = left === 0 ? 0 : left;
-    return [...bowl(0, -over, O, top, { join: side }), ...(side === "left" ? [...notch(S, top - H, 1, 1), ...notch(S, H - over, -1, 1)] : [...notch(O - S2, top - H, 1, -1), ...notch(O - S2, H - over, -1, -1)]), box(x, foot, x + w, head)];
+    return [...bowl(0, -over, O, top, { join: side }), ...(side === "left" ? [...notch(S, top - H, 1, 1, S), ...notch(S, H - over, -1, 1, S)] : [...notch(O - S2, top - H, 1, -1, S2), ...notch(O - S2, H - over, -1, -1, S2)]), box(x, foot, x + w, head)];
   };
   const hook = Math.max(S * 0.5, inside * 0.42);
   const tail = Math.min(H, 96);
@@ -280,12 +284,12 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
     j: () => letter([stroke([[hook + S / 2, X], [hook + S / 2, LOW + tail / 2], [0, LOW + tail / 2]], { bar: tail }), dot(hook - S * 0.06, dotAt)], "none", "flat"),
     k: () => letter(kay(S + inside * 1.02 + S2 * 0.5, TALL, X), "flat", "slant"),
     l: () => letter([box(0, 0, S, TALL)], "flat"),
-    m: () => { const one = S + inside * 0.9 + S2, two = one - S2; return letter([...arch(0, one), ...arch(two, S2 + inside * 0.9 + S2, S2 - 0.01), box(0, 0, S, X), box(one - S2, 0, one, X * 0.5)], "flat"); },
+    m: () => { const one = S + inside * 0.9 + S2, two = one - S2; return letter([...arch(0, one), ...arch(two, S2 + inside * 0.9 + S2, S2 - 0.01), box(0, 0, S, X), box(one - Math.min(8, S2), 0, one, notched ? top - H + deep(S2) : X * 0.5)], "flat"); },
     n: () => letter([...arch(0, N), box(0, 0, S, X)], "flat"),
     o: () => letter(bowl(0, -over, O, top), "round"),
     p: () => letter(stemmed(0, LOW, X, "left"), "flat", "round"),
     q: () => letter(stemmed(O - S2, LOW, X, "right"), "round", "flat"),
-    r: () => { const w = S + Math.max(inside * 0.62, S * 0.5); return letter([stroke([[S / 2, X * 0.45], [S / 2, T], [w, T]], { join: [1] }), ...notch(S, top - H, 1, 1), box(0, 0, S, X)], "flat", "open"); },
+    r: () => { const w = S + Math.max(inside * 0.62, S * 0.5); return letter([stroke([[S / 2, X * 0.45], [S / 2, T], [w, T]], { join: [1] }), ...notch(S, top - H, 1, 1, S), box(0, 0, S, X)], "flat", "open"); },
     s: () => letter(crook(O * 0.9, top, -over, x3, 0.5, 0.52), "round"),
     t: () => { const l = inside * 0.24, w = S + inside * 0.52; return letter([stroke([[l + S / 2, X + 150], [l + S / 2, H / 2], [l + w, H / 2]], {}), box(0, X - H, l + w * 0.95, X)], "open"); },
     u: () => letter([...cup(N), box(N - S2, 0, N, X)], "flat"),

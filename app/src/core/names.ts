@@ -123,28 +123,37 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   if (designer) fresh.set(9, designer);
   if (url) fresh.set(12, url);
   if (!fresh.get(10)) fresh.delete(10);
-  const records = [
+  const all = [
     ...kept,
     ...[...fresh].map(([id, text]) => ({ ...WINDOWS, id, bytes: utf16(text) })),
-  ].sort((a, b) => a.platform - b.platform || a.encoding - b.encoding || a.language - b.language || a.id - b.id);
-  return pack(records);
+  ].sort(inOrder);
+  return pack(all);
 }
 
 type RawRecord = { platform: number; encoding: number; language: number; id: number; bytes: Uint8Array };
 
-function keptRecords(name: Uint8Array): RawRecord[] {
+const keptRecords = (name: Uint8Array): RawRecord[] => records(name).filter((r) => !REWRITTEN.has(r.id));
+
+function records(name: Uint8Array): RawRecord[] {
   const v = view(name);
   const count = v.getUint16(2), storage = v.getUint16(4);
   const out: RawRecord[] = [];
   for (let i = 0; i < count; i++) {
     const at = 6 + i * 12;
     const id = v.getUint16(at + 6);
-    if (REWRITTEN.has(id)) continue;
     const length = v.getUint16(at + 8), offset = v.getUint16(at + 10);
     out.push({ platform: v.getUint16(at), encoding: v.getUint16(at + 2), language: v.getUint16(at + 4), id, bytes: name.slice(storage + offset, storage + offset + length) });
   }
   return out;
 }
+
+/** The name table with `texts` added under numbers of their own, for the tables that name things by number (fvar, STAT). */
+export function addNames(name: Uint8Array, texts: readonly string[]): { name: Uint8Array; ids: number[] } {
+  const old = records(name), first = Math.max(255, ...old.map((r) => r.id)) + 1, ids = texts.map((_, i) => first + i);
+  return { name: pack([...old, ...texts.map((text, i) => ({ ...WINDOWS, id: ids[i]!, bytes: utf16(text) }))].sort(inOrder)), ids };
+}
+
+const inOrder = (a: RawRecord, b: RawRecord) => a.platform - b.platform || a.encoding - b.encoding || a.language - b.language || a.id - b.id;
 
 function utf16(text: string): Uint8Array {
   const out = new Uint8Array(text.length * 2);

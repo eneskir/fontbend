@@ -19,8 +19,7 @@ export function seedVariable(font: Uint8Array): Uint8Array {
   tables.set("gvar", emptyGvar(glyphs));
   // Left over from a variable font cut to one instance badly, they would name axes it lacks.
   for (const tag of ["avar", "cvar", "HVAR", "VVAR", "MVAR"]) tables.delete(tag);
-  const gdef = tables.get("GDEF");
-  if (gdef || tables.has("GPOS")) tables.set("GDEF", withEmptyStore(gdef ?? null));
+  if (tables.has("GDEF") || tables.has("GPOS")) addStore(tables);
   return writeFont(font, tables);
 }
 
@@ -38,18 +37,34 @@ function emptyGvar(glyphs: number): Uint8Array {
   return out;
 }
 
-/** An ItemVariationStore with no axes, regions or items. */
-function emptyStore(): Uint8Array {
-  const out = new Uint8Array(12), v = view(out);
-  v.setUint16(0, 1); v.setUint32(2, 8);
+/** How a font's pairs move with its axes: where each region of the axes starts, peaks and ends, and rows of how far a value moves in each. */
+export type Moves = { readonly regions: readonly (readonly (readonly [start: number, peak: number, end: number])[])[]; readonly rows: readonly (readonly number[])[] };
+
+/** An ItemVariationStore for a font of that many axes; without `moves` it has no regions or items. */
+function variationStore(axes: number, moves: Moves | null): Uint8Array {
+  const { regions, rows } = moves ?? { regions: [], rows: [] }, list = rows.length ? 12 : 8, data = list + 4 + regions.length * axes * 6;
+  const out = new Uint8Array(data + (rows.length ? 6 + regions.length * 2 * (1 + rows.length) : 0)), v = view(out);
+  v.setUint16(0, 1); v.setUint32(2, list);
+  v.setUint16(list, axes); v.setUint16(list + 2, regions.length);
+  regions.flat(2).forEach((n, i) => v.setInt16(list + 4 + i * 2, n));
+  if (rows.length) {
+    v.setUint16(6, 1); v.setUint32(8, data);
+    [rows.length, regions.length, regions.length, ...regions.keys(), ...rows.flat()].forEach((n, i) => v.setUint16(data + i * 2, n & 0xffff));
+  }
   return out;
 }
 
+/** Gives a variable font GDEF's variation store if it has none: Serifs and Softness need it to move its pairs (core/synth). `moves`: how its pairs move already. */
+export function addStore(tables: Map<string, Uint8Array>, moves: Moves | null = null): void {
+  const fvar = tables.get("fvar");
+  if (fvar) tables.set("GDEF", withStore(tables.get("GDEF") ?? null, variationStore(view(fvar).getUint16(8), moves)));
+}
+
 /**
- * GDEF 1.3 with an empty store after its data. An older header is lengthened to 18 bytes, its
+ * GDEF 1.3 with `store` after its data, unless it has one. An older header is lengthened to 18 bytes, its
  * subtables moved by as much; a missing GDEF is a header with no subtables.
  */
-export function withEmptyStore(gdef: Uint8Array | null): Uint8Array {
+function withStore(gdef: Uint8Array | null, store: Uint8Array): Uint8Array {
   const g = gdef ? view(gdef) : null;
   const minor = g ? g.getUint16(2) : 3;
   if (g && (g.getUint16(0) !== 1 || minor > 3)) throw new Error("seedVariable: unknown GDEF version");
@@ -57,7 +72,6 @@ export function withEmptyStore(gdef: Uint8Array | null): Uint8Array {
   const head = !gdef ? 0 : minor >= 3 ? 18 : minor === 2 ? 14 : 12;
   const body = gdef ? gdef.subarray(head) : new Uint8Array(0);
   const shift = 18 - head, at = 18 + body.length + (body.length & 1);
-  const store = emptyStore();
   const out = new Uint8Array(at + store.length), v = view(out);
   v.setUint16(0, 1); v.setUint16(2, 3);
   const offsets = minor >= 2 ? 5 : 4;

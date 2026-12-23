@@ -7,7 +7,7 @@
  */
 import { glyphMap } from "./cmap";
 import { featureAlternates, readGsub, substitutes, writeGsub, type Feature, type Gsub, type LangSys, type Script } from "./gsub";
-import { withEmptyStore } from "./seed";
+import { addStore } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
 
 /** Two characters → the room added between them, in thousandths of an em (negative: closer). */
@@ -46,21 +46,36 @@ export function readKerns(text: string): Kerns | null {
   return out;
 }
 
-/** A PairPos format 1 subtable moving the first glyph's advance by `room` units for each pair. */
-export function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>): Uint8Array {
+/** A value that moves with the font's axes says where its row is in GDEF's variation store. */
+export const X_ADVANCE_MOVES = 0x40, moveOf = (row: number) => [0, row, 0x8000];
+
+/**
+ * A PairPos format 1 subtable moving the first glyph's advance by `room` units for each pair. `rowOf`: the row of
+ * GDEF's variation store a pair moves by with the font's axes, null for one that stays.
+ */
+export function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>, rowOf?: (first: number, second: number) => number | null): Uint8Array {
   const firsts = [...pairs.keys()].sort((a, b) => a - b);
   const parts: number[] = [];
   const u16 = (n: number) => parts.push((n >> 8) & 0xff, n & 0xff);
   const sets = firsts.map((g) => [...pairs.get(g)!].sort((a, b) => a[0] - b[0]));
-  const setsSize = sets.reduce((n, s) => n + 2 + s.length * 4, 0);
+  const rows = sets.map((s, i) => s.map(([second]) => rowOf?.(firsts[i]!, second) ?? null)), each = rowOf ? 6 : 4;
+  const sizes = sets.map((s, i) => 2 + s.length * each + rows[i]!.filter((r) => r !== null).length * 6), setsSize = sizes.reduce((n, s) => n + s, 0);
   const coverageAt = 10 + firsts.length * 2 + setsSize;
-  u16(1); u16(coverageAt); u16(X_ADVANCE); u16(0); u16(firsts.length);
+  u16(1); u16(coverageAt); u16(X_ADVANCE | (rowOf ? X_ADVANCE_MOVES : 0)); u16(0); u16(firsts.length);
   let at = 10 + firsts.length * 2;
-  for (const s of sets) { u16(at); at += 2 + s.length * 4; }
-  for (const s of sets) {
+  for (const size of sizes) { u16(at); at += size; }
+  sets.forEach((s, i) => {
     u16(s.length);
-    for (const [second, room] of s) { u16(second); u16(room & 0xffff); }
-  }
+    let moves = 2 + s.length * each;
+    s.forEach(([second, room], k) => {
+      u16(second); u16(room & 0xffff);
+      if (!rowOf) return;
+      const moving = rows[i]![k] !== null;
+      u16(moving ? moves : 0);
+      if (moving) moves += 6;
+    });
+    for (const r of rows[i]!) if (r !== null) moveOf(r).forEach(u16);
+  });
   u16(1); u16(firsts.length);
   for (const g of firsts) u16(g);
   if (parts.length > 0xffff) throw new RangeError("kernLetters: too many pairs for one subtable");
@@ -116,7 +131,6 @@ export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
   const gpos = writeGsub({ ...g, scripts, features, lookups: [...g.lookups, { type: PAIR, flag: 0, markSet: null, data: [pairSubtable(pairs)] }] }, GPOS_EXTENSION);
   const out = new Map(tables);
   out.set("GPOS", gpos);
-  // A variable font needs GDEF's variation store for Serifs and Softness to move the pairs (core/synth).
-  if (tables.has("fvar")) out.set("GDEF", withEmptyStore(tables.get("GDEF") ?? null));
+  addStore(out);
   return writeFont(font, out);
 }

@@ -31,10 +31,11 @@ export const catalogFiles: readonly [string, Uint8Array][] = Object.entries(all)
 
 type Hb = typeof import("harfbuzzjs");
 let hb: Hb | null = null;
-/** HarfBuzz's shaper (the full build, tests only): glyphs and positions of a text in a language, with features such as "-liga". */
-export async function shaper(font: Uint8Array): Promise<(text: string, lang: string, features?: string[]) => string> {
+/** HarfBuzz's shaper (the full build, tests only): glyphs and positions of a text in a language, with features such as "-liga". `at`: where on its axes a variable font is. */
+export async function shaper(font: Uint8Array, at: Readonly<Record<string, number>> = {}): Promise<(text: string, lang: string, features?: string[]) => string> {
   hb ??= await import("harfbuzzjs");
   const h = hb, f = new h.Font(new h.Face(new h.Blob(font)));
+  f.setVariations(Object.entries(at).map(([tag, value]) => new h.Variation(tag, value)));
   const buf = new h.Buffer();
   return (text, lang, features = []) => {
     buf.reset();

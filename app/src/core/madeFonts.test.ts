@@ -14,6 +14,7 @@ import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
 import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
+import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
 import { kernLetters } from "./kern";
 import { followAccents } from "./accents";
@@ -109,6 +110,11 @@ describe.skipIf(!dir)("made fonts", () => {
     for (const [id, kit] of Object.entries(KITS)) {
       const letters = kitDrawings(kit), alphabet = withKitPairs(withSpaces(drawLetters(blank.file.bytes, letters)), kitPairs(kit, {}, letters)), made = fontMaker(hb, { original: alphabet, category: null, axes: blankAxes });
       writeFileSync(`${dir}/blank--kit-${id}.ttf`, made({}, names).bytes);
+      // The same alphabet with every weight in one file, whole, and cut to part of its range with rounded corners.
+      const every = withKitPairs(withSpaces(await withWeights(drawLetters(blank.file.bytes, letters), kit)), kitPairs(kit, {}, letters), await otherPairs(kit)), sliding = fontMaker(hb, { original: every, category: null, axes: [weightAxis(kit), ...blankAxes] });
+      writeFileSync(`${dir}/blank--kit-${id}-weights.ttf`, sliding({ wght: [100, 900] }, names).bytes);
+      writeFileSync(`${dir}/blank--kit-${id}-weights-part.ttf`, sliding({ wght: [250, 650], SOFT: 60 }, names).bytes);
+      writeFileSync(`${dir}/blank--kit-${id}-weights-one.ttf`, sliding({ wght: 550 }, names).bytes);
       writeFileSync(`${dir}/blank--kit-${id}-max.ttf`, made(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names).bytes);
     }
   }, 60000);

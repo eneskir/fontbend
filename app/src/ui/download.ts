@@ -1,6 +1,6 @@
 import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
-import { familyMembers, familyOffers, fixedSettings, offersWeights, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
+import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import { specimenHtml, webCss, webFormat } from "../core/webcode";
 
@@ -153,7 +153,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   const fillVariable = (font: CatalogFont) => {
     if (variableFor === font) return;
     variableFor = font;
-    const offers = variableOffers(font.axes);
+    const offers = variableOffers(slidingFont(font).axes);
     variableField.hidden = offers.length === 0;
     variableList.replaceChildren(...offers.map((a) => {
       const box = h("input", { type: "checkbox", class: "check", checked: kept.has(a.tag), onchange: () => {
@@ -178,12 +178,13 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     }));
   };
   /** The axis settings the download is made at: the sliders', with the axes kept as sliders over their ranges; an effect keeps none (core/effects). */
-  const downloadAxes = () => { const s = store.get(); return s.settings.effect ? s.settings.axes : keptVariable(s.font.axes, s.settings.axes, kept, ranges); };
+  const downloadAxes = () => { const s = store.get(); return s.settings.effect ? s.settings.axes : keptVariable(source().axes, s.settings.axes, kept, ranges); };
+  /** The font the download is made from: the user's own, or an alphabet's with every weight when Weight is kept as a slider. */
+  const source = () => { const s = store.get(), all = slidingFont(s.font); return all !== s.font && kept.has("wght") && !s.settings.effect ? all : s.font; };
+  /** The user's own value on each axis; an alphabet's Weight is the one its strokes are at. */
+  const ownAxes = () => { const s = store.get(), from = source(); return from === s.font ? s.settings.axes : { wght: from.axes[0]!.default, ...s.settings.axes }; };
   /** Each font the download holds, the user's own first. */
-  const members = () => {
-    const s = store.get();
-    return familyMembers(s.font, downloadAxes(), family);
-  };
+  const members = () => familyMembers(source(), downloadAxes(), family);
   let info = savedInfo();
   const infoField = (key: keyof InfoText, label: Key, attrs: Record<string, string>, bad?: { test: RegExp; text: Key }) => {
     const id = `font-${key}`;
@@ -234,7 +235,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   const copyCss = h("button", { class: "text-button", type: "button", disabled: true, onclick: () => {
     const s = store.get(), web = webFormat(formats());
     if (!made || !web) return;
-    void navigator.clipboard.writeText(webCss(webFaces(web), s.font.axes, s.font.category, web)).then(() => {
+    void navigator.clipboard.writeText(webCss(webFaces(web), source().axes, s.font.category, web)).then(() => {
       copyCss.textContent = t("download.copied");
       clearTimeout(copiedTimer);
       copiedTimer = window.setTimeout(() => { copyCss.textContent = t("download.copyCss"); }, 2000);
@@ -386,7 +387,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     variableList.hidden = !!s.settings.effect;
     variableHint.textContent = t(s.settings.effect ? "download.variableEffect" : "download.variableHint");
     const all = members(), weight = all[0]!.weight;
-    names = madeNames(s.font, s.name ?? "", s.font.axes, downloadAxes(), lookOf(s.settings), fontInfo(info), weight);
+    names = madeNames(s.font, s.name ?? "", source().axes, downloadAxes(), lookOf(s.settings), fontInfo(info), weight);
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
@@ -396,7 +397,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;
     woff2Row.name.textContent = `${stem}.woff2`;
-    const fixedStem = fileStem(madeNames(s.font, s.name ?? "", s.font.axes, fixedSettings(downloadAxes(), s.settings.axes), lookOf(s.settings), fontInfo(info), weight));
+    const fixedStem = fileStem(madeNames(s.font, s.name ?? "", source().axes, fixedSettings(downloadAxes(), ownAxes()), lookOf(s.settings), fontInfo(info), weight));
     otfRow.name.textContent = `${fixedStem}.otf`;
     ufoRow.name.textContent = `${fixedStem}.ufo`;
     fixedNote.hidden = !hasSliders(downloadAxes());
@@ -436,8 +437,8 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       // The last format left can't be turned off: a ZIP with only the license is no download.
       r.box.disabled = r.box.checked && s.settings.formats.length === 1;
     }
-    const offers = familyOffers(s.font.axes, downloadAxes());
-    weightsRow.el.hidden = !offersWeights(s.font, downloadAxes());
+    const offers = familyOffers(source().axes, downloadAxes());
+    weightsRow.el.hidden = !offersWeights(source(), downloadAxes());
     // A font drawn from its own italic is the italic already.
     italicsRow.el.hidden = !offers.italics || !!s.font.italicOf;
     familyField.hidden = weightsRow.el.hidden && italicsRow.el.hidden;
@@ -445,7 +446,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     familyCount.hidden = fonts === 1;
     familyCount.textContent = tn("download.familyCount", fonts);
     // The other weights are drawn from the sliders' numbers, which a letter drawn by hand does not follow.
-    familyDrawn.hidden = !weight || !Object.keys(s.settings.drawings).length;
+    familyDrawn.hidden = !(weight || source() !== s.font) || !Object.keys(s.settings.drawings).length;
   };
 
   type Now = "making" | "woff2" | "fixed" | "ready" | "failed" | "woff2-failed";
@@ -459,7 +460,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     // A UFO alone is nothing a page can load.
     const web = webFormat(formats());
     copyCss.hidden = !web;
-    if (made && now === "ready" && web) { const st = store.get(); cssCode.textContent = webCss(webFaces(web), st.font.axes, st.font.category, web); }
+    if (made && now === "ready" && web) { const st = store.get(); cssCode.textContent = webCss(webFaces(web), source().axes, st.font.category, web); }
     cssView.hidden = now !== "ready" || !web;
     woff2Row.meta.classList.toggle("is-failed", now === "woff2-failed");
     if (now !== "ready") zipSize.textContent = "";
@@ -484,7 +485,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const s = store.get();
     const own = names!;
     const look = lookOf(s.settings);
-    const all = members();
+    const all = members(), values = ownAxes();
     stopWoff2();
     made = zip = null;
     state("making");
@@ -497,10 +498,10 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
         const n = i === 0 ? own : madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, fontInfo(info), m.weight);
         const { bytes, turkishFix } = await makeFont(m.font, m.settings, look, n, s.settings.subset, s.settings.subsetText);
         // Another weight's letters are needed only here.
-        if (m.weight && m.font !== s.font) forgetFont(m.font);
+        if ((m.weight || m.font.mixed?.weights) && m.font !== s.font) forgetFont(m.font);
         if (id !== job) return;
         // Made with the font, so the names and values are the ones this download was asked for.
-        const fixed = hasSliders(m.settings) ? fixedSettings(m.settings, s.settings.axes) : null;
+        const fixed = hasSliders(m.settings) ? fixedSettings(m.settings, values) : null;
         fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, fixed: fixed
           ? { names: madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info), m.weight), settings: fixed, files: {} }
           : { names: n, settings: m.settings as Readonly<Record<string, number>>, ttf: bytes, files: {} } });
@@ -567,8 +568,8 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     // A web kit beside the fonts: the CSS that loads them and a page that shows them (core/webcode).
     const s = store.get(), web = webFormat(chosen), encoder = new TextEncoder();
     const kit = web ? [
-      { name: WEB_CSS, bytes: encoder.encode(webCss(webFaces(web), s.font.axes, s.font.category, web)) },
-      { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), s.font.axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line)) },
+      { name: WEB_CSS, bytes: encoder.encode(webCss(webFaces(web), source().axes, s.font.category, web)) },
+      { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), source().axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line)) },
     ] : [];
     const bytes = await makeZip([...downloadFiles(files, m.license, singles.map(({ fixed: { files: f } }) => ({ ...(otf && f.otf ? { otf: f.otf } : {}), ...(ufo && f.ufo ? { ufo: f.ufo } : {}) }))), ...kit]);
     if (id !== job) return;

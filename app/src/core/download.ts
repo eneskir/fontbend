@@ -9,6 +9,7 @@ import { stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { ZipEntry } from "./zip";
+import { WEIGHT_NAMES } from "./kitWeights";
 
 /** A trademark the license doesn't cover: told under the name field (`nameHint`) and left out of the suggested name. */
 const coversTrademark = (font: CatalogFont) => font.trademark && (font.local?.license ?? "ofl") === "ofl";
@@ -49,9 +50,6 @@ export const FAMILY_MAX = 31;
  */
 export type MadeNames = { readonly family: string; readonly style: Style; readonly code: string; readonly signed: boolean; readonly info?: FontInfo; readonly weight?: number };
 
-/** What a weight of a family is called in a font's name; the same in every language, as type names are. */
-const WEIGHT_NAMES: Readonly<Record<number, string>> = { 100: "Thin", 700: "Bold", 900: "Black" };
-
 /** The names a made font carries; an empty name falls back to the suggestion. `weight`: the family weight an alphabet made from numbers is drawn at (core/family). */
 export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, look: Partial<Look> = {}, info?: FontInfo, weight?: number): MadeNames {
   const spacing = [look.tracking ? `trk${look.tracking}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
@@ -59,7 +57,7 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
   // A font's own italic says so in its code too, so its file never takes the upright's name.
   const own = font.italicOf ? "ital" : "";
-  return { family, style: isSloped(axes, settings) || own ? "Italic" : "Regular", code: [WEIGHT_NAMES[weight ?? 0] ?? "", settingsCode(axes, settings), own, ...(look.options ?? []), ...spacing, ...effect].filter(Boolean).join(" "), signed: font.local?.license !== "unknown", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
+  return { family, style: isSloped(axes, settings) || own ? "Italic" : "Regular", code: [weight && weight !== 400 ? WEIGHT_NAMES[weight] ?? "" : "", settingsCode(axes, settings), own, ...(look.options ?? []), ...spacing, ...effect].filter(Boolean).join(" "), signed: font.local?.license !== "unknown", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
 }
 
 /**

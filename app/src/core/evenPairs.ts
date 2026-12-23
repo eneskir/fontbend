@@ -8,6 +8,7 @@ import type { Drawings } from "./draw";
 import type { Kerns } from "./kern";
 import { kitDrawings, kitKin, kitText, type Kit } from "./kit";
 import { withPairs } from "./pairGroups";
+import type { Moves } from "./seed";
 import { readTables } from "./sfnt";
 import type { Outline } from "./svg";
 
@@ -132,15 +133,19 @@ export function kitPairs(kit: Kit, own: Drawings, letters?: Drawings): KitPairs 
 export const pairRoom = ({ pairs, kin }: KitPairs, kerns: Kerns, a: string, b: string): number =>
   (pairs[a + b] ?? pairs[(kin.get(a) ?? a) + (kin.get(b) ?? b)] ?? 0) + (kerns[a + b] ?? 0);
 
-/** `font`, the alphabet's letters in it, with its pairs. */
-export function withKitPairs(font: Uint8Array, { pairs, kin }: KitPairs): Uint8Array {
+/** An alphabet's pairs at the other weights its font runs through, and the region of its Weight axis each belongs to. */
+export type OtherPairs = { readonly regions: Moves["regions"]; readonly pairs: readonly Kerns[] };
+
+/** `font`, the alphabet's letters in it, with its pairs. `others`: for a font with a Weight axis, so its pairs move along it too. */
+export function withKitPairs(font: Uint8Array, made: KitPairs, others?: OtherPairs): Uint8Array {
+  const { pairs, kin } = made, all = new Set([pairs, ...(others?.pairs ?? [])].flatMap((p) => Object.keys(p)));
   const gids = new Map([...glyphMap(readTables(font).get("cmap")!)].map(([code, gid]) => [String.fromCodePoint(code), gid]));
   // A group is named after its letter, with a mark so the letter alone can still be meant.
   const groups = new Map<string, string[]>(), group = (c: string) => `@${c}`;
-  for (const pair of Object.keys(pairs)) for (const c of pair) if (!kin.has(c)) groups.set(group(c), [c]);
+  for (const pair of all) for (const c of pair) if (!kin.has(c)) groups.set(group(c), [c]);
   for (const [c, base] of kin) groups.get(group(base))?.push(c);
-  return withPairs(font, { first: groups, second: groups, pairs: Object.entries(pairs).map(([pair, room]) => {
-    const [a, b] = [...pair] as [string, string], alone = kin.has(a) || kin.has(b);
-    return [alone ? a : group(a), alone ? b : group(b), room] as const;
+  return withPairs(font, { first: groups, second: groups, regions: others?.regions, pairs: [...all].map((pair) => {
+    const [a, b] = [...pair] as [string, string], alone = kin.has(a) || kin.has(b), room = pairRoom(made, {}, a, b);
+    return [alone ? a : group(a), alone ? b : group(b), room, others?.pairs.map((p) => pairRoom({ pairs: p, kin }, {}, a, b) - room)] as const;
   }) }, gids);
 }

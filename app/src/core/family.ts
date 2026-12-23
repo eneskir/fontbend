@@ -9,11 +9,8 @@ import type { AxisSetting } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { CatalogFont } from "./catalog";
 import { italicFont } from "./italic";
-import { KIT_RANGE, type Kit } from "./kit";
+import { FAMILY_WEIGHTS, kitAt, kitWeight } from "./kitWeights";
 import { withBase, withOwn } from "./mixing";
-
-/** Thin, Regular, Bold and Black, as OpenType numbers weights. */
-export const FAMILY_WEIGHTS: readonly number[] = [100, 400, 700, 900];
 
 export type FamilyChoice = { readonly weights: boolean; readonly italics: boolean };
 
@@ -103,38 +100,13 @@ export function familyMember(font: CatalogFont, settings: Readonly<Record<string
   return { font: withBase(font, italic), settings: rest };
 }
 
-/** The strokes of an alphabet at each weight of a family, upright and level: what a plain one has. */
-const WEIGHT_STROKES: Readonly<Record<number, readonly [number, number]>> = { 100: [26, 24], 400: [90, 78], 700: [150, 122], 900: [205, 158] };
-
-/** The weight an alphabet made from numbers (core/kit) is nearest to, by how heavy its two uprights are together. */
-export function kitWeight(kit: Kit): number {
-  const heavy = kit.stem * (1 + kit.second / 100) / 2, far = (w: number) => Math.abs(Math.log(heavy / WEIGHT_STROKES[w]![0]));
-  return FAMILY_WEIGHTS.reduce((a, b) => (far(b) < far(a) ? b : a));
-}
-
-/**
- * The alphabet drawn at another weight: its strokes grow and shrink as a plain alphabet's do. Where the heaviest or
- * the thinnest would pass a slider's end, every step that way is made smaller, so no two weights come out the same.
- */
-export function kitAt(kit: Kit, weight: number): Kit {
-  const from = kitWeight(kit);
-  const step = (value: number, side: 0 | 1, { min, max }: { readonly min: number; readonly max: number }) => {
-    const grown = (w: number) => WEIGHT_STROKES[w]![side] / WEIGHT_STROKES[from]![side] - 1, end = grown(weight > from ? 900 : 100), last = value * (1 + end);
-    const room = weight === from || (last >= min && last <= max) ? 1 : ((last > max ? max : min) / value - 1) / end;
-    return Math.round(value * (1 + grown(weight) * room));
-  };
-  const stem = step(kit.stem, 0, KIT_RANGE.stem), bar = step(kit.bar, 1, KIT_RANGE.bar);
-  // A second stroke much thinner than the first stays thick enough to be seen.
-  return weight === from ? kit : { ...kit, stem, bar, second: Math.min(100, Math.max(kit.second, Math.ceil(KIT_RANGE.stem.min / stem * 100))) };
-}
-
 /** One font of a download. `weight`: the family weight an alphabet made from numbers is drawn at, when its family is asked for. */
 export type Member = { readonly font: CatalogFont; readonly settings: Settings; readonly weight?: number };
 
 /** The fonts a download holds, the user's own first. */
 export function familyMembers(font: CatalogFont, settings: Settings, choice: FamilyChoice): Member[] {
   const offers = familyOffers(font.axes, settings), italics = choice.italics && offers.italics && !font.italicOf, kit = font.mixed?.kit;
-  if (kit && choice.weights) {
+  if (kit && choice.weights && !font.mixed?.weights) {
     const own = kitWeight(kit), slopes = familySettings(font.axes, settings, { weights: false, italics });
     return [own, ...FAMILY_WEIGHTS.filter((w) => w !== own)].flatMap((weight) => slopes.map((s) => ({ font: weight === own ? font : withOwn(font, { kit: kitAt(kit, weight) }), settings: s, weight })));
   }
@@ -142,4 +114,7 @@ export function familyMembers(font: CatalogFont, settings: Settings, choice: Fam
 }
 
 /** Whether the download can hold more weights: a font with a Weight slider, or an alphabet made from numbers. */
-export const offersWeights = (font: CatalogFont, settings: Settings): boolean => !!font.mixed?.kit || familyOffers(font.axes, settings).weights;
+export const offersWeights = (font: CatalogFont, settings: Settings): boolean => (!!font.mixed?.kit && !font.mixed.weights) || familyOffers(font.axes, settings).weights;
+
+/** The font a download can keep sliders of: an alphabet made from numbers gets a Weight that runs through its family (core/kitWeights), any other font has its own axes. */
+export const slidingFont = (font: CatalogFont): CatalogFont => (font.mixed?.kit ? withOwn(font, { weights: true }) : font);

@@ -1,5 +1,6 @@
 /** The Draw view's panel, in the place of Adjust: the open letter's room on each side, its shapes, and the chosen shape or points. */
 import { boxOf, flipped, moveNodes, removeNodes, reordered, resized, roomOf, setRoom, setTurn, turnOf, type Box, type Turn } from "../core/shapeEdit";
+import { joins } from "../core/ligatures";
 import type { Shape } from "../core/shapes";
 import { t, num, type Key } from "../i18n";
 import type { Desk } from "./desk";
@@ -86,10 +87,10 @@ export function letterPanel(desk: Desk, alphabet: () => void): HTMLElement {
   let rowsFor = "";
   function fill() {
     const { char, drawn: { shapes }, selection: { shape, spots } } = desk, chosen = shape !== null ? shapes[shape] : undefined;
-    title.textContent = t("desk.letter", { char });
+    title.textContent = t(joins(char) ? "desk.letters" : "desk.letter", { char });
     const drawn = desk.isDrawn(char);
     reset.hidden = !drawn;
-    note.textContent = desk.blank ? (shapes.length ? "" : t("desk.start")) : t(drawn ? "desk.yours" : "desk.fonts");
+    note.textContent = joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : t(drawn ? "desk.yours" : "desk.fonts");
     note.hidden = !note.textContent;
     ready.hidden = !desk.blank;
     const room = roomOf(desk.drawn);

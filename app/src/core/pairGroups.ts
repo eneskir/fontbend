@@ -1,7 +1,7 @@
 /** Pair spacing by groups of glyphs, as a GPOS table for a font without one: a group's pairs are written once, however many glyphs it has. */
 import { table } from "./blank";
-import { writeGsub } from "./gsub";
-import { addPairs, EMPTY, moveOf, pairSubtables, SUBTABLE_MAX, X_ADVANCE_MOVES } from "./kern";
+import { EMPTY, writeGsub } from "./gsub";
+import { addPairs, moveOf, pairSubtables, SUBTABLE_MAX, X_ADVANCE_MOVES } from "./kern";
 import type { Moves } from "./seed";
 
 /** The room between two glyphs or groups of glyphs; `first` and `second` list the groups by name. */

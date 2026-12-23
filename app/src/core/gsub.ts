@@ -110,10 +110,13 @@ export function substitutes(g: Gsub, from: Iterable<number>): Set<number> {
 }
 
 /** The lookups the subtables of a contextual or chained contextual lookup call, in any rule. */
-export function called(v: DataView, lookup: Lookup): number[] {
+export const called = (v: DataView, lookup: Lookup): number[] => calledAt(v, lookup).map((at) => v.getUint16(at));
+
+/** Where in the table those are written. */
+function calledAt(v: DataView, lookup: Lookup): number[] {
   if (!("at" in lookup)) return [];
   const out: number[] = [], u16 = (at: number) => v.getUint16(at);
-  const records = (at: number, count: number) => { for (let k = 0; k < count; k++) out.push(u16(at + k * 4 + 2)); };
+  const records = (at: number, count: number) => { for (let k = 0; k < count; k++) out.push(at + k * 4 + 2); };
   // A rule: [backtrack count, glyphs,] input count, input glyphs after the first, [lookahead count, glyphs,] then its records.
   const rule = (at: number) => {
     if (lookup.type === CONTEXT_SUB) return records(at + 4 + (u16(at) - 1) * 2, u16(at + 2));
@@ -134,10 +137,23 @@ export function called(v: DataView, lookup: Lookup): number[] {
     else if (format === 2) sets(at, lookup.type === CONTEXT_SUB ? 6 : 10);
     else if (format === 3 && lookup.type === CONTEXT_SUB) records(at + 6 + u16(at + 2) * 2, u16(at + 4));
     else if (format === 3) {
-      let p = at + 2 + u16(at + 2) * 2;
+      let p = at + 4 + u16(at + 2) * 2;
       p += 2 + u16(p) * 2;
       p += 2 + u16(p) * 2;
       records(p + 2, u16(p));
+    }
+  }
+  return out;
+}
+
+/** Where the alternates of feature variations name their lookups. */
+function alternatesAt(v: DataView, at: number): number[] {
+  const out: number[] = [];
+  for (let r = 0; at && r < v.getUint32(at + 4); r++) {
+    const fts = at + v.getUint32(at + 8 + r * 8 + 4);
+    for (let k = 0; k < v.getUint16(fts + 4); k++) {
+      const ft = fts + v.getUint32(fts + 6 + k * 6 + 2);
+      for (let j = 0; j < v.getUint16(ft + 2); j++) out.push(ft + 4 + j * 2);
     }
   }
   return out;
@@ -155,6 +171,75 @@ export function featureAlternates(v: DataView, at: number): { feature: number; l
     }
   }
   return out;
+}
+
+/** An empty GSUB or GPOS, for a font without one: no scripts, features or lookups yet. */
+export const EMPTY: Gsub = { bytes: new Uint8Array(0), minor: 0, variations: 0, scripts: [], features: [], lookups: [] };
+
+/** `g` with room for a lookup at `index`: each one from there on moves up, wherever the table names it. */
+function opened(g: Gsub, index: number): Gsub {
+  const bytes = g.bytes.slice(), v = view(bytes), up = (l: number) => (l >= index ? l + 1 : l);
+  const named = new Set([...g.lookups.flatMap((l) => (l.type === CONTEXT_SUB || l.type === CONTEXT_SUB + 1 ? calledAt(v, l) : [])), ...alternatesAt(v, g.variations)]);
+  for (const at of named) v.setUint16(at, up(v.getUint16(at)));
+  return { ...g, bytes, features: g.features.map((f) => ({ ...f, lookups: f.lookups.map(up) })) };
+}
+
+/** `font` with `lookup` in its `tag` features, in every language system, and a feature for those without one. `index`: its turn among the lookups; the last when left out. */
+export function addLookup(font: Gsub, tag: string, lookup: Lookup, index = font.lookups.length): Gsub {
+  const g = index < font.lookups.length ? opened(font, index) : font;
+  const own = g.features.flatMap((f, i) => (f.tag === tag ? [i] : []));
+  // A feature that feature variations swap at some axis values would lose the lookup there.
+  if (g.variations && featureAlternates(view(g.bytes), g.variations).some((a) => own.includes(a.feature))) fail(`the font's ${tag} changes with its axes`);
+  const fresh = g.features.length;
+  const features: Feature[] = g.features.map((f) => (f.tag === tag ? { ...f, lookups: [...f.lookups, index].sort((a, b) => a - b) } : f));
+  let used = !g.scripts.length;
+  const having = (sys: LangSys): LangSys => {
+    if (sys.features.some((f) => own.includes(f))) return sys;
+    used = true;
+    return { ...sys, features: [...sys.features, fresh] };
+  };
+  const scripts: readonly Script[] = g.scripts.length
+    ? g.scripts.map((s) => ({ ...s, base: s.base && having(s.base), langs: s.langs.map((l) => ({ ...l, sys: having(l.sys) })) }))
+    : ["DFLT", "latn"].map((t) => ({ tag: t, base: { required: 0xffff, features: [fresh] }, langs: [] }));
+  if (used) features.push({ tag, lookups: [index], params: null });
+  return { ...g, scripts, features, lookups: [...g.lookups.slice(0, index), lookup, ...g.lookups.slice(index)] };
+}
+
+export type Lig = { readonly glyph: number; readonly parts: readonly number[] };
+
+/** The ligatures of one ligature substitution subtable, in the order the shaper tries them. */
+export function readLigatures(v: DataView, at: number): Lig[] {
+  const firsts = coverage(v, at + v.getUint16(at + 2)), out: Lig[] = [];
+  firsts.forEach((first, i) => {
+    const set = at + v.getUint16(at + 6 + i * 2);
+    for (let k = 0; k < v.getUint16(set); k++) {
+      const lig = set + v.getUint16(set + 2 + k * 2), count = v.getUint16(lig + 2);
+      out.push({ glyph: v.getUint16(lig), parts: [first, ...Array.from({ length: count - 1 }, (_, c) => v.getUint16(lig + 4 + c * 2))] });
+    }
+  });
+  return out;
+}
+
+/** A ligature substitution subtable; each first glyph's ligatures keep their order. */
+export function writeLigatures(ligs: readonly Lig[]): Uint8Array {
+  const sets = new Map<number, Lig[]>();
+  for (const l of ligs) sets.set(l.parts[0]!, [...(sets.get(l.parts[0]!) ?? []), l]);
+  const firsts = [...sets.keys()].sort((a, b) => a - b);
+  const out: number[] = [];
+  const u16 = (n: number) => { if (n < 0 || n > 0xffff) throw new RangeError(`${n} does not fit 16 bits`); out.push(n >> 8, n & 0xff); };
+  const fill = (at: number, n: number) => { if (n > 0xffff) throw new RangeError(`offset ${n} does not fit 16 bits`); out[at] = n >> 8; out[at + 1] = n & 0xff; };
+  u16(1); const coverageSlot = out.length; u16(0); u16(firsts.length);
+  const setSlots = firsts.map(() => { const s = out.length; u16(0); return s; });
+  firsts.forEach((first, i) => {
+    const set = out.length, list = sets.get(first)!;
+    fill(setSlots[i]!, set);
+    u16(list.length);
+    const slots = list.map(() => { const s = out.length; u16(0); return s; });
+    list.forEach((l, k) => { fill(slots[k]!, out.length - set); u16(l.glyph); u16(l.parts.length); for (const p of l.parts.slice(1)) u16(p); });
+  });
+  fill(coverageSlot, out.length);
+  u16(1); u16(firsts.length); for (const f of firsts) u16(f);
+  return Uint8Array.from(out);
 }
 
 class Writer {

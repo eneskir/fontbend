@@ -2,7 +2,7 @@ import { clampToReach } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
-import { DRAWABLE, type Drawing } from "./draw";
+import { drawable, type Drawing } from "./draw";
 import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
 import { KERN_RANGE, kernRoom, pairChars, PAIRING, type Pairing } from "./kern";
@@ -89,7 +89,7 @@ export function setTweak(state: EditorState, char: string, tweak: Tweak | null):
 
 /** `char` drawn as `drawing` (core/draw), or back to the font's own with null. */
 export function setDrawing(state: EditorState, char: string, drawing: Drawing | null): EditorState {
-  if (!DRAWABLE.test(char)) return state;
+  if (!drawable(char)) return state;
   const { [char]: old, ...rest } = state.settings.drawings;
   if (!old && !drawing) return state;
   return withDrawings(state, drawing ? { ...rest, [char]: drawing } : rest);
@@ -210,7 +210,8 @@ export const spacingStyle = (state: EditorState) => ({
 
 /** CSS font-feature-settings for the letter options turned on. */
 export const featureSettings = (state: EditorState): string =>
-  state.settings.options.length ? state.settings.options.map((o) => `"${o}" 1`).join(", ") : "normal";
+  // Browsers part the letters a font joins once they are spaced; the made font, whose spacing is its own, keeps them joined.
+  [...state.settings.options, ...(state.settings.tracking ? ["liga", "clig"] : [])].map((o) => `"${o}" 1`).join(", ") || "normal";
 
 /** The value an axis shows: the user's when set (the low end of a range), else the default. */
 export function axisValue(state: EditorState, tag: string): number {

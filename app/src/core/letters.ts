@@ -5,6 +5,8 @@
 import { glyphMap } from "./cmap";
 import { flatten } from "./flatten";
 import { segments } from "./glyf";
+import { EMPTY, readGsub } from "./gsub";
+import { joined, joins } from "./ligatures";
 import { advanceOffset } from "./newaxes";
 import { united, type Contours } from "./planar";
 import { readTables, view } from "./sfnt";
@@ -12,7 +14,7 @@ import { normalizer, outlineAt, scalar } from "./variation";
 
 /** The clean edge of a letter's ink, the ink on its left, and its advance. */
 export type Letter = { readonly ink: Contours; readonly advance: number };
-/** A character at axis values (user units, by tag); null for one the font lacks or that can't be read. */
+/** A character, or a few the font joins into one glyph (core/ligatures), at axis values (user units, by tag); null for one the font lacks or that can't be read. */
 export type Letters = (char: string, values: Readonly<Record<string, number>>) => Letter | null;
 
 /** `clean`: overlapping parts joined into one edge; left as they are they come much faster, for measuring only. */
@@ -20,9 +22,15 @@ export function lettersOf(font: Uint8Array, clean = true): Letters {
   const tables = readTables(font), gvar = tables.get("gvar"), cmap = tables.get("cmap"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), head = tables.get("head");
   if (!gvar || !cmap || !hhea || !hmtx || !head || !tables.has("fvar")) return () => null;
   const map = glyphMap(cmap), coordsAt = normalizer(tables), k = 1000 / view(head).getUint16(18);
-  const read = new Map<number, ReturnType<typeof flatten>>();
+  const read = new Map<number, ReturnType<typeof flatten>>(), gsub = tables.get("GSUB"), subs = gsub ? readGsub(gsub) : EMPTY;
+  const glyphOf = (key: string): number | undefined => {
+    if (!joins(key)) return map.get(key.codePointAt(0)!);
+    const parts = [...key].map((c) => map.get(c.codePointAt(0)!));
+    const one = parts.every((p) => p !== undefined) ? joined(subs, parts) : [];
+    return one.length === 1 ? one[0] : undefined;
+  };
   return (char, values) => {
-    const g = map.get(char.codePointAt(0)!);
+    const g = glyphOf(char);
     if (g === undefined) return null;
     if (!read.has(g)) read.set(g, flatten(tables, gvar, g));
     const flat = read.get(g);

@@ -10,7 +10,7 @@
  */
 import { glyphMap } from "./cmap";
 import { glyphData, outline, segments, type Glyph } from "./glyf";
-import { called, coverage, featureAlternates, readGsub, singleTarget, writeGsub, type Feature, type Gsub, type LangSys, type Lookup, type Script } from "./gsub";
+import { called, coverage, featureAlternates, readGsub, readLigatures, singleTarget, writeGsub, writeLigatures, type Feature, type Gsub, type LangSys, type Lig, type Lookup, type Script } from "./gsub";
 import { lsbOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { readSource } from "./transform";
@@ -37,42 +37,6 @@ function single(v: DataView, lookup: Lookup, gid: number): number {
     if (k >= 0) return singleTarget(v, at, gid, k);
   }
   return gid;
-}
-
-export type Lig = { readonly glyph: number; readonly parts: readonly number[] };
-
-/** The ligatures of one ligature substitution subtable, in the order the shaper tries them. */
-function ligatures(v: DataView, at: number): Lig[] {
-  const firsts = coverage(v, at + v.getUint16(at + 2)), out: Lig[] = [];
-  firsts.forEach((first, i) => {
-    const set = at + v.getUint16(at + 6 + i * 2);
-    for (let k = 0; k < v.getUint16(set); k++) {
-      const lig = set + v.getUint16(set + 2 + k * 2), count = v.getUint16(lig + 2);
-      out.push({ glyph: v.getUint16(lig), parts: [first, ...Array.from({ length: count - 1 }, (_, c) => v.getUint16(lig + 4 + c * 2))] });
-    }
-  });
-  return out;
-}
-
-function writeLigatures(ligs: readonly Lig[]): Uint8Array {
-  const sets = new Map<number, Lig[]>();
-  for (const l of ligs) sets.set(l.parts[0]!, [...(sets.get(l.parts[0]!) ?? []), l]);
-  const firsts = [...sets.keys()].sort((a, b) => a - b);
-  const out: number[] = [];
-  const u16 = (n: number) => { if (n < 0 || n > 0xffff) throw new RangeError(`${n} does not fit 16 bits`); out.push(n >> 8, n & 0xff); };
-  const fill = (at: number, n: number) => { if (n > 0xffff) throw new RangeError(`offset ${n} does not fit 16 bits`); out[at] = n >> 8; out[at + 1] = n & 0xff; };
-  u16(1); const coverageSlot = out.length; u16(0); u16(firsts.length);
-  const setSlots = firsts.map(() => { const s = out.length; u16(0); return s; });
-  firsts.forEach((first, i) => {
-    const set = out.length, list = sets.get(first)!;
-    fill(setSlots[i]!, set);
-    u16(list.length);
-    const slots = list.map(() => { const s = out.length; u16(0); return s; });
-    list.forEach((l, k) => { fill(slots[k]!, out.length - set); u16(l.glyph); u16(l.parts.length); for (const p of l.parts.slice(1)) u16(p); });
-  });
-  fill(coverageSlot, out.length);
-  u16(1); u16(firsts.length); for (const f of firsts) u16(f);
-  return Uint8Array.from(out);
 }
 
 type Ring = { x: number; y: number }[];
@@ -157,7 +121,7 @@ export function fixTurkish(tables: Map<string, Uint8Array>): TurkishFix {
     if (lookupCopies.has(key)) return lookupCopies.get(key)!;
     let out = index;
     if (l.type === LIGATURE && "at" in l) {
-      const subs = l.at.map((at) => v.getUint16(at) === 1 ? ligatures(v, at) : null);
+      const subs = l.at.map((at) => v.getUint16(at) === 1 ? readLigatures(v, at) : null);
       const bad = (lig: Lig) => lig.parts.includes(iGid) && verdict(lig, iGid) !== "kept";
       if (subs.some((s) => s?.some(bad))) {
         if (subs.some((s) => s === null)) throw new Error("a ligature subtable has an unknown format");

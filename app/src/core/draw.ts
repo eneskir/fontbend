@@ -17,11 +17,12 @@ import { joins, keyText, readKey, withJoins } from "./ligatures";
 import type { Shape } from "./shapes";
 import { readOutline, type Outline } from "./svg";
 import { encodeSimple } from "./transform";
+import { variantOf, withVariants } from "./variants";
 
 /** A letter's outline, and the shapes it was made from when it was drawn here (core/shapes); a share link carries only the outline. */
 export type Drawing = Outline & { readonly shapes?: readonly Shape[] };
 
-/** Character, or the characters that join into one, such as fi → what is drawn for it. */
+/** Character, or the characters that join into one, such as fi, or a letter's other shape (core/variants) → what is drawn for it. */
 export type Drawings = Readonly<Record<string, Drawing>>;
 
 /** The first Private Use Area code point, where new symbols go. */
@@ -31,12 +32,13 @@ export const PRIVATE_USE_END = 0xf8ff;
 /** A character a drawing may stand for: one code point, not a space or a control character. */
 const DRAWABLE = /^[^\p{Z}\p{C}]$|^[\u{E000}-\u{F8FF}]$/u;
 
-/** What a drawing may stand for: a character, or a few that join (core/ligatures). */
-export const drawable = (key: string): boolean => DRAWABLE.test(key) || joins(key);
+/** What a drawing may stand for: a character, a few that join (core/ligatures), or a letter's other shape (core/variants). */
+export const drawable = (key: string): boolean => DRAWABLE.test(key) || joins(key) || variantOf(key) !== null;
 
-/** How a drawn character is named: itself, or its code point for a Private Use Area symbol, which only the font draws. */
+/** How a drawn character is named: itself, "a (1)" for its first other shape, or its code point for a Private Use Area symbol, which only the font draws. */
 export const charName = (c: string): string => {
-  const code = c.codePointAt(0)!;
+  const code = c.codePointAt(0)!, other = variantOf(c);
+  if (other) return `${charName(other.char)} (${other.set})`;
   return code >= PRIVATE_USE && code <= PRIVATE_USE_END ? `U+${code.toString(16).toUpperCase()}` : c;
 };
 
@@ -123,8 +125,8 @@ export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, numbe
   return out;
 }
 
-/** A glyph's name for a character, or for a few that join: "uni20AC", "f_i". */
-const glyphName = (key: string): string => [...key].map((c, _, all) => {
+/** A glyph's name for a character, for a few that join, or for a letter's other shape: "uni20AC", "f_i", "a.ss01". */
+const glyphName = (key: string): string => variantOf(key) ? `${glyphName([...key][0]!)}.ss${String(variantOf(key)!.set).padStart(2, "0")}` : [...key].map((c, _, all) => {
   const hex = c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0");
   return all.length > 1 && /[A-Za-z]/.test(c) ? c : hex.length > 4 ? `u${hex}` : `uni${hex}`;
 }).join("_");
@@ -160,14 +162,15 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
   const need = (tag: string) => tables.get(tag) ?? (() => { throw new Error(`drawLetters: no ${tag} table`); })();
   const em = view(need("head")).getUint16(18), map = glyphMap(need("cmap")), count = view(need("maxp")).getUint16(4);
   const drawn = Object.keys(drawings);
-  const single = drawn.filter((c) => !joins(c)), fresh = single.filter((c) => !map.has(c.codePointAt(0)!));
+  const single = drawn.filter((c) => !joins(c) && !variantOf(c)), fresh = single.filter((c) => !map.has(c.codePointAt(0)!));
   const glyphOf = (c: string) => map.get(c.codePointAt(0)!) ?? (fresh.includes(c) ? count + fresh.indexOf(c) : undefined);
   // Letters that join need each of their letters in the font.
   const joining = new Map(drawn.filter(joins).flatMap((c) => {
     const parts = [...c].map(glyphOf);
     return parts.every((p) => p !== undefined) ? [[c, parts] as const] : [];
   }));
-  const chars = [...single, ...joining.keys()], added = [...fresh, ...joining.keys()];
+  const others = drawn.filter((c) => variantOf(c) && glyphOf(variantOf(c)!.char) !== undefined);
+  const chars = [...single, ...joining.keys(), ...others], added = [...fresh, ...joining.keys(), ...others];
   if (count + added.length > 0xffff) throw new Error("drawLetters: too many glyphs");
   const total = count + added.length;
   const gids = new Map(chars.map((c) => [c, added.includes(c) ? count + added.indexOf(c) : glyphOf(c)!]));
@@ -188,6 +191,7 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
     const cmap = new Map(map);
     for (const c of fresh) cmap.set(c.codePointAt(0)!, gids.get(c)!);
     if (joining.size) out.set("GSUB", withJoins(tables.get("GSUB"), [...joining].map(([c, parts]) => [parts, gids.get(c)!] as const)));
+    if (others.length) out.set("GSUB", withVariants(out.get("GSUB"), others.map((c) => [variantOf(c)!.set, glyphOf(variantOf(c)!.char)!, gids.get(c)!] as const)));
     out.set("cmap", writeCmap(need("cmap"), cmap)).set("hhea", hhea);
     if (tables.has("post")) {
       out.set("post", namedPost(need("post"), added));

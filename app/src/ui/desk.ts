@@ -14,6 +14,7 @@ import { heightsOf, type Heights } from "../core/metrics";
 import { baseFont, withOwn } from "../core/mixing";
 import { moveNodes, tweaked, type Spot } from "../core/shapeEdit";
 import { drawnOutline, outlineOf, shapesFrom, shapesOf, type Drawn, type Shape } from "../core/shapes";
+import { SHAPES_MAX, variantKey, variantOf } from "../core/variants";
 import type { Store } from "../store";
 import { drawnValues, loadStems } from "./drawn";
 import { fontForLetters, forgetFont } from "./faces";
@@ -69,6 +70,9 @@ export function createDesk(store: Store) {
       return tweak ? tweaked(d, tweak) : d;
     }
     if (joins(char)) return together(char);
+    // Another shape of a letter starts as the letter is.
+    const other = variantOf(char);
+    if (other) return read(other.char);
     if (s.settings.kit) return kitLetters(s.settings.kit, s.settings.drawings, [char]).get(char) ?? NEW;
     if (blank(s)) return NEW;
     const letter = own?.letters(char, values());
@@ -134,14 +138,14 @@ export function createDesk(store: Store) {
     const changed = now.settings.drawings !== before.settings.drawings;
     if (changed) {
       const redrawn = [...new Set([...Object.keys(now.settings.drawings), ...Object.keys(before.settings.drawings)])].filter((c) => now.settings.drawings[c] !== before.settings.drawings[c]);
-      for (const c of [...looks.keys()]) if (redrawn.includes(c) || (joins(c) && redrawn.some((r) => c.includes(r)))) looks.delete(c);
+      for (const c of [...looks.keys()]) if (redrawn.includes(c) || (c.length > 1 && redrawn.some((r) => c.includes(r)))) looks.delete(c);
       make();
     }
     refresh();
     const same = own && plain(now) === own.font;
     if (same && now.settings.axes !== before.settings.axes) return settle();
-    // Letters open side by side follow each of them.
-    if (same && ((now.settings.drawings[char] ?? null) !== kept || (changed && !kept && joins(char)))) {
+    // Letters open side by side, or a letter's other shape, follow the letters they start from.
+    if (same && ((now.settings.drawings[char] ?? null) !== kept || (changed && !kept && (joins(char) || variantOf(char))))) {
       reopen(true);
       tell("letter");
     }
@@ -169,6 +173,14 @@ export function createDesk(store: Store) {
     get failed() { return failed; },
     get blank() { return blank(); },
     isDrawn: (c: string) => drawingOf(c) !== undefined,
+    /** The other shapes the user drew for letters, letter by letter. */
+    get others() { return Object.keys(store.get().settings.drawings).filter(variantOf).sort(); },
+    /** The key for one more shape of the open letter; null for letters that join, and past the last set. */
+    get another() {
+      const { char: c } = variantOf(char) ?? { char };
+      const set = joins(c) || (blank() && !drawingOf(c)) ? undefined : Array.from({ length: SHAPES_MAX }, (_, i) => variantKey(c, i + 1)).find((k) => !drawingOf(k));
+      return set && set !== char ? set : null;
+    },
     /** The letters the user joined into one drawing, the longest first. */
     get joined() { return Object.keys(store.get().settings.drawings).filter(joins).sort((a, b) => b.length - a.length); },
     /** Starts reading the font; until then nothing is fetched or worked out. */
@@ -222,7 +234,7 @@ export function createDesk(store: Store) {
         const o = drawnOutline(drawn);
         look = { d: o?.d ?? "", advance: drawn.advance, empty: false };
       } else if (drawing) look = { d: drawing.d, advance: drawing.advance, empty: false };
-      else if (joins(c)) {
+      else if (joins(c) || variantOf(c)) {
         if (!own) return null;
         const o = drawnOutline(read(c));
         look = o && { ...o, empty: false };

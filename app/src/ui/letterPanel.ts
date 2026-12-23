@@ -1,7 +1,9 @@
 /** The Draw view's panel, in the place of Adjust: the open letter's room on each side, its shapes, and the chosen shape or points. */
 import { boxOf, flipped, moveNodes, removeNodes, reordered, resized, roomOf, setRoom, setTurn, turnOf, type Box, type Turn } from "../core/shapeEdit";
+import { charName } from "../core/draw";
 import { joins } from "../core/ligatures";
 import type { Shape } from "../core/shapes";
+import { variantOf } from "../core/variants";
 import { t, num, type Key } from "../i18n";
 import type { Desk } from "./desk";
 import { h, listStep } from "./dom";
@@ -79,18 +81,20 @@ export function letterPanel(desk: Desk, alphabet: () => void): HTMLElement {
   const turns = choice("desk.points", [["sharp", "desk.sharp"], ["smooth", "desk.smooth"], ["free", "desk.free"]], (id) => desk.editShapes(desk.selection.spots.reduce((shapes, spot) => setTurn(shapes, spot, id as Turn), [...desk.drawn.shapes])));
   const pointBox = h("div", {}, h("div", { class: "panel-head is-sub" }, pointTitle, h("button", { class: "text-button", type: "button", onclick: () => desk.editShapes(removeNodes(desk.drawn.shapes, desk.selection.spots), { shape: null, spots: [] }) }, t("desk.delete"))), turns.el);
 
+  const another = h("button", { class: "text-button letter-another", type: "button", onclick: () => { const key = desk.another; if (key) desk.open(key); } }, t("desk.another"));
   const ready = h("button", { class: "text-button letter-ready", type: "button", onclick: alphabet }, t("desk.ready"));
 
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset), note, ready, rooms, shapesBox, pointBox, shapeBox);
+    h("div", { class: "panel-head" }, title, reset), note, ready, rooms, another, shapesBox, pointBox, shapeBox);
 
   let rowsFor = "";
   function fill() {
     const { char, drawn: { shapes }, selection: { shape, spots } } = desk, chosen = shape !== null ? shapes[shape] : undefined;
-    title.textContent = t(joins(char) ? "desk.letters" : "desk.letter", { char });
+    title.textContent = t(joins(char) ? "desk.letters" : "desk.letter", { char: charName(char) });
     const drawn = desk.isDrawn(char);
     reset.hidden = !drawn;
-    note.textContent = joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : t(drawn ? "desk.yours" : "desk.fonts");
+    another.hidden = !desk.another || (desk.blank && !shapes.length);
+    note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : t(drawn ? "desk.yours" : "desk.fonts");
     note.hidden = !note.textContent;
     ready.hidden = !desk.blank;
     const room = roomOf(desk.drawn);

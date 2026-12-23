@@ -563,6 +563,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .icon-pen { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M8 13.5V8.6M8 13.5 4.4 8 8 2.5 11.6 8z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-rectangle { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 3.75h10.5v8.5H2.75z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-oval { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cellipse cx='8' cy='8' rx='5.25' ry='4.75'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-brush { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M13.5 2.5 7.25 8.75'/%3E%3Cpath d='M7.6 8.4c1.5 1.4.9 4.6-1.9 5-1.3.2-2.6-.1-3.4-.6 1.1-.3 1.2-1.2 1.4-2.3.3-1.9 2.4-3.2 3.9-2.1z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-picture { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.25 3.25h11.5v9.5H2.25z'/%3E%3Cpath d='M2.5 11.25 6 7.5l2.75 3 1.75-1.75 3 3'/%3E%3Ccircle cx='10.6' cy='5.9' r='.6'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-cut { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 2.75h7v7h-7z'/%3E%3Cpath d='M6.5 6.5h6.75v6.75H6.5z' stroke-dasharray='2 1.4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-minus { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3 8h10'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-fit { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 5.5V2.75H5.5M10.5 2.75h2.75V5.5M13.25 10.5v2.75H10.5M5.5 13.25H2.75V10.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
@@ -579,6 +581,11 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .draw[hidden] { display: none; }
 .draw-board { position: relative; flex: 1; min-height: 0; }
 .draw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
+.draw-picture { position: absolute; top: 0; left: 0; max-width: none; transform-origin: center; pointer-events: none; }
+.draw-picture[hidden] { display: none; }
+.has-picture .draw-ink { fill-opacity: .55; }
+.has-picture .draw-beside { fill-opacity: .4; }
+.draw-board { overflow: hidden; }
 .draw-canvas:focus-visible { box-shadow: none; outline-color: transparent; }
 .draw-canvas:not([data-tool="move"]) { cursor: crosshair; }
 .draw-canvas.is-panning { cursor: grab; }
@@ -602,6 +609,13 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .draw-handle, .draw-point { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .draw-point:not(.is-on, .is-lit) { opacity: .7; }
 .draw-point.is-lit { fill: var(--ink); }
+.draw-frame { fill: none; stroke: var(--ink); pointer-events: none; }
+.draw-stroke { fill: var(--ink); pointer-events: none; }
+.draw-stroke.is-cut { fill: var(--paper); stroke: var(--ink); stroke-dasharray: 4 3; }
+.draw-nib { fill: none; stroke: var(--ink); pointer-events: none; }
+.draw-canvas[data-tool="picture"] { cursor: pointer; }
+.draw-canvas[data-tool="picture"] .draw-beside { display: none; }
+.letter-picture .axis-list { margin-top: 16px; }
 .draw-snap { stroke: var(--ink); pointer-events: none; }
 .draw-marquee { fill: color-mix(in srgb, var(--ink) 10%, transparent); stroke: var(--ink); pointer-events: none; }
 .draw-tools { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--surface); border-radius: 6px; }

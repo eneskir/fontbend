@@ -3,20 +3,25 @@
  * its shapes, points and handles to move; under it the sample line in the letters as they are now. The tools stand in
  * a strip at the left. The letter and what is selected live on the desk (ui/desk).
  */
+import { strokeShape, type Touch } from "../core/brush";
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
 import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../core/evenPairs";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
 import { SAMPLES } from "../core/samples";
 import type { Pt } from "../core/svg";
+import type { Part, Place } from "../core/trace";
 import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
-import type { Desk } from "./desk";
+import type { Backdrop } from "./backdrop";
+import type { Desk, Tool } from "./desk";
 import { h } from "./dom";
 import { typing } from "./undo";
 
-type Tool = "move" | "pen" | "rectangle" | "oval";
-const TOOLS: readonly (readonly [Tool, string])[] = [["move", "V"], ["pen", "P"], ["rectangle", "R"], ["oval", "O"]];
+const TOOLS: readonly (readonly [Tool, string])[] = [["move", "V"], ["pen", "P"], ["brush", "B"], ["rectangle", "R"], ["oval", "O"], ["picture", "I"]];
+const HELP = { move: "desk.help.move", pen: "desk.help.pen", brush: "desk.help.brush", rectangle: "desk.help.box", oval: "desk.help.box", picture: "desk.help.picture" } as const satisfies Record<Tool, Key>;
+/** The room beside a traced letter where the font has none to go by. */
+const ROOM = 50;
 /** How near the pointer has to come, in pixels; a finger needs more. */
 const REACH = 8, FINGER = 18, SNAP = 6;
 /** The guides, as in the sample (ui/preview). */
@@ -28,8 +33,8 @@ const n1 = (v: number) => v.toFixed(1);
 export type DrawView = { readonly el: HTMLElement; /** What the tool in hand does, for the status bar. */ readonly line: HTMLElement; show(on: boolean): void; readonly shown: boolean };
 
 /** `unsaved`: this browser has no room left for the user's changes. */
-export function drawView(store: Store, desk: Desk, unsaved: () => boolean): DrawView {
-  let shown = false, tool: Tool = "move", cut = false, view = { k: 0.6, x: 0, y: 0 }, own = false;
+export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: () => boolean): DrawView {
+  let shown = false, tool: Tool = "move", cut = false, touches: Touch[] = [], nothing = false, view = { k: 0.6, x: 0, y: 0 }, own = false;
   let width = 0, height = 0, queued = false;
   /** The pen's points so far, and where the pointer is. */
   let pen: Node[] = [], at: Pt | null = null;
@@ -41,26 +46,32 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
   svg.setAttribute("class", "draw-canvas");
   svg.setAttribute("tabindex", "0");
   svg.setAttribute("role", "application");
+  const image = h("div", { class: "draw-picture", "aria-hidden": "true", hidden: true });
+  const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { const f = file.files?.[0]; file.value = ""; if (f) lay(f); } }) as HTMLInputElement;
   const words = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   words.setAttribute("class", "draw-words");
   words.setAttribute("aria-hidden", "true");
 
-  const toolButtons = TOOLS.map(([id, key]) => h("button", { class: "icon-button", type: "button", "aria-pressed": String(id === tool), "aria-keyshortcuts": key, title: `${t(`desk.${id}`)} (${key})`, "aria-label": t(`desk.${id}`), onclick: () => pick(id) },
+  const toolButtons = TOOLS.map(([id, key]) => h("button", { class: "icon-button", type: "button", "aria-pressed": String(id === tool), "aria-keyshortcuts": key, title: `${t(`desk.${id}`)} (${key})`, "aria-label": t(`desk.${id}`), onclick: () => choose(id) },
     h("span", { class: `icon icon-${id}`, "aria-hidden": "true" })));
   const cutButton = h("button", { class: "icon-button", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "X", title: `${t("desk.cut")} (X)`, "aria-label": t("desk.cut"), onclick: () => setCut(!cut) }, h("span", { class: "icon icon-cut", "aria-hidden": "true" }));
   const zoomButton = (key: Key, icon: string, by: () => void) => h("button", { class: "icon-button", type: "button", title: t(key), "aria-label": t(key), onclick: by }, h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }));
-  const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons, cutButton, h("span", { class: "draw-gap" }),
+  const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons.slice(0, -1), cutButton, h("span", { class: "draw-gap" }), toolButtons.at(-1)!, h("span", { class: "draw-gap" }),
     zoomButton("desk.zoomIn", "plus", () => zoom(1.25)), zoomButton("desk.zoomOut", "minus", () => zoom(0.8)), zoomButton("desk.fit", "fit", () => { own = false; fit(); }));
   const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span");
-  const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, svg, strip, note), words);
+  const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, strip, note, file), words);
 
   const pick = (next: Tool) => {
     if (next !== tool) endPen(false);
     tool = next;
     toolButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(TOOLS[i]![0] === tool)));
     svg.dataset.tool = tool;
-    draw();
+    at = null;
+    nothing = false;
+    desk.take(tool);
   };
+  // The picture tool asks for one first.
+  const choose = (next: Tool) => { if (next === "picture" && !backdrop.there) file.click(); else pick(next); };
   const setCut = (on: boolean) => {
     cut = on;
     cutButton.setAttribute("aria-pressed", String(on));
@@ -108,6 +119,37 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
       return a.out || b.in ? `C${q(a.out ?? a)} ${q(b.in ?? b)} ${q(b)}` : `L${q(b)}`;
     }).join("") + "Z";
   };
+  // The picture.
+
+  /** A new picture's place: one letter over the open one, a sheet with its tallest letter as high as a capital and its first line on the baseline. */
+  const placed = (size: { readonly width: number; readonly height: number }, parts: readonly Part[]): Place => {
+    const own = boxOf(desk.drawn.shapes), ys = levels().map((l) => l.y), foot = own?.b ?? 0, top = own?.t ?? levels().find((l) => l.label === "axis.YTUC")?.y ?? 700;
+    const at = (k: number, x: number, y: number, px: number, py: number): Place => ({ k, a: 0, x: x - (px - size.width / 2) * k, y: y + (py - size.height / 2) * k });
+    if (!parts.length) { const k = (Math.max(...ys) - Math.min(...ys)) / size.height; return { k, a: 0, x: desk.drawn.advance / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2 }; }
+    const high = (p: Part) => p.b - p.t, tallest = parts.reduce((a, b) => (high(b) > high(a) ? b : a)), big = parts.filter((p) => high(p) > 0.4 * high(tallest));
+    const l = Math.min(...parts.map((p) => p.l)), t = Math.min(...parts.map((p) => p.t)), b = Math.max(...parts.map((p) => p.b));
+    if (big.every((p) => Math.min(p.r, tallest.r) > Math.max(p.l, tallest.l))) return at((top - foot) / (b - t), own?.l ?? ROOM, foot, l, b);
+    const line = big.filter((p) => p.t < Math.min(...big.map((q) => q.b))), first = line.reduce((a, q) => (q.l < a.l ? q : a)), caps = levels().find((v) => v.label === "axis.YTUC")?.y ?? 700;
+    // Most letters of a line stand on it.
+    return at(caps / high(tallest), ROOM, 0, first.l, line.map((q) => q.b).sort((a, c) => a - c)[line.length >> 1]!);
+  };
+  const lay = (from: Blob) => backdrop.open(from, placed).then(() => { if (backdrop.there) pick("picture"); });
+  /** The letter in the picture at `p` becomes the open one, or with `more` a part of it. */
+  const traceAt = async (p: Pt, more: boolean) => {
+    const char = desk.char, before = desk.drawn, found = await backdrop.letter(p, (FINGER + 6) / view.k);
+    if (desk.char !== char || desk.drawn !== before) return;
+    nothing = !found?.shapes.length;
+    if (!found || nothing) return draw();
+    const texts = found.shapes.map((s) => JSON.stringify(s)), kept = more ? before.shapes.filter((s) => !texts.includes(JSON.stringify(s))) : [], room = roomOf(before) ?? { left: ROOM, right: ROOM };
+    const next = setRoom(setRoom({ shapes: [...kept, ...found.shapes], advance: 0 }, "left", room.left), "right", room.right), by = (next.shapes[kept.length]!.nodes[0]!.x - found.shapes[0]!.nodes[0]!.x);
+    // The picture goes with the letter, which stays right over it.
+    backdrop.put({ ...backdrop.place, x: backdrop.place.x + by });
+    own = false;
+    desk.edit(next, { shape: null, spots: [] });
+    fit();
+  };
+  const rim = (): Pt[] => { const { width: w, height: hi } = backdrop.size; return ([[0, 0], [w, 0], [w, hi], [0, hi]] as const).map(([x, y]) => backdrop.toEm({ x, y })); };
+
   const glyph = (d: string, x: number, y: number, k: number, cls: string) => `<path class="${cls}" transform="matrix(${k} 0 0 ${-k} ${n1(x)} ${n1(y)})" d="${d}"/>`;
 
   function draw() {
@@ -122,6 +164,13 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
   }
 
   function paint() {
+    image.hidden = !backdrop.there;
+    el.classList.toggle("has-picture", backdrop.there);
+    if (backdrop.there) {
+      const { x, y, k, a } = backdrop.place, { width: w, height: hi } = backdrop.size;
+      if (image.firstChild !== backdrop.canvas) image.replaceChildren(backdrop.canvas!);
+      Object.assign(image.style, { width: `${w}px`, height: `${hi}px`, opacity: String(backdrop.opacity), transform: `translate(${X(x) - w / 2}px, ${Y(y) - hi / 2}px) rotate(${-a}rad) scale(${k * view.k})` });
+    }
     const { char, drawn, selection } = desk, { shapes, advance } = drawn, out: string[] = [], names: string[] = [];
     let taken = Infinity;
     for (const { y, label } of levels().sort((a, b) => a.y - b.y)) {
@@ -162,10 +211,17 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
       const path = pen.slice(1).reduce((d, b, i) => { const a = pen[i]!; return d + (a.out || b.in ? `C${[a.out ?? a, b.in ?? b, b].map((p) => `${n1(X(p.x))} ${n1(Y(p.y))}`).join(" ")}` : `L${n1(X(b.x))} ${n1(Y(b.y))}`); }, `M${n1(X(pen[0]!.x))} ${n1(Y(pen[0]!.y))}`);
       out.push(`<path class="draw-shape is-on is-pen" d="${path}${at ? `L${n1(X(at.x))} ${n1(Y(at.y))}` : ""}"/>`, ...pen.map((p, i) => `<rect class="draw-point is-on${i ? "" : " is-lit"}" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`));
     }
+    if (tool === "picture" && backdrop.there) {
+      const corners = rim();
+      out.push(`<path class="draw-frame" d="M${corners.map((p) => `${n1(X(p.x))} ${n1(Y(p.y))}`).join("L")}Z"/>`, ...corners.map((p) => `<rect class="draw-point is-on" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`));
+    }
+    const stroke = touches.length ? strokeShape(touches, desk.nib, ink()) : null;
+    if (stroke) out.push(`<path class="draw-stroke${cut ? " is-cut" : ""}" d="${edge(stroke)}"/>`);
+    if (tool === "brush" && at && !touches.length) out.push(`<circle class="draw-nib" cx="${n1(X(at.x))}" cy="${n1(Y(at.y))}" r="${n1((desk.nib / 2) * view.k)}"/>`);
     svg.innerHTML = out.join("");
     svg.setAttribute("aria-label", t("desk.letter", { char }));
-    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : !shapes.length && tool === "move" ? t("desk.empty") : "";
-    line.textContent = unsaved() ? t("mine.full") : t(tool === "move" ? "desk.help.move" : tool === "pen" ? "desk.help.pen" : "desk.help.box");
+    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : !shapes.length && tool === "move" ? t("desk.empty") : "";
+    line.textContent = unsaved() ? t("mine.full") : t(HELP[tool]);
     note.hidden = !text;
     note.textContent = text;
   }
@@ -256,6 +312,8 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
     if (e.button !== 0) return;
     e.preventDefault();
     if (tool === "pen") return penDown(e, p);
+    if (tool === "brush") return brushDown(e, p);
+    if (tool === "picture") return pictureDown(e, p);
     const before = desk.drawn;
     if (tool !== "move") {
       const make = tool === "rectangle" ? rectangle : oval, a = place(p, e);
@@ -358,6 +416,36 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
       draw();
     }, () => {});
   }
+  // The brush: a pen's pressure makes it wider or narrower; Shift draws a straight line.
+  function brushDown(e: PointerEvent, p: Pt) {
+    const wide = (m: PointerEvent) => (m.pointerType === "pen" ? 0.35 + 1.3 * m.pressure : 1), first: Touch = { ...p, wide: wide(e) }, before = desk.drawn;
+    touches = [first];
+    at = p;
+    draw();
+    begin(e, (q, m) => {
+      const all = m.getCoalescedEvents?.() ?? [], fresh = (all.length ? all : [m]).map((c) => ({ ...point(c), wide: wide(c) }));
+      touches = m.shiftKey ? [first, { ...q, wide: 1 }] : [...touches, ...fresh];
+      at = q;
+      draw();
+    }, () => {
+      const shape = strokeShape(touches, desk.nib, ink());
+      touches = [];
+      if (shape) desk.editShapes([...before.shapes, shape], { shape: null, spots: [] });
+    });
+  }
+  // The picture: a click traces the letter there, a drag moves it, a corner sizes it from the one across.
+  function pictureDown(e: PointerEvent, p: Pt) {
+    if (!backdrop.there) return;
+    const from = backdrop.place, corners = rim(), reach = (e.pointerType === "touch" ? FINGER : REACH) / view.k, corner = corners.findIndex((c) => Math.hypot(c.x - p.x, c.y - p.y) <= reach), across = corners[(corner + 2) % 4]!;
+    let moved = false;
+    begin(e, (q, m) => {
+      if (!(moved ||= Math.hypot(q.x - p.x, q.y - p.y) * view.k > 3)) return;
+      nothing = false;
+      if (corner < 0) return backdrop.put({ ...from, x: from.x + q.x - p.x, y: from.y + (m.shiftKey ? 0 : q.y - p.y) });
+      const by = Math.max(0.02, Math.hypot(q.x - across.x, q.y - across.y) / Math.hypot(corners[corner]!.x - across.x, corners[corner]!.y - across.y));
+      backdrop.put({ ...from, k: from.k * by, x: across.x + (from.x - across.x) * by, y: across.y + (from.y - across.y) * by });
+    }, () => { if (!moved && corner < 0) void traceAt(p, e.shiftKey); });
+  }
   function endPen(keep: boolean) {
     const nodes = pen;
     pen = [];
@@ -376,6 +464,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
         svg.setPointerCapture(e.pointerId);
         if (begun) { pen = begun.pen; desk.show(begun.drawn); }
         drag = dropped = marquee = null;
+        touches = [];
         snaps = { x: null, y: null };
         pinch = { view, ...spread() };
       }
@@ -390,7 +479,9 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
     const p = point(e);
     if (drag) { drag(p, e); return; }
     if (pen.length) { at = place(p, e); draw(); }
+    else if (tool === "brush" && e.pointerType !== "touch") { at = p; draw(); }
   });
+  svg.addEventListener("pointerleave", () => { if (tool === "brush" && !drag) { at = null; draw(); } });
   const end = (e: PointerEvent) => {
     fingers.delete(e.pointerId);
     if (pinch) { if (!fingers.size) pinch = null; return; }
@@ -401,7 +492,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
     draw();
   };
   svg.addEventListener("pointerup", end);
-  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("pointercancel", (e) => { touches = []; end(e); });
   // On an edge a double click adds a point; on a point it turns it from sharp to smooth and back.
   svg.addEventListener("dblclick", (e) => {
     if (tool !== "move" || !desk.ready) return;
@@ -442,7 +533,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
       }
       if (e.altKey) return false;
       const byKey = TOOLS.find(([, k]) => k.toLowerCase() === key);
-      if (byKey) { pick(byKey[0]); return true; }
+      if (byKey) { choose(byKey[0]); return true; }
       if (key === "x") { setCut(!cut); return true; }
       if (key === "+" || key === "=") { zoom(1.25); return true; }
       if (key === "-") { zoom(0.8); return true; }
@@ -463,6 +554,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
         return true;
       }
       const step = e.shiftKey ? 10 : 1, by = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, step], arrowdown: [0, -step] }[key];
+      if (by && tool === "picture" && backdrop.there) { backdrop.put({ ...backdrop.place, x: backdrop.place.x + by[0]!, y: backdrop.place.y + by[1]! }); return true; }
       if (!by || !chosen.length) return false;
       desk.editShapes(moveNodes(shapes, chosen, by[0]!, by[1]!));
       return true;
@@ -470,12 +562,20 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
     if (does()) e.preventDefault();
   });
 
+  // A picture dropped or pasted here goes under the letter; any other file goes on to the page.
+  const pictureIn = (list: FileList | undefined) => [...(list ?? [])].find((f) => f.type.startsWith("image/"));
+  el.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.items ?? [])].some((i) => i.type.startsWith("image/"))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer!.dropEffect = "copy"; } });
+  el.addEventListener("drop", (e) => { const f = pictureIn(e.dataTransfer?.files); if (f) { e.preventDefault(); e.stopPropagation(); lay(f); } });
+  document.addEventListener("paste", (e) => { const f = shown && !typing(document.activeElement) ? pictureIn(e.clipboardData?.files) : undefined; if (f) { e.preventDefault(); lay(f); } });
+  backdrop.subscribe(() => { if (tool === "picture" && !backdrop.there && backdrop.state !== "reading") pick("move"); draw(); });
+
   desk.subscribe((news) => {
     if (!shown) return;
     if (news === "letter") {
       // Another letter is fitted anew; an undo leaves the view where the user took it.
       if (seen !== desk.char) { endPen(false); marquee = null; own = false; }
       seen = desk.char;
+      nothing = false;
       fit();
     }
     draw();

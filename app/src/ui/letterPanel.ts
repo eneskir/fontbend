@@ -5,6 +5,7 @@ import { joins } from "../core/ligatures";
 import type { Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
 import { t, num, type Key } from "../i18n";
+import type { Backdrop } from "./backdrop";
 import type { Desk } from "./desk";
 import { choice } from "./choice";
 import { h, listStep } from "./dom";
@@ -18,7 +19,7 @@ function kind({ nodes }: Shape): Key {
   return nodes.length === 4 && level ? "desk.rectangle" : nodes.length === 4 && nodes.every((p) => p.smooth) ? "desk.oval" : "desk.shape";
 }
 
-export function letterPanel(desk: Desk, alphabet: () => void): HTMLElement {
+export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void): HTMLElement {
   const title = h("h2", { class: "title" });
   const reset = h("button", { class: "text-button", type: "button", onclick: () => desk.reset() }, t("desk.reset"));
   const note = h("p", { class: "meta" });
@@ -78,17 +79,30 @@ export function letterPanel(desk: Desk, alphabet: () => void): HTMLElement {
   const turns = choice("desk.points", [["sharp", "desk.sharp"], ["smooth", "desk.smooth"], ["free", "desk.free"]], (id) => desk.editShapes(desk.selection.spots.reduce((shapes, spot) => setTurn(shapes, spot, id as Turn), [...desk.drawn.shapes])));
   const pointBox = h("div", {}, h("div", { class: "panel-head is-sub" }, pointTitle, h("button", { class: "text-button", type: "button", onclick: () => desk.editShapes(removeNodes(desk.drawn.shapes, desk.selection.spots), { shape: null, spots: [] }) }, t("desk.delete"))), turns.el);
 
+  // The tool in hand: how wide the brush is, how the picture shows.
+  const number = (key: Key, axis: { min: number; default: number; max: number }, unit: string, onInput: (v: number) => void) => slider({ label: t(key), unit, showRange: true, axis: { tag: key, ...axis, synthetic: "drawn" }, onInput });
+  const nib = number("desk.nib", { min: 10, default: 80, max: 240 }, "", (v) => desk.setNib(v));
+  const brushBox = h("div", { class: "axis-list", hidden: true }, nib.el);
+  const fade = number("desk.pictureShows", { min: 10, default: 50, max: 100 }, "%", (v) => backdrop.fade(v / 100)), lean = number("desk.pictureTurn", { min: -20, default: 0, max: 20 }, "°", (v) => backdrop.put({ ...backdrop.place, a: (v * Math.PI) / 180 }));
+  const pictureBox = h("div", { class: "letter-picture", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.picture")), h("button", { class: "text-button", type: "button", onclick: () => backdrop.remove() }, t("desk.pictureRemove"))),
+    h("p", { class: "meta" }, t("desk.pictureNote")), h("div", { class: "axis-list" }, fade.el, lean.el));
+
   const another = h("button", { class: "text-button letter-another", type: "button", onclick: () => { const key = desk.another; if (key) desk.open(key); } }, t("desk.another"));
   const ready = h("button", { class: "text-button letter-ready", type: "button", onclick: alphabet }, t("desk.ready"));
 
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset), note, ready, rooms, another, shapesBox, pointBox, shapeBox);
+    h("div", { class: "panel-head" }, title, reset), note, ready, brushBox, pictureBox, rooms, another, shapesBox, pointBox, shapeBox);
 
   let rowsFor = "";
   function fill() {
     const { char, drawn: { shapes }, selection: { shape, spots } } = desk, chosen = shape !== null ? shapes[shape] : undefined;
     title.textContent = t(joins(char) ? "desk.letters" : "desk.letter", { char: charName(char) });
     const drawn = desk.isDrawn(char);
+    brushBox.hidden = desk.tool !== "brush";
+    pictureBox.hidden = desk.tool !== "picture" || !backdrop.there;
+    nib.set(desk.nib);
+    fade.set(Math.round(backdrop.opacity * 100));
+    lean.set(Math.round((backdrop.place.a * 1800) / Math.PI) / 10);
     reset.hidden = !drawn;
     another.hidden = !desk.another || (desk.blank && !shapes.length);
     note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : t(drawn ? "desk.yours" : "desk.fonts");
@@ -123,13 +137,17 @@ export function letterPanel(desk: Desk, alphabet: () => void): HTMLElement {
     if (b) for (const [f, v] of [[fields.x, b.l], [fields.y, b.b], [fields.w, b.r - b.l], [fields.h, b.t - b.b]] as const) if (document.activeElement !== f.input || !f.input.value) f.input.value = String(v);
   }
   let queued = false;
-  desk.subscribe((news) => {
-    if (news === "letters") return;
-    if (news === "letter") { clearTimeout(resting); sliding = false; buildRooms(); }
+  const later = () => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; if (!el.hidden) fill(); });
+  };
+  desk.subscribe((news) => {
+    if (news === "letters") return;
+    if (news === "letter") { clearTimeout(resting); sliding = false; buildRooms(); }
+    later();
   });
+  backdrop.subscribe(later);
   new MutationObserver(() => { if (!el.hidden) { buildRooms(); fill(); } }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
   return el;
 }

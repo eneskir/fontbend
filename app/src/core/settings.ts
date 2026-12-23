@@ -70,7 +70,7 @@ export type Decoded = { readonly ok: true; readonly settings: FontSettings } | {
 
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
-export const FORMATS = ["ttf", "woff2", "otf", "ufo"] as const;
+export const FORMATS = ["ttf", "woff2", "otf", "ufo", "line"] as const;
 const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "kn", "kg", "live", "code", "fill", "add", "lvl", "fx", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 

@@ -863,6 +863,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .is-locked > .file-name { flex: none; }
 /* What OTF and UFO are for, under the name rather than the box. */
 .file-hint { margin: -4px 0 8px 28px; }
+.line-sample { display: block; height: 40px; max-width: calc(100% - 28px); margin: 0 0 8px 28px; overflow: visible; }
+.line-sample[hidden] { display: none; }
+.line-sample path { fill: none; stroke: currentColor; stroke-width: 1px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .file-split { padding-left: 28px; }
 .file-split .file-hint { margin-left: 24px; }
 .use-help .files { display: flex; gap: 0; padding: 0; margin: 4px 0 0; }

@@ -8,6 +8,8 @@ It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sour
 
 For a website, the download has the CSS and a test page beside the font. It can split the font by language: a page in English then loads 33 KB of Inter in place of 116 KB. While the font loads, the page shows a system font set to the same widths and heights, so the text does not jump.
 
+A plotter, a laser or a cutting machine goes round a letter's edge and writes it hollow. For those the download has a single-line font too: each stroke is one line down its middle, as a TTF and an SVG font.
+
 The same window gives a picture for a post (PNG or SVG) and a PDF that shows the font to a client or a printer: your words from 96 to 6 points, running text, the other weights and a table of the characters.
 
 The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
@@ -42,7 +44,7 @@ fontbend.com serves two files at its root: `/llms.txt` and `/catalog.json`. Ever
 A settings link is the app's address followed by `#v=1&f=<id>`, one `&<tag>=<value>` for each axis moved from its default, an optional `&opt=` with the letter options turned on (the font's own `ss01` to `ss20`, `cv01` to `cv99`, `zero`, `onum`, `tnum`, comma-separated), an optional `&mix=` with the letters taken from other catalog fonts (`<id>.<letters>`, comma-separated, as in `fraunces.ag,playfair.R`; a letter from a font no longer in the catalog stays the font's own), an optional `&fx=` with an effect drawn into every letter (`outline.<line>` or `inline.<line>`, 8 to 80, `stencil.<gap>`, 15 to 120, `shadow.<depth>.<gap>`, 20 to 150 and 8 to 50, or `glitch.<shift>.<slices>`, 10 to 150 and 1 to 10, lengths in thousandths of an em, as in `glitch.60.3`), an optional `&live=` with letters that change as they repeat (`hand.<amount>`, 10 to 100, or `font.<id>.<every>`, one letter in 2 to 10 from another catalog font, as in `font.fraunces.4`), an optional `&code=` with what a font for code needs (the joined signs as a number in hex, a bit for each in the order of `app/src/core/signs.ts`, or `-` for the font's own, then `.slash` or `.dot` for the zero and `.term` for a terminal's lines and marks, as in `7ffffffff.term`), an optional `&add=` with an alphabet the font lacks and the catalog font it comes from (`cyrillic.<id>` or `greek.<id>`, comma-separated, as in `cyrillic.literata,greek.inter`), an optional `&fill=1` with the letters the font lacks built from its own, an optional `&lvl=1` with lines as tall on every system and capitals in their middle, then two required parts:
 
 - `&sub=`: the characters kept, `all` (every glyph), `western` (what Windows-1252 draws) or `basic` (printable ASCII).
-- `&out=`: the files, one or more of `ttf`, `woff2`, `otf` and `ufo`, comma-separated in any order.
+- `&out=`: the files, one or more of `ttf`, `woff2`, `otf`, `ufo` and `line` (single lines for plotters and lasers), comma-separated in any order.
 
 A value outside an axis's reach is moved to its end, and a tag the font lacks is left out. The link opens the font at those settings and downloads nothing. `v=1` is the version of the link format, separate from `schemaVersion`. For example: `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`.
 

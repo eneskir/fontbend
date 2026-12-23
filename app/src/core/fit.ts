@@ -32,7 +32,7 @@ const cubicAt = (a: Pt, b: Pt, c: Pt, d: Pt, t: number): Pt => {
 };
 
 /** One cubic curve along the segments, or several where one would stray: the handle lengths by least squares (Schneider). */
-function fitted(run: readonly Segment[]): Curve[] {
+export function fitted(run: readonly Segment[]): Curve[] {
   const a = start(run[0]!), d = end(run.at(-1)!), out = leaves(run[0]!), back = arrives(run.at(-1)!);
   if (run.length === 1) {
     const { cx, cy } = run[0]!, third = (c: number, p: number) => p + (2 / 3) * (c - p);

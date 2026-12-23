@@ -8,6 +8,8 @@ Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kay
 
 Web sitesi için indirilen zip'te fontun yanında CSS ve bir deneme sayfası da var. Font dillere bölünebilir: o zaman İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler. Font yüklenirken sayfada genişliği ve yüksekliği ona göre ayarlanmış bir sistem fontu görünür, yani yazı yerinden oynamaz.
 
+Çizici, lazer ve kesim makineleri harfin kenarını dolaşır, yazı içi boş çıkar. Onlar için tek çizgili font da indirilir: her kol, ortasından geçen tek bir çizgi olur (TTF ve SVG font).
+
 Aynı pencereden paylaşım için resim (PNG ya da SVG) ve fontu müşteriye ya da matbaaya gösteren bir PDF de alınır: yazdığın metin 96 puntodan 6 puntoya, akan metin, öteki kalınlıklar ve karakter tablosu.
 
 Arayüz Türkçe ve İngilizce. Almanca, İspanyolca, Fransızca, Endonezce, Portekizce ve Rusça makine çevirisi, henüz kimse gözden geçirmedi. Düzeltmeleri [çeviri formuyla](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) gönderebilirsin.
@@ -23,7 +25,7 @@ fontbend.com kökünde iki dosya sunar: `/llms.txt` ve `/catalog.json`. İkisi d
 - `llms.txt`: Fontbend'in ne olduğu, her fontun hangi işe yaradığı, eksenleri ve denemek için bir ayar bağlantısı.
 - `catalog.json`: her font ve eksenleri, `schemaVersion` 1. Alanları [README.md](README.md) dosyasında anlatılıyor (İngilizce).
 
-Ayar bağlantısı uygulamanın adresiyle başlar, ardından `#v=1&f=<font kimliği>` gelir. Varsayılandan oynatılan her eksen için `&<eksen etiketi>=<değer>` eklenir. İsteğe bağlı `&opt=` açılan harf seçeneklerini virgülle sayar (fontun kendi `ss01`-`ss20`, `cv01`-`cv99`, `zero`, `onum`, `tnum` özellikleri). İsteğe bağlı `&mix=` başka katalog fontlarından alınan harfleri söyler (`<kimlik>.<harfler>`, virgülle, örneğin `fraunces.ag,playfair.R`; katalogdan çıkmış bir fonttan alınan harf fontun kendi harfi olarak kalır). Sonda iki zorunlu parça vardır. `&sub=` kalan karakterleri söyler: `all` (bütün glifler), `western` (Windows-1252'nin çizdikleri) ya da `basic` (yazdırılabilir ASCII). `&out=` dosyaları söyler: `ttf`, `woff2`, `otf`, `ufo`; birden çoğu virgülle. Eksenin erişimi dışındaki değer ucuna çekilir, fontta olmayan eksen atlanır. Bağlantı fontu bu ayarlarla açar, bir şey indirmez. Örnek: `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`.
+Ayar bağlantısı uygulamanın adresiyle başlar, ardından `#v=1&f=<font kimliği>` gelir. Varsayılandan oynatılan her eksen için `&<eksen etiketi>=<değer>` eklenir. İsteğe bağlı `&opt=` açılan harf seçeneklerini virgülle sayar (fontun kendi `ss01`-`ss20`, `cv01`-`cv99`, `zero`, `onum`, `tnum` özellikleri). İsteğe bağlı `&mix=` başka katalog fontlarından alınan harfleri söyler (`<kimlik>.<harfler>`, virgülle, örneğin `fraunces.ag,playfair.R`; katalogdan çıkmış bir fonttan alınan harf fontun kendi harfi olarak kalır). Sonda iki zorunlu parça vardır. `&sub=` kalan karakterleri söyler: `all` (bütün glifler), `western` (Windows-1252'nin çizdikleri) ya da `basic` (yazdırılabilir ASCII). `&out=` dosyaları söyler: `ttf`, `woff2`, `otf`, `ufo`, `line` (çizici ve lazer için tek çizgi); birden çoğu virgülle. Eksenin erişimi dışındaki değer ucuna çekilir, fontta olmayan eksen atlanır. Bağlantı fontu bu ayarlarla açar, bir şey indirmez. Örnek: `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`.
 
 ## Bilgisayarında çalıştır
 

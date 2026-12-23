@@ -29,11 +29,11 @@ const CLEAR = 0.4;
 const SEEN = 8;
 
 /** `near`: the least room at the left within two bands, so a corner does not run into a slope just above or below it. */
-type Edges = { readonly left: Float64Array; readonly right: Float64Array; readonly near: Float64Array; readonly from: number; readonly to: number };
+export type Edges = { readonly left: Float64Array; readonly right: Float64Array; readonly near: Float64Array; readonly from: number; readonly to: number };
 
 const known = new WeakMap<Outline, Edges>();
 /** The empty room at each side of the letter in every band, Infinity where it has no ink; measured once for each outline. */
-function edges(letter: Outline): Edges {
+export function edges(letter: Outline): Edges {
   const has = known.get(letter) ?? measured(letter);
   known.set(letter, has);
   return has;
@@ -47,9 +47,10 @@ function measured({ d, advance }: Outline): Edges {
     for (let i = Math.max(0, Math.floor(a)); i < Math.min(BANDS, Math.max(Math.ceil(b), Math.floor(a) + 1)); i++) {
       let one = x0, two = x1;
       if (y1 !== y0) {
-        const slope = (x1 - x0) / (y1 - y0);
-        one = x0 + (LOW + Math.max(a, i) * BAND - y0) * slope;
-        two = x0 + (LOW + Math.min(b, i + 1) * BAND - y0) * slope;
+        // Kept between the ends: on an edge that is all but level the slope is too steep to count with.
+        const at = (y: number) => x0 + Math.min(1, Math.max(0, (y - y0) / (y1 - y0))) * (x1 - x0);
+        one = at(LOW + Math.max(a, i) * BAND);
+        two = at(LOW + Math.min(b, i + 1) * BAND);
       }
       const l = one < two ? one : two, r = one < two ? two : one;
       if (l < min[i]!) min[i] = l;
@@ -79,7 +80,7 @@ function measured({ d, advance }: Outline): Edges {
 }
 
 /** The room a stem leaves beside another of its kind: at one height, as the stems of an italic lean. */
-function roomOf({ left, right, from, to }: Edges): number {
+export function roomOf({ left, right, from, to }: Edges): number {
   let least = Infinity;
   for (let i = from; i <= to; i++) least = Math.min(least, left[i]! + right[i]!);
   return least;
@@ -87,7 +88,24 @@ function roomOf({ left, right, from, to }: Edges): number {
 
 /** Letters of two scripts hardly ever meet in a word. */
 const SCRIPTS = [/\p{Script=Latin}/u, /\p{Script=Greek}/u, /\p{Script=Cyrillic}/u, /\p{L}/u];
-const scriptOf = (c: string) => SCRIPTS.findIndex((s) => s.test(c));
+export const scriptOf = (c: string) => SCRIPTS.findIndex((s) => s.test(c));
+
+/** The least room between the ink of two letters side by side; Infinity when they share no height. */
+export function nearest(A: Edges, B: Edges): number {
+  let least = Infinity;
+  for (let i = A.from; i <= A.to; i++) { const room = A.right[i]! + B.near[i]!; if (room < least) least = room; }
+  return least;
+}
+
+/** How far two letters move to stand as evenly as two stems with `usual` between them: closer (negative), or apart where they touch. */
+export function evened(A: Edges, B: Edges, usual: number): number {
+  const near = nearest(A, B), deep = usual * DEEP;
+  if (near === Infinity) return 0;
+  if (near < usual * TOUCHING) return Math.round(usual * TOUCHING * 2 - near);
+  let sum = 0, bands = 0;
+  for (let i = Math.max(A.from, B.from); i <= Math.min(A.to, B.to); i++) { sum += Math.min(deep, A.right[i]! + B.left[i]!); bands++; }
+  return -Math.round(Math.min(usual * MOST, Math.max(0, (bands ? sum / bands : deep) - usual * 1.15) * SHARE, Math.max(0, near - usual * CLOSEST)));
+}
 
 /** Accented letter → the letter whose pairs it shares. */
 export type Kin = ReadonlyMap<string, string>;
@@ -102,17 +120,11 @@ export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin =
   const sides = Object.entries(letters).filter(([c, o]) => o.d && PAIRED.test(c)).map(([c, o]) => [c, edges(o)] as const);
   const all = sides.filter(([c]) => !kin.has(c)).map(([c, e]) => [c, e, scriptOf(c)] as const), edge = new Map(sides);
   const usual = roomOf(edges(measure));
-  const deep = usual * DEEP, out: Record<string, number> = {};
+  const out: Record<string, number> = {};
   for (const [a, A, one] of all) for (const [b, B, two] of all) {
     if ((one >= 0 && two >= 0 ? one !== two : NUMBER.test(a + b))) continue;
-    const from = Math.max(A.from, B.from), to = Math.min(A.to, B.to);
-    let nearest = Infinity;
-    for (let i = A.from; i <= A.to; i++) { const room = A.right[i]! + B.near[i]!; if (room < nearest) nearest = room; }
-    let sum = 0, bands = 0;
-    for (let i = from; i <= to; i++) { sum += Math.min(deep, A.right[i]! + B.left[i]!); bands++; }
-    const room = bands ? sum / bands : deep, closer = Math.max(0, room - usual * 1.15) * SHARE;
-    const move = Math.round(nearest < usual * TOUCHING ? usual * TOUCHING * 2 - nearest : -Math.min(usual * MOST, closer, Math.max(0, nearest - usual * CLOSEST)));
-    if (nearest !== Infinity && Math.abs(move) >= SEEN) out[a + b] = move;
+    const move = evened(A, B, usual);
+    if (Math.abs(move) >= SEEN) out[a + b] = move;
   }
   for (const [c, base] of kin) {
     const C = edge.get(c), under = edge.get(base);

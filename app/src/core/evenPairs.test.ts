@@ -1,11 +1,14 @@
 import { expect, test } from "vitest";
-import { evenPairs, kitPairs, pairRoom, withKitPairs } from "./evenPairs";
+import { edges, evenPairs, kitPairs, pairRoom, withKitPairs } from "./evenPairs";
 import { blankFont } from "./blank";
 import { glyphMap } from "./cmap";
 import { drawLetters } from "./draw";
+import { catalogFiles } from "./fixtures";
 import { KIT, KITS, kitDrawings } from "./kit";
+import { lettersOf } from "./letters";
 import { advances } from "./otf";
 import { readTables } from "./sfnt";
+import { outlineOf } from "./shapes";
 import { kernRows } from "./ufo";
 
 const box = (l: number, b: number, r: number, t: number) => `M${l} ${b}L${l} ${t}L${r} ${t}L${r} ${b}Z`;
@@ -51,4 +54,14 @@ test("accented letters share their letter's pairs in the font, but an accent sta
   expect(room("Tî")).toBeGreaterThan(room("Tı"));
   // The pairs of all 353 characters stay small.
   expect(tables.get("GPOS")!.length).toBeLessThan(40000);
+});
+
+test("measures a letter inside its own outline", () => {
+  // The C of Caveat has an edge that is all but level, whose slope once threw it far out to the left.
+  const look = lettersOf(catalogFiles.find(([n]) => n.startsWith("caveat."))![1], false);
+  for (const c of "CGOS") {
+    const { ink, advance } = look(c, {})!, d = outlineOf(ink), xs = [...d.matchAll(/(-?[0-9.]+) -?[0-9.]+/g)].map((m) => Number(m[1])), side = edges({ d, advance });
+    expect(Math.min(...side.left), c).toBeGreaterThan(Math.min(...xs) - 0.01);
+    expect(advance - Math.min(...side.right), c).toBeLessThan(Math.max(...xs) + 0.01);
+  }
 });

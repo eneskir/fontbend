@@ -630,7 +630,7 @@
   "mine.deleteYes": "Hapus",
   "mine.keep": "Batal",
 
-  "open.formats": "TTF, OTF, WOFF atau WOFF2, sumber UFO atau Glyphs, atau zip, hingga {size}.",
+  "open.formats": "TTF, OTF, WOFF atau WOFF2, sumber UFO atau Glyphs, font Type 1 lama (PFB), atau zip, hingga {size}.",
   "open.orDrop": "Atau letakkan file di kanvas.",
   "open.allowedOnly": "Buka hanya font yang boleh kamu ubah, seperti dari Google Fonts. File tetap di komputermu.",
   "open.chooseAnother": "Pilih file lain",
@@ -647,5 +647,6 @@
   "open.outlines": "{file} memakai kontur PostScript variabel",
   "open.outlinesBody": "Fontbend membuka file OTF lain, tetapi tidak yang kontur PostScript-nya variabel (CFF2). Font yang sama sering juga tersedia sebagai TTF.",
   "open.picked": "File ini berisi {n} font. Fontbend membuka {name}.",
+  "open.unpaired": "Font Type 1 menyimpan jarak pasangan hurufnya di file terpisah (AFM atau PFM). Buka keduanya bersamaan agar jaraknya ikut.",
   "open.noFeatures": "Kode fitur sumbernya, seperti ligatur dan pilihan huruf, tidak disertakan."
 }

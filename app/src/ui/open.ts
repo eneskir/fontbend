@@ -29,7 +29,7 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
  * `status` sits, forward for a file dropped on the canvas while the font list is showing.
  */
 export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void, faults: { readonly left: () => Promise<number>; readonly show: () => void }) {
-  const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,${PROJECT_EXTENSION}`, hidden: true });
+  const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,.pfb,.pfa,.afm,.pfm,${PROJECT_EXTENSION}`, multiple: true, hidden: true });
   const status = h("div", { class: "open-status", hidden: true });
   const choose = () => { input.value = ""; input.click(); };
   const chooseButton = (label: string, primary: boolean) =>
@@ -69,7 +69,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     clear();
     then(addFont(read, catalog));
     const { picked } = read.file;
-    const notes = !picked ? [] : [...(picked.of > 1 ? [t("open.picked", { name: picked.name, n: picked.of })] : []), ...(picked.features ? [t("open.noFeatures")] : [])];
+    const notes = !picked ? [] : [...(picked.of > 1 ? [t("open.picked", { name: picked.name, n: picked.of })] : []), ...(picked.features ? [t("open.noFeatures")] : []), ...(picked.unpaired ? [t("open.unpaired")] : [])];
     const tell = (left: number) => say(read.fileName, true, h("div", { class: "notice", role: "status" },
       ...notes.map((note) => h("p", { class: "meta" }, note)),
       ...(left ? [h("p", { class: "meta" }, t("doctor.opened", { n: left })), h("button", { class: "text-button", type: "button", onclick: () => { if (notes.length) tell(0); else clear(); faults.show(); } }, t("doctor.see"))] : [])));
@@ -104,7 +104,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     if (file instanceof File) return openFile(file);
     failed(file === null ? { kind: "broken", why: "the folder couldn't be read" } : { kind: "too-big", bytes: file }, folder.name);
   };
-  input.addEventListener("change", () => { const f = input.files?.[0]; if (f) void openFile(f); });
+  input.addEventListener("change", () => { void together([...(input.files ?? [])]).then((f) => { if (f) void openFile(f); }); });
 
   /** The blank alphabet (core/blank), made and opened as a file of the user's own, so no license question. */
   const addBlank = async (): Promise<CatalogFont> => {
@@ -116,6 +116,18 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
   // Some browsers open the file picker only for an input in the page.
   document.body.append(input);
   return { status, choose, openFile, openFolder, addBlank };
+}
+
+/** Several files opened at once: a Type 1 font keeps its pairs in a file beside it, so the two go in as one; of others, the first. */
+async function together(files: readonly File[]): Promise<File | undefined> {
+  const font = files.find((f) => /\.pf[ab]$/i.test(f.name));
+  return font && files.length > 1 ? zipped(files.map((file) => ({ name: file.name, file })), font.name) : font ?? files[0];
+}
+
+async function zipped(files: { name: string; file: File }[], name: string): Promise<File> {
+  files.sort((a, b) => (a.name < b.name ? -1 : 1));
+  const entries = await Promise.all(files.map(async (f): Promise<ZipEntry> => ({ name: f.name, bytes: new Uint8Array(await f.file.arrayBuffer()) })));
+  return new File([(await makeZip(entries, new Date(2000, 0, 1))) as BlobPart], name);
 }
 
 /** The most a dropped folder may hold, unpacked: a large family's sources. */
@@ -138,10 +150,7 @@ async function zipFolder(folder: FileSystemDirectoryEntry): Promise<File | numbe
   };
   await walk(folder, `${folder.name}/`);
   const size = files.reduce((n, f) => n + f.file.size, 0);
-  if (size > FOLDER_MAX) return size;
-  files.sort((a, b) => (a.name < b.name ? -1 : 1));
-  const entries = await Promise.all(files.map(async (f): Promise<ZipEntry> => ({ name: f.name, bytes: new Uint8Array(await f.file.arrayBuffer()) })));
-  return new File([(await makeZip(entries, new Date(2000, 0, 1))) as BlobPart], folder.name);
+  return size > FOLDER_MAX ? size : zipped(files, folder.name);
 }
 
 /** Lets a font file or a folder be dropped on `target`, which shows "Drop to open" while one is over it. */
@@ -158,8 +167,7 @@ export function dropFiles(target: HTMLElement, onFile: (file: File) => void, onF
     target.classList.remove("is-dropping");
     const folder = e.dataTransfer?.items[0]?.webkitGetAsEntry();
     if (folder?.isDirectory) return onFolder(folder as FileSystemDirectoryEntry);
-    const file = e.dataTransfer?.files[0];
-    if (file) onFile(file);
+    void together([...(e.dataTransfer?.files ?? [])]).then((file) => { if (file) onFile(file); });
   });
   // A file dropped anywhere else would make the browser leave the page to show it.
   window.addEventListener("dragover", (e) => { if (hasFile(e)) e.preventDefault(); });

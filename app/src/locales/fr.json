@@ -630,7 +630,7 @@
   "mine.deleteYes": "Supprimer",
   "mine.keep": "Garder",
 
-  "open.formats": "TTF, OTF, WOFF ou WOFF2, une source UFO ou Glyphs, ou un zip, jusqu’à {size}.",
+  "open.formats": "TTF, OTF, WOFF ou WOFF2, une source UFO ou Glyphs, une ancienne police Type 1 (PFB) ou un zip, jusqu’à {size}.",
   "open.orDrop": "Ou dépose le fichier sur le canevas.",
   "open.allowedOnly": "N’ouvre que des polices que tu as le droit de modifier, comme celles de Google Fonts. Le fichier reste sur ton ordinateur.",
   "open.chooseAnother": "Choisir un autre fichier",
@@ -647,5 +647,6 @@
   "open.outlines": "{file} utilise des contours PostScript variables",
   "open.outlinesBody": "Fontbend ouvre les autres fichiers OTF, mais pas ceux dont les contours PostScript sont variables (CFF2). La même police est souvent proposée aussi en TTF.",
   "open.picked": "Le fichier contient {n} polices. Fontbend a ouvert {name}.",
+  "open.unpaired": "Une police Type 1 garde l’espace de ses paires de lettres dans un fichier à part (AFM ou PFM). Ouvre les deux ensemble pour le conserver.",
   "open.noFeatures": "Le code des fonctions de la source, comme ses ligatures et ses variantes de lettres, n’est pas repris."
 }

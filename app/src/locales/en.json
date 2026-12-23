@@ -630,7 +630,7 @@
   "mine.deleteYes": "Delete",
   "mine.keep": "Keep",
 
-  "open.formats": "TTF, OTF, WOFF or WOFF2, a UFO or Glyphs source, or a zip, up to {size}.",
+  "open.formats": "TTF, OTF, WOFF or WOFF2, a UFO or Glyphs source, an old Type 1 font (PFB), or a zip, up to {size}.",
   "open.orDrop": "Or drop the file on the canvas.",
   "open.allowedOnly": "Open only fonts you're allowed to change, like those from Google Fonts. The file stays on your computer.",
   "open.chooseAnother": "Choose another file",
@@ -647,5 +647,6 @@
   "open.outlines": "{file} uses variable PostScript outlines",
   "open.outlinesBody": "Fontbend opens other OTF files, but not one whose PostScript outlines are variable (CFF2). The same font is often offered as a TTF too.",
   "open.picked": "The file holds {n} fonts. Fontbend opened {name}.",
+  "open.unpaired": "A Type 1 font keeps the spacing of its letter pairs in a file beside it (AFM or PFM). Open the two together to bring it along.",
   "open.noFeatures": "The source's feature code, such as its ligatures and letter options, is left out."
 }

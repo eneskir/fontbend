@@ -38,13 +38,14 @@ const tagNumber = (t: string) => ((t.charCodeAt(0) << 24) | (t.charCodeAt(1) << 
 export type Instancer = {
   /**
    * Pins `pins` to values and narrows `ranges`; axes in neither keep their default. With
-   * `characters`, only those code points and the glyphs their features reach are kept.
+   * `characters`, only those code points and the glyphs their features reach are kept, and `glyphs` besides.
    */
   instance(
     font: Uint8Array,
     pins: Readonly<Record<string, number>>,
     ranges?: Readonly<Record<string, readonly [number, number]>>,
     characters?: readonly number[] | null,
+    glyphs?: readonly number[],
   ): Uint8Array;
 };
 
@@ -61,7 +62,7 @@ export async function loadInstancer(wasm: BufferSource | WebAssembly.Instance): 
   const start = first.slice(0, used);
 
   return {
-    instance(font, pins, ranges = {}, characters = null) {
+    instance(font, pins, ranges = {}, characters = null, glyphs = []) {
       memory().fill(0).set(start);
       const ptr = hb.malloc(font.length);
       if (!ptr) throw new Error("HarfBuzz has no room for the font");
@@ -76,7 +77,9 @@ export async function loadInstancer(wasm: BufferSource | WebAssembly.Instance): 
         const unicodes = hb.hb_subset_input_unicode_set(input);
         hb.hb_set_clear(unicodes);
         for (const c of characters) hb.hb_set_add(unicodes, c);
-        hb.hb_set_clear(hb.hb_subset_input_glyph_set(input));
+        const also = hb.hb_subset_input_glyph_set(input);
+        hb.hb_set_clear(also);
+        for (const g of glyphs) hb.hb_set_add(also, g);
         hb.hb_subset_input_set_flags(input, hb.hb_subset_input_get_flags(input) & ~NO_PRUNE_UNICODE_RANGES);
       }
       hb.hb_subset_input_pin_all_axes_to_default(input, face);

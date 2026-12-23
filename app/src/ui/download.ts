@@ -1,3 +1,4 @@
+import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
@@ -46,7 +47,9 @@ function failText(e: MakeError, family: string): string {
 
 /** The download's fonts, the user's own first, and the license that goes with them. */
 type MadeFont = {
-  font: CatalogFont; names: MadeNames; settings: Readonly<Record<string, AxisSetting>>; ttf: Uint8Array; woff2?: Uint8Array;
+  font: CatalogFont; names: MadeNames; settings: Readonly<Record<string, AxisSetting>>; ttf: Uint8Array;
+  /** The TTF to save: with letters in two colours, as drawings too, for programs that read only those (core/colour). */
+  file: Uint8Array; woff2?: Uint8Array;
   /** The WOFF2 in the parts a web page loads one by one (core/webparts). */
   parts?: readonly { readonly id: string; readonly range: string; readonly woff2: Uint8Array }[];
   /** The same font with no sliders, which an OTF and a UFO are made from; the TTF itself when it keeps none. */
@@ -588,7 +591,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
         if (id !== job) return;
         // Made with the font, so the names and values are the ones this download was asked for.
         const fixed = hasSliders(m.settings) ? fixedSettings(m.settings, values) : null;
-        fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, fixed: fixed
+        fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, file: withDrawings(bytes), fixed: fixed
           ? { names: madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info), m.weight, m.linked), settings: fixed, files: {} }
           : { names: n, settings: m.settings as Readonly<Record<string, number>>, ttf: bytes, files: {} } });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
@@ -598,7 +601,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       const { axes } = source();
       made = { fonts, license, stands: standIns(fonts.map((f) => ({ face: f, font: f.ttf })), axes, s.font.category), lines: new Map() };
       // The rows name the user's own font, so they give its size; the family line counts the rest.
-      ttfRow.meta.textContent = size(fonts[0]!.ttf.length);
+      ttfRow.meta.textContent = size(fonts[0]!.file.length);
       licenseSize.textContent = license ? size(license.length) : "";
     } catch (err) {
       if (id === job) fail("failed", err instanceof MakeError ? err : new MakeError("INSTANCE_FAILED", String(err)));
@@ -690,7 +693,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const first = singles[0]!.fixed.files;
     if (first.otf) otfRow.meta.textContent = size(first.otf.bytes.length);
     if (first.ufo) ufoRow.meta.textContent = size(first.ufo.reduce((n, f) => n + f.bytes.length, 0));
-    const files: MadeFile[] = m.fonts.map((f) => ({ names: f.names, ...(chosen.includes("ttf") ? { ttf: f.ttf } : {}), ...(chosen.includes("woff2") && !cut ? { woff2: f.woff2! } : {}) }));
+    const files: MadeFile[] = m.fonts.map((f) => ({ names: f.names, ...(chosen.includes("ttf") ? { ttf: f.file } : {}), ...(chosen.includes("woff2") && !cut ? { woff2: f.woff2! } : {}) }));
     // A web kit beside the fonts: the CSS that loads them and a page that shows them (core/webcode).
     const s = store.get(), web = webFormat(chosen), encoder = new TextEncoder();
     const kit = web ? [
@@ -713,7 +716,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   const saveZip = () => { if (zip && names) saveBlob(zip, `${fileStem(names)}.zip`); };
   async function saveTtfOnly() {
     if (!made || !names) return;
-    const bytes = await makeZip(downloadFiles(made.fonts.map((f) => ({ names: f.names, ttf: f.ttf })), made.license));
+    const bytes = await makeZip(downloadFiles(made.fonts.map((f) => ({ names: f.names, ttf: f.file })), made.license));
     saveBlob(new Blob([bytes as BlobPart], { type: "application/zip" }), `${fileStem(names)}.zip`);
   }
 

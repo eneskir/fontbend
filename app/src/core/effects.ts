@@ -6,10 +6,12 @@
  * Lengths are in thousandths of an em, as letter spacing is, so a value means the same in any font.
  */
 import { glyphMap } from "./cmap";
+import { colourTables, isColour, TEXT, type Colour, type Layer } from "./colour";
 import { moved, side, toGlyph, without } from "./cut";
 import { glyphData, outline, segments, type Segment } from "./glyf";
 import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
-import { cast, grown, inset, pointAt, reversed, united, wayAt } from "./planar";
+import { moreGlyphs } from "./moreGlyphs";
+import { cast, grown, inset, pointAt, reversed, swept, united, wayAt } from "./planar";
 import { polygons, ray, type Poly } from "./polygons";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
@@ -28,24 +30,41 @@ export const EFFECTS = {
 export type EffectId = keyof typeof EFFECTS;
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];
 export type EffectKey = (typeof EFFECTS)[EffectId][number]["key"];
-/** An effect with its values, in the order EFFECTS lists them. */
-export type Effect = { readonly id: EffectId; readonly values: readonly number[] };
+/** An effect with its values, in the order EFFECTS lists them; `colours`: the letter's and that of what the effect draws, or none for one colour. */
+export type Effect = { readonly id: EffectId; readonly values: readonly number[]; readonly colours?: readonly [Colour, Colour] };
+/** The colours an effect starts with once it has two: the letter as the text is, so it shows on any page. */
+export const STARTING_COLOURS: Record<EffectId, readonly [Colour, Colour]> = { outline: ["f2b134", TEXT], inline: [TEXT, "f2b134"], stencil: [TEXT, "e4572e"], shadow: [TEXT, "e4572e"], glitch: [TEXT, "e4572e"] };
+/** The least a value may be: a side of another colour needs no white between it and the letter. */
+export const leastOf = (e: Pick<Effect, "id" | "colours">, i: number): number => (e.id === "shadow" && i === 1 && e.colours ? 0 : EFFECTS[e.id][i]!.min);
 
 export const startingEffect = (id: EffectId): Effect => ({ id, values: EFFECTS[id].map((r) => r.default) });
 
-/** "glitch.60.3": the effect and its values. */
-export const effectText = (e: Effect): string => [e.id, ...e.values].join(".");
+/** The effect in two colours, or in one with null. In two, a side needs no gap and starts without one; in one it gets its gap back. */
+export function inColours(effect: Effect, colours: readonly [Colour, Colour] | null): Effect {
+  const { id, values } = effect, next = { id, values, ...(colours ? { colours } : {}) };
+  if (id !== "shadow" || !colours === !effect.colours) return next;
+  const [depth, gap] = values as [number, number], usual = EFFECTS.shadow[1].default;
+  return { ...next, values: [depth, colours ? (gap === usual ? 0 : gap) : gap < EFFECTS.shadow[1].min ? usual : gap] };
+}
 
-/** The effect in `text`, or null when it names none or a value is not a whole number in range. */
+/** "glitch.60.3", or "glitch.60.3.text.e4572e": the effect, its values and its colours. */
+export const effectText = (e: Effect): string => [e.id, ...e.values, ...(e.colours ?? [])].join(".");
+
+/** The effect in `text`, or null when it names none, a value is not a whole number in range or a colour is none. */
 export function readEffect(text: string): Effect | null {
   const [name, ...rest] = text.split(".");
   const id = EFFECT_IDS.find((k) => k === name);
-  if (!id || rest.length !== EFFECTS[id].length || !rest.every((v) => /^\d+$/.test(v))) return null;
-  const values = rest.map(Number);
-  return values.every((v, i) => v >= EFFECTS[id][i]!.min && v <= EFFECTS[id][i]!.max) ? { id, values } : null;
+  if (!id) return null;
+  const count = EFFECTS[id].length, numbers = rest.slice(0, count), [letter, other, ...more] = rest.slice(count);
+  if (numbers.length !== count || !numbers.every((v) => /^\d+$/.test(v)) || more.length || (letter !== undefined && (!other || !isColour(letter) || !isColour(other)))) return null;
+  const values = numbers.map(Number), effect: Effect = { id, values, ...(letter && other ? { colours: [letter, other] as const } : {}) };
+  return values.every((v, i) => v >= leastOf(effect, i) && v <= EFFECTS[id][i]!.max) ? effect : null;
 }
 
 type Contours = Segment[][];
+/** A letter with an effect: `whole`, all its ink, and for one in two colours the parts that carry them, the lowest first. */
+type Drawn = { readonly whole: Contours; readonly parts: readonly { readonly ink: Contours; readonly letter: boolean }[] };
+const plain = (letter: Contours): Drawn => ({ whole: letter, parts: [{ ink: letter, letter: true }] });
 
 /** How far each slice goes, as a share of the shift, and how much of its room it takes: uneven, or the letters look combed. */
 const SHIFTS = [-0.9, 1, -0.55, 0.8, -1, 0.6, -0.7, 0.95, -0.5, 0.75];
@@ -54,15 +73,15 @@ const TAKES = [0.42, 0.55, 0.3, 0.38, 0.5, 0.34, 0.46, 0.3, 0.52, 0.4];
 const FROM = 60, TO = 700;
 
 /** Slices at the same heights in every letter, so a line of text breaks along straight lines. */
-function glitch(letter: Contours, [shift, slices]: readonly number[], em: number): Contours {
+function glitch(letter: Contours, [shift, slices]: readonly number[], em: number): Drawn {
   const room = (TO - FROM) / slices!, unit = em / 1000;
-  const out: Contours = [];
+  const still: Contours = [], slid: Contours = [];
   // Half a unit off, so no corner lies on a cut; each piece runs a hair under the next, so no gap shows between them.
   const cut = (y: number) => Math.round(y * unit) + 0.5;
   let from = -Infinity;
   const take = (to: number, dx: number) => {
     const low = from === -Infinity ? letter : side(letter, "y", from - Math.ceil(3 * unit), true);
-    out.push(...moved(to === Infinity ? low : side(low, "y", to, false), dx));
+    (dx ? slid : still).push(...moved(to === Infinity ? low : side(low, "y", to, false), dx));
     from = to;
   };
   for (let i = 0; i < slices!; i++) {
@@ -71,7 +90,7 @@ function glitch(letter: Contours, [shift, slices]: readonly number[], em: number
     take(cut(low + room * TAKES[i]!), Math.round(SHIFTS[i]! * shift! * unit));
   }
   take(Infinity, 0);
-  return out;
+  return { whole: [...still, ...slid], parts: [{ ink: still, letter: true }, { ink: slid, letter: false }] };
 }
 
 /** The letter as cells of ink on a grid, for finding the white it closes in. */
@@ -170,20 +189,24 @@ function bridges(letter: Contours, polys: readonly Poly[], em: number, round: re
   });
 }
 
-function stencil(letter: Contours, polys: readonly Poly[], [gap]: readonly number[], em: number, round: readonly [number, number] | null): Contours {
+function stencil(letter: Contours, polys: readonly Poly[], [gap]: readonly number[], em: number, round: readonly [number, number] | null): Drawn {
   const half = (gap! * em) / 2000;
   const edge = (v: number) => Math.floor(v) + 0.5;
-  return bridges(letter, polys, em, round).reduce((rest: Contours, b) => without(rest, { left: edge(b.x - half), right: edge(b.x + half), bottom: edge(b.bottom), top: edge(b.top) }), letter);
+  const boxes = bridges(letter, polys, em, round).map((b) => ({ left: edge(b.x - half), right: edge(b.x + half), bottom: edge(b.bottom), top: edge(b.top) }));
+  const across = boxes.flatMap((b) => side(side(side(side(letter, "x", b.left, true), "x", b.right, false), "y", b.bottom, true), "y", b.top, false));
+  return { whole: boxes.reduce(without, letter), parts: [{ ink: letter, letter: true }, { ink: across, letter: false }] };
 }
 
 /** A contour's width or height, the larger. */
 const across = (c: readonly Segment[]) => Math.max(...(["x0", "y0"] as const).map((a) => Math.max(...c.map((s) => s[a])) - Math.min(...c.map((s) => s[a]))));
 
 /** The letter's edge alone, `width` thick inside it; strokes thinner than two of them stay solid. */
-function outlined(letter: Contours, [width]: readonly number[], em: number): Contours {
+function outlined(letter: Contours, [width]: readonly number[], em: number): Drawn {
   const clean = united(letter), inside = clean && inset(clean, (width! * em) / 1000);
   // The edge with its ink on the right, as TrueType has it, and what lies inside it running the other way: a hole.
-  return inside?.length ? [...reversed(clean!), ...inside] : letter;
+  if (!inside?.length) return { whole: letter, parts: [{ ink: letter, letter: false }] };
+  // The letter's colour lies on the line's, not under it, or its edge would show round the line.
+  return { whole: [...reversed(clean!), ...inside], parts: [{ ink: letter, letter: false }, { ink: reversed(inside), letter: true }] };
 }
 
 /** How thick the letter's main strokes are, straight across. */
@@ -216,9 +239,9 @@ const HAIR = 0.4;
 const REACHED = 0.4;
 
 /** A line along the strokes left white, `width` wide in a stroke of `stroke`; the ink beside it is as thick in every letter, so a text reads as one tone. */
-function inlined(letter: Contours, { clean, thick }: Strokes, [width]: readonly number[], em: number, stroke: number): Contours {
+function inlined(letter: Contours, { clean, thick }: Strokes, [width]: readonly number[], em: number, stroke: number): Drawn {
   const unit = em / 1000;
-  if (!clean) return letter;
+  if (!clean) return plain(letter);
   const long = (contours: Contours) => contours.flat().reduce((n, s) => n + Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0);
   const hair = (HAIR / 2) * width! * unit, first = Math.min(stroke, thick), edge = long(clean);
   // Uneven strokes, or many corners, can hide the line; along thinner ones it runs through more of the letter. Tried
@@ -232,11 +255,11 @@ function inlined(letter: Contours, { clean, thick }: Strokes, [width]: readonly 
   }
   if (along <= 2 * BESIDE_LINE * unit + thinnest) along = some || first;
   const by = (along - width! * unit) / 2;
-  if (by < BESIDE_LINE * unit) return letter;
+  if (by < BESIDE_LINE * unit) return plain(letter);
   const core = inset(clean, by + hair);
   // In a dot, and where strokes meet, the line would be a speck.
   const inside = ((core && grown(core, hair)) ?? []).filter((c) => across(c) > 2.5 * width! * unit);
-  return inside.length ? [...reversed(clean), ...inside] : letter;
+  return inside.length ? { whole: [...reversed(clean), ...inside], parts: [{ ink: letter, letter: true }, { ink: reversed(inside), letter: false }] } : plain(letter);
 }
 
 /** The thinnest the side gets, in thousandths of an em: along a straight edge that nearly runs its way it would taper to a hair. */
@@ -244,16 +267,22 @@ const THIN_SIDE = 6;
 /** How near the way such an edge runs, as the sine of the angle between them. */
 const NEARLY = 0.35;
 
-/** The letter with its side drawn down to the right, `depth` long and a `gap` of white clear of it. */
-function shadowed(letter: Contours, [depth, gap]: readonly number[], em: number): Contours {
-  const unit = em / 1000, clean = united(letter), side = clean && cast(clean, depth! * unit, -depth! * unit, gap! * unit);
-  if (!side?.length) return letter;
-  const tapers = clean!.some((c) => c.some((s) => {
+/** The letter's side, drawn down to the right, `depth` long and a `gap` of white clear of it; without a gap it runs on under the letter. */
+function sideOf(clean: Contours, [depth, gap]: readonly number[], em: number): Contours | null {
+  const unit = em / 1000, side = gap ? cast(clean, depth! * unit, -depth! * unit, gap * unit) : swept(clean, depth! * unit, -depth! * unit);
+  if (!side?.length || !gap) return side && reversed(side);
+  const tapers = clean.some((c) => c.some((s) => {
     const x = s.x1 - s.x0, y = s.y1 - s.y0, long = Math.hypot(x, y);
-    return s.cx === null && long > gap! * unit && Math.abs(x + y) < NEARLY * Math.SQRT2 * long;
+    return s.cx === null && long > gap * unit && Math.abs(x + y) < NEARLY * Math.SQRT2 * long;
   }));
   const core = tapers ? inset(side, (THIN_SIDE / 2) * unit) : null, even = core && grown(core, (THIN_SIDE / 2) * unit);
-  return [...reversed(clean!), ...reversed((even ?? side).filter((c) => across(c) > 3 * THIN_SIDE * unit))];
+  return reversed((even ?? side).filter((c) => across(c) > 3 * THIN_SIDE * unit));
+}
+
+/** The letter on its side; in one colour the two are never without a gap, or they would run into one shape. */
+function shadowed(letter: Contours, [depth, gap]: readonly number[], em: number): Drawn {
+  const clean = united(letter), cast = clean && sideOf(clean, [depth!, gap || EFFECTS.shadow[1].default], em), under = clean && (gap ? cast : sideOf(clean, [depth!, 0], em));
+  return { whole: cast?.length ? [...reversed(clean!), ...cast] : letter, parts: [...(under?.length ? [{ ink: under, letter: false }] : []), { ink: letter, letter: true }] };
 }
 
 /** `font`, of fixed values, with the effect drawn into every letter. */
@@ -280,37 +309,53 @@ export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
     known.set(g, found);
     return found;
   };
-  const strokes = effect.id !== "inline" ? [] : [...STROKES].flatMap((c) => strokesOf(map.get(c.codePointAt(0)!) ?? 0).thick || []).sort((a, b) => a - b);
+  const strokes = effect.id !== "inline" ? [] : [...STROKES].flatMap((c) => { const g = map.get(c.codePointAt(0)!); return (g && strokesOf(g).thick) || []; }).sort((a, b) => a - b);
   const stroke = strokes[strokes.length >> 1] ?? Infinity;
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>();
+  // The glyphs of a letter in two colours come after the font's own, and are as wide as it.
+  const layers: { readonly of: number; readonly data: Uint8Array; readonly lsb: number }[] = [], stacks = new Map<number, Layer[]>();
   for (let g = 0; g < count; g++) {
     const glyph = outline(tables, g);
     if (!glyph?.points.length) continue;
     const letter = segments(glyph);
-    const drawn = toGlyph({
+    const { whole, parts } = {
       outline: () => outlined(letter, effect.values, em),
       inline: () => inlined(letter, strokesOf(g), effect.values, em, stroke),
       stencil: () => stencil(letter, polygons(glyph), effect.values, em, heights.get(g) ?? null),
       shadow: () => shadowed(letter, effect.values, em),
       glitch: () => glitch(letter, effect.values, em),
-    }[effect.id]());
+    }[effect.id](), drawn = toGlyph(whole);
     if (!drawn.points.length) continue;
     const data = encodeSimple(drawn, true);
     // Renderers place a letter by its left edge and its side bearing, so the two keep their distance.
     const origin = view(glyphData(tables, g)!).getInt16(2) - view(hmtx).getInt16(lsbOffset(hhea, g));
     replaced.set(g, { data, lsb: view(data).getInt16(2) - origin });
+    if (!effect.colours) continue;
+    const stack: Layer[] = [];
+    for (const part of parts) {
+      const ink = toGlyph(part.ink);
+      if (!ink.points.length) continue;
+      const own = encodeSimple(ink, true);
+      stack.push({ gid: count + layers.length, colour: effect.colours[part.letter ? 0 : 1] });
+      layers.push({ of: g, data: own, lsb: view(own).getInt16(2) - origin });
+    }
+    stacks.set(g, stack);
   }
-  const out = new Map(tables);
-  writeGlyphs(tables, out, replaced);
+  const { grown: from, out } = layers.length ? moreGlyphs(tables, layers.map((_, i) => `colour.${i}`)) : { grown: tables, out: new Map(tables) };
+  if (layers.length) {
+    const metrics = view(from.get("hmtx")!), { colr, cpal } = colourTables(stacks);
+    layers.forEach((l, i) => { replaced.set(count + i, l); metrics.setUint16((count + i) * 4, metrics.getUint16(l.of * 4)); });
+    out.set("COLR", colr); out.set("CPAL", cpal);
+  }
+  writeGlyphs(from, out, replaced);
   const sticksOut = { glitch: 0.25, shadow: 0.95 }[effect.id as string];
   if (sticksOut) {
     // Room for the slices or the side that stick out; an accent of no width keeps none.
-    const room = Math.round((effect.values[0]! * em * sticksOut) / 1000), metrics = view(out.get("hmtx")!);
-    for (let g = 0; g < view(hhea).getUint16(34); g++) {
-      const was = view(hmtx).getUint16(advanceOffset(hhea, g));
-      if (was) metrics.setUint16(advanceOffset(hhea, g), was + room);
+    const room = Math.round((effect.values[0]! * em * sticksOut) / 1000), metrics = view(out.get("hmtx")!), wide = from.get("hhea")!.slice();
+    for (let g = 0; g < view(wide).getUint16(34); g++) {
+      const at = advanceOffset(wide, g), was = metrics.getUint16(at);
+      if (was) metrics.setUint16(at, was + room);
     }
-    const wide = hhea.slice();
     view(wide).setUint16(10, view(hhea).getUint16(10) + room);
     out.set("hhea", wide);
   }

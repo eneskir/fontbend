@@ -1,3 +1,4 @@
+import { withDrawings } from "../core/colour";
 import { toLines, type LineFiles } from "../core/lines";
 import { toOtf } from "../core/otf";
 import { toUfo } from "../core/ufo";
@@ -14,7 +15,7 @@ scope.onmessage = (e: MessageEvent<ConvertRequest>) => {
   try {
     scope.postMessage({
       id,
-      ...(otf ? { otf: { name: `${stem}.otf`, bytes: toOtf(ttf) } } : {}),
+      ...(otf ? { otf: { name: `${stem}.otf`, bytes: toOtf(withDrawings(ttf)) } } : {}),
       ...(ufo ? { ufo: toUfo(ttf, `${stem}.ufo`) } : {}),
       ...(line === undefined ? {} : { line: toLines(ttf, stem, line) }),
     } satisfies ConvertReply);

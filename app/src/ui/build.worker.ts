@@ -1,12 +1,11 @@
-/// <reference types="vite/client" />
-import wasmUrl from "harfbuzzjs/dist/harfbuzz-subset.wasm?url";
 import type { Axis } from "../core/axis";
 import { BuildError, fontMaker, type BuildSource, type FontMaker } from "../core/build";
 import type { Category } from "../core/catalog";
-import { loadInstancer, type Instancer } from "../core/harfbuzz";
+import type { Instancer } from "../core/harfbuzz";
 import type { MadeNames } from "../core/download";
 import type { AxisSetting, Look } from "../core/settings";
 import type { Subset } from "../core/subsets";
+import { LoadError, instancer } from "./instancer";
 
 export type BuildRequest = {
   id: number;
@@ -24,21 +23,6 @@ export type BuildRequest = {
   drawn: string;
 };
 export type BuildReply = { id: number; bytes: Uint8Array; turkishFix: boolean } | { id: number; error: string; message: string };
-
-/** Why HarfBuzz did not load, for the code the panel shows: the user's sentence stays the same. */
-class LoadError extends Error {
-  constructor(readonly code: string) { super(code); }
-}
-
-// HarfBuzz (0.7 MB) loads with the first build, so only people who open Download fetch it.
-let hb: Promise<Instancer> | null = null;
-const instancer = () => {
-  hb ??= fetch(wasmUrl)
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new LoadError(`HTTP_${r.status}`))), () => Promise.reject(new LoadError("NETWORK")))
-    .then((b) => loadInstancer(b).catch(() => Promise.reject(new LoadError("WASM_FAILED"))));
-  hb.catch(() => { hb = null; });
-  return hb;
-};
 
 /** The last font asked for and its maker, which keeps its drawing while the user renames it or moves the sliders. */
 let last: { original: Uint8Array; axes: string; category: Category | null; make: FontMaker } | null = null;

@@ -2,7 +2,8 @@ import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
-import { specimenHtml, webCss, webFormat } from "../core/webcode";
+import { PARTS_FOLDER, partFile, specimenHtml, standIns, webCss, webFormat, type StandIn, type WebFace } from "../core/webcode";
+import { webParts } from "../core/webparts";
 
 const WEB_CSS = "fonts.css";
 import { PROJECT_EXTENSION, writeProject } from "../core/project";
@@ -16,7 +17,7 @@ import { ADDRESS, VERSION, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
-import { LANGUAGE_LETTERS, SUBSETS, SUBSET_TEXT_MAX, droppedLetters, keepingSubset, warnedLanguages, type Subset } from "../core/subsets";
+import { LANGUAGE_LETTERS, SUBSETS, SUBSET_TEXT_MAX, droppedLetters, keepingSubset, subsetCodePoints, warnedLanguages, type Subset } from "../core/subsets";
 import { breakNotice, breakText } from "../core/summary";
 import { makeZip } from "../core/zip";
 import type { Store } from "../store";
@@ -26,7 +27,7 @@ import { picturePanel } from "./picture";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
 import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, sampleFamilies, startedLoad } from "./faces";
-import { MakeError, convertFont, makeFont, makeSvg, makeWoff2, stopWoff2 } from "./maker";
+import { MakeError, convertFont, cutFont, makeFont, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
 
@@ -43,10 +44,12 @@ function failText(e: MakeError, family: string): string {
 /** The download's fonts, the user's own first, and the license that goes with them. */
 type MadeFont = {
   font: CatalogFont; names: MadeNames; settings: Readonly<Record<string, AxisSetting>>; ttf: Uint8Array; woff2?: Uint8Array;
+  /** The WOFF2 in the parts a web page loads one by one (core/webparts). */
+  parts?: readonly { readonly id: string; readonly range: string; readonly woff2: Uint8Array }[];
   /** The same font with no sliders, which an OTF and a UFO are made from; the TTF itself when it keeps none. */
   fixed: { names: MadeNames; settings: Readonly<Record<string, number>>; ttf?: Uint8Array; files: FixedFile };
 };
-type Made = { fonts: MadeFont[]; license: Uint8Array | null };
+type Made = { fonts: MadeFont[]; license: Uint8Array | null; stands: StandIn[] };
 
 // Whether the download holds the weights and italics too, kept in this browser for every font.
 const FAMILY_KEY = "fontbend.family";
@@ -56,6 +59,9 @@ const savedFamily = (): FamilyChoice => {
     return { weights: v.weights === true, italics: v.italics === true };
   } catch { return { weights: false, italics: false }; }
 };
+
+// Whether the WOFF2 comes in parts by language, kept in this browser for every font.
+const SPLIT_KEY = "fontbend.split";
 
 // The font's own axes a download keeps as sliders, by tag, kept in this browser for every font.
 const VARIABLE_KEY = "fontbend.variable";
@@ -117,6 +123,17 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     return { box, name, meta, el: h("li", {}, h("label", { class: "file" }, box, name, meta)) };
   };
   const ttfRow = row("ttf"), woff2Row = row("woff2"), otfRow = row("otf"), ufoRow = row("ufo");
+  let split = (() => { try { return localStorage.getItem(SPLIT_KEY) === "1"; } catch { return false; } })();
+  const splitBox = h("input", { type: "checkbox", class: "check", id: "split-woff2", "aria-describedby": "split-hint", onchange: () => {
+    split = splitBox.checked;
+    try { localStorage.setItem(SPLIT_KEY, split ? "1" : "0"); } catch { /* kept until the page closes */ }
+    show();
+    if (panel.matches(":popover-open") && made) { stopWoff2(); void pack(++job); }
+  } }) as HTMLInputElement;
+  splitBox.checked = split;
+  const splitHint = h("p", { class: "meta file-hint", id: "split-hint" });
+  const splitField = h("div", { class: "file-split" }, h("label", { class: "option-row" }, splitBox, h("span", { class: "option-name" }, t("download.split"))), splitHint);
+  woff2Row.el.append(splitField);
   // The formats few people need, folded (design 22.12); a link that asks for one opens the fold.
   const fixedNote = h("p", { class: "meta" }, t("download.fixedNote"));
   const hinted = (r: ReturnType<typeof row>, id: string, hint: Key) => {
@@ -242,9 +259,9 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   // The CSS for the files of the ZIP, copied once they are made; the button says so for a moment.
   let copiedTimer = 0;
   const copyCss = h("button", { class: "text-button", type: "button", disabled: true, onclick: () => {
-    const s = store.get(), web = webFormat(formats());
+    const web = webFormat(formats());
     if (!made || !web) return;
-    void navigator.clipboard.writeText(webCss(webFaces(web), source().axes, s.font.category, web)).then(() => {
+    void navigator.clipboard.writeText(cssNow(web)).then(() => {
       copyCss.textContent = t("download.copied");
       clearTimeout(copiedTimer);
       copiedTimer = window.setTimeout(() => { copyCss.textContent = t("download.copyCss"); }, 2000);
@@ -388,8 +405,17 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
 
   const formats = () => store.get().settings.formats;
   const hasSliders = (settings: Readonly<Record<string, AxisSetting>>) => Object.values(settings).some((v) => typeof v !== "number");
+  /** Whether the WOFF2 can come in parts: the set the user keeps spans more than one. */
+  const splits = (): boolean => {
+    const s = store.get(), set = charsOf(s.font), kept = subsetCodePoints(s.settings.subset, s.settings.subsetText, Object.keys(s.font.mixed?.drawings ?? {}).filter((c) => [...c].length === 1).join(""));
+    if (!set) return false;
+    const keep = kept && new Set(kept);
+    return webParts([...set].filter((c) => !keep || keep.has(c))).length > 1;
+  };
+  const inParts = () => split && formats().includes("woff2") && splits();
   /** The faces the web code names: an OTF's hold no sliders. */
-  const webFaces = (web: string) => (web === "otf" ? made!.fonts.map((f) => f.fixed) : made!.fonts);
+  const webFaces = (web: string): readonly WebFace[] => made!.fonts.map((f) => (web === "otf" ? f.fixed : { names: f.names, settings: f.settings, ...(web === "woff2" && f.parts && inParts() ? { parts: f.parts } : {}) }));
+  const cssNow = (web: NonNullable<ReturnType<typeof webFormat>>) => webCss(webFaces(web), source().axes, store.get().font.category, web, made!.stands);
 
   const show = () => {
     const s = store.get();
@@ -406,7 +432,9 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     preview.style.fontFeatureSettings = featureSettings(s);
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;
-    woff2Row.name.textContent = `${stem}.woff2`;
+    splitField.hidden = !s.settings.formats.includes("woff2") || !splits();
+    woff2Row.name.textContent = inParts() ? `${PARTS_FOLDER}/${stem}-*.woff2` : `${stem}.woff2`;
+    showSplit();
     const fixedStem = fileStem(madeNames(s.font, s.name ?? "", source().axes, fixedSettings(downloadAxes(), ownAxes()), lookOf(s.settings), fontInfo(info), weight, linked));
     otfRow.name.textContent = `${fixedStem}.otf`;
     ufoRow.name.textContent = `${fixedStem}.ufo`;
@@ -459,6 +487,12 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     familyDrawn.hidden = !(weight || source() !== s.font) || !Object.keys(s.settings.drawings).length;
   };
 
+  /** What a page saves by the parts, once they are made. */
+  function showSplit(): void {
+    const parts = inParts() ? made?.fonts[0]?.parts : undefined, bytes = (list: NonNullable<typeof parts>) => size(list.reduce((n, p) => n + p.woff2.length, 0));
+    splitHint.textContent = parts ? t("download.splitLoads", { part: bytes(parts.slice(0, 1)), all: bytes(parts) }) : t("download.splitHint");
+  }
+
   type Now = "making" | "woff2" | "fixed" | "ready" | "failed" | "woff2-failed";
   const state = (now: Now) => {
     progress.hidden = now !== "making" && now !== "woff2" && now !== "fixed";
@@ -470,7 +504,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     // A UFO alone is nothing a page can load.
     const web = webFormat(formats());
     copyCss.hidden = !web;
-    if (made && now === "ready" && web) { const st = store.get(); cssCode.textContent = webCss(webFaces(web), source().axes, st.font.category, web); }
+    if (made && now === "ready" && web) cssCode.textContent = cssNow(web);
     cssView.hidden = now !== "ready" || !web;
     woff2Row.meta.classList.toggle("is-failed", now === "woff2-failed");
     if (now !== "ready") zipSize.textContent = "";
@@ -519,7 +553,8 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       }
       const license = await licensed;
       if (id !== job) return;
-      made = { fonts, license };
+      const { axes } = source();
+      made = { fonts, license, stands: standIns(fonts.map((f) => ({ face: f, font: f.ttf })), axes, s.font.category) };
       // The rows name the user's own font, so they give its size; the family line counts the rest.
       ttfRow.meta.textContent = size(fonts[0]!.ttf.length);
       licenseSize.textContent = license ? size(license.length) : "";
@@ -536,11 +571,20 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const m = made;
     // Until the new ZIP is ready there is nothing to save.
     save.disabled = true;
-    if (formats().includes("woff2") && m.fonts.some((f) => !f.woff2)) {
+    const cut = inParts();
+    if (formats().includes("woff2") && m.fonts.some((f) => !(cut ? f.parts : f.woff2))) {
       state("woff2");
       try {
         for (const f of m.fonts) {
-          if (!f.woff2) f.woff2 = await makeWoff2(f.ttf);
+          if (cut && !f.parts) {
+            const parts: NonNullable<MadeFont["parts"]>[number][] = [];
+            for (const p of await cutFont(f.ttf)) {
+              if (id !== job) return;
+              parts.push({ id: p.id, range: p.range, woff2: await makeWoff2(p.ttf) });
+            }
+            f.parts = parts;
+          }
+          if (!cut && !f.woff2) f.woff2 = await makeWoff2(f.ttf);
           if (id !== job) return;
         }
       } catch (err) {
@@ -549,7 +593,9 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
         return;
       }
     }
-    if (m.fonts[0]?.woff2) woff2Row.meta.textContent = size(m.fonts[0].woff2.length);
+    const packed = cut ? m.fonts[0]?.parts?.reduce((n, p) => n + p.woff2.length, 0) : m.fonts[0]?.woff2?.length;
+    if (packed) woff2Row.meta.textContent = size(packed);
+    showSplit();
     const chosen = formats(), otf = chosen.includes("otf"), ufo = chosen.includes("ufo");
     // A member whose sliders were all that set it apart is the same font without them, so it is made once.
     const stems = m.fonts.map((f) => fileStem(f.fixed.names)), singles = m.fonts.filter((_, i) => stems.indexOf(stems[i]!) === i);
@@ -574,12 +620,13 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const first = singles[0]!.fixed.files;
     if (first.otf) otfRow.meta.textContent = size(first.otf.bytes.length);
     if (first.ufo) ufoRow.meta.textContent = size(first.ufo.reduce((n, f) => n + f.bytes.length, 0));
-    const files: MadeFile[] = m.fonts.map((f) => ({ names: f.names, ...(chosen.includes("ttf") ? { ttf: f.ttf } : {}), ...(chosen.includes("woff2") ? { woff2: f.woff2! } : {}) }));
+    const files: MadeFile[] = m.fonts.map((f) => ({ names: f.names, ...(chosen.includes("ttf") ? { ttf: f.ttf } : {}), ...(chosen.includes("woff2") && !cut ? { woff2: f.woff2! } : {}) }));
     // A web kit beside the fonts: the CSS that loads them and a page that shows them (core/webcode).
     const s = store.get(), web = webFormat(chosen), encoder = new TextEncoder();
     const kit = web ? [
-      { name: WEB_CSS, bytes: encoder.encode(webCss(webFaces(web), source().axes, s.font.category, web)) },
-      { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), source().axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line)) },
+      ...(cut ? m.fonts.flatMap((f) => f.parts!.map((p) => ({ name: partFile(f.names, p.id), bytes: p.woff2 }))) : []),
+      { name: WEB_CSS, bytes: encoder.encode(cssNow(web)) },
+      { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), source().axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line, axisLabel)) },
     ] : [];
     const bytes = await makeZip([...downloadFiles(files, m.license, singles.map(({ fixed: { files: f } }) => ({ ...(otf && f.otf ? { otf: f.otf } : {}), ...(ufo && f.ufo ? { ufo: f.ufo } : {}) }))), ...kit]);
     if (id !== job) return;

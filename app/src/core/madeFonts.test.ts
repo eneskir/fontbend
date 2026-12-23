@@ -7,6 +7,7 @@
 import { beforeAll, describe, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { fontMaker } from "./build";
+import { glyphMap } from "./cmap";
 import { parseCatalog } from "./catalog";
 import { withSynthetic } from "./axis";
 import { catalogFiles, only } from "./fixtures";
@@ -31,6 +32,7 @@ import { letterOptions } from "./options";
 import { variantKey } from "./variants";
 import { toOtf } from "./otf";
 import { previewFont } from "./previewFont";
+import { cutTo, webParts } from "./webparts";
 import data from "../catalog.json";
 
 // Node's file functions and environment, typed here: the app's type check leaves Node's types out, and only this test writes files.
@@ -70,6 +72,9 @@ describe.skipIf(!dir)("made fonts", () => {
     if (options.length) write("options", maker({}, names, "all", { options }).bytes);
     write("spacing", maker({}, names, "all", { tracking: -100, leading: 80 }).bytes);
     if (own.length) write("variable-spaced", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names, "all", { tracking: 300, leading: 300 }).bytes);
+    // The font in the parts a web page loads (core/webparts), its sliders kept.
+    const whole = maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes;
+    for (const part of webParts(glyphMap(readTables(whole).get("cmap")!).keys())) write(`web-${part.id}`, cutTo(hb, whole, part.codes));
     write("dots", maker({ DOTG: 200, DOTZ: 200, DOTS: 100, wght: 900 }, names).bytes);
     write("dots-small", maker({ DOTG: -100, DOTZ: 50 }, names).bytes);
     if (own.length) write("variable-dots", maker({ ...Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), DOTG: 120, DOTZ: 140 }, names).bytes);

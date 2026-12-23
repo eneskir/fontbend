@@ -8,6 +8,7 @@ import type { Woff2Reply, Woff2Request } from "./woff2.worker";
 import type { Picture } from "../core/pictureSvg";
 import type { SvgReply, SvgRequest } from "./svg.worker";
 import type { ConvertReply, ConvertRequest, Converted } from "./convert.worker";
+import type { CutPart, PartsReply, PartsRequest } from "./parts.worker";
 import { dottedFonts, fontBytes } from "./faces";
 import { jobWorker } from "./jobs";
 
@@ -53,6 +54,15 @@ const convert = jobWorker<ConvertReply, Converted>(
 /** A made TTF with no sliders as an OTF, a UFO's files, or both, each named after `stem`. */
 export const convertFont = (ttf: Uint8Array, stem: string, otf: boolean, ufo: boolean): Promise<Converted> =>
   convert({ ttf, stem, otf, ufo } satisfies Omit<ConvertRequest, "id">);
+
+const parts = jobWorker<PartsReply, CutPart[]>(
+  () => new Worker(new URL("./parts.worker.ts", import.meta.url), { type: "module" }),
+  (r) => ("error" in r ? new MakeError(r.error, r.message) : r.parts),
+  () => new MakeError("WORKER_STOPPED", "the font cutter stopped"),
+);
+
+/** A made TTF cut into the parts a web page loads one by one. */
+export const cutFont = (ttf: Uint8Array): Promise<CutPart[]> => parts({ ttf } satisfies Omit<PartsRequest, "id">);
 
 const svg = jobWorker<SvgReply, string | null>(
   () => new Worker(new URL("./svg.worker.ts", import.meta.url), { type: "module" }),

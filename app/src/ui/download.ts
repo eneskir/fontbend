@@ -125,6 +125,8 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   };
   const moreFormats = h("details", { class: "use-help more-formats" }, h("summary", {}, t("download.more")),
     h("ul", { class: "files" }, hinted(otfRow, "otf-hint", "download.otfHint"), hinted(ufoRow, "ufo-hint", "download.ufoHint")), fixedNote);
+  // What the SIL license allows, for a font that has it.
+  const licenseLine = h("p", { class: "meta license-line" }, t("download.licenseLine"));
   let family = savedFamily();
   const familyRow = (key: keyof FamilyChoice, label: Key) => {
     const box = h("input", { type: "checkbox", class: "check", onchange: () => {
@@ -297,7 +299,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       // Where the files go next, per program, for a first-time user (persona round 20.12).
       h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")),
         h("ul", { class: "meta" }, ...(["word", "mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
-      h("p", { class: "meta license-line" }, t("download.licenseLine")),
+      licenseLine,
       copyCss, cssView, saveProject,
       h("p", { class: "meta" }, t("download.projectHint"))),
     variableField,
@@ -421,7 +423,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
     const license = s.font.local?.license ?? "ofl";
     licenseRow.hidden = license === "unknown";
-    signature.hidden = fullLicense.hidden = license === "unknown";
+    signature.hidden = fullLicense.hidden = licenseLine.hidden = license === "unknown";
     const hint = nameHint(s.font);
     nameHintLine.textContent = hint ?? "";
     nameHintLine.hidden = !hint;

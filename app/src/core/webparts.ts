@@ -2,8 +2,10 @@
  * A font cut into the parts a web page loads one by one: a browser reads each part's `unicode-range` and fetches only
  * the ones whose characters are on the page.
  */
+import { colourTables, layersOf, type Layer } from "./colour";
 import type { Instancer } from "./harfbuzz";
-import { readTables, tagAt, view } from "./sfnt";
+import { advances } from "./otf";
+import { readTables, tagAt, view, writeFont } from "./sfnt";
 
 export type WebPart = { readonly id: string; readonly codes: readonly number[]; readonly range: string };
 
@@ -53,5 +55,22 @@ export function cutTo(hb: Instancer, font: Uint8Array, codes: readonly number[])
     const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
     for (let k = 0; k < v.getUint16(8); k++) ranges[tagAt(fvar, at + k * size)] = [v.getInt32(at + k * size + 4) / 65536, v.getInt32(at + k * size + 12) / 65536];
   }
-  return hb.instance(font, {}, ranges, codes);
+  const letters = layersOf(readTables(font));
+  return letters.size ? cutColours(hb, font, letters, codes) : hb.instance(font, {}, ranges, codes);
+}
+
+/**
+ * The same for a font with letters in two colours: HarfBuzz's build carries the colour tables over as they are, with
+ * the old glyph numbers. Which glyphs it keeps shows in a copy whose widths are the glyphs' numbers; it keeps their order.
+ */
+function cutColours(hb: Instancer, font: Uint8Array, letters: ReadonlyMap<number, readonly Layer[]>, codes: readonly number[]): Uint8Array {
+  const tables = readTables(font), count = view(tables.get("maxp")!).getUint16(4), hhea = tables.get("hhea")!.slice(), numbers = new Uint8Array(count * 4);
+  view(hhea).setUint16(34, count);
+  for (let g = 0; g < count; g++) view(numbers).setUint16(g * 4, g);
+  const kept = [...advances(readTables(hb.instance(writeFont(font, new Map(tables).set("hhea", hhea).set("hmtx", numbers)), {}, {}, codes)))];
+  const layers = kept.flatMap((g) => letters.get(g)?.map((l) => l.gid) ?? []), cut = readTables(hb.instance(font, {}, {}, codes, layers));
+  const now = new Map([...new Set([...kept, ...layers])].sort((a, b) => a - b).map((g, i) => [g, i]));
+  if (view(cut.get("maxp")!).getUint16(4) !== now.size) throw new Error("cutColours: other glyphs kept than expected");
+  const { colr, cpal } = colourTables(new Map(kept.flatMap((g) => { const l = letters.get(g); return l ? [[now.get(g)!, l.map((x) => ({ ...x, gid: now.get(x.gid)! }))] as const] : []; })));
+  return writeFont(font, new Map(cut).set("COLR", colr).set("CPAL", cpal));
 }

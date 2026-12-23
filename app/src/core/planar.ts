@@ -318,9 +318,17 @@ export const grown = (clean: Contours, by: number): Segment[][] | null => region
  * that face the way lead out of the ink, so theirs is all the ground it covers.
  */
 export function cast(clean: Contours, x: number, y: number, gap: number): Segment[][] | null {
-  const around = grown(clean, gap), facing = (w: XY) => w.y * x - w.x * y;
-  if (!around) return null;
-  const ground = clean.flatMap((c) => c.flatMap((s) => {
+  const around = grown(clean, gap);
+  return around && region([ground(clean, x, y), around], ([n, letter]) => n! > 0 && letter === 0);
+}
+
+/** Clean contours with all they pass over on the way by (`x`, `y`). */
+export const swept = (clean: Contours, x: number, y: number): Segment[][] | null => region([ground(clean, x, y), clean], ([n, letter]) => n! > 0 || letter !== 0);
+
+/** The ground of `cast`, a contour for each edge that faces the way. */
+function ground(clean: Contours, x: number, y: number): Segment[][] {
+  const facing = (w: XY) => w.y * x - w.x * y;
+  return clean.flatMap((c) => c.flatMap((s) => {
     // A curve that turns past the way is cut there, and each side is taken by itself.
     const a = facing(wayAt(s, 0)), b = facing(wayAt(s, 1)), t = a / (a - b);
     return s.cx !== null && a * b < 0 && t > 1e-6 && t < 1 - 1e-6 ? [part(s, 0, t), part(s, t, 1)] : [s];
@@ -329,7 +337,6 @@ export function cast(clean: Contours, x: number, y: number, gap: number): Segmen
     const far = { x0: p2.x, y0: p2.y, cx: s.cx === null ? null : s.cx + x, cy: s.cy === null ? null : s.cy + y, x1: q2.x, y1: q2.y };
     return [...reversed([[s]])[0]!, line(p, p2), far, line(q2, q)];
   });
-  return region([ground, around], ([n, letter]) => n! > 0 && letter === 0);
 }
 
 /** Each contour moved `by` to its left, its corners joined. */

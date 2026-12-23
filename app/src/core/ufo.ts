@@ -5,6 +5,7 @@
  * font does not hold the source they were written in.
  */
 import { glyphMap } from "./cmap";
+import { layersOf, TEXT } from "./colour";
 import { glyphData } from "./glyf";
 import { glyphNames } from "./glyphNames";
 import { coverage, readGsub } from "./gsub";
@@ -207,6 +208,17 @@ function fontInfo(tables: ReadonlyMap<string, Uint8Array>): Plist {
   };
 }
 
+/** The letters in two colours, where the tools that make fonts from a UFO look for them (ufo2ft). */
+function colours(tables: ReadonlyMap<string, Uint8Array>, names: readonly string[]): Record<string, Plist> {
+  const letters = [...layersOf(tables)], palette = [...new Set(letters.flatMap(([, l]) => l.map((x) => x.colour)))].filter((c) => c !== TEXT);
+  if (!letters.length) return {};
+  return {
+    "com.github.googlei18n.ufo2ft.colorPalettes": [palette.map((c) => [...[0, 2, 4].map((k) => parseInt(c.slice(k, k + 2), 16) / 255), 1])],
+    // 65535 stands for the colour the text is set in.
+    "com.github.googlei18n.ufo2ft.colorLayers": Object.fromEntries(letters.map(([g, l]) => [names[g]!, l.map((x) => [names[x.gid]!, x.colour === TEXT ? 0xffff : palette.indexOf(x.colour)])])),
+  };
+}
+
 /** The UFO's files, each under `folder` ("MySans.ufo"). */
 export function toUfo(ttf: Uint8Array, folder: string): ZipEntry[] {
   const tables = readTables(ttf);
@@ -221,7 +233,7 @@ export function toUfo(ttf: Uint8Array, folder: string): ZipEntry[] {
     file("metainfo.plist", plist({ creator: "com.fontbend", formatVersion: 3 })),
     file("fontinfo.plist", plist(fontInfo(tables))),
     file("layercontents.plist", plist([["public.default", "glyphs"]])),
-    file("lib.plist", plist({ "public.glyphOrder": names })),
+    file("lib.plist", plist({ "public.glyphOrder": names, ...colours(tables, names) })),
     ...(Object.keys(groups).length ? [file("groups.plist", plist(groups))] : []),
     ...(Object.keys(pairs).length ? [file("kerning.plist", plist(pairs))] : []),
     file("glyphs/contents.plist", plist(Object.fromEntries(names.map((n, i) => [n, files[i]!])))),

@@ -1,4 +1,5 @@
 /** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
+import { TEXT } from "./colour";
 import { SCRIPT_IDS } from "./scripts";
 import { charName } from "./draw";
 import { num, t, withUnit } from "../i18n";
@@ -94,7 +95,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
     ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),
     ...own.map(row),
-    ...(state.settings.effect ? [{ label: t(`effect.${state.settings.effect.id}`), from: null, to: state.settings.effect.values.join(" / ") }] : []),
+    ...(state.settings.effect ? [{ label: t(`effect.${state.settings.effect.id}`), from: null, to: [...state.settings.effect.values, ...(state.settings.effect.colours ?? []).filter((c) => c !== TEXT).map((c) => `#${c}`)].join(" / ") }] : []),
   ];
 }
 

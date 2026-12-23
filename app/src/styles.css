@@ -303,6 +303,16 @@ hr.menu-rule { margin: 4px 0; }
 .starts > .fold-body { padding-bottom: 4px; }
 .start-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .effects .axis-list { margin-top: 16px; }
+.effect-colour-row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding-left: 24px; }
+.effect-colour-row > .option-name { flex: 1; min-width: 0; }
+.effect-colour-row[hidden] { display: none; }
+.effect-colour { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line-strong); border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; }
+.effect-colour:is(.is-on, :has(input[type="radio"]:checked)) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.effect-colour:has(:focus-visible) { z-index: 1; box-shadow: var(--focus-shadow); }
+.effect-colour > input[type="color"] { width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.effect-colour > input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.effect-colour > input[type="color"]::-webkit-color-swatch { border: 0; border-radius: inherit; }
+.effect-colour > input[type="color"]::-moz-color-swatch { border: 0; border-radius: inherit; }
 .living .choice { margin-bottom: 0; }
 .living .axis-list { margin-top: 16px; }
 .living-font .input { margin-top: 12px; background: var(--paper); }

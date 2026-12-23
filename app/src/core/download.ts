@@ -5,6 +5,7 @@
 import { t } from "../i18n";
 import type { Axis } from "./axis";
 import type { CatalogFont, Category } from "./catalog";
+import { creditsOf } from "./mixing";
 import { stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
@@ -33,10 +34,14 @@ export function defaultFamily(font: CatalogFont): string {
  */
 export function licenseText(font: CatalogFont): string {
   const license = font.local?.license ?? "ofl";
-  if (license === "unknown") return t("download.unknownText");
+  const taken = Object.values(font.mixed?.families ?? {});
+  if (license === "unknown") return taken.length ? `${t("download.unknownText")} ${t("download.takenText", { families: taken.join(", ") })}` : t("download.unknownText");
   if (license === "reserved") return `${t("download.oflText")} ${t("download.reservedText")}`;
   return font.trademark ? t("download.oflText") : `${t("download.oflText")} ${t("download.sameName")}`;
 }
+
+/** Whether OFL.txt goes with the font: its own license is the OFL, or letters in it come from a font that has it. */
+export const isOfl = (font: CatalogFont): boolean => font.local?.license !== "unknown" || creditsOf(font).length > 0;
 
 /** The line under the name field: the font's name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
 export const nameHint = (font: CatalogFont): string | null => (coversTrademark(font) ? t("download.trademarkHint", { family: font.family }) : null);

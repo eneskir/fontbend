@@ -3,14 +3,16 @@ import data from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { followAccents, takenChars } from "./accents";
 import { codePoints, glyphMap } from "./cmap";
-import { resetAxes, setMix, startEditing } from "./editor";
+import { resetAxes, setMix, setTweak, startEditing } from "./editor";
 import { catalogFiles, fraunces, inter } from "./fixtures";
 import { outline } from "./glyf";
 import { linkText, openLink } from "./link";
 import { mixLetters } from "./mix";
-import { mixText, readMix } from "./mixing";
+import { creditsOf, mixText, readMix } from "./mixing";
+import { addCopyright, readNames, writeNames } from "./names";
 import { readTables } from "./sfnt";
 import { changeList } from "./summary";
+import { NO_TWEAK } from "./tweak";
 import { variableGlyph } from "./variation";
 
 const fonts = parseCatalog(data).fonts;
@@ -23,6 +25,22 @@ function box(bytes: Uint8Array, c: string, at: Record<string, number> = {}) {
   const xs = p.map((q) => q.x), ys = p.map((q) => q.y);
   return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
 }
+
+describe("the copyright of letters from another font", () => {
+  const line = (id: string) => font(id).copyright;
+  it("is known for each font letters come from, also after other changes, and not for the font itself", () => {
+    const s = setMix(setMix(startEditing(font("inter")), "a", "fraunces", fonts), "R", "playfair", fonts);
+    expect(creditsOf(s.font)).toEqual([line("fraunces"), line("playfair")]);
+    expect(creditsOf(setTweak(s, "b", { ...NO_TWEAK, size: 120 }).font)).toEqual([line("fraunces"), line("playfair")]);
+    expect(creditsOf(font("inter"))).toEqual([]);
+  });
+
+  it("stands in the made font under the font's own", () => {
+    const names = readTables(addCopyright(inter, [line("fraunces")])).get("name")!;
+    const made = readNames(writeNames(names, { family: "Mine", style: "Regular", variable: false })).find((r) => r.id === 0)!.text.split("\n");
+    expect(made).toEqual([readNames(readTables(inter).get("name")!).find((r) => r.platform === 3 && r.id === 0)!.text, line("fraunces"), "Modified with Fontbend (fontbend.com)."]);
+  });
+});
 
 describe("letters from another font in a link", () => {
   it("writes donors in order, each one's letters in code order, and reads them back", () => {

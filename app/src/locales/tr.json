@@ -401,6 +401,7 @@
   "download.sameName": "Yaptığın fonta bu fontun adını verebilirsin.",
   "download.trademarkHint": "{family} bir marka ve lisans markaları kapsamaz, bu yüzden önerilen ad onu kullanmıyor. Buraya kendi adını yazabilirsin.",
   "download.unknownText": "Fontbend bu fontun lisansını anlayamıyor. Yaptığın fontu yalnız o lisansın izin verdiği gibi kullan.",
+  "download.takenText": "{families} fontundan aldığın harfler SIL Open Font License altında; yaptığın fontu da OFL.txt ile birlikte bu lisansla paylaş.",
   "download.signature": "Fontbend, fontun açıklama alanına “Made with Fontbend”, telif satırının sonuna “Modified with Fontbend (fontbend.com).” yazar.",
   "download.fullLicense": "Lisansın tam metni ZIP'teki OFL.txt dosyasında ve {link} adresinde.",
   "download.making": "Font dosyası hazırlanıyor",

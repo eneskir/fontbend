@@ -1,5 +1,5 @@
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import { specimenHtml, webCss, webFormat } from "../core/webcode";
@@ -7,7 +7,7 @@ import { specimenHtml, webCss, webFormat } from "../core/webcode";
 const WEB_CSS = "fonts.css";
 import { PROJECT_EXTENSION, writeProject } from "../core/project";
 import { linkText } from "../core/link";
-import { baseFont } from "../core/mixing";
+import { baseFont, creditsOf } from "../core/mixing";
 import { uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { Catalog, CatalogFont } from "../core/catalog";
@@ -70,13 +70,13 @@ function droppedText(language: Key, letters: readonly string[], fromBrowser: boo
 }
 
 /**
- * The OFL.txt that goes with the font: the catalog's own, or for an opened OFL file its copyright
- * over the same license text; none for a file whose license Fontbend can't tell.
+ * The OFL.txt that goes with the font: the catalog's own, or its copyright lines over the same license text for an
+ * opened OFL file or a font with letters of others; none for a file whose license Fontbend can't tell.
  */
 async function licenseFor(font: CatalogFont): Promise<Uint8Array | null> {
-  if (font.local?.license === "unknown") return null;
-  const bytes = await fetchBytes(font.licenseFile);
-  return font.local ? new TextEncoder().encode(oflText(font.copyright, new TextDecoder().decode(bytes))) : bytes;
+  if (!isOfl(font)) return null;
+  const bytes = await fetchBytes(font.licenseFile), credits = creditsOf(font);
+  return font.local || credits.length ? new TextEncoder().encode(oflText([font.copyright, ...credits].filter(Boolean).join("\n"), new TextDecoder().decode(bytes))) : bytes;
 }
 
 // The maker's details, kept in this browser for every font they make; nothing leaves the device.
@@ -424,7 +424,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     subsetTextField.hidden = s.settings.subset !== "text";
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
     const license = s.font.local?.license ?? "ofl";
-    licenseRow.hidden = license === "unknown";
+    licenseRow.hidden = !isOfl(s.font);
     signature.hidden = fullLicense.hidden = licenseLine.hidden = license === "unknown";
     const hint = nameHint(s.font);
     nameHintLine.textContent = hint ?? "";

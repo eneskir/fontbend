@@ -7,7 +7,7 @@
  */
 import { glyphMap } from "./cmap";
 import { featureAlternates, readGsub, substitutes, writeGsub, type Feature, type Gsub, type LangSys, type Script } from "./gsub";
-import { addStore } from "./seed";
+import { addStore, type Moves } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
 
 /** Two characters → the room added between them, in thousandths of an em (negative: closer). */
@@ -16,6 +16,27 @@ export type Kerns = Readonly<Record<string, number>>;
 export const KERN_RANGE = { min: -300, max: 300 } as const;
 
 const GPOS_EXTENSION = 9, PAIR = 2, X_ADVANCE = 4;
+
+/** How pairs reach further than the ones the user set. */
+export type Pairing = {
+  /** A pair of plain letters holds for their accented letters too: AV for ÁV and ÀV. */
+  readonly accents: boolean;
+  /** Every pair is evened out from the letters' own shapes, for a font without pair spacing (core/evenPairs). */
+  readonly even: boolean;
+};
+export const PAIRING: Pairing = { accents: true, even: false };
+
+/** The letter without its accents; the letter itself when it has none. */
+export function plainOf(c: string): string {
+  const [base, ...marks] = [...c.normalize("NFD")];
+  return marks.length && marks.every((m) => /\p{M}/u.test(m)) ? base! : c;
+}
+
+/** Whether a pair would follow another one, so that no room is something to say about it. */
+export const accented = (pair: string): boolean => [...pair].some((c) => plainOf(c) !== c);
+
+/** The room between two characters: the pair's own, else the plain letters' when they hold for accented ones. */
+export const kernRoom = (kerns: Kerns, accents: boolean, a: string, b: string): number => kerns[a + b] ?? (accents ? kerns[plainOf(a) + plainOf(b)] : undefined) ?? 0;
 
 /** The two characters of a pair, or null when `pair` is not two characters that are neither spaces nor controls. */
 export function pairChars(pair: string): [string, string] | null {
@@ -27,7 +48,7 @@ const hex = (c: string) => c.codePointAt(0)!.toString(16);
 
 /** "41-56.-60,54-6f.-40": each pair's code points (hex) and its room, in code order; "" for none. */
 export const kernText = (kerns: Kerns): string =>
-  Object.keys(kerns).filter((p) => kerns[p] !== 0).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  Object.keys(kerns).filter((p) => kerns[p] !== 0 || accented(p)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((p) => { const [a, b] = pairChars(p)!; return `${hex(a)}-${hex(b)}.${kerns[p]}`; }).join(",");
 
 /** The pairs in `text`, or null when any part is not two characters with a whole room inside KERN_RANGE. */
@@ -40,7 +61,7 @@ export function readKerns(text: string): Kerns | null {
     const [a, b] = [m[1]!, m[2]!].map((h) => parseInt(h, 16));
     if (a! > 0x10ffff || b! > 0x10ffff) return null;
     const pair = String.fromCodePoint(a!, b!), room = Number(m[3]);
-    if (!pairChars(pair) || room === 0 || room < KERN_RANGE.min || room > KERN_RANGE.max || pair in out) return null;
+    if (!pairChars(pair) || (room === 0 && !accented(pair)) || room < KERN_RANGE.min || room > KERN_RANGE.max || pair in out) return null;
     out[pair] = room;
   }
   return out;
@@ -53,7 +74,7 @@ export const X_ADVANCE_MOVES = 0x40, moveOf = (row: number) => [0, row, 0x8000];
  * A PairPos format 1 subtable moving the first glyph's advance by `room` units for each pair. `rowOf`: the row of
  * GDEF's variation store a pair moves by with the font's axes, null for one that stays.
  */
-export function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>, rowOf?: (first: number, second: number) => number | null): Uint8Array {
+function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>, rowOf?: (first: number, second: number) => number | null): Uint8Array {
   const firsts = [...pairs.keys()].sort((a, b) => a - b);
   const parts: number[] = [];
   const u16 = (n: number) => parts.push((n >> 8) & 0xff, n & 0xff);
@@ -82,6 +103,23 @@ export function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, numb
   return Uint8Array.from(parts);
 }
 
+/** The most bytes a pair table may hold and still reach its own parts. */
+export const SUBTABLE_MAX = 60000;
+
+/** `pairs` in as many subtables as they need; a first glyph's pairs stay together. */
+export function pairSubtables(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>, rowOf?: (first: number, second: number) => number | null): Uint8Array[] {
+  const data: Uint8Array[] = [];
+  let batch = new Map<number, ReadonlyMap<number, number>>(), size = 0;
+  const flush = () => { if (batch.size) data.push(pairSubtable(batch, rowOf)); batch = new Map(); size = 0; };
+  for (const [g, row] of [...pairs].sort((p, q) => p[0] - q[0])) {
+    const own = 6 + row.size * (rowOf ? 12 : 4);
+    if (size + own > SUBTABLE_MAX) flush();
+    if (own <= SUBTABLE_MAX) { batch.set(g, row); size += own; }
+  }
+  flush();
+  return data;
+}
+
 /** An empty GPOS, for a font without one: no scripts, features or lookups yet. */
 export const EMPTY: Gsub = { bytes: new Uint8Array(0), minor: 0, variations: 0, scripts: [], features: [], lookups: [] };
 
@@ -90,10 +128,13 @@ export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
   const tables = readTables(font);
   const cmap = tables.get("cmap"), head = tables.get("head");
   if (!cmap || !head) throw new Error("kernLetters: no cmap or head table");
-  const em = view(head).getUint16(18), map = glyphMap(cmap), gsub = tables.get("GSUB");
-  const forms = (c: string): number[] => {
-    const gid = map.get(c.codePointAt(0)!);
-    return !gid ? [] : gsub ? [...substitutes(readGsub(gsub), [gid])] : [gid];
+  const em = view(head).getUint16(18), map = glyphMap(cmap), table = tables.get("GSUB"), gsub = table && readGsub(table), seen = new Map<string, readonly number[]>();
+  const forms = (c: string): readonly number[] => {
+    const known = seen.get(c), gid = map.get(c.codePointAt(0)!);
+    if (known) return known;
+    const all = !gid ? [] : gsub ? [...substitutes(gsub, [gid])] : [gid];
+    seen.set(c, all);
+    return all;
   };
   const pairs = new Map<number, Map<number, number>>();
   for (const [pair, room] of Object.entries(kerns)) {
@@ -103,14 +144,23 @@ export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
     const seconds = forms(b);
     for (const first of forms(a)) for (const second of seconds) pairs.set(first, (pairs.get(first) ?? new Map()).set(second, units));
   }
-  if (!pairs.size) return font;
+  return pairs.size ? addPairs(font, pairSubtables(pairs)) : font;
+}
 
-  const old = tables.get("GPOS");
+/** Whether the font brings pair spacing of its own. */
+export function hasPairs(font: Uint8Array): boolean {
+  const tables = readTables(font), gpos = tables.get("GPOS");
+  return tables.has("kern") || (!!gpos && readGsub(gpos, GPOS_EXTENSION).features.some((f) => f.tag === "kern"));
+}
+
+/** `font` with `data` (PairPos subtables) as one more lookup of its kern feature. `moves`: how those pairs move with its axes. */
+export function addPairs(font: Uint8Array, data: readonly Uint8Array[], moves: Moves | null = null): Uint8Array {
+  const tables = readTables(font), old = tables.get("GPOS");
   const g = old ? readGsub(old, GPOS_EXTENSION) : EMPTY;
   const kernFeatures = g.features.flatMap((f, i) => (f.tag === "kern" ? [i] : []));
   // A kern feature that feature variations swap at some axis values would lose the lookup there.
   if (g.variations && featureAlternates(view(g.bytes), g.variations).some((a) => kernFeatures.includes(a.feature))) {
-    throw new Error("kernLetters: the font's kerning changes with its axes");
+    throw new Error("addPairs: the font's kerning changes with its axes");
   }
   const lookup = g.lookups.length;
   const features: Feature[] = g.features.map((f) => (f.tag === "kern" ? { ...f, lookups: [...f.lookups, lookup] } : f));
@@ -128,9 +178,9 @@ export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
     used = true;
   }
   if (used) features.push({ tag: "kern", lookups: [lookup], params: null });
-  const gpos = writeGsub({ ...g, scripts, features, lookups: [...g.lookups, { type: PAIR, flag: 0, markSet: null, data: [pairSubtable(pairs)] }] }, GPOS_EXTENSION);
+  const gpos = writeGsub({ ...g, scripts, features, lookups: [...g.lookups, { type: PAIR, flag: 0, markSet: null, data: [...data] }] }, GPOS_EXTENSION);
   const out = new Map(tables);
   out.set("GPOS", gpos);
-  addStore(out);
+  addStore(out, moves);
   return writeFont(font, out);
 }

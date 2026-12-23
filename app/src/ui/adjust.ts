@@ -6,12 +6,12 @@ import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setKern, setMix, setOption, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setKern, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
 import { DRAWABLE, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { EFFECTS, EFFECT_IDS, startingEffect, type Effect, type EffectId } from "../core/effects";
 import { fitOutline } from "../core/svg";
-import { KERN_RANGE, pairChars } from "../core/kern";
+import { KERN_RANGE, kernRoom, pairChars, type Pairing } from "../core/kern";
 import { heightsOf } from "../core/metrics";
 import { NO_TWEAK, TWEAK_RANGE, type Tweak } from "../core/tweak";
 import { MIXABLE, baseFont } from "../core/mixing";
@@ -28,7 +28,7 @@ import { h, tabArrows } from "./dom";
 import { slider, type Slider } from "./slider";
 import { drawnSettings, loadStems } from "./drawn";
 import { effectFace } from "./effectFace";
-import { fontBytes, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
+import { fontBytes, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 
 const FOLDS_KEY = "fontbend.openSections";
 
@@ -316,7 +316,8 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const pickKern = (pair: string) => {
     clearTimeout(kernTimer);
     kernNow = pairChars(pair) ? pair : "";
-    kernSlider.set((kernNow && store.get().settings.kerns[kernNow]) || 0);
+    const { kerns, pairing } = store.get().settings;
+    kernSlider.set(kernNow ? kernRoom(kerns, pairing.accents, ...pairChars(kernNow)!) : 0);
     kernRuler.hidden = !kernNow;
     if (kernNow && kernPair.value !== kernNow) kernPair.value = kernNow;
   };
@@ -326,12 +327,35 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     kernList.replaceChildren(...Object.entries(kerns).map(([pair, room]) => h("div", { class: "mix-row" },
       h("button", { class: "text-button tweak-pick", type: "button", onclick: () => pickKern(pair) }, t("kern.row", { pair, room: num(room) })),
       h("button", { class: "icon-button", type: "button", "aria-label": t("kern.remove", { pair }),
-        onclick: () => { store.update((st) => setKern(st, pair, 0)); if (kernNow === pair) pickKern(pair); } }, h("span", { class: "icon icon-close", "aria-hidden": "true" })))));
+        onclick: () => { store.update((st) => setKern(st, pair, null)); if (kernNow === pair) pickKern(pair); } }, h("span", { class: "icon icon-close", "aria-hidden": "true" })))));
+  };
+  // How far the pairs reach (core/kern): shown where there is something to reach for.
+  const pairingBox = (key: keyof Pairing, label: Key) => {
+    const box = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => setPairing(s, { [key]: box.checked })) }) as HTMLInputElement;
+    return { box, row: h("label", { class: "option-row", hidden: true }, box, h("span", { class: "option-name" }, t(label))) };
+  };
+  const kernAccents = pairingBox("accents", "kern.accents"), kernEven = pairingBox("even", "kern.even");
+  const kernEvenNote = h("p", { class: "meta options-note", id: "kern-even-note", hidden: true }, t("kern.evenNote"));
+  kernEven.box.setAttribute("aria-describedby", "kern-even-note");
+  let evenFor: object | null = null;
+  const syncPairing = () => {
+    const { font, settings: { kerns, pairing, kit } } = store.get(), base = baseFont(font);
+    kernAccents.box.checked = pairing.accents;
+    kernAccents.row.hidden = !Object.keys(kerns).length;
+    kernEven.box.checked = pairing.even;
+    const show = (on: boolean) => { kernEven.row.hidden = kernEvenNote.hidden = !on; };
+    if (kit) { evenFor = null; show(false); return; }
+    if (evenFor === base) return;
+    evenFor = base;
+    show(false);
+    // The empty alphabet's own letters are only places to draw in, all as wide as each other.
+    if (base.local?.sha256 === BLANK_SHA256) { show(true); return; }
+    fontUneven(base).then((can) => { if (evenFor === base) show(can); }, () => { if (evenFor === base) evenFor = null; });
   };
   const kernBox = h("div", { class: "mixing kerning" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kern.title"))),
     h("p", { class: "meta options-note" }, t("kern.note")),
-    h("div", { class: "mix-add" }, kernPair), kernRuler, kernList);
+    h("div", { class: "mix-add" }, kernPair), kernRuler, kernAccents.row, kernList, kernEven.row, kernEvenNote);
   // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
   const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
   const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
@@ -617,6 +641,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   buildDrawings();
   buildSlots();
   buildKerns();
+  syncPairing();
   buildDots();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
@@ -642,6 +667,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     if (now.font !== before.font || now.settings.mix !== before.settings.mix) buildMix();
     if (now.settings.drawings !== before.settings.drawings) buildDrawings();
     if (now.font !== before.font || now.settings.drawings !== before.settings.drawings) buildSlots();
+    if (now.font !== before.font || now.settings.kit !== before.settings.kit || now.settings.pairing !== before.settings.pairing) { syncPairing(); if (now.settings.kerns === before.settings.kerns) pickKern(kernNow); }
     if (now.settings.kerns !== before.settings.kerns) {
       buildKerns();
       // The pair the preview's keys moved last shows on the ruler.

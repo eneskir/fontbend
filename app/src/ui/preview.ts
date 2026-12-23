@@ -3,7 +3,7 @@ import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle } from "../core/editor";
-import { KERN_RANGE, pairChars } from "../core/kern";
+import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
@@ -46,7 +46,7 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     // Alt with an arrow is also the browser's Back and Forward.
     e.preventDefault();
     const step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 50 : 10);
-    const room = (kernDraft?.pair === pair ? kernDraft.room : store.get().settings.kerns[pair] ?? 0) + step;
+    const room = (kernDraft?.pair === pair ? kernDraft.room : kernRoom(store.get().settings.kerns, store.get().settings.pairing.accents, ...pairChars(pair)!)) + step;
     kernDraft = { pair, room: Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)) };
     clearTimeout(kernTimer);
     const d = kernDraft;

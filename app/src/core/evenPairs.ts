@@ -5,11 +5,13 @@
  */
 import { glyphMap } from "./cmap";
 import type { Drawings } from "./draw";
-import type { Kerns } from "./kern";
+import { hasPairs, plainOf, type Kerns } from "./kern";
 import { kitDrawings, kitKin, kitText, type Kit } from "./kit";
+import { lettersOf } from "./letters";
 import { withPairs } from "./pairGroups";
 import type { Moves } from "./seed";
 import { readTables } from "./sfnt";
+import { outlineOf } from "./shapes";
 import type { Outline } from "./svg";
 
 const BAND = 20, LOW = -240, BANDS = 60;
@@ -29,8 +31,15 @@ const SEEN = 8;
 /** `near`: the least room at the left within two bands, so a corner does not run into a slope just above or below it. */
 type Edges = { readonly left: Float64Array; readonly right: Float64Array; readonly near: Float64Array; readonly from: number; readonly to: number };
 
-/** The empty room at each side of the letter in every band, Infinity where it has no ink. */
-function edges({ d, advance }: Outline): Edges {
+const known = new WeakMap<Outline, Edges>();
+/** The empty room at each side of the letter in every band, Infinity where it has no ink; measured once for each outline. */
+function edges(letter: Outline): Edges {
+  const has = known.get(letter) ?? measured(letter);
+  known.set(letter, has);
+  return has;
+}
+
+function measured({ d, advance }: Outline): Edges {
   const min = new Float64Array(BANDS).fill(Infinity), max = new Float64Array(BANDS).fill(-Infinity);
   const line = (x0: number, y0: number, x1: number, y1: number) => {
     const a = (Math.min(y0, y1) - LOW) / BAND, b = (Math.max(y0, y1) - LOW) / BAND;
@@ -69,23 +78,33 @@ function edges({ d, advance }: Outline): Edges {
   return { left: min, right: max.map((m) => advance - m), near, from: inked[0] ?? 0, to: inked.at(-1) ?? -1 };
 }
 
+/** The room a stem leaves beside another of its kind: at one height, as the stems of an italic lean. */
+function roomOf({ left, right, from, to }: Edges): number {
+  let least = Infinity;
+  for (let i = from; i <= to; i++) least = Math.min(least, left[i]! + right[i]!);
+  return least;
+}
+
+/** Letters of two scripts hardly ever meet in a word. */
+const SCRIPTS = [/\p{Script=Latin}/u, /\p{Script=Greek}/u, /\p{Script=Cyrillic}/u, /\p{L}/u];
+const scriptOf = (c: string) => SCRIPTS.findIndex((s) => s.test(c));
+
 /** Accented letter → the letter whose pairs it shares. */
 export type Kin = ReadonlyMap<string, string>;
 
 /**
- * The pairs of `letters` that need to move, and by how much. `stem`: a letter with a straight stem at both sides, whose
- * room beside itself is the measure. A letter in `kin` shares its base's pairs, and is in the answer only where its
- * accent would run into the letter beside it.
+ * The pairs of `letters` that need to move, and by how much; the room beside a straight stem is the measure. A letter
+ * in `kin` shares its base's pairs, and is in the answer only where its accent would run into the letter beside it.
  */
-export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin = new Map(), stem = "H"): Kerns {
-  const measure = letters[stem];
+export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin = new Map()): Kerns {
+  const measure = STEMS.map((c) => letters[c]).find((o) => o?.d);
   if (!measure) return {};
   const sides = Object.entries(letters).filter(([c, o]) => o.d && PAIRED.test(c)).map(([c, o]) => [c, edges(o)] as const);
-  const all = sides.filter(([c]) => !kin.has(c)), edge = new Map(sides);
-  const own = edges(measure), usual = Math.min(...own.left) + Math.min(...own.right);
+  const all = sides.filter(([c]) => !kin.has(c)).map(([c, e]) => [c, e, scriptOf(c)] as const), edge = new Map(sides);
+  const usual = roomOf(edges(measure));
   const deep = usual * DEEP, out: Record<string, number> = {};
-  for (const [a, A] of all) for (const [b, B] of all) {
-    if (NUMBER.test(a + b)) continue;
+  for (const [a, A, one] of all) for (const [b, B, two] of all) {
+    if ((one >= 0 && two >= 0 ? one !== two : NUMBER.test(a + b))) continue;
     const from = Math.max(A.from, B.from), to = Math.min(A.to, B.to);
     let nearest = Infinity;
     for (let i = A.from; i <= A.to; i++) { const room = A.right[i]! + B.near[i]!; if (room < nearest) nearest = room; }
@@ -113,6 +132,71 @@ export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin =
     }
   }
   return out;
+}
+
+/** Letters a font's usual room is measured at, the first it has: one without a capital H has others with a straight stem at both sides. */
+export const STEMS = [..."HIНПNnlпн1"];
+/** The letters and marks measured in one font at most: every two of them are looked at. */
+const MEASURED = 400;
+
+/** Whether every pair of the font can be evened out: it has no pair spacing of its own, and its letters are not all as wide as each other on purpose. */
+export function canEven(font: Uint8Array): boolean {
+  if (hasPairs(font)) return false;
+  const look = lettersOf(font, false), widths = [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap((c) => { const l = look(c, {}); return l?.ink.length ? [Math.round(l.advance)] : []; });
+  return widths.length < 3 || new Set(widths).size > 1;
+}
+
+/** `font` with every pair evened out, where it can be. `own`: in the empty alphabet, the letters it has been given; the rest are only places to draw in. */
+export function evenFont(font: Uint8Array, own?: ReadonlySet<string>): Uint8Array {
+  if (own ? !own.size : !canEven(font)) return font;
+  const look = lettersOf(font, false), chars = [...glyphMap(readTables(font).get("cmap")!).keys()].map((c) => String.fromCodePoint(c));
+  // Scripts of a case or of plain signs; in one of thousands of characters every sign has a square of its own.
+  const paired = chars.filter((c) => PAIRED.test(c) && (!own || own.has(c) || own.has(plainOf(c))) && (!/\p{L}/u.test(c) || /[\p{Lu}\p{Ll}]/u.test(c)));
+  const kin = accentKin(paired), plain = paired.filter((c) => !kin.has(c)).slice(0, MEASURED), kept = new Set(plain);
+  const letters = Object.fromEntries(paired.filter((c) => kept.has(kin.get(c) ?? c)).flatMap((c): [string, Outline][] => {
+    const letter = look(c, {});
+    return letter ? [[c, { d: outlineOf(letter.ink), advance: Math.round(letter.advance) }]] : [];
+  }));
+  return withKitPairs(font, { kin, pairs: evenPairs(letters, kin) });
+}
+
+/** The accented letters among `chars` whose plain letter is there too, each with it. */
+export function accentKin(chars: readonly string[]): Kin {
+  const has = new Set(chars);
+  return new Map(chars.flatMap((c) => { const base = plainOf(c); return base !== c && has.has(base) ? [[c, base] as const] : []; }));
+}
+
+/**
+ * `kerns` with each pair of plain letters given to their accented letters among `chars` too, unless such a pair has
+ * room of its own. A pair closes up only as far as its accents stay clear of the letter beside them: Ti may, Tï less.
+ */
+export function followed(kerns: Kerns, chars: readonly string[], letter: (c: string) => Outline | null): Kerns {
+  const out: Record<string, number> = { ...kerns }, by = new Map<string, string[]>(), seen = new Map<string, Edges | null>();
+  for (const [c, base] of accentKin(chars)) by.set(base, [...(by.get(base) ?? []), c]);
+  const edge = (c: string) => { if (!seen.has(c)) { const o = letter(c); seen.set(c, o?.d ? edges(o) : null); } return seen.get(c)!; };
+  for (const [pair, room] of Object.entries(kerns)) {
+    const [a, b] = [...pair] as [string, string];
+    for (const x of [a, ...(by.get(a) ?? [])]) for (const y of [b, ...(by.get(b) ?? [])]) {
+      if (x + y in kerns) continue;
+      const X = edge(x), Y = edge(y), A = edge(a), B = edge(b), stem = STEMS.map(edge).find((e) => e);
+      if (!X || !Y || !A || !B || !stem || room >= 0) { out[x + y] = room; continue; }
+      let near = Infinity;
+      for (let i = X.from; i <= X.to; i++) for (let j = Math.max(Y.from, i - 2); j <= Math.min(Y.to, i + 2); j++) {
+        // Only what the accent adds is looked at: the plain letters' own room is the user's.
+        if (X.right[i]! < A.right[i]! - 1 || Y.left[j]! < B.left[j]! - 1) near = Math.min(near, X.right[i]! + Y.left[j]!);
+      }
+      const usual = roomOf(stem), most = Math.round(usual * CLEAR - near);
+      if (Math.max(room, Math.min(0, most)) !== 0) out[x + y] = Math.max(room, Math.min(0, most));
+    }
+  }
+  return out;
+}
+
+/** `kerns` as `font`'s accented letters follow them. */
+export function followedIn(font: Uint8Array, kerns: Kerns): Kerns {
+  if (!Object.keys(kerns).length) return kerns;
+  const look = lettersOf(font, false), chars = [...glyphMap(readTables(font).get("cmap")!).keys()].map((c) => String.fromCodePoint(c));
+  return followed(kerns, chars, (c) => { const l = look(c, {}); return l && { d: outlineOf(l.ink), advance: Math.round(l.advance) }; });
 }
 
 /** An alphabet's pairs, and the letters that share another's. */

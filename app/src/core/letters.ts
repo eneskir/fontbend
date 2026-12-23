@@ -15,7 +15,8 @@ export type Letter = { readonly ink: Contours; readonly advance: number };
 /** A character at axis values (user units, by tag); null for one the font lacks or that can't be read. */
 export type Letters = (char: string, values: Readonly<Record<string, number>>) => Letter | null;
 
-export function lettersOf(font: Uint8Array): Letters {
+/** `clean`: overlapping parts joined into one edge; left as they are they come much faster, for measuring only. */
+export function lettersOf(font: Uint8Array, clean = true): Letters {
   const tables = readTables(font), gvar = tables.get("gvar"), cmap = tables.get("cmap"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), head = tables.get("head");
   if (!gvar || !cmap || !hhea || !hmtx || !head || !tables.has("fvar")) return () => null;
   const map = glyphMap(cmap), coordsAt = normalizer(tables), k = 1000 / view(head).getUint16(18);
@@ -30,7 +31,7 @@ export function lettersOf(font: Uint8Array): Letters {
     // After its points a letter has two more: where it starts and where the next one does.
     const moved = (at: number) => flat.tuples.reduce((sum, t) => sum + scalar(t, coords) * t.dx[n + at]!, 0);
     const from = moved(0), advance = view(hmtx).getUint16(advanceOffset(hhea, g)) + moved(1) - from;
-    const ink = united(segments({ ends: glyph.ends, points: glyph.points.map((p) => ({ ...p, x: (p.x - from) * k, y: p.y * k })) }));
+    const parts = segments({ ends: glyph.ends, points: glyph.points.map((p) => ({ ...p, x: (p.x - from) * k, y: p.y * k })) }), ink = clean ? united(parts) : parts;
     return ink && { ink, advance: advance * k };
   };
 }

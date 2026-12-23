@@ -13,6 +13,7 @@ import type { Written } from "./gvar";
 import { widenGvar } from "./gvar";
 import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
+import { formOf, withForms } from "./forms";
 import { joins, keyText, readKey, withJoins } from "./ligatures";
 import type { Shape } from "./shapes";
 import { readOutline, type Outline } from "./svg";
@@ -126,7 +127,7 @@ export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, numbe
 }
 
 /** A glyph's name for a character, for a few that join, or for a letter's other shape: "uni20AC", "f_i", "a.ss01". */
-const glyphName = (key: string): string => variantOf(key) ? `${glyphName([...key][0]!)}.ss${String(variantOf(key)!.set).padStart(2, "0")}` : [...key].map((c, _, all) => {
+const glyphName = (key: string): string => formOf(key) ? `${glyphName([...key][0]!)}.${formOf(key)!.suffix}` : variantOf(key) ? `${glyphName([...key][0]!)}.ss${String(variantOf(key)!.set).padStart(2, "0")}` : [...key].map((c, _, all) => {
   const hex = c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0");
   return all.length > 1 && /[A-Za-z]/.test(c) ? c : hex.length > 4 ? `u${hex}` : `uni${hex}`;
 }).join("_");
@@ -162,18 +163,18 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
   const need = (tag: string) => tables.get(tag) ?? (() => { throw new Error(`drawLetters: no ${tag} table`); })();
   const em = view(need("head")).getUint16(18), map = glyphMap(need("cmap")), count = view(need("maxp")).getUint16(4);
   const drawn = Object.keys(drawings);
-  const single = drawn.filter((c) => !joins(c) && !variantOf(c)), fresh = single.filter((c) => !map.has(c.codePointAt(0)!));
+  const single = drawn.filter((c) => !joins(c) && !variantOf(c) && !formOf(c)), fresh = single.filter((c) => !map.has(c.codePointAt(0)!));
   const glyphOf = (c: string) => map.get(c.codePointAt(0)!) ?? (fresh.includes(c) ? count + fresh.indexOf(c) : undefined);
   // Letters that join need each of their letters in the font.
   const joining = new Map(drawn.filter(joins).flatMap((c) => {
     const parts = [...c].map(glyphOf);
     return parts.every((p) => p !== undefined) ? [[c, parts] as const] : [];
   }));
-  const others = drawn.filter((c) => variantOf(c) && glyphOf(variantOf(c)!.char) !== undefined);
-  const chars = [...single, ...joining.keys(), ...others], added = [...fresh, ...joining.keys(), ...others];
+  const others = drawn.filter((c) => variantOf(c) && glyphOf(variantOf(c)!.char) !== undefined), forms = drawn.filter((c) => formOf(c) && glyphOf(formOf(c)!.char) !== undefined);
+  const chars = [...single, ...joining.keys(), ...others, ...forms], added = [...fresh, ...joining.keys(), ...others, ...forms];
   if (count + added.length > 0xffff) throw new Error("drawLetters: too many glyphs");
   const total = count + added.length;
-  const gids = new Map(chars.map((c) => [c, added.includes(c) ? count + added.indexOf(c) : glyphOf(c)!]));
+  const place = new Map(added.map((c, i) => [c, count + i])), gids = new Map(chars.map((c) => [c, place.get(c) ?? glyphOf(c)!]));
 
   // The tables that count glyphs, grown first, so the glyphs below are written into them.
   const grown = new Map(tables), out = new Map(tables);
@@ -190,7 +191,8 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
     grown.set("hhea", hhea).set("hmtx", full).set("maxp", maxp);
     const cmap = new Map(map);
     for (const c of fresh) cmap.set(c.codePointAt(0)!, gids.get(c)!);
-    if (joining.size) out.set("GSUB", withJoins(tables.get("GSUB"), [...joining].map(([c, parts]) => [parts, gids.get(c)!] as const)));
+    if (forms.length) out.set("GSUB", withForms(tables.get("GSUB"), cmap, new Map(forms.map((c) => [c, gids.get(c)!]))));
+    if (joining.size) out.set("GSUB", withJoins(out.get("GSUB"), [...joining].map(([c, parts]) => [parts, gids.get(c)!] as const)));
     if (others.length) out.set("GSUB", withVariants(out.get("GSUB"), others.map((c) => [variantOf(c)!.set, glyphOf(variantOf(c)!.char)!, gids.get(c)!] as const)));
     out.set("cmap", writeCmap(need("cmap"), cmap)).set("hhea", hhea);
     if (tables.has("post")) {

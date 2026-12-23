@@ -4,7 +4,7 @@ import { BLANK_SHA256 } from "../core/blank";
 import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
 import { drawLetters, withSpaces, withXHeight } from "../core/draw";
-import { kitDrawings } from "../core/kit";
+import { wholeAlphabet } from "../core/kitExtras";
 import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { kernLetters } from "../core/kern";
 import { otherPairs, withWeights } from "../core/kitWeights";
@@ -79,7 +79,7 @@ function evened({ base, mix, tweaks, drawings }: NonNullable<CatalogFont["mixed"
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, weights: every } = font.mixed, drawings = kit ? { ...kitDrawings(kit, own), ...own } : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => {

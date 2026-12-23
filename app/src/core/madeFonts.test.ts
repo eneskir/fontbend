@@ -21,7 +21,8 @@ import { evenFont, followedIn } from "./evenPairs";
 import { kernLetters } from "./kern";
 import { followAccents } from "./accents";
 import { blankFont } from "./blank";
-import { KITS, kitDrawings } from "./kit";
+import { KITS } from "./kit";
+import { wholeAlphabet } from "./kitExtras";
 import { kitPairs, withKitPairs } from "./evenPairs";
 import { fitOutline } from "./svg";
 import { letterOptions } from "./options";
@@ -118,7 +119,7 @@ describe.skipIf(!dir)("made fonts", () => {
     writeFileSync(`${dir}/blank--max.otf`, toOtf(blankMax));
     // Every ready alphabet (core/kit), with its pairs (core/evenPairs), as it ships and at the axes' ends.
     for (const [id, kit] of Object.entries(KITS)) {
-      const letters = kitDrawings(kit), alphabet = withKitPairs(withSpaces(drawLetters(blank.file.bytes, letters)), kitPairs(kit, {}, letters)), made = fontMaker(hb, { original: alphabet, category: null, axes: blankAxes });
+      const letters = wholeAlphabet(kit), alphabet = withKitPairs(withSpaces(drawLetters(blank.file.bytes, letters)), kitPairs(kit, {}, letters)), made = fontMaker(hb, { original: alphabet, category: null, axes: blankAxes });
       writeFileSync(`${dir}/blank--kit-${id}.ttf`, made({}, names).bytes);
       // The same alphabet with every weight in one file, whole, and cut to part of its range with rounded corners.
       const every = withKitPairs(withSpaces(await withWeights(drawLetters(blank.file.bytes, letters), kit)), kitPairs(kit, {}, letters), await otherPairs(kit)), sliding = fontMaker(hb, { original: every, category: null, axes: [weightAxis(kit), ...blankAxes] });

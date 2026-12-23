@@ -184,7 +184,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     h("p", { class: "meta options-note" }, t("adjust.optionsNote")), optionList);
   let optionRows: { tag: string; box: HTMLInputElement; letters: HTMLElement[] }[] = [];
   const optionName = (o: LetterOption) => {
-    if (o.tag === "zero" || o.tag === "onum" || o.tag === "tnum") return t(`option.${o.tag}`);
+    if (o.tag === "zero" || o.tag === "onum" || o.tag === "tnum" || o.tag === "smcp") return t(`option.${o.tag}`);
     return o.name ?? t(o.tag.startsWith("ss") ? "option.set" : "option.variant", { n: String(Number(o.tag.slice(2))) });
   };
   // Three of its characters: plain Latin letters and digits show the change best, then plain punctuation, then the rest.

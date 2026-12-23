@@ -305,6 +305,7 @@
   "tweak.remove": "Undo the changes to {char}",
   "adjust.tracking": "Letter spacing",
   "adjust.leading": "Line height",
+  "option.smcp": "Small capitals",
   "option.set": "Set {n}",
   "option.variant": "Variant {n}",
   "option.zero": "Slashed zero",

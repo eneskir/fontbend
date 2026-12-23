@@ -305,6 +305,7 @@
   "tweak.remove": "Отменить изменения {char}",
   "adjust.tracking": "Межбуквенный интервал",
   "adjust.leading": "Высота строки",
+  "option.smcp": "Капитель",
   "option.set": "Набор {n}",
   "option.variant": "Вариант {n}",
   "option.zero": "Перечёркнутый ноль",

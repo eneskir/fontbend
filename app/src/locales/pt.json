@@ -305,6 +305,7 @@
   "tweak.remove": "Desfazer as mudanças em {char}",
   "adjust.tracking": "Espaçamento entre letras",
   "adjust.leading": "Altura da linha",
+  "option.smcp": "Versaletes",
   "option.set": "Conjunto {n}",
   "option.variant": "Variante {n}",
   "option.zero": "Zero cortado",

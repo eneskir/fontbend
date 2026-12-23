@@ -305,6 +305,7 @@
   "tweak.remove": "Annuler les changements de {char}",
   "adjust.tracking": "Espacement des lettres",
   "adjust.leading": "Hauteur de ligne",
+  "option.smcp": "Petites capitales",
   "option.set": "Jeu {n}",
   "option.variant": "Variante {n}",
   "option.zero": "Zéro barré",

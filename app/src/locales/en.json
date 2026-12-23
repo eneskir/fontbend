@@ -401,6 +401,7 @@
   "download.sameName": "You can give the font you make this font's name.",
   "download.trademarkHint": "{family} is a trademark the license doesn't cover, so the suggested name leaves it out. You can type a name of your own here.",
   "download.unknownText": "Fontbend can't tell which license this font has. Use the font you make only as that license allows.",
+  "download.takenText": "Its letters from {families} are under the SIL Open Font License, so share the font under that license too, with OFL.txt.",
   "download.signature": "Fontbend writes “Made with Fontbend” into the font's description field and “Modified with Fontbend (fontbend.com).” at the end of its copyright line.",
   "download.fullLicense": "The full license is in OFL.txt in the ZIP and at {link}.",
   "download.making": "Making the font file",

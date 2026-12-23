@@ -64,7 +64,9 @@ export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFo
   const id = `${base.id}~${text}${kit ? `~a${kitText(kit)}` : ""}${changed ? `~${changed}` : ""}${drawn ? `~d${drawn}` : ""}${kerned ? `~k${kerned}` : ""}${reach ? `~g${reach}` : ""}${weights ? "~w" : ""}`, path = `mix:${id}`;
   const { firstLook: _drawsOldLetters, ...rest } = base;
   const families = Object.fromEntries([...new Set(Object.values(mix))].map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.family ?? from]));
-  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length - [...BLANK_CHARS].length }), ...(weights && { axes: [weightAxis(kit), ...base.axes] }), mixed: { weights, base, mix, families, kit, tweaks, drawings, kerns, pairing } };
+  // Every copy of a font carries the copyright line of each font its letters come from (OFL 1.1, condition 2).
+  const credits = Object.fromEntries(Object.keys(families).map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.copyright ?? ""]));
+  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length - [...BLANK_CHARS].length }), ...(weights && { axes: [weightAxis(kit), ...base.axes] }), mixed: { weights, base, mix, families, credits, kit, tweaks, drawings, kerns, pairing } };
   made.set(path, font);
   return font;
 }
@@ -80,8 +82,11 @@ export const withOwn = (font: CatalogFont, own: Partial<Own>): CatalogFont =>
     kit: own.kit === undefined ? font.mixed?.kit ?? null : own.kit, tweaks: own.tweaks ?? font.mixed?.tweaks ?? {}, drawings: own.drawings ?? font.mixed?.drawings ?? {}, kerns: own.kerns ?? font.mixed?.kerns ?? {}, pairing: own.pairing ?? font.mixed?.pairing ?? PAIRING, weights: own.weights ?? font.mixed?.weights ?? false,
   });
 
-// The donors' family names are already known; mixedFont reads only those.
-const donorsOf = (font: CatalogFont): CatalogFont[] => Object.entries(font.mixed?.families ?? {}).map(([id, family]) => ({ id, family }) as CatalogFont);
+// The donors' family names and copyright lines are already known; mixedFont reads only those.
+const donorsOf = (font: CatalogFont): CatalogFont[] => Object.entries(font.mixed?.families ?? {}).map(([id, family]) => ({ id, family, copyright: font.mixed!.credits[id] }) as CatalogFont);
+
+/** The copyright lines of the fonts `font`'s letters come from, without its own. */
+export const creditsOf = (font: CatalogFont): readonly string[] => [...new Set(Object.values(font.mixed?.credits ?? {}))].filter((line) => line && line !== font.copyright);
 
 /** The mixed font whose file is at `path` (a `mix:` path), once mixedFont made it. */
 export const mixedAt = (path: string): CatalogFont | undefined => made.get(path);

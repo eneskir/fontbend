@@ -401,6 +401,7 @@
   "download.sameName": "Kamu boleh memberi font yang kamu buat nama font ini.",
   "download.trademarkHint": "{family} adalah merek dagang yang tidak dicakup lisensi, jadi nama yang disarankan tidak memakainya. Kamu bisa menulis nama sendiri di sini.",
   "download.unknownText": "Fontbend tidak tahu lisensi font ini. Pakai font yang kamu buat hanya sejauh lisensi itu mengizinkan.",
+  "download.takenText": "Huruf dari {families} memakai SIL Open Font License, jadi bagikan font ini dengan lisensi itu juga, bersama OFL.txt.",
   "download.signature": "Fontbend menulis “Made with Fontbend” di kolom deskripsi font dan “Modified with Fontbend (fontbend.com).” di akhir baris hak ciptanya.",
   "download.fullLicense": "Teks lengkap lisensi ada di OFL.txt dalam ZIP dan di {link}.",
   "download.making": "Membuat file font",

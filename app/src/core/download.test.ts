@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withSynthetic } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
-import { defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint } from "./download";
+import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, nameHint } from "./download";
 import { isSloped, settingsCode } from "./settingsCode";
 import { crc32, makeZip } from "./zip";
 
@@ -51,6 +51,11 @@ describe("a font file the user opened", () => {
     const unknown = madeNames(opened("unknown"), "", roboto, {});
     expect(unknown.signed).toBe(false);
     expect(downloadFiles([{ names: unknown, ttf: one }], null).map((f) => f.name)).toEqual([`${fileStem(unknown)}.ttf`]);
+  });
+  it("goes with OFL.txt whatever its own license is once letters of an OFL font are in it", () => {
+    const mixed = { ...opened("unknown"), mixed: { families: { fraunces: "Fraunces" }, credits: { fraunces: "Copyright 2018 The Fraunces Project Authors" } } } as unknown as CatalogFont;
+    expect([font, opened("ofl"), opened("reserved"), opened("unknown"), mixed].map(isOfl)).toEqual([true, true, true, false, true]);
+    expect(licenseText(mixed)).toBe("Fontbend can't tell which license this font has. Use the font you make only as that license allows. Its letters from Fraunces are under the SIL Open Font License, so share the font under that license too, with OFL.txt.");
   });
   it("says whether the made font can carry the font's name; a trademark is said at the name field instead", () => {
     const rights = "You can use and change this font in any project, logos and games included. Keep the copyright lines in the font, and don't sell the font file on its own.";

@@ -3,7 +3,7 @@
  * names (an instance of Fraunces would still call itself "Fraunces 9pt Black"), so the name
  * table is written here, together with the style bits Windows and macOS group families by.
  */
-import { view } from "./sfnt";
+import { readTables, view, writeFont } from "./sfnt";
 
 export type Style = "Regular" | "Italic";
 export type NameRecord = { platform: number; encoding: number; language: number; id: number; text: string };
@@ -145,6 +145,15 @@ function records(name: Uint8Array): RawRecord[] {
     out.push({ platform: v.getUint16(at), encoding: v.getUint16(at + 2), language: v.getUint16(at + 4), id, bytes: name.slice(storage + offset, storage + offset + length) });
   }
   return out;
+}
+
+/** `font` with more copyright lines, for letters that come from other fonts. */
+export function addCopyright(font: Uint8Array, lines: readonly string[]): Uint8Array {
+  const tables = readTables(font), name = tables.get("name");
+  if (!name || !lines.length) return font;
+  const own = readNames(name).find((r) => r.platform === WINDOWS.platform && r.id === 0)?.text;
+  const rest = records(name).filter((r) => r.platform !== WINDOWS.platform || r.id !== 0);
+  return writeFont(font, tables.set("name", pack([...rest, { ...WINDOWS, id: 0, bytes: utf16([own, ...lines].filter(Boolean).join("\n")) }].sort(inOrder))));
 }
 
 /** The name table with `texts` added under numbers of their own, for the tables that name things by number (fvar, STAT). */

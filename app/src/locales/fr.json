@@ -401,6 +401,7 @@
   "download.sameName": "Tu peux donner à la police que tu fais le nom de cette police.",
   "download.trademarkHint": "{family} est une marque que la licence ne couvre pas, donc le nom proposé ne la reprend pas. Tu peux écrire ici un nom à toi.",
   "download.unknownText": "Fontbend ne sait pas quelle licence a cette police. N’utilise la police que tu fais que comme cette licence le permet.",
+  "download.takenText": "Ses lettres venues de {families} sont sous la SIL Open Font License : partage donc aussi la police sous cette licence, avec OFL.txt.",
   "download.signature": "Fontbend écrit « Made with Fontbend » dans le champ de description de la police et « Modified with Fontbend (fontbend.com). » à la fin de sa ligne de copyright.",
   "download.fullLicense": "Le texte complet de la licence est dans OFL.txt, dans le ZIP, et sur {link}.",
   "download.making": "Création du fichier de police",

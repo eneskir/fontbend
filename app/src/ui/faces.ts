@@ -9,7 +9,8 @@ import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { kernLetters } from "../core/kern";
 import { otherPairs, withWeights } from "../core/kitWeights";
 import { followAccents, takenChars } from "../core/accents";
-import { mixedAt } from "../core/mixing";
+import { creditsOf, mixedAt } from "../core/mixing";
+import { addCopyright } from "../core/names";
 import { readTables } from "../core/sfnt";
 import { readAll } from "../core/stream";
 import type { EvenReply, EvenRequest } from "./even.worker";
@@ -88,7 +89,7 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   }));
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
-  const plain = await fontBytes(base.files.upright);
+  const plain = addCopyright(await fontBytes(base.files.upright), creditsOf(font));
   const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.

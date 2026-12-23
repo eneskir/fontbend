@@ -6,7 +6,7 @@ import { tweakLetters } from "../core/tweak";
 import { drawLetters, withSpaces, withXHeight } from "../core/draw";
 import { wholeAlphabet } from "../core/kitExtras";
 import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
-import { kernLetters } from "../core/kern";
+import { hasPairs, kernLetters } from "../core/kern";
 import { otherPairs, withWeights } from "../core/kitWeights";
 import { fillFont } from "../core/fill";
 import { followAccents, takenChars } from "../core/accents";
@@ -234,6 +234,9 @@ export const fontChars = (font: CatalogFont) =>
     if (!cmap) throw new Error(`no cmap in ${font.id}`);
     return codePoints(cmap);
   }));
+
+/** Whether the font has pair spacing. */
+export const fontPaired = (font: CatalogFont) => fontBytes(font.files.upright).then(hasPairs);
 
 /** Whether the font's pairs can be evened out (core/evenPairs). */
 export const fontUneven = (font: CatalogFont) => once(uneven, font.id, () => fontBytes(font.files.upright).then(canEven));

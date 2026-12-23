@@ -48,6 +48,9 @@ export function stemWidth(glyph: Glyph): number | null {
 /** A ruler for a setting that is not an axis, so its value shows as a slider card shows it. */
 const ruler = (tag: string, min: number, max: number): Axis => ({ tag, min, default: 0, max });
 
+/** Pairs named one by one; more are only counted. */
+const PAIRS_NAMED = 6;
+
 /**
  * Every setting the user moved, named and numbered as its slider card shows it (unit, Slant's
  * sign): the big sliders first, then the dots of i and j, spacing and line height, then the
@@ -70,7 +73,9 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
   for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
   const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "" }));
   const drawn = Object.keys(state.settings.drawings).map((c) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "" }));
-  const kerned = Object.entries(state.settings.kerns).map(([pair, room]) => ({ label: t("kern.row", { pair, room: num(room) }), from: null, to: "" }));
+  const kerns = Object.entries(state.settings.kerns);
+  const kerned = kerns.length > PAIRS_NAMED ? [{ label: t("kern.many", { n: kerns.length }), from: null, to: "" }]
+    : kerns.map(([pair, room]) => ({ label: t("kern.row", { pair, room: num(room) }), from: null, to: "" }));
   const tweaked = Object.keys(state.settings.tweaks).map((c) => ({ label: t("tweak.row", { char: c }), from: null, to: "" }));
   return [
     ...(state.settings.kit ? [{ label: t("kit.row"), from: null, to: "" }] : []),

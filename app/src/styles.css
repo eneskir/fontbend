@@ -345,6 +345,15 @@ hr.menu-rule { margin: 4px 0; }
 .draw-row { grid-template-columns: minmax(0, 1fr) auto auto; }
 .draw-row .icon-button { grid-column: 3; }
 .mix-list { display: flex; flex-direction: column; margin-top: 8px; }
+.pair-finder { margin-top: 8px; }
+.pair-finder > .text-button { margin-left: -8px; }
+.pair-finder .field-head { min-height: 0; margin-right: 0; }
+.pair-list { display: flex; flex-direction: column; }
+.pair-list > li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid var(--line); }
+.pair-sample { padding: 0; border: 0; background: none; color: var(--ink); font-size: 28px; line-height: 40px; text-align: left; white-space: nowrap; cursor: pointer; }
+.pair-measure { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; width: 0; height: 0; overflow: hidden; text-rendering: geometricPrecision; contain: strict; }
+.pair-measure span { display: inline-block; }
+.kern-list { max-height: 264px; overflow-y: auto; }
 .mix-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: var(--control); }
 .taken-font + .taken-font { margin-top: 8px; }
 .taken-head { display: flex; align-items: center; gap: 8px; min-height: var(--control); }

@@ -12,6 +12,7 @@ import { readTables, tagAt, view } from "./sfnt";
 import { sourceFont } from "./source";
 import { readUfo, ufoFolders } from "./ufoRead";
 import { weightAxis } from "./thicken";
+import { isType1, readMetrics, readType1 } from "./type1";
 import { readZip } from "./zip";
 
 /** The largest file Fontbend opens; most font sites also offer a smaller, Latin-only one. */
@@ -43,8 +44,8 @@ export type OpenedFile = {
   readonly picked?: Picked;
 };
 
-/** `name` is the one font opened of `of`; `features` is whether the source has feature code, which is not read. */
-export type Picked = { readonly name: string; readonly of: number; readonly features: boolean };
+/** `name` is the one font opened of `of`; `features` is whether the source has feature code, which is not read; `unpaired` is a Type 1 font without the file that holds its pairs. */
+export type Picked = { readonly name: string; readonly of: number; readonly features: boolean; readonly unpaired?: boolean };
 
 export type OpenProblem =
   | { readonly kind: "too-big"; readonly bytes: number }
@@ -57,7 +58,7 @@ export type Opened = { readonly ok: true; readonly file: OpenedFile } | { readon
 const broken = (why: string): Opened => ({ ok: false, problem: { kind: "broken", why } });
 
 /**
- * Reads a TTF, OTF, WOFF or WOFF2 file, a UFO or Glyphs source, or a zip with one of them. `woff2` unpacks WOFF2, which needs Brotli; it is passed
+ * Reads a TTF, OTF, WOFF or WOFF2 file, a UFO or Glyphs source, an old Type 1 font, or a zip with one of them. `woff2` unpacks WOFF2, which needs Brotli; it is passed
  * in so the page loads the decoder only for such a file.
  */
 export async function readFontFile(input: Uint8Array, woff2: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<Opened> {
@@ -82,6 +83,11 @@ async function unpackSource(input: Uint8Array): Promise<{ bytes: Uint8Array; pic
     const { source, masters, features } = readGlyphs(new TextDecoder().decode(bytes));
     return { bytes: sourceFont(source), picked: { name: source.style, of: masters, features } };
   };
+  const type1 = (bytes: Uint8Array, metrics: Uint8Array | undefined, name: string, of: number) => {
+    const source = readType1(bytes, metrics ? readMetrics(metrics) : null);
+    return { bytes: sourceFont(source), picked: { name: name || source.style, of, features: false, unpaired: !source.kerning.pairs.length } };
+  };
+  if (isType1(input)) return type1(input, undefined, "", 1);
   if (input[0] !== 0x50 || input[1] !== 0x4b) return isGlyphs(new TextDecoder().decode(input.subarray(0, 400))) ? glyphs(input) : null;
   const files = await readZip(input), named = (p: string) => p.replace(/\/$/, "").split("/").at(-1)!, ufos = ufoFolders(files);
   if (ufos.length) {
@@ -89,9 +95,14 @@ async function unpackSource(input: Uint8Array): Promise<{ bytes: Uint8Array; pic
     return { bytes: sourceFont(source), picked: { name: named(at) || source.style, of: ufos.length, features } };
   }
   const of = (kind: RegExp) => [...files.keys()].filter((p) => kind.test(p) && !p.startsWith("__MACOSX/"));
-  const sources = of(/\.glyphs$/i), fonts = of(/\.(ttf|otf)$/i), packed = of(/\.woff2?$/i);
+  const sources = of(/\.glyphs$/i), fonts = of(/\.(ttf|otf)$/i), packed = of(/\.woff2?$/i), old = of(/\.pf[ab]$/i);
   if (sources.length && !fonts.length) return glyphs(files.get(regular(sources))!);
   const all = fonts.length ? fonts : packed;
+  if (!all.length && old.length) {
+    const at = regular(old), stem = (p: string) => named(p).replace(/\.[^.]*$/, "").toLowerCase(), beside = [...of(/\.afm$/i), ...of(/\.pfm$/i)];
+    const metrics = beside.find((p) => stem(p) === stem(at)) ?? (old.length === 1 ? beside[0] : undefined);
+    return type1(files.get(at)!, metrics === undefined ? undefined : files.get(metrics), named(at), old.length);
+  }
   if (!all.length) throw new Error("a zip without a font");
   const at = regular(all);
   return { bytes: files.get(at)!, picked: { name: named(at), of: all.length, features: false } };

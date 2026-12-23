@@ -15,6 +15,7 @@ import { softness } from "./softness";
 import { stretchFont } from "./stretch";
 import { letterDots } from "./dots";
 import { addAxes } from "./synth";
+import { thicken } from "./thicken";
 import { drawTurkishIAsI } from "./turkish";
 
 export function previewFont(shipped: Uint8Array, axes: readonly Axis[], category: Category | null, draw: boolean): Uint8Array {
@@ -34,11 +35,13 @@ export function previewParts(shipped: Uint8Array, axes: readonly Axis[], categor
 }
 
 /**
- * The font with Turkish i drawn as i (core/turkish) and the Serifs and Softness axes among `tags`
- * drawn on its own masters; the download draws the same way (core/build).
+ * The font with Turkish i drawn as i (core/turkish), a Weight axis when `tags` has one (core/thicken), whose ends
+ * then count as the font's own masters, and the Serifs and Softness axes among `tags` drawn on those; the download
+ * draws the same way (core/build).
  */
 export function drawAxes(font: Uint8Array, tags: readonly string[], category: Category | null): Uint8Array {
   font = drawTurkishIAsI(font);
+  if (tags.includes("wght")) font = thicken(font);
   if (tags.includes(SERF.tag)) font = serifs(font, category);
   if (tags.includes(SOFT.tag)) font = softness(font);
   return font;

@@ -5,7 +5,9 @@
  */
 import { readTables, view, writeFont } from "./sfnt";
 
-export type Style = "Regular" | "Italic";
+/** The four styles Windows links in one family, so the B and I buttons of Word and other apps find the bold and the italic. */
+export type Style = "Regular" | "Italic" | "Bold" | "Bold Italic";
+export const leans = (style: Style): boolean => style.endsWith("Italic");
 export type NameRecord = { platform: number; encoding: number; language: number; id: number; text: string };
 
 export const SIGNATURE = "Made with Fontbend (fontbend.com)";
@@ -68,17 +70,17 @@ const asciiLetters = (text: string) => text.replace(UNSPLIT, (c) => PLAIN[c] ?? 
 /**
  * A family without spaces ("Fontbend" when nothing is left of it), a hyphen, then the settings
  * code without spaces (or the style when nothing moved); at most 63 characters, so a code that
- * does not fit becomes its digest and the name stays its own.
+ * does not fit becomes its digest and the name stays its own. A `linked` font's code leaves its style out, so both are said.
  */
-export function stemOf(family: string, style: string, code: string): string {
-  const fam = family || "Fontbend";
-  const tail = code.replace(/ /g, "") || style;
+export function stemOf(family: string, style: string, code: string, linked = false): string {
+  const fam = family || "Fontbend", styled = style.replace(/ /g, "");
+  const tail = `${code.replace(/ /g, "")}${linked && code && style !== "Regular" ? styled : ""}` || styled;
   const full = `${fam}-${tail}`;
   return full.length <= 63 ? full : `${fam.slice(0, 63 - 5)}-${digest(tail)}`;
 }
 
 /** A PostScript name, which may hold only ASCII: the family's letters and digits written plain, then the code or the style. */
-export const postScriptName = (family: string, style: string, code = "") => stemOf(asciiLetters(family), style, code);
+export const postScriptName = (family: string, style: string, code = "", linked = false) => stemOf(asciiLetters(family), style, code, linked);
 
 /** The family as Windows' menus show it: the family and the code, or the code's digest when that is too long. */
 export function menuFamily(family: string, code: string): string {
@@ -94,7 +96,7 @@ export function menuFamily(family: string, code: string): string {
  * every download of one family and show the code as the style. Records it does not name (license,
  * designer, the names STAT and fvar point to) stay as they were, on every platform.
  */
-export function writeNames(name: Uint8Array, opts: { family: string; style: Style; code?: string; signed?: boolean; variable: boolean; info?: FontInfo }): Uint8Array {
+export function writeNames(name: Uint8Array, opts: { family: string; style: Style; code?: string; linked?: boolean; signed?: boolean; variable: boolean; info?: FontInfo }): Uint8Array {
   const old = readNames(name);
   const winText = (id: number) => old.find((r) => r.platform === 3 && r.id === id)?.text;
   const info = opts.info ?? {};
@@ -103,7 +105,7 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   const own = new Set([...(version ? [5] : []), ...(designer ? [9] : []), ...(url ? [12] : [])]);
   const kept = keptRecords(name).filter((r) => !own.has(r.id));
   const code = opts.code ?? "";
-  const ps = postScriptName(opts.family, opts.style, code);
+  const ps = postScriptName(opts.family, opts.style, code, opts.linked);
   const full = code ? `${opts.family} ${code}` : opts.family;
   const fresh = new Map<number, string>([
     [0, [winText(0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`, COPYRIGHT_LINE].filter(Boolean).join("\n")],
@@ -212,7 +214,6 @@ export function pruneStat(stat: Uint8Array, fvar: Uint8Array | undefined): Uint8
 
 const tag = (bytes: Uint8Array, at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
-/** OS/2 fsSelection and head macStyle for one style: italic or regular, never bold. */
 /** The head table with the font's revision set to `version` (16.16 fixed). */
 export function writeRevision(head: Uint8Array, version: string): Uint8Array {
   const h = head.slice();
@@ -220,12 +221,14 @@ export function writeRevision(head: Uint8Array, version: string): Uint8Array {
   return h;
 }
 
+/** OS/2 fsSelection and head macStyle for one style; a font named by its settings is regular or italic at any weight (core/download). */
 export function writeStyleBits(os2: Uint8Array, head: Uint8Array, style: Style): { os2: Uint8Array; head: Uint8Array } {
   const ITALIC = 0x01, BOLD = 0x20, REGULAR = 0x40, OBLIQUE = 0x200;
   const o = os2.slice(), h = head.slice();
   const fs = view(o).getUint16(62) & ~(ITALIC | BOLD | REGULAR | OBLIQUE);
-  view(o).setUint16(62, fs | (style === "Italic" ? ITALIC : REGULAR));
+  const bits = (leans(style) ? ITALIC : 0) | (style.startsWith("Bold") ? BOLD : 0);
+  view(o).setUint16(62, fs | (bits || REGULAR));
   const mac = view(h).getUint16(44) & ~0x3;
-  view(h).setUint16(44, mac | (style === "Italic" ? 0x2 : 0));
+  view(h).setUint16(44, mac | (leans(style) ? 0x2 : 0) | (style.startsWith("Bold") ? 0x1 : 0));
   return { os2: o, head: h };
 }

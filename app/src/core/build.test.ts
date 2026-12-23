@@ -10,7 +10,7 @@ import { tweakLetters } from "./tweak";
 import { loadInstancer } from "./harfbuzz";
 import { glyphData, outline } from "./glyf";
 import { fvarTags as axesOf, lsbOffset } from "./newaxes";
-import { SIGNATURE, menuFamily, postScriptName, readNames } from "./names";
+import { SIGNATURE, menuFamily, postScriptName, readNames, type Style } from "./names";
 import { catalogFiles, checksumOk, drawn, fraunces as original, outlineGap } from "./fixtures";
 import { previewFont } from "./previewFont";
 import type { AxisSetting } from "./settings";
@@ -96,6 +96,16 @@ describe("fontMaker", () => {
     const t = readTables(italic);
     expect(view(t.get("OS/2")!).getUint16(62) & 0x261).toBe(0x01); // fsSelection: ITALIC, not BOLD, REGULAR or OBLIQUE
     expect(view(t.get("head")!).getUint16(44) & 0x3).toBe(0x2); // macStyle: italic, not bold
+  });
+
+  it("links the four styles of a family under one name, and lists the other weights beside them", () => {
+    const make = fontMaker(hb, { original, category: null, axes }), one = (style: Style, code = "", wght = 400) => make({ wght }, { family: "My Fraunces", style, code, linked: true }).bytes;
+    const bits = (font: Uint8Array) => { const t = readTables(font); return [view(t.get("OS/2")!).getUint16(62) & 0x261, view(t.get("head")!).getUint16(44) & 0x3, view(t.get("OS/2")!).getUint16(4)]; };
+    const bold = one("Bold", "", 700), slanted = one("Bold Italic", "", 700), black = one("Italic", "Black", 900);
+    expect([bits(one("Regular")), bits(bold), bits(slanted), bits(black)]).toEqual([[0x40, 0, 400], [0x20, 1, 700], [0x21, 3, 700], [0x01, 2, 900]]);
+    expect([1, 2, 4, 6].map((id) => winName(bold, id))).toEqual(["My Fraunces", "Bold", "My Fraunces Bold", "MyFraunces-Bold"]);
+    expect([1, 2, 6].map((id) => winName(slanted, id))).toEqual(["My Fraunces", "Bold Italic", "MyFraunces-BoldItalic"]);
+    expect([1, 2, 6, 16, 17].map((id) => winName(black, id))).toEqual(["My Fraunces Black", "Italic", "MyFraunces-BlackItalic", "My Fraunces", "Black Italic"]);
   });
 
   it("names a moved font by its settings, so Windows keeps each download apart", () => {

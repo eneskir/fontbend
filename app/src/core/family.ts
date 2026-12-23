@@ -1,13 +1,14 @@
 /**
  * A family download: the font as made, then the same settings at Thin, Regular, Bold and Black,
- * each upright and leaning when italics are asked for. Every member is a font of its own whose
- * name carries its settings (core/settingsCode), so the members install side by side and apps
- * that read typographic names list them under one family (core/names).
+ * each upright and leaning when italics are asked for. The members are named as one family by
+ * weight and lean, its Regular, Italic, Bold and Bold Italic linked, so the B and I buttons of
+ * Word and other apps use them; what else was moved is in every member's name (core/download).
  */
 import type { Axis } from "./axis";
 import type { AxisSetting } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { CatalogFont } from "./catalog";
+import type { Linked } from "./download";
 import { italicFont } from "./italic";
 import { FAMILY_WEIGHTS, kitAt, kitWeight } from "./kitWeights";
 import { withBase, withOwn } from "./mixing";
@@ -100,11 +101,16 @@ export function familyMember(font: CatalogFont, settings: Readonly<Record<string
   return { font: withBase(font, italic), settings: rest };
 }
 
-/** One font of a download. `weight`: the family weight an alphabet made from numbers is drawn at, when its family is asked for. */
-export type Member = { readonly font: CatalogFont; readonly settings: Settings; readonly weight?: number };
+/** One font of a download. `weight`: the family weight an alphabet made from numbers is drawn at, when its family is asked for. `linked`: how it is named in a download of more than one (core/download). */
+export type Member = { readonly font: CatalogFont; readonly settings: Settings; readonly weight?: number; readonly linked?: Linked };
 
 /** The fonts a download holds, the user's own first. */
 export function familyMembers(font: CatalogFont, settings: Settings, choice: FamilyChoice): Member[] {
+  const all = membersOf(font, settings, choice), linked = { weights: choice.weights && offersWeights(font, settings) };
+  return all.length > 1 ? all.map((m) => ({ ...m, linked })) : all;
+}
+
+function membersOf(font: CatalogFont, settings: Settings, choice: FamilyChoice): Member[] {
   const offers = familyOffers(font.axes, settings), italics = choice.italics && offers.italics && !font.italicOf, kit = font.mixed?.kit;
   if (kit && choice.weights && !font.mixed?.weights) {
     const own = kitWeight(kit), slopes = familySettings(font.axes, settings, { weights: false, italics });

@@ -6,6 +6,7 @@
  * name, one style and Fontbend's signature.
  */
 import { DOT_AXES, DOTP, isBeyond, STRETCH, type Axis } from "./axis";
+import { nameAxes } from "./axisNames";
 import { balanceSettings } from "./balance";
 import { drawEffect } from "./effects";
 import { dotsLift, letterDots } from "./dots";
@@ -14,7 +15,7 @@ import { applySpacing } from "./spacing";
 import type { Look } from "./settings";
 import type { Category } from "./catalog";
 import type { Instancer } from "./harfbuzz";
-import { pruneStat, writeNames, writeRevision, writeStyleBits, type FontInfo, type Style } from "./names";
+import { leans, pruneStat, writeNames, writeRevision, writeStyleBits, type FontInfo, type Style } from "./names";
 import { drawAxes } from "./previewFont";
 import type { AxisSetting } from "./settings";
 import { stretchFont } from "./stretch";
@@ -107,7 +108,7 @@ function attempt<T>(step: () => T): T {
 }
 
 /** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by; `weight`, the OpenType weight written into a font that has no Weight of its own. */
-export type BuildNames = { family: string; style: Style; code?: string; signed?: boolean; info?: FontInfo; weight?: number };
+export type BuildNames = { family: string; style: Style; code?: string; linked?: boolean; signed?: boolean; info?: FontInfo; weight?: number };
 
 /** Makes a font file of one source for any settings. */
 /**
@@ -197,6 +198,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));
     if (stat) tables.set("STAT", stat);
     else tables.delete("STAT");
+    if (tables.has("fvar")) nameAxes(tables, drawn, undefined, leans(names.style));
     // A digital signature no longer matches once the font changed.
     tables.delete("DSIG");
     // Before the Turkish fix, which looks at the ligatures the options bring in too.

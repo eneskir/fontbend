@@ -3,6 +3,7 @@
  * Weight axis whose stops are the family's own drawings, so at Thin, Regular, Bold and Black it draws what those
  * fonts do.
  */
+import { nameAxes } from "./axisNames";
 import { glyphMap } from "./cmap";
 import type { Drawings } from "./draw";
 import { writeGvar, type Written } from "./gvar";
@@ -12,7 +13,6 @@ import { formGlyph, formOf } from "./forms";
 import { EMPTY, readGsub } from "./gsub";
 import { KIT_CHARS, KIT_RANGE, kitDrawings, kitKin, kitMaster, type Kit } from "./kit";
 import { EXTRA_KEYS, extrasMaster } from "./kitExtras";
-import { addNames } from "./names";
 import { advanceOffset, ONE, writeFvar, writeGlyphs } from "./newaxes";
 import { atWeights } from "./sameEdge";
 import { seedVariable } from "./seed";
@@ -21,9 +21,6 @@ import { encodeSimple } from "./transform";
 
 /** Thin, Regular, Bold and Black, as OpenType numbers weights. */
 export const FAMILY_WEIGHTS: readonly number[] = [100, 400, 700, 900];
-
-/** What each weight of a family is called in a font; the same in every language, as type names are. */
-export const WEIGHT_NAMES: Readonly<Record<number, string>> = { 100: "Thin", 400: "Regular", 700: "Bold", 900: "Black" };
 
 /** The strokes of an alphabet at each weight of a family, upright and level: what a plain one has. */
 const WEIGHT_STROKES: Readonly<Record<number, readonly [number, number]>> = { 100: [26, 24], 400: [90, 78], 700: [150, 122], 900: [205, 158] };
@@ -87,10 +84,8 @@ export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}
   tables.set("hmtx", hmtx);
   writeGlyphs(tables, out, replaced);
   out.set("gvar", writeGvar(1, FAMILY_WEIGHTS.flatMap((_, i) => (i === now ? [] : [[spans[i]![1]]])), tuples));
-  const { name, ids } = addNames(tables.get("name")!, ["Weight", ...FAMILY_WEIGHTS.map((w) => WEIGHT_NAMES[w]!)]);
-  out.set("name", name);
-  out.set("fvar", namedFvar(writeFvar(tables.get("fvar")!, [axis]), ids));
-  out.set("STAT", weightStat(ids));
+  out.set("fvar", writeFvar(tables.get("fvar")!, [axis]));
+  nameAxes(out, ["wght"], FAMILY_WEIGHTS);
   return writeFont(font, out);
 }
 
@@ -109,27 +104,3 @@ function spansOf(kit: Kit): (readonly [start: number, peak: number, end: number]
 
 /** Lets the page draw and answer; a message, as timers wait a second each on a page out of sight. */
 const turn = () => new Promise<void>((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); done(); }; port2.postMessage(null); });
-
-/** An fvar of one axis with its name and its named weights, which design apps list as styles. */
-function namedFvar(fvar: Uint8Array, [axis, ...weights]: readonly number[]): Uint8Array {
-  const size = 8, at = fvar.length, out = new Uint8Array(at + weights.length * size), w = view(out);
-  out.set(fvar);
-  w.setUint16(34, axis!); w.setUint16(12, weights.length); w.setUint16(14, size);
-  weights.forEach((id, i) => { w.setUint16(at + i * size, id); w.setInt32(at + i * size + 4, FAMILY_WEIGHTS[i]! * 65536); });
-  return out;
-}
-
-/** The STAT table: the axis and what each of its named weights is called; Regular goes unsaid beside other names. */
-function weightStat([axis, ...weights]: readonly number[]): Uint8Array {
-  const axes = 20, offsets = axes + 8, values = offsets + weights.length * 2, out = new Uint8Array(values + weights.length * 12), w = view(out);
-  w.setUint16(0, 1); w.setUint16(2, 1); w.setUint16(4, 8); w.setUint16(6, 1); w.setUint32(8, axes); w.setUint16(12, weights.length); w.setUint32(14, offsets);
-  w.setUint16(18, weights[FAMILY_WEIGHTS.indexOf(400)]!);
-  out.set([..."wght"].map((c) => c.charCodeAt(0)), axes);
-  w.setUint16(axes + 4, axis!);
-  weights.forEach((id, i) => {
-    const at = values + i * 12;
-    w.setUint16(offsets + i * 2, at - offsets);
-    w.setUint16(at, 1); w.setUint16(at + 4, FAMILY_WEIGHTS[i] === 400 ? 2 : 0); w.setUint16(at + 6, id); w.setInt32(at + 8, FAMILY_WEIGHTS[i]! * 65536);
-  });
-  return out;
-}

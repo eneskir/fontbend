@@ -383,6 +383,7 @@
   "download.family": "Familia",
   "download.familyWeights": "También Thin, Regular, Bold y Black",
   "download.familyItalics": "También cursivas",
+  "download.familyDrawn": "Las letras que dibujaste tú quedan iguales en todos los pesos.",
   "download.familyCount.one": "{n} fuente en el ZIP",
   "download.familyCount.other": "{n} fuentes en el ZIP",
   "download.makingFamily": "Creando la fuente {n} de {total}",

@@ -3,7 +3,11 @@ import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { fileStem, madeNames } from "./download";
 import type { Axis } from "./axis";
-import { familyOffers, familySettings, keptVariable, variableOffers } from "./family";
+import { FAMILY_WEIGHTS, familyMembers, familyOffers, familySettings, kitAt, kitWeight, keptVariable, offersWeights, variableOffers } from "./family";
+import { BLANK_SHA256, blankFont } from "./blank";
+import { setKit, startEditing } from "./editor";
+import { KIT, KITS, KIT_PARTS, KIT_RANGE, kitDrawings } from "./kit";
+import { openedFont, readFontFile } from "./open";
 
 const fonts = parseCatalog(catalog).fonts;
 const font = (id: string) => fonts.find((f) => f.id === id)!;
@@ -72,5 +76,40 @@ describe("family download", () => {
     expect(familyOffers(font("inter").axes, {}).weights).toBe(true);
     expect(familySettings(font("inter").axes, { wght: [300, 700] }, { weights: true, italics: false })).toEqual([{ wght: [300, 700] }]);
     expect(familySettings(font("inter").axes, { wght: 640 }, { weights: false, italics: false })).toEqual([{ wght: 640 }]);
+  });
+});
+
+describe("the family of an alphabet made from numbers", () => {
+  const every = [...Object.values(KITS), ...KIT_PARTS.flatMap((p) => [{ ...KIT, [p]: KIT_RANGE[p].min }, { ...KIT, [p]: KIT_RANGE[p].max }])];
+
+  it("gets heavier from Thin to Black, inside the sliders' ends, with the user's own as it is", () => {
+    expect([KITS.plain, KITS.narrow, KITS.heavy, KITS.deco].map(kitWeight)).toEqual([400, 700, 900, 400]);
+    for (const kit of every) {
+      const all = FAMILY_WEIGHTS.map((w) => kitAt(kit, w));
+      expect(all[FAMILY_WEIGHTS.indexOf(kitWeight(kit))]).toBe(kit);
+      all.forEach((k, i) => {
+        for (const p of KIT_PARTS) { expect(k[p]).toBeGreaterThanOrEqual(KIT_RANGE[p].min); expect(k[p]).toBeLessThanOrEqual(KIT_RANGE[p].max); }
+        if (i && kit.stem > KIT_RANGE.stem.min && kit.stem < KIT_RANGE.stem.max) expect(k.stem, JSON.stringify(kit)).toBeGreaterThan(all[i - 1]!.stem);
+      });
+    }
+  });
+
+  it("names each font by its weight, once each, and leaves a single download as it was", async () => {
+    const read = await readFontFile(blankFont(), async (b) => b);
+    if (!("file" in read)) throw new Error("not read");
+    const blank = openedFont(read.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blob:blank", oflTemplate: "" });
+    const { font: own, settings } = setKit(startEditing(blank), KITS.heavy);
+    expect(offersWeights(own, settings.axes)).toBe(true);
+    const names = (choice: Parameters<typeof familyMembers>[2]) => familyMembers(own, settings.axes, choice).map((m) => fileStem(madeNames(m.font, "Mine", m.font.axes, m.settings, {}, undefined, m.weight)));
+    expect(names({ weights: false, italics: false })).toEqual(["Mine-Regular"]);
+    expect(names({ weights: true, italics: false })).toEqual(["Mine-Black", "Mine-Thin", "Mine-Regular", "Mine-Bold"]);
+    const members = familyMembers(own, settings.axes, { weights: true, italics: true });
+    expect(members[0]!.font).toBe(own);
+    expect(new Set(members.map((m) => `${m.weight} ${JSON.stringify(m.settings)}`)).size).toBe(members.length);
+    expect(members.length).toBe(8);
+  });
+
+  it("draws every letter at every weight", () => {
+    for (const kit of [KITS.deco, KITS.square]) for (const w of [100, 900]) expect(Object.values(kitDrawings(kitAt(kit, w))).filter((o) => !o.d)).toEqual([]);
   });
 });

@@ -383,6 +383,7 @@
   "download.family": "Aile",
   "download.familyWeights": "İnce, Normal, Kalın ve Çok kalın da",
   "download.familyItalics": "İtalikleri de",
+  "download.familyDrawn": "Kendi çizdiğin harfler her kalınlıkta aynı kalır.",
   "download.familyCount.one": "ZIP'te {n} font",
   "download.familyCount.other": "ZIP'te {n} font",
   "download.makingFamily": "{total} fonttan {n}. hazırlanıyor",

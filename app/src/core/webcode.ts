@@ -16,7 +16,8 @@ const FALLBACK: Readonly<Record<Category, string>> = { sans: "sans-serif", serif
 const cssWeight = (w: number) => String(Math.round(Math.min(1000, Math.max(1, w))));
 
 /** The weight a face answers to: its own Weight, a range kept variable, or 400 for a font without Weight. */
-function weightOf(axes: readonly Axis[], settings: WebFace["settings"]): string {
+function weightOf(axes: readonly Axis[], { names, settings }: WebFace): string {
+  if (names.weight) return cssWeight(names.weight);
   const wght = axes.find((a) => a.tag === "wght");
   const s = settings.wght ?? wght?.default;
   if (s === undefined) return "400";
@@ -42,7 +43,7 @@ export function webCss(faces: readonly WebFace[], axes: readonly Axis[], categor
     "@font-face {",
     `  font-family: ${family};`,
     `  src: url(${quoted(`${fileStem(f.names)}.${format}`)}) format("${word}");`,
-    `  font-weight: ${weightOf(axes, f.settings)};`,
+    `  font-weight: ${weightOf(axes, f)};`,
     `  font-style: ${f.names.style === "Italic" ? "italic" : "normal"};`,
     "  font-display: swap;",
     "}",
@@ -65,7 +66,7 @@ export function specimenHtml(faces: readonly WebFace[], axes: readonly Axis[], c
   const text = html(words.trim() || "Hamburgefonstiv");
   const lines = SIZES.map((s) => `<p style="font-size: ${s}px">${text}</p>`);
   const shown = faces.length > 1 ? faces.map((f) => {
-    const weight = weightOf(axes, f.settings).split(" ")[0], style = f.names.style === "Italic" ? "italic" : "normal";
+    const weight = weightOf(axes, f).split(" ")[0], style = f.names.style === "Italic" ? "italic" : "normal";
     return `<p class="face" style="font-weight: ${weight}; font-style: ${style}"><small>${html(f.names.style)} ${weight}</small>${text}</p>`;
   }) : [];
   return `<!doctype html>

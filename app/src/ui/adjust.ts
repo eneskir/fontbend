@@ -9,7 +9,8 @@ import { menuButton } from "./menu";
 import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setKern, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
-import { EFFECTS, EFFECT_IDS, startingEffect, type Effect, type EffectId } from "../core/effects";
+import { TEXT } from "../core/colour";
+import { type Effect, EFFECT_IDS, type EffectId, EFFECTS, inColours, leastOf, STARTING_COLOURS, startingEffect } from "../core/effects";
 import { fitOutline } from "../core/svg";
 import { KERN_RANGE, kernRoom, pairChars, type Pairing } from "../core/kern";
 import { heightsOf } from "../core/metrics";
@@ -506,12 +507,14 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   };
   // Effects (core/effects): a tile each, its letters drawn in the font at its values, and the chosen one's sliders under them.
   const effectsState = h("span", { class: "count" });
-  const effectGrid = h("div", { class: "start-grid effect-grid" }), effectSliders = h("div", { class: "axis-list" });
+  const effectGrid = h("div", { class: "start-grid effect-grid" }), effectSliders = h("div", { class: "axis-list" }), effectColours = h("div", { class: "effect-colours" });
   const effectsBox = h("div", { class: "effects" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.effects"), effectsState)),
-    h("p", { class: "meta options-note" }, t("effect.note")), effectGrid, effectSliders);
+    h("p", { class: "meta options-note" }, t("effect.note")), effectGrid, effectSliders, effectColours);
   // A tile draws its letters small, so a line or a bridge is wider there than the start gives it, or it would not show.
   const TILE: Record<EffectId, Effect> = { outline: { id: "outline", values: [36] }, inline: { id: "inline", values: [44] }, stencil: { id: "stencil", values: [90] }, shadow: { id: "shadow", values: [90, 30] }, glitch: startingEffect("glitch") };
+  // What an effect draws beside the letter, by the name its colour goes by.
+  const OTHER = { outline: "effect.line", inline: "effect.line", stencil: "effect.gap", shadow: "effect.side", glitch: "effect.slices" } as const;
   // An effect turned off and on again comes back at the values it had.
   const lastValues = new Map<EffectId, Effect>();
   const effectTiles = [null, ...EFFECT_IDS].map((id) => {
@@ -523,7 +526,32 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     return { id, tile, plain, letters, draw: (s: EditorState) => face?.({ state: setEffect(s, TILE[id!]), text: "Agra" }) };
   });
   effectGrid.append(...effectTiles.map(({ tile }) => tile));
-  let effectRulers: { id: EffectId; list: Slider[] } | null = null;
+  let effectRulers: { of: string; list: Slider[] } | null = null;
+  // Two colours: the letter's and that of what the effect draws, each the text's own colour or one of its choice.
+  const change = (to: (e: Effect) => Effect) => store.update((s) => (s.settings.effect ? setEffect(s, to(s.settings.effect)) : s));
+  // What a colour input was last set to, so going back to the text's colour does not lose it.
+  const lastColour = ["f2b134", "e4572e"];
+  const twoBox = h("input", { type: "checkbox", class: "check", onchange: () => change((e) => inColours(e, twoBox.checked ? lastValues.get(e.id)?.colours ?? STARTING_COLOURS[e.id] : null)) }) as HTMLInputElement;
+  const colourRows = [0, 1].map((i) => {
+    const pick = (c: string) => change((e) => (e.colours ? { ...e, colours: i ? [e.colours[0], c] : [c, e.colours[1]] } : e));
+    const name = h("span", { class: "option-name" }), group = `effect-colour-${i}`;
+    const asText = h("input", { type: "radio", name: group, class: "visually-hidden", onchange: () => pick(TEXT) }) as HTMLInputElement;
+    const own = h("input", { type: "color", oninput: () => { lastColour[i] = own.value.slice(1); pick(lastColour[i]!); }, onclick: () => pick(lastColour[i]!) }) as HTMLInputElement;
+    const ownBox = h("span", { class: "effect-colour" }, own);
+    const el = h("div", { class: "effect-colour-row", role: "group" }, name, h("label", { class: "effect-colour is-text", title: t("effect.asText") }, asText, h("span", { "aria-hidden": "true" }, "Aa"), h("span", { class: "visually-hidden" }, t("effect.asText"))), ownBox);
+    return { el, set: (label: string, c: string) => {
+      name.textContent = label;
+      el.setAttribute("aria-label", label);
+      own.setAttribute("aria-label", `${label}: ${t("effect.ownColour")}`);
+      own.title = t("effect.ownColour");
+      if (c !== TEXT) lastColour[i] = c;
+      if (own.value !== `#${lastColour[i]}`) own.value = `#${lastColour[i]}`;
+      asText.checked = c === TEXT;
+      ownBox.classList.toggle("is-on", c !== TEXT);
+    } };
+  });
+  const coloursNote = h("p", { class: "meta options-note" }, t("effect.coloursNote"));
+  effectColours.append(h("label", { class: "option-row" }, twoBox, h("span", { class: "option-name" }, t("effect.colours"))), ...colourRows.map((r) => r.el), coloursNote);
   let tilesTimer = 0, tilesOf: EditorState | null = null;
   const drawTiles = () => {
     clearTimeout(tilesTimer);
@@ -544,12 +572,21 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
       letters.style.fontVariationSettings = drawnSettings(s);
       letters.style.fontFeatureSettings = featureSettings(s);
     }
-    if (effectRulers?.id !== effect?.id) {
-      effectRulers = effect && { id: effect.id, list: EFFECTS[effect.id].map((r, i) => slider({ label: t(`effect.${r.key}`), axis: { tag: r.key, min: r.min, default: r.default, max: r.max, synthetic: "drawn" as const }, showRange: true,
+    const of = effect && `${effect.id}${effect.colours ? "2" : ""}`;
+    if ((effectRulers?.of ?? null) !== of) {
+      const usual = effect && inColours(startingEffect(effect.id), effect.colours ?? null);
+      effectRulers = effect && { of: of!, list: EFFECTS[effect.id].map((r, i) => slider({ label: t(`effect.${r.key}`), axis: { tag: r.key, min: leastOf(effect, i), default: usual!.values[i]!, max: r.max, synthetic: "drawn" as const }, showRange: true,
         onInput: (v) => store.update((st) => (st.settings.effect ? setEffect(st, { ...st.settings.effect, values: st.settings.effect.values.map((old, k) => (k === i ? Math.round(v) : old)) }) : st)) })) };
       effectSliders.replaceChildren(...(effectRulers?.list ?? []).map((r) => r.el));
     }
     effectRulers?.list.forEach((r, i) => r.set(effect!.values[i]!));
+    effectColours.hidden = !effect;
+    if (effect) {
+      const { colours } = effect;
+      twoBox.checked = !!colours;
+      for (const el of [...colourRows.map((r) => r.el), coloursNote]) el.hidden = !colours;
+      if (colours) colourRows.forEach((r, i) => r.set(t(i ? OTHER[effect.id] : "effect.letter"), colours[i]!));
+    }
     drawTiles();
   };
   effectsBox.addEventListener("click", (e) => { if ((e.target as Element).closest(".fold-button")) drawTiles(); });

@@ -2,6 +2,7 @@
  * The Picture tab's picture as an SVG: every letter a path of its own, so it opens in any drawing program without the
  * font and each letter can be moved and changed. Overlapping strokes are joined, as a drawing program expects them.
  */
+import { layersOf, TEXT } from "./colour";
 import { outline, segments, type Segment } from "./glyf";
 import { united, type Contours } from "./planar";
 import { readTables, view } from "./sfnt";
@@ -41,7 +42,7 @@ type Drawn = { readonly paths: string[]; readonly xs: number[]; readonly ys: num
 
 /** The letters as paths; null when the font lacks one. */
 function letters(shape: Shaper, { font, lang, size, lines, widest }: Setting): Drawn | null {
-  const tables = readTables(font), unit = size / view(tables.get("head")!).getUint16(18), known = new Map<number, Contours>();
+  const tables = readTables(font), unit = size / view(tables.get("head")!).getUint16(18), known = new Map<number, Contours>(), coloured = layersOf(tables);
   const contoursOf = (gid: number): Contours => {
     let c = known.get(gid);
     if (!c) {
@@ -63,12 +64,17 @@ function letters(shape: Shaper, { font, lang, size, lines, widest }: Setting): D
         ys.push(...reach(py(s.y0), s.cy === null ? null : py(s.cy), py(s.y1)));
         return s.cx === null ? `L${n(px(s.x1))} ${n(py(s.y1))}` : `Q${n(px(s.cx))} ${n(py(s.cy!))} ${n(px(s.x1))} ${n(py(s.y1))}`;
       };
-      const d = contoursOf(gid).filter((c) => c.length).map((c) => {
-        // Z draws the last side when it is straight.
-        const sides = c.at(-1)!.cx === null && c.length > 1 ? c.slice(0, -1) : c;
-        return `M${n(px(c[0]!.x0))} ${n(py(c[0]!.y0))}${sides.map(draw).join("")}Z`;
-      }).join("");
-      if (d) paths.push(`<path d="${d}"/>`);
+      const path = (of: number, fill = "") => {
+        const d = contoursOf(of).filter((c) => c.length).map((c) => {
+          // Z draws the last side when it is straight.
+          const sides = c.at(-1)!.cx === null && c.length > 1 ? c.slice(0, -1) : c;
+          return `M${n(px(c[0]!.x0))} ${n(py(c[0]!.y0))}${sides.map(draw).join("")}Z`;
+        }).join("");
+        return d && `<path${fill} d="${d}"/>`;
+      };
+      // A letter in two colours is a group, so it still moves as one.
+      const stack = coloured.get(gid), drawn = stack ? stack.map((l) => path(l.gid, l.colour === TEXT ? "" : ` fill="#${l.colour}"`)).join("") : path(gid);
+      if (drawn) paths.push(stack ? `<g>${drawn}</g>` : drawn);
     }
   }
   return { paths, xs, ys };

@@ -64,7 +64,7 @@ export type Linked = { readonly weights: boolean };
  */
 export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, look: Partial<Look> = {}, info?: FontInfo, weight?: number, linked?: Linked): MadeNames {
   const spacing = [look.tracking ? `trk${look.tracking}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
-  const effect = look.effect ? [`${look.effect.id}${look.effect.values.join("-")}`] : [];
+  const effect = look.effect ? [`${look.effect.id}${[...look.effect.values, ...(look.effect.colours ?? [])].join("-")}`] : [];
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
   // A font's own italic says so in its code too, so its file never takes the upright's name.
   const own = font.italicOf && !linked ? "ital" : "", lean = isSloped(axes, settings) || !!font.italicOf;

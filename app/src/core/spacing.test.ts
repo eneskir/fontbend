@@ -8,7 +8,7 @@ import { catalogFiles, checksumOk, shaper } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { decodeSettings, encodeSettings, type FontSettings } from "./settings";
 import { readTables, view } from "./sfnt";
-import { fontLeading } from "./spacing";
+import { applySpacing, capTop, fontLeading } from "./spacing";
 import data from "../catalog.json";
 
 const TEXT = "Hamburgefonstiv 0123 x\u0301 ÇŞİ";
@@ -48,6 +48,17 @@ describe("letter spacing", () => {
 });
 
 describe("line height", () => {
+  it("puts capitals in the middle of the line, as tall on Windows as on a Mac, in a font that had neither", () => {
+    const tables = new Map(readTables(original)), hhea = tables.get("hhea")!.slice(), os2 = tables.get("OS/2")!.slice();
+    view(hhea).setInt16(4, upm); view(hhea).setInt16(6, -Math.round(upm * 0.1));
+    view(os2).setUint16(0, 3); view(os2).setUint16(62, view(os2).getUint16(62) & ~0x80); view(os2).setUint16(74, upm * 2);
+    applySpacing(tables.set("hhea", hhea).set("OS/2", os2), 0, null, true);
+    const h = view(tables.get("hhea")!), o = view(tables.get("OS/2")!);
+    expect(h.getInt16(4) - h.getInt16(6)).toBe(upm + Math.round(upm * 0.1));
+    expect(Math.abs(h.getInt16(4) + h.getInt16(6) - capTop(tables)!)).toBeLessThanOrEqual(1);
+    expect([o.getInt16(68), o.getInt16(70), o.getUint16(0), o.getUint16(62) & 0x80]).toEqual([h.getInt16(4), h.getInt16(6), 4, 0x80]);
+  });
+
   it("gives every platform the same line, the change split above and below", () => {
     const own = fontLeading(readTables(original))!;
     const tall = readTables(make({}, names, "all", { leading: 150 }).bytes);
@@ -68,7 +79,7 @@ describe("line height", () => {
 });
 
 describe("spacing in links and names", () => {
-  const base: FontSettings = { schemaVersion: 1, source: { kind: "catalog", id: "inter" }, axes: {}, options: [], tracking: 20, leading: 140, mix: {}, italic: false, kit: null, tweaks: {}, drawings: {}, kerns: {}, pairing: { accents: true, even: false }, living: null, effect: null, subset: "all", subsetText: "", formats: ["ttf"] };
+  const base: FontSettings = { schemaVersion: 1, source: { kind: "catalog", id: "inter" }, axes: {}, options: [], tracking: 20, leading: 140, mix: {}, italic: false, kit: null, tweaks: {}, drawings: {}, kerns: {}, pairing: { accents: true, even: false }, living: null, fill: false, level: false, effect: null, subset: "all", subsetText: "", formats: ["ttf"] };
 
   it("round-trips through a link", () => {
     expect(encodeSettings(base)).toBe("v=1&f=inter&trk=20&lh=140&sub=all&out=ttf");

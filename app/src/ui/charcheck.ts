@@ -107,7 +107,7 @@ export function characterCheck(store: Store, back: () => void) {
 
     draw(sample, SAMPLE, r);
     boxNote.hidden = SAMPLE.every((l) => r.chars.has(l.codePointAt(0)!));
-    count.textContent = t("check.count", { have: r.glyphs, total: s.font.glyphs });
+    count.textContent = t("check.count", { have: r.glyphs, total: Math.max(r.glyphs, s.font.glyphs) });
     glyph.hidden = false;
     groups.replaceChildren(...r.groups.map((g) =>
       h("li", {}, h("span", { class: "label" }, groupName(g.name)), h("span", { class: g.have === g.total ? "check-count is-complete" : "check-count" }, t("check.groupCount", { have: g.have, total: g.total })),

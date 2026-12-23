@@ -7,6 +7,8 @@
  * USE_TYPO_METRICS (Windows' newer text engines), and the win values, which only grow, as they
  * also mark where Windows clips the letters.
  */
+import { glyphMap } from "./cmap";
+import { outline } from "./glyf";
 import { advanceOffset, lsbOffset } from "./newaxes";
 import { view } from "./sfnt";
 
@@ -65,14 +67,21 @@ function track(tables: Map<string, Uint8Array>, tracking: number, upm: number): 
   tables.set("hmtx", out);
 }
 
-/** hhea and OS/2 giving lines `leading` hundredths of an em, the change split above and below. */
-function lead(tables: Map<string, Uint8Array>, leading: number, upm: number): void {
+/** The top of a capital H; null in a font without one. */
+export function capTop(tables: Map<string, Uint8Array>): number | null {
+  const cmap = tables.get("cmap"), H = cmap && glyphMap(cmap).get(0x48), points = H === undefined || !tables.has("glyf") ? [] : outline(tables, H)?.points ?? [];
+  return points.length ? Math.max(...points.map((p) => p.y)) : null;
+}
+
+/** hhea and OS/2 giving lines `leading` hundredths of an em, the change split above and below; `level`: capitals in the middle of the line. */
+function lead(tables: Map<string, Uint8Array>, leading: number, upm: number, level: boolean): void {
   const hhea = tables.get("hhea")!.slice(), os2 = tables.get("OS/2")!.slice();
   const h = view(hhea), o = view(os2);
   const ascender = h.getInt16(4), descender = h.getInt16(6), gap = h.getInt16(8);
   const extra = Math.round((leading / 100) * upm) - (ascender - descender + gap);
-  const above = ascender + Math.round((gap + extra) / 2);
-  const below = descender - (gap + extra - Math.round((gap + extra) / 2));
+  const total = ascender - descender + gap + extra, cap = level ? capTop(tables) : null;
+  const above = cap === null ? ascender + Math.round((gap + extra) / 2) : Math.round((total + cap) / 2);
+  const below = above - total;
   h.setInt16(4, above);
   h.setInt16(6, below);
   h.setInt16(8, 0);
@@ -81,15 +90,16 @@ function lead(tables: Map<string, Uint8Array>, leading: number, upm: number): vo
   o.setInt16(72, 0);
   o.setUint16(74, Math.max(o.getUint16(74), above));
   o.setUint16(76, Math.max(o.getUint16(76), -below));
-  // USE_TYPO_METRICS, defined from OS/2 version 4.
-  if (o.getUint16(0) >= 4) o.setUint16(62, o.getUint16(62) | 0x80);
+  // USE_TYPO_METRICS, defined from OS/2 version 4, which has the same fields as 2 and 3.
+  if (o.getUint16(0) >= 2) { o.setUint16(0, Math.max(4, o.getUint16(0))); o.setUint16(62, o.getUint16(62) | 0x80); }
   tables.set("hhea", hhea);
   tables.set("OS/2", os2);
 }
 
-/** The tables changed for spacing and line height; `leading` null keeps the font's own. */
-export function applySpacing(tables: Map<string, Uint8Array>, tracking: number, leading: number | null): void {
+/** The tables changed for spacing and line height; `leading` null keeps the font's own. `level`: lines as tall on every system, with capitals in their middle. */
+export function applySpacing(tables: Map<string, Uint8Array>, tracking: number, leading: number | null, level = false): void {
   const upm = view(tables.get("head")!).getUint16(18);
   if (tracking) track(tables, tracking, upm);
-  if (leading !== null) lead(tables, leading, upm);
+  const height = leading ?? (level ? fontLeading(tables) : null);
+  if (height !== null) lead(tables, height, upm, level);
 }

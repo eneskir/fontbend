@@ -9,6 +9,7 @@ import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
 import { skipLink, watchKeys } from "./ui/keys";
 import { h } from "./ui/dom";
+import { leftToFix } from "./ui/doctor";
 import { download } from "./ui/download";
 import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
@@ -48,7 +49,7 @@ const opener = fileOpener(catalog, (font) => {
   mine.detach();
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   tabs.select("fonts");
-});
+}, { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
 const startBlank = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.

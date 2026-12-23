@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 /** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, places and characters to compare fonts at, and where a line crosses an outline. */
 import { glyphMap } from "./cmap";
+import { writeCmap } from "./draw";
 import { glyphData, outline, segments, type Glyph } from "./glyf";
-import { readTables, tagAt, view } from "./sfnt";
+import { readTables, tagAt, view, writeFont } from "./sfnt";
 import { readSource, type Source } from "./transform";
 
 const files = import.meta.glob<string>(["../../public/catalog/fraunces/fraunces.*.ttf", "../../public/catalog/inter/inter.*.ttf", "../../public/catalog/recursive/recursive.*.ttf"], { query: "?inline", import: "default", eager: true });
@@ -15,6 +16,12 @@ export const fraunces = bytes("fraunces");
 export const inter = bytes("inter");
 /** Recursive's .notdef has curves. */
 export const recursive = bytes("recursive");
+
+/** The font with no more than the characters `keep` allows: a plain keyboard's, unless told otherwise. */
+export const only = (font: Uint8Array, keep = (code: number) => code < 0x7f): Uint8Array => {
+  const tables = new Map(readTables(font)), cmap = tables.get("cmap")!;
+  return writeFont(font, tables.set("cmap", writeCmap(cmap, new Map([...glyphMap(cmap)].filter(([c]) => keep(c))))));
+};
 
 /** OpenType's rule: the 32-bit sum of a whole font file, padded to 4 bytes, is 0xB1B0AFBA. */
 export function checksumOk(font: Uint8Array): boolean {

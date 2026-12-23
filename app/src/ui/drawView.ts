@@ -6,6 +6,7 @@
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
 import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../core/evenPairs";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
+import { variantOf } from "../core/variants";
 import { SAMPLES } from "../core/samples";
 import type { Pt } from "../core/svg";
 import { num, t, type Key } from "../i18n";
@@ -94,7 +95,8 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
   };
 
   // Two letters every type designer sets beside a new one: a straight and a round.
-  const beside = (c: string): [string, string] => {
+  const beside = (key: string): [string, string] => {
+    const c = variantOf(key)?.char ?? key;
     const [flat, round] = /\p{Lu}/u.test(c) ? ["H", "O"] : /\p{N}/u.test(c) ? ["1", "0"] : ["n", "o"];
     return c === flat ? [round!, round!] : c === round ? [flat!, flat!] : [flat!, round!];
   };
@@ -171,7 +173,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
   // The sample line in the letters as they are at this moment, the user's pair spacing in it.
   function paintWords() {
     const s = store.get(), { line: sentence, paragraph } = SAMPLES[s.sample], out: string[] = [];
-    const { kit, drawings, kerns, pairing } = s.settings, { joined } = desk;
+    const { kit, drawings, kerns, pairing } = s.settings, { joined, char: open } = desk, other = variantOf(open);
     // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
     const text = s.text ?? sentence, more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
     const rows: [string, number, number, string][] = height > 420 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
@@ -183,7 +185,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
       const k = size / 1000;
       let x = 32, last = "";
       for (let i = 0; i < row.length;) {
-        const c = joined.find((j) => row.startsWith(j, i)) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c);
+        const c = joined.find((j) => row.startsWith(j, i)) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c === other?.char ? open : c);
         i += c.length;
         x += (pairs ? pairRoom(pairs, own, last, c) : own[last + c] ?? 0) * k;
         if (x > width) break;

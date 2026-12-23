@@ -3,12 +3,12 @@
  * user's own in. A drawing of several characters (core/draw) is one glyph without a code point; `liga`, which every
  * program applies by itself, puts it in the place of the letters it is made of.
  */
-import { addLookup, coverage, EMPTY, featureAlternates, readGsub, singleTarget, readLigatures, writeGsub, writeLigatures, type Gsub } from "./gsub";
+import { addLookup, EMPTY, readGsub, readLigatures, swapped, writeGsub, writeLigatures, type Gsub } from "./gsub";
 import { view } from "./sfnt";
 
 /** The most letters one drawing may join. */
 export const JOINED_MAX = 4;
-const PART = /^[^\p{Z}\p{C}]{2,4}$/u;
+const PART = /^[^\p{Z}\p{C}\u{FE00}-\u{FE0F}]{2,4}$/u;
 
 /** Whether a drawing's key stands for letters that join, two to four of them. */
 export const joins = (key: string): boolean => PART.test(key);
@@ -21,7 +21,7 @@ export function readKey(text: string): string {
   return codes.every((c) => c <= 0x10ffff) ? String.fromCodePoint(...codes) : "";
 }
 
-const SINGLE = 1, LIGATURE = 4, APPLIED = ["liga", "clig", "rlig"];
+const LIGATURE = 4, APPLIED = ["liga", "clig", "rlig"];
 
 /** What the font's own ligatures make of `glyphs`: one glyph where it joins them all. */
 export function joined(g: Gsub, glyphs: readonly number[]): readonly number[] {
@@ -34,17 +34,6 @@ export function joined(g: Gsub, glyphs: readonly number[]): readonly number[] {
       const rule = rules.find((r) => r.parts.every((part, n) => out[i + n] === part));
       if (rule) out.splice(i, rule.parts.length, rule.glyph);
     }
-  }
-  return out;
-}
-
-/** The glyphs the font puts in a glyph's place at some axis values (an s for large sizes), before any other rule runs. */
-function swapped(g: Gsub): ReadonlyMap<number, readonly number[]> {
-  const v = view(g.bytes), out = new Map<number, number[]>();
-  for (const i of new Set(featureAlternates(v, g.variations).flatMap((a) => a.lookups))) {
-    const l = g.lookups[i];
-    if (l?.type !== SINGLE || !("at" in l)) continue;
-    for (const at of l.at) coverage(v, at + v.getUint16(at + 2)).forEach((gid, k) => out.set(gid, [...(out.get(gid) ?? []), singleTarget(v, at, gid, k)]));
   }
   return out;
 }

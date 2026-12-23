@@ -25,6 +25,7 @@ import { KITS, kitDrawings } from "./kit";
 import { kitPairs, withKitPairs } from "./evenPairs";
 import { fitOutline } from "./svg";
 import { letterOptions } from "./options";
+import { variantKey } from "./variants";
 import { toOtf } from "./otf";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
@@ -96,8 +97,8 @@ describe.skipIf(!dir)("made fonts", () => {
     write("shadow", mixMaker({}, names, "all", { effect: { id: "shadow", values: [150, 8] } }).bytes);
     write("glitch", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 40, effect: { id: "glitch", values: [150, 10] } }).bytes);
     if (own.length) write("mix-variable", mixMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
-    // Letters the user joined in one drawing, before the font's own (core/ligatures), cut to one language, with every option on.
-    write("joined", fontMaker(hb, { original: drawLetters(file, { f: RING, fi: RING, ffi: RING, "st": RING }), category: font.category, axes: font.axes })({}, names, "basic", { options }, "", "ffist").bytes);
+    // Letters the user joined in one drawing and another shape of a letter, before the font's own (core/ligatures), cut to one language, with every option on.
+    write("joined", fontMaker(hb, { original: drawLetters(file, { f: RING, fi: RING, ffi: RING, "st": RING, [variantKey("a", 1)]: RING }), category: font.category, axes: font.axes })({}, names, "basic", { options }, "", "ffist").bytes);
     // The font without its pair spacing, evened out, a pair set on top that accented letters follow (core/evenPairs).
     const tables = new Map(readTables(file)); tables.delete("GPOS"); tables.delete("kern");
     const even = evenFont(writeFont(file, tables)), paired = kernLetters(even, followedIn(even, { AV: -60, To: 40 })), evenMaker = fontMaker(hb, { original: paired, category: font.category, axes: font.axes });

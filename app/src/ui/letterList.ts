@@ -1,7 +1,9 @@
 /** The drawer's Letters: every letter as the font draws it now, by kind, with how many the user drew; a click opens one in the Draw view. */
 import { BLANK_CHARS } from "../core/blank";
 import { KIT_CHARS } from "../core/kit";
+import { charName } from "../core/draw";
 import { joins } from "../core/ligatures";
+import { variantOf } from "../core/variants";
 import { t, num } from "../i18n";
 import type { Desk } from "./desk";
 import { h } from "./dom";
@@ -28,11 +30,23 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
   const cell = (c: string, fold: HTMLDetailsElement | null = null) => {
     const box = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     box.setAttribute("aria-hidden", "true");
-    const el = h("button", { class: "letter-cell", type: "button", "aria-label": c, title: c, onclick: () => open(c) }, box);
+    const el = h("button", { class: "letter-cell", type: "button", "aria-label": charName(c), title: charName(c), onclick: () => open(c) }, box);
     cells.set(c, { cell: el, box, d: null, fold });
     return el;
   };
   const counts = GROUPS.map(() => h("span", { class: "count" }));
+  // A letter's other shapes, the open one too before it is drawn.
+  const otherCells = h("div", { class: "letter-cells" }), otherBox = h("section", { hidden: true }, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t("desk.others"))), otherCells);
+  const listOthers = () => {
+    const keys = [...new Set([...desk.others, ...(variantOf(desk.char) ? [desk.char] : [])])].sort();
+    if (keys.join() === listed) return;
+    listed = keys.join();
+    for (const c of [...cells.keys()]) if (variantOf(c) && !keys.includes(c)) cells.delete(c);
+    otherCells.replaceChildren(...keys.map((c) => cells.get(c)?.cell ?? cell(c)));
+    otherCells.classList.toggle("is-few", keys.length < 5);
+    otherBox.hidden = !keys.length;
+  };
+  let listed = "";
   // Letters that join: a drawing of one's own for any two to four of them.
   const joinCount = h("span", { class: "count" }), joinCells = h("div", { class: "letter-cells" }, ...JOINED.map((c) => cell(c)));
   const joinCell = (c: string) => { if (!cells.has(c)) joinCells.append(cell(c)); };
@@ -45,6 +59,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
   const el = h("div", { class: "drawer letter-list", id: "drawer-letters", role: "tabpanel", "aria-label": t("drawer.letters"), hidden: true },
     ...GROUPS.map(([label, chars], i) => h("section", {}, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t(label)), counts[i]!), h("div", { class: "letter-cells" }, ...[...chars].map((c) => cell(c))))),
     h("section", {}, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t("desk.joined")), joinCount), joinCells, h("div", { class: "letter-join" }, joinText, joinButton)),
+    otherBox,
     ...MORE.map(([label, chars]) => {
       const fold = h("details", { class: "use-help letter-fold" }, h("summary", {}, t(label)));
       fold.append(h("div", { class: "letter-cells" }, ...chars.map((c) => cell(c, fold))));
@@ -68,6 +83,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
       queued = false;
       const joined = desk.joined;
       joined.forEach(joinCell);
+      listOthers();
       // A letter opened from the text shows where it is.
       if (shown !== desk.char) { shown = desk.char; const fold = cells.get(shown)?.fold; if (fold) fold.open = true; }
       for (const [c, item] of cells) {
@@ -80,7 +96,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
         item.d = d;
         item.cell.classList.toggle("is-empty", !look || look.empty);
         // An empty slot, or a letter the font lacks, shows its name in the interface's letters.
-        if (!look || look.empty) { item.box.removeAttribute("viewBox"); item.box.innerHTML = '<text x="50%" y="50%" text-anchor="middle" dominant-baseline="central"></text>'; item.box.firstElementChild!.textContent = c; continue; }
+        if (!look || look.empty) { item.box.removeAttribute("viewBox"); item.box.innerHTML = '<text x="50%" y="50%" text-anchor="middle" dominant-baseline="central"></text>'; item.box.firstElementChild!.textContent = charName(c); continue; }
         const wide = Math.max(look.advance, 1);
         item.box.setAttribute("viewBox", `${wide / 2 - TALL / 2} ${FOOT - TALL} ${TALL} ${TALL}`);
         item.box.innerHTML = `<path d="${look.d}" transform="scale(1 -1)"/>`;

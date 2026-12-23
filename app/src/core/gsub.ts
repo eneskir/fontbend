@@ -242,6 +242,26 @@ export function writeLigatures(ligs: readonly Lig[]): Uint8Array {
   return Uint8Array.from(out);
 }
 
+/** The glyphs the font puts in a glyph's place at some axis values (an s for large sizes), before any other rule runs. */
+export function swapped(g: Gsub): ReadonlyMap<number, readonly number[]> {
+  const v = view(g.bytes), out = new Map<number, number[]>();
+  for (const i of new Set(featureAlternates(v, g.variations).flatMap((a) => a.lookups))) {
+    const l = g.lookups[i];
+    if (l?.type !== 1 || !("at" in l)) continue;
+    for (const at of l.at) coverage(v, at + v.getUint16(at + 2)).forEach((gid, k) => out.set(gid, [...(out.get(gid) ?? []), singleTarget(v, at, gid, k)]));
+  }
+  return out;
+}
+
+/** A single substitution subtable: each glyph and the one put in its place. */
+export function writeSingles(swaps: readonly (readonly [from: number, to: number])[]): Uint8Array {
+  const sorted = [...swaps].sort((a, b) => a[0] - b[0]), n = sorted.length, out = new Uint8Array(6 + n * 2 + 4 + n * 2), v = view(out);
+  v.setUint16(0, 2); v.setUint16(2, 6 + n * 2); v.setUint16(4, n);
+  v.setUint16(6 + n * 2, 1); v.setUint16(8 + n * 2, n);
+  sorted.forEach(([from, to], i) => { v.setUint16(6 + i * 2, to); v.setUint16(10 + n * 2 + i * 2, from); });
+  return out;
+}
+
 class Writer {
   private parts: number[] = [];
   get length() { return this.parts.length; }

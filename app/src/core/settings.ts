@@ -44,6 +44,10 @@ export type FontSettings = {
   readonly pairing: Pairing;
   /** Letters that change as they repeat (core/living), null for none. */
   readonly living: Living | null;
+  /** Letters and signs the font lacks, built from its own (core/fill). */
+  readonly fill: boolean;
+  /** Lines as tall on every system, with text in their middle (core/spacing). */
+  readonly level: boolean;
   /** The effect drawn into every letter (core/effects), null for none. */
   readonly effect: Effect | null;
   readonly subset: Subset;
@@ -53,15 +57,15 @@ export type FontSettings = {
 };
 
 /** How the letters look beside the axes: options, spacing, line height and the effect, which the download writes in. */
-export type Look = Pick<FontSettings, "options" | "tracking" | "leading" | "effect">;
-export const lookOf = (s: FontSettings): Look => ({ options: s.options, tracking: s.tracking, leading: s.leading, effect: s.effect });
+export type Look = Pick<FontSettings, "options" | "tracking" | "leading" | "effect"> & { readonly level?: boolean };
+export const lookOf = (s: FontSettings): Look => ({ options: s.options, tracking: s.tracking, leading: s.leading, level: s.level, effect: s.effect });
 
 export type Decoded = { readonly ok: true; readonly settings: FontSettings } | { readonly ok: false; readonly error: string };
 
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2", "otf", "ufo"] as const;
-const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "kn", "kg", "live", "fx", "sub", "subt", "out"]);
+const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "kn", "kg", "live", "fill", "lvl", "fx", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -85,6 +89,8 @@ export function encodeSettings(s: FontSettings): string {
   const pairing = (s.pairing.accents && kernText(s.kerns) ? "a" : "") + (s.pairing.even ? "e" : "");
   if (pairing) p.set("kg", pairing);
   if (s.living) p.set("live", livingText(s.living));
+  if (s.fill) p.set("fill", "1");
+  if (s.level) p.set("lvl", "1");
   if (s.effect) p.set("fx", effectText(s.effect));
   p.set("sub", s.subset);
   if (s.subset === "text") p.set("subt", s.subsetText);
@@ -154,6 +160,9 @@ export function decodeSettings(text: string): Decoded {
   const live = p.get("live"), living = live === null ? null : readLiving(live);
   if (live !== null && !living) return err(`bad changing letters ${live}`);
 
+  const fill = p.get("fill"), level = p.get("lvl");
+  if ((fill !== null && fill !== "1") || (level !== null && level !== "1")) return err(`bad fixes ${fill} ${level}`);
+
   const fx = p.get("fx"), effect = fx === null ? null : readEffect(fx);
   if (fx !== null && !effect) return err(`bad effect ${fx}`);
 
@@ -165,5 +174,5 @@ export function decodeSettings(text: string): Decoded {
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, kerns, pairing, living, effect, subset: subset as Subset, subsetText, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, kerns, pairing, living, fill: fill === "1", level: level === "1", effect, subset: subset as Subset, subsetText, formats } };
 }

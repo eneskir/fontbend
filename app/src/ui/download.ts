@@ -24,6 +24,7 @@ import { currentLang, num, t, tn, type Key } from "../i18n";
 import { h, tabArrows } from "./dom";
 import { picturePanel } from "./picture";
 import { characterCheck, subsetLabel } from "./charcheck";
+import { fontCheck } from "./doctor";
 import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, sampleFamilies, startedLoad } from "./faces";
 import { MakeError, convertFont, makeFont, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
@@ -100,7 +101,7 @@ const fontInfo = (t: InfoText): FontInfo => ({
 const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
 
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
-export function download(store: Store, catalog: Catalog): { button: HTMLElement; panel: HTMLElement } {
+export function download(store: Store, catalog: Catalog): { button: HTMLElement; panel: HTMLElement; openFaults: () => void } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
@@ -221,6 +222,14 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   };
   const check = characterCheck(store, () => showCheck(false));
   check.details.addEventListener("click", () => showCheck(true));
+  // The Font check has a view of its own in the same way.
+  const showFaults = (on: boolean) => {
+    main.hidden = on;
+    faults.panel.hidden = !on;
+    (on ? faults.backButton : faults.details).focus();
+  };
+  const faults = fontCheck(store, () => showFaults(false));
+  faults.details.addEventListener("click", () => showFaults(true));
   const subsetOptions = SUBSETS.map((s) => h("option", { value: s }));
   const subsetSelect = h("select", { class: "input", id: "characters", onchange: () => store.update((s) => setSubset(s, subsetSelect.value as Subset)) }, ...subsetOptions);
   // The text a text set keeps; emptying it keeps the last text, so the field shows that again on leaving it.
@@ -307,6 +316,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     familyField,
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect), subsetTextField),
     check.row,
+    faults.row,
     infoBox,
     h("details", { class: "fold license" }, licenseTitle, licenseBody, signature, fullLicense));
   const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
@@ -352,7 +362,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     if (toPicture) picture.show(); else { picture.hide(); show(); void make(); }
   };
   markTabs();
-  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, tabBar, main, picture.el, check.panel);
+  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, tabBar, main, picture.el, check.panel, faults.panel);
 
   let names: MadeNames | null = null;
   let made: Made | null = null;
@@ -595,21 +605,24 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   panel.addEventListener("toggle", (e) => {
     const open = (e as ToggleEvent).newState === "open";
     button.setAttribute("aria-expanded", String(open));
-    if (open) { show(); if (onPicture) picture.show(); else void make(); }
-    else { clearTimeout(timer); job++; stopWoff2(); picture.hide(); picture.el.hidden = !onPicture; main.hidden = onPicture; check.panel.hidden = true; }
+    if (open) { show(); void faults.update(); if (onPicture) picture.show(); else void make(); }
+    else { clearTimeout(timer); job++; stopWoff2(); picture.hide(); picture.el.hidden = !onPicture; main.hidden = onPicture; check.panel.hidden = true; faults.panel.hidden = true; }
   });
   button.setAttribute("aria-expanded", "false");
 
   store.subscribe((now, before) => {
-    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
+    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
     if (onPicture && panel.matches(":popover-open")) { show(); picture.changed(remake); return; }
     if (!remake && !repack) return;
     show();
     if (!panel.matches(":popover-open")) return;
+    void faults.update();
     if (remake) { stopWoff2(); job++; state("making"); later(); }
     else if (made) { zip = null; void pack(++job); }
   });
   show();
-  return { button, panel };
+  /** Opens the window at the Font check, from the note about an opened file. */
+  const openFaults = () => { openTab(false); panel.showPopover(); showFaults(true); };
+  return { button, panel, openFaults };
 }

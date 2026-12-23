@@ -783,6 +783,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .check-note { flex-basis: 100%; margin-bottom: 4px; color: var(--ink-muted); }
 .check-count { font-family: var(--mono); font-size: 14px; }
 .check-count.is-complete { color: var(--ink-muted); }
+.open-status .notice > .text-button { align-self: flex-start; margin-left: -8px; }
+.doctor-list { display: flex; flex-direction: column; gap: 16px; }
+.doctor-list > li { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 .back-button { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; height: var(--control); padding: 0 8px 0 0; font-weight: 500; }
 .back-button::before { content: ""; width: 10px; height: 10px; background: currentColor; mask: var(--tri) center / 8px no-repeat; transform: rotate(90deg); }
 /* The window's two tabs, Font and Picture (ui/picture.ts); the Character check takes the whole window. */

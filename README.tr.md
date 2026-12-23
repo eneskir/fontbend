@@ -4,7 +4,7 @@
 
 Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Katalogdan bir font seç, sürgülerle biçim ver, hangi dilleri desteklediğine bak ve lisansıyla birlikte indir. Sürgüler fontun kalınlığını, genişliğini ve eğimini değiştirir, levha tırnak ekler ya da tırnaklı bir fontun tırnaklarını gövdesine katlar ve köşelerini yuvarlar. Çiz görünümünde her harfi nokta nokta değiştirir ya da sıfırdan bir alfabe çizersin; bütün alfabeyi sekiz sürgüyle de yapabilirsin. Harfler tekrar ettikçe biçim değiştirebilir; örneğin "elli"deki iki l, el yazısındaki gibi birbirinden farklı olur.
 
-Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kaynakları, içinde font olan zip dosyaları. Dosyaların bilgisayarından çıkmaz. Tek kalınlığı olan bir font da en inceden en kalına giden bir Kalınlık sürgüsü alır.
+Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kaynakları, içinde font olan zip dosyaları. Dosyaların bilgisayarından çıkmaz. Tek kalınlığı olan bir font da en inceden en kalına giden bir Kalınlık sürgüsü alır. Font kontrolü, kullanırken ortaya çıkan kusurları bulup düzeltir: eksik harfler, harf çifti aralığının olmaması, düğmede aşağıda duran yazı. Eksik aksanlı harfleri fontun kendi harflerinden kurar.
 
 Arayüz Türkçe ve İngilizce. Almanca, İspanyolca, Fransızca, Endonezce, Portekizce ve Rusça makine çevirisi, henüz kimse gözden geçirmedi. Düzeltmeleri [çeviri formuyla](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) gönderebilirsin.
 

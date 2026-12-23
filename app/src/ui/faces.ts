@@ -8,6 +8,7 @@ import { wholeAlphabet } from "../core/kitExtras";
 import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { kernLetters } from "../core/kern";
 import { otherPairs, withWeights } from "../core/kitWeights";
+import { fillFont } from "../core/fill";
 import { followAccents, takenChars } from "../core/accents";
 import { creditsOf, mixedAt } from "../core/mixing";
 import { addCopyright } from "../core/names";
@@ -87,17 +88,28 @@ const donorBytes = (id: string): Promise<Uint8Array> => {
   return donor ? fontBytes(donor.files.upright) : Promise.reject(new Error(`no font ${id} to take letters from`));
 };
 
+let lastFilled: { readonly path: string; readonly font: Promise<Uint8Array> } | null = null;
+/** A font's file with the letters it lacks built in (core/fill); the last one is kept. */
+function filled({ files: { upright } }: CatalogFont): Promise<Uint8Array> {
+  if (lastFilled?.path !== upright.path) {
+    const made = { path: upright.path, font: fontBytes(upright).then(fillFont) };
+    made.font.catch(() => { if (lastFilled === made) lastFilled = null; });
+    lastFilled = made;
+  }
+  return lastFilled.font;
+}
+
 /** A mixed font's file: its base with the letters of each donor drawn in (core/mix). */
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, fill, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await donorBytes(from), chars })));
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
-  const plain = addCopyright(await fontBytes(base.files.upright), creditsOf(font));
+  const plain = addCopyright(fill ? await filled(base) : await fontBytes(base.files.upright), creditsOf(font));
   const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.

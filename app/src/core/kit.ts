@@ -9,7 +9,7 @@ import { kitAccents, kitLatin, type Accent } from "./kitLatin";
 import { kitSigns } from "./kitSigns";
 import { moveNodes, rectangle } from "./shapeEdit";
 import { drawnOutline, shapesOf, type Drawn, type Node, type Shape } from "./shapes";
-import type { Pt } from "./svg";
+import type { Outline, Pt } from "./svg";
 
 export type Kit = {
   /** Thickness of the upright strokes, and of the level ones, in thousandths of an em. */
@@ -295,6 +295,12 @@ function accentsOf(kit: Kit): ReadonlyMap<string, Accent> {
   if (marked?.kit !== key) marked = { kit: key, accents: kitAccents(tools(kit)) };
   return marked.accents;
 }
+
+/** The accent of `c` by itself, as `kit` draws it for a letter `width` wide; null for a character without one. */
+export const kitMark = (kit: Kit, c: string, width: number): Outline | null => {
+  const accent = accentsOf(kit).get(c);
+  return accent ? drawnOutline({ shapes: accent.draw(-width / 2, width / 2), advance: 0 }) : null;
+};
 
 function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
   const parts = tools(kit), { S, S2, H, X, N, C, O, OC, F, inside, wide, narrow, over, deep, notched, top, ct, tail, c3, f3, dotHigh, aboveDot, B,

@@ -204,7 +204,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     // Before the Turkish fix, which looks at the ligatures the options bring in too.
     const optioned = options.length && tables.get("GSUB") ? keepOptions(tables.get("GSUB")!, options) : null;
     if (optioned) tables.set("GSUB", optioned);
-    applySpacing(tables, look.tracking ?? 0, look.leading ?? null);
+    applySpacing(tables, look.tracking ?? 0, look.leading ?? null, look.level);
     const turkish = turkishFix(tables);
     if (turkish) tables.set("GSUB", turkish);
     return { bytes: writeFont(instance, tables), turkishFix: turkish !== null };

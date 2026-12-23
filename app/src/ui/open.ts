@@ -28,7 +28,7 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
  * and why, or the license question; it is empty and hidden otherwise. `show` brings My fonts, where
  * `status` sits, forward for a file dropped on the canvas while the font list is showing.
  */
-export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void) {
+export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void, faults: { readonly left: () => Promise<number>; readonly show: () => void }) {
   const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,${PROJECT_EXTENSION}`, hidden: true });
   const status = h("div", { class: "open-status", hidden: true });
   const choose = () => { input.value = ""; input.click(); };
@@ -69,10 +69,14 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     clear();
     then(addFont(read, catalog));
     const { picked } = read.file;
-    if (!picked || (picked.of < 2 && !picked.features)) return;
-    say(read.fileName, true, h("div", { class: "notice", role: "status" },
-      ...(picked.of > 1 ? [h("p", { class: "meta" }, t("open.picked", { name: picked.name, n: picked.of }))] : []),
-      ...(picked.features ? [h("p", { class: "meta" }, t("open.noFeatures"))] : [])));
+    const notes = !picked ? [] : [...(picked.of > 1 ? [t("open.picked", { name: picked.name, n: picked.of })] : []), ...(picked.features ? [t("open.noFeatures")] : [])];
+    const tell = (left: number) => say(read.fileName, true, h("div", { class: "notice", role: "status" },
+      ...notes.map((note) => h("p", { class: "meta" }, note)),
+      ...(left ? [h("p", { class: "meta" }, t("doctor.opened", { n: left })), h("button", { class: "text-button", type: "button", onclick: () => { if (notes.length) tell(0); else clear(); faults.show(); } }, t("doctor.see"))] : [])));
+    if (notes.length) tell(0);
+    const id = job;
+    // The check runs once the font is on screen; a file opened meanwhile has a note of its own.
+    setTimeout(() => void faults.left().then((left) => { if (left && id === job) tell(left); }, () => {}), 300);
   };
 
   /** Opens a font file, then hands the font to `then`; a project file opens its own font file first, if it has one. */

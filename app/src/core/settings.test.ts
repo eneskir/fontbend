@@ -16,7 +16,7 @@ const fraunces: FontSettings = {
   drawings: {},
   kerns: {},
   pairing: { accents: true, even: false },
-  living: null,
+  living: null, fill: false, level: false,
   effect: null,
   formats: ["ttf", "woff2"],
 };
@@ -26,7 +26,9 @@ describe("settings text", () => {
     const own: FontSettings = { ...fraunces, source: { kind: "local", sha256: "ab".repeat(32) }, axes: { YTDE: -203 }, formats: ["woff2"] };
     const options: FontSettings = { ...fraunces, options: ["cv11", "ss01", "zero"] };
     const living: FontSettings[] = [{ ...fraunces, living: { kind: "hand", amount: 50 } }, { ...fraunces, living: { kind: "font", from: "inter", every: 4 } }];
-    for (const s of [fraunces, own, options, ...living]) expect(decodeSettings(encodeSettings(s))).toEqual({ ok: true, settings: s });
+    const fixed: FontSettings = { ...fraunces, fill: true, level: true };
+    expect(encodeSettings(fixed)).toContain("&fill=1&lvl=1&");
+    for (const s of [fraunces, own, options, ...living, fixed]) expect(decodeSettings(encodeSettings(s))).toEqual({ ok: true, settings: s });
   });
 
   it("stays short and readable in a link", () => {
@@ -46,6 +48,7 @@ describe("settings text", () => {
       "v=1&f=fraunces&opt=liga&sub=all&out=ttf", // not a letter option
       "v=1&f=fraunces&opt=ss01,ss01&sub=all&out=ttf",
       "v=1&f=fraunces&sub=all&out=eot",
+      "v=1&f=fraunces&fill=0&sub=all&out=ttf",
     ]) expect(decodeSettings(bad).ok, bad).toBe(false);
   });
 });

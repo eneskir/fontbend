@@ -9,13 +9,14 @@ import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
 import { withSynthetic } from "./axis";
-import { catalogFiles } from "./fixtures";
+import { catalogFiles, only } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
 import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
 import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
+import { fillFont } from "./fill";
 import { livingFont, type Living } from "./living";
 import { readTables, view, writeFont } from "./sfnt";
 import { evenFont, followedIn } from "./evenPairs";
@@ -55,7 +56,7 @@ describe.skipIf(!dir)("made fonts", () => {
   });
   const writer = (id: string) => (kind: string, bytes: Uint8Array) => {
     writeFileSync(`${dir}/${id}--${kind}.ttf`, bytes);
-    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
+    if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living", "filled"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
   };
   it.each(fonts.map((font, k) => [font.id, font, k] as const))("writes the preview and downloads of %s", async (_, font, k) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
@@ -95,6 +96,10 @@ describe.skipIf(!dir)("made fonts", () => {
     const even = evenFont(writeFont(file, tables)), paired = kernLetters(even, followedIn(even, { AV: -60, To: 40 })), evenMaker = fontMaker(hb, { original: paired, category: font.category, axes: font.axes });
     write("even", evenMaker({}, names).bytes);
     if (own.length) write("even-variable", evenMaker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    // The font cut down to a plain keyboard's letters, the rest built back from them, its lines evened (core/fill, core/spacing).
+    const filled = fontMaker(hb, { original: fillFont(only(file)), category: font.category, axes: font.axes });
+    write("filled", filled({}, names, "all", { level: true }).bytes);
+    if (own.length) write("filled-variable", filled(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
     // Letters that change as they repeat, by hand and from the next catalog font (core/living).
     const first = view(readTables(file).get("maxp")!).getUint16(4);
     const alive = (living: Living, other: Uint8Array | null) => fontMaker(hb, { original: livingFont(file, living, first, other), category: font.category, axes: font.axes });

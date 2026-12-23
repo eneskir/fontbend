@@ -52,6 +52,8 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   kerns: {},
   pairing: PAIRING,
   living: null,
+  fill: false,
+  level: false,
   effect: null,
   formats: ["ttf", "woff2"],
 });
@@ -135,9 +137,17 @@ export function setPairing(state: EditorState, change: Partial<Pairing>): Editor
 export function setLiving(state: EditorState, living: Living | null, fonts: readonly CatalogFont[]): EditorState {
   const { living: old, mix } = state.settings;
   if ((old && livingText(old)) === (living && livingText(living)) || (living?.kind === "font" && living.from === uprightFont(baseFont(state.font)).id)) return state;
-  const { kit, tweaks, drawings, kerns, pairing } = state.settings;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living }), settings: { ...state.settings, living } };
+  const { kit, tweaks, drawings, kerns, pairing, fill } = state.settings;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, fill }), settings: { ...state.settings, living } };
 }
+
+/** Builds the letters and signs the font lacks from its own (core/fill), or leaves them out. */
+export const setFill = (state: EditorState, fill: boolean): EditorState =>
+  state.settings.fill === fill ? state : { ...state, font: withOwn(state.font, { fill }), settings: { ...state.settings, fill } };
+
+/** Lines as tall on every system, with text in their middle (core/spacing), or as the font has them. */
+export const setLevel = (state: EditorState, level: boolean): EditorState =>
+  state.settings.level === level ? state : { ...state, settings: { ...state.settings, level } };
 
 /** Draws every letter with `effect` (core/effects), or without one with null. */
 export function setEffect(state: EditorState, effect: Effect | null): EditorState {
@@ -180,9 +190,9 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
   return state.settings.subset !== "text" || kept.trim() === "" || kept === state.settings.subsetText ? state : { ...state, settings: { ...state.settings, subsetText: kept } };
 }
 
-/** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays. */
+/** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays, as do the faults put right in it. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, fill: state.settings.fill }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

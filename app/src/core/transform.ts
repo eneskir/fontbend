@@ -61,7 +61,7 @@ const ON_CURVE = 1, X_SHORT = 2, Y_SHORT = 4, REPEAT = 8, X_SAME = 16, Y_SAME = 
 const DROPPED = ["fpgm", "prep", "cvt ", "cvar", "hdmx", "LTSH", "VDMX", "HVAR", "VVAR", "DSIG"];
 
 /** A component's 2×2 matrix as glyf stores it: x' = a·x + c·y, y' = b·x + d·y. */
-type Matrix = readonly [a: number, b: number, c: number, d: number];
+export type Matrix = readonly [a: number, b: number, c: number, d: number];
 export type Part = { flags: number; gid: number; dx: number; dy: number; m: Matrix };
 export type Source =
   | { kind: "empty" }

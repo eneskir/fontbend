@@ -14,12 +14,12 @@ import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
 import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
-import { drawLetters } from "./draw";
+import { drawLetters, withSpaces } from "./draw";
 import { kernLetters } from "./kern";
 import { followAccents } from "./accents";
 import { blankFont } from "./blank";
 import { KITS, kitDrawings } from "./kit";
-import { evenPairs } from "./evenPairs";
+import { kitPairs, withKitPairs } from "./evenPairs";
 import { fitOutline } from "./svg";
 import { letterOptions } from "./options";
 import { toOtf } from "./otf";
@@ -107,7 +107,7 @@ describe.skipIf(!dir)("made fonts", () => {
     writeFileSync(`${dir}/blank--max.otf`, toOtf(blankMax));
     // Every ready alphabet (core/kit), with its pairs (core/evenPairs), as it ships and at the axes' ends.
     for (const [id, kit] of Object.entries(KITS)) {
-      const letters = kitDrawings(kit), alphabet = kernLetters(drawLetters(blank.file.bytes, letters), evenPairs(letters)), made = fontMaker(hb, { original: alphabet, category: null, axes: blankAxes });
+      const letters = kitDrawings(kit), alphabet = withKitPairs(withSpaces(drawLetters(blank.file.bytes, letters)), kitPairs(kit, {}, letters)), made = fontMaker(hb, { original: alphabet, category: null, axes: blankAxes });
       writeFileSync(`${dir}/blank--kit-${id}.ttf`, made({}, names).bytes);
       writeFileSync(`${dir}/blank--kit-${id}-max.ttf`, made(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names).bytes);
     }

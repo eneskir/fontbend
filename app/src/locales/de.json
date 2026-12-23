@@ -438,7 +438,7 @@
   "download.more": "Weitere Formate (OTF, UFO, Einzellinie)",
   "download.otfHint": "Dieselben Buchstaben wie in der TTF, falls eine Druckerei oder ein Programm OTF verlangt.",
   "download.ufoHint": "Zum Weiterzeichnen in Glyphs, RoboFont oder FontForge. Enthält Buchstaben, Abstände und Kerning, aber keine Ligaturen oder Buchstabenvarianten.",
-  "download.lineHint": "Für Stiftplotter, Laser und Schneidemaschinen: eine Linie durch die Mitte jedes Strichs, gezeichnet aus dem leichtesten Schnitt. Die TTF läuft jede Linie hin und zurück, die SVG-Schrift nur einmal; Hershey Text in Inkscape öffnet sie. Andere Programme zeigen fast nichts.",
+  "download.lineHint": "Für Stiftplotter, Laser und Schneidemaschinen: eine Linie durch die Mitte jedes Strichs, gezeichnet aus dem leichtesten Schnitt. Die TTF läuft jede Linie hin und zurück, die Schrift im SVG nur einmal; Hershey Text in Inkscape öffnet sie. Andere Programme zeigen fast nichts.",
   "download.fixedNote": "OTF, UFO und Einzellinien-Schriften enthalten keine Regler: Jede Achse steht fest auf deinem Wert.",
   "download.use.phone": "Handy: iPhone und Android brauchen eine Schrift-App zum Installieren. Das Textwerkzeug von Instagram nutzt nur eigene Schriften.",
   "download.use.web": "Website: fonts.css und die WOFF2-Dateien auf deine Website legen. specimen.html zeigt sie im Einsatz.",

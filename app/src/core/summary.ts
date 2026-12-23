@@ -85,6 +85,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     ...kerned,
     ...(state.settings.pairing.even && !state.settings.kit ? [{ label: t("kern.even"), from: null, to: "" }] : []),
     ...(state.settings.living ? [{ label: t("living.title"), from: null, to: state.settings.living.kind === "hand" ? `${state.settings.living.amount}%` : state.font.mixed?.families[state.settings.living.from] ?? state.settings.living.from }] : []),
+    ...(state.settings.coding ? [{ label: t("coding.title"), from: null, to: "" }] : []),
     ...(state.settings.fill ? [{ label: t("doctor.filled"), from: null, to: "" }] : []),
     ...(state.settings.level ? [{ label: t("doctor.leveled"), from: null, to: "" }] : []),
     ...axes.map(row),

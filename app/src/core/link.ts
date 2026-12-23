@@ -60,5 +60,5 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
   const other = s.living?.kind === "font" ? s.living.from : null, living = other && !fonts.some((f) => !f.local && f.id === other) ? null : s.living;
   if (s.living && !living) skipped.push(`live:${other}`);
   const state = { ...startEditing(mixedFont(italic ?? font, mix, fonts, { ...s, kit, living })), settings: { ...s, kit, living, axes, mix, italic: italic !== null } };
-  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) + (living ? 1 : 0) + (s.fill ? 1 : 0) + (s.level ? 1 : 0) + (s.pairing.even && !kit ? 1 : 0) + (kit ? 1 : 0) } };
+  return { state, opened: skipped.length ? { kind: "older", skipped } : { kind: "shared", changes: Object.keys(axes).length + s.options.length + (s.tracking ? 1 : 0) + (s.leading === null ? 0 : 1) + Object.keys(mix).length + [s.tweaks, s.drawings, s.kerns].reduce((n, own) => n + Object.keys(own).length, 0) + (s.effect ? 1 : 0) + (living ? 1 : 0) + (s.coding ? 1 : 0) + (s.fill ? 1 : 0) + (s.level ? 1 : 0) + (s.pairing.even && !kit ? 1 : 0) + (kit ? 1 : 0) } };
 }

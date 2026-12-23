@@ -121,7 +121,7 @@ export function endTuples(glyph: Glyph, tuples: readonly Tuple[], draw: Drawing,
  * Tuples in an order where each comes after every tuple that applies at its peak. When regions
  * hold each other's peaks no such order exists, and those come last (none in the catalog).
  */
-function order(weight: readonly (readonly number[])[]): number[] {
+export function order(weight: readonly (readonly number[])[]): number[] {
   const k = weight.length;
   const waiting = weight.map((w, t) => w.filter((s, u) => u !== t && s !== 0).length);
   const out: number[] = [];

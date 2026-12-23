@@ -29,7 +29,8 @@ import { slider, type Slider } from "./slider";
 import { drawnSettings, loadStems } from "./drawn";
 import { effectFace } from "./effectFace";
 import { livingSection } from "./living";
-import { fontBytes, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
+import { fontBytes, fontPaired, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
+import { unevenList } from "./uneven";
 
 const FOLDS_KEY = "fontbend.openSections";
 
@@ -304,7 +305,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     h("div", { class: "mix-add" }, tweakLetter), tweakRulers, tweakList);
   // Pair spacing (core/kern): two characters and the room between them; the preview sets it too, with Alt and the arrows.
   const kernPair = h("input", { class: "input tweak-letter", id: "kern-pair", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("kern.pair"), "aria-label": t("kern.pair") }) as HTMLInputElement;
-  const kernList = h("div", { class: "mix-list" });
+  const kernList = h("div", { class: "mix-list kern-list" });
   let kernNow = "", kernTimer = 0;
   const kernSlider = slider({ label: t("kern.room"), axis: { tag: "kern", min: KERN_RANGE.min, default: 0, max: KERN_RANGE.max, synthetic: "drawn" as const }, unit: "", showRange: true,
     onInput: (v) => {
@@ -338,6 +339,13 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const kernAccents = pairingBox("accents", "kern.accents"), kernEven = pairingBox("even", "kern.even");
   const kernEvenNote = h("p", { class: "meta options-note", id: "kern-even-note", hidden: true }, t("kern.evenNote"));
   kernEven.box.setAttribute("aria-describedby", "kern-even-note");
+  const uneven = unevenList(store, (pair) => { pickKern(pair); kernSlider.focus(); });
+  /** Looks for uneven pairs where a font has pair spacing to be uneven: its own, or evened out. */
+  const syncUneven = async () => {
+    const { font, settings: { pairing, kit } } = store.get(), base = baseFont(font);
+    const possible = !kit && base.local?.sha256 !== BLANK_SHA256 && (pairing.even || (await fontPaired(base).catch(() => false)));
+    if (baseFont(store.get().font) === base) uneven.update(possible);
+  };
   let evenFor: object | null = null;
   const syncPairing = () => {
     const { font, settings: { kerns, pairing, kit } } = store.get(), base = baseFont(font);
@@ -356,7 +364,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const kernBox = h("div", { class: "mixing kerning" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kern.title"))),
     h("p", { class: "meta options-note" }, t("kern.note")),
-    h("div", { class: "mix-add" }, kernPair), kernRuler, kernAccents.row, kernList, kernEven.row, kernEvenNote);
+    h("div", { class: "mix-add" }, kernPair), kernRuler, kernAccents.row, kernList, kernEven.row, kernEvenNote, uneven.el);
   // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
   const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
   const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
@@ -644,6 +652,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   buildSlots();
   buildKerns();
   syncPairing();
+  void syncUneven();
   buildDots();
   panel.addEventListener("focusin", (e) => {
     const hit = sliders.find(({ s }) => s.el.contains(e.target as Node));
@@ -676,6 +685,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
       const moved = Object.keys({ ...now.settings.kerns, ...before.settings.kerns }).find((p) => now.settings.kerns[p] !== before.settings.kerns[p]);
       if (moved) pickKern(moved);
     }
+    if (now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.kit !== before.settings.kit) void syncUneven();
     if (now.settings.tweaks !== before.settings.tweaks) {
       buildTweaks();
       if (tweakChar && now.settings.tweaks[tweakChar] !== tweakDraft) pickTweak(tweakChar);

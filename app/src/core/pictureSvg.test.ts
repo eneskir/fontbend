@@ -25,7 +25,12 @@ describe("setting a line", () => {
       const font = hb.instance(file, {}), theirs = await shaper(font);
       let x = 0;
       const expected = theirs(line, "tr").split(" ").map((g) => { const [gid, at] = g.split("@"), [step, dx, dy] = at!.split(",").map(Number); const placed = { gid: Number(gid), x: x + dx!, y: dy! }; x += step!; return placed; });
-      expect(shape(font, "tr", [line]), name).toEqual([{ glyphs: expected, width: x }]);
+      const [run] = shape(font, "tr", [line]);
+      expect(run!.glyphs.map(({ at: _, ...placed }) => placed), name).toEqual(expected);
+      expect(run!.width, name).toBe(x);
+      // Each says which character it starts at, in the order of the line.
+      const from = run!.glyphs.map((g) => g.at);
+      expect(from, name).toEqual([...new Set(from)].sort((a, b) => a - b));
     }
   }, 60000);
 

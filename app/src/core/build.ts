@@ -106,8 +106,8 @@ function attempt<T>(step: () => T): T {
   }
 }
 
-/** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by. */
-export type BuildNames = { family: string; style: Style; code?: string; signed?: boolean; info?: FontInfo };
+/** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by; `weight`, the OpenType weight written into a font that has no Weight of its own. */
+export type BuildNames = { family: string; style: Style; code?: string; signed?: boolean; info?: FontInfo; weight?: number };
 
 /** Makes a font file of one source for any settings. */
 /**
@@ -191,6 +191,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const need = (tag: string) => tables.get(tag) ?? (() => { throw new BuildError("INSTANCE_FAILED", `The new font file has no ${tag} table.`); })();
     tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
     const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);
+    if (names.weight) view(os2).setUint16(4, names.weight);
     tables.set("OS/2", os2);
     tables.set("head", names.info?.version ? writeRevision(head, names.info.version) : head);
     const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));

@@ -383,6 +383,7 @@
   "download.family": "Keluarga",
   "download.familyWeights": "Juga Thin, Regular, Bold, dan Black",
   "download.familyItalics": "Juga miring",
+  "download.familyDrawn": "Huruf yang kamu gambar sendiri tetap sama di setiap ketebalan.",
   "download.familyCount.one": "{n} font dalam ZIP",
   "download.familyCount.other": "{n} font dalam ZIP",
   "download.makingFamily": "Membuat font {n} dari {total}",

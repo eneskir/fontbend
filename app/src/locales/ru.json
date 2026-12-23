@@ -383,6 +383,7 @@
   "download.family": "Семейство",
   "download.familyWeights": "Также Thin, Regular, Bold и Black",
   "download.familyItalics": "Также курсив",
+  "download.familyDrawn": "Буквы, нарисованные вами, одинаковы во всех начертаниях.",
   "download.familyCount.one": "Шрифтов в ZIP: {n}",
   "download.familyCount.other": "Шрифтов в ZIP: {n}",
   "download.makingFamily": "Создаётся шрифт {n} из {total}",

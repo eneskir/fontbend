@@ -383,6 +383,7 @@
   "download.family": "Family",
   "download.familyWeights": "Thin, Regular, Bold and Black too",
   "download.familyItalics": "Italics too",
+  "download.familyDrawn": "Letters you drew yourself stay the same in every weight.",
   "download.familyCount.one": "{n} font in the ZIP",
   "download.familyCount.other": "{n} fonts in the ZIP",
   "download.makingFamily": "Making font {n} of {total}",

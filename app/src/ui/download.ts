@@ -1,6 +1,6 @@
 import { lookOf } from "../core/settings";
 import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, licenseText, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
-import { familyMember, familyOffers, familySettings, fixedSettings, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
+import { familyMembers, familyOffers, fixedSettings, offersWeights, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import { specimenHtml, webCss, webFormat } from "../core/webcode";
 
@@ -24,7 +24,7 @@ import { currentLang, num, t, tn, type Key } from "../i18n";
 import { h, tabArrows } from "./dom";
 import { picturePanel } from "./picture";
 import { characterCheck, subsetLabel } from "./charcheck";
-import { fetchBytes, firstLookFamily, fontBytes, fontChars, sampleFamilies, startedLoad } from "./faces";
+import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, sampleFamilies, startedLoad } from "./faces";
 import { MakeError, convertFont, makeFont, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -139,8 +139,8 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     return { box, el: h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, t(label))) };
   };
   const weightsRow = familyRow("weights", "download.familyWeights"), italicsRow = familyRow("italics", "download.familyItalics");
-  const familyCount = h("p", { class: "meta" });
-  const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("div", { class: "option-list" }, weightsRow.el, italicsRow.el), familyCount);
+  const familyCount = h("p", { class: "meta" }), familyDrawn = h("p", { class: "meta", hidden: true }, t("download.familyDrawn"));
+  const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("div", { class: "option-list" }, weightsRow.el, italicsRow.el), familyCount, familyDrawn);
   // The font's own axes kept as sliders in the file, by tag, kept in this browser for every font (core/family).
   const kept = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(VARIABLE_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
   const variableList = h("div", { class: "option-list" });
@@ -179,10 +179,10 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   };
   /** The axis settings the download is made at: the sliders', with the axes kept as sliders over their ranges; an effect keeps none (core/effects). */
   const downloadAxes = () => { const s = store.get(); return s.settings.effect ? s.settings.axes : keptVariable(s.font.axes, s.settings.axes, kept, ranges); };
-  /** The settings of each font the download holds, the user's own first. */
+  /** Each font the download holds, the user's own first. */
   const members = () => {
-    const s = store.get(), axes = downloadAxes(), offers = familyOffers(s.font.axes, axes);
-    return familySettings(s.font.axes, axes, { weights: family.weights && offers.weights, italics: family.italics && offers.italics && !s.font.italicOf });
+    const s = store.get();
+    return familyMembers(s.font, downloadAxes(), family);
   };
   let info = savedInfo();
   const infoField = (key: keyof InfoText, label: Key, attrs: Record<string, string>, bad?: { test: RegExp; text: Key }) => {
@@ -385,7 +385,8 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     fillVariable(s.font);
     variableList.hidden = !!s.settings.effect;
     variableHint.textContent = t(s.settings.effect ? "download.variableEffect" : "download.variableHint");
-    names = madeNames(s.font, s.name ?? "", s.font.axes, downloadAxes(), lookOf(s.settings), fontInfo(info));
+    const all = members(), weight = all[0]!.weight;
+    names = madeNames(s.font, s.name ?? "", s.font.axes, downloadAxes(), lookOf(s.settings), fontInfo(info), weight);
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
@@ -395,7 +396,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const stem = fileStem(names);
     ttfRow.name.textContent = `${stem}.ttf`;
     woff2Row.name.textContent = `${stem}.woff2`;
-    const fixedStem = fileStem(madeNames(s.font, s.name ?? "", s.font.axes, fixedSettings(downloadAxes(), s.settings.axes), lookOf(s.settings), fontInfo(info)));
+    const fixedStem = fileStem(madeNames(s.font, s.name ?? "", s.font.axes, fixedSettings(downloadAxes(), s.settings.axes), lookOf(s.settings), fontInfo(info), weight));
     otfRow.name.textContent = `${fixedStem}.otf`;
     ufoRow.name.textContent = `${fixedStem}.ufo`;
     fixedNote.hidden = !hasSliders(downloadAxes());
@@ -436,13 +437,15 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       r.box.disabled = r.box.checked && s.settings.formats.length === 1;
     }
     const offers = familyOffers(s.font.axes, downloadAxes());
-    weightsRow.el.hidden = !offers.weights;
+    weightsRow.el.hidden = !offersWeights(s.font, downloadAxes());
     // A font drawn from its own italic is the italic already.
     italicsRow.el.hidden = !offers.italics || !!s.font.italicOf;
     familyField.hidden = weightsRow.el.hidden && italicsRow.el.hidden;
-    const fonts = familyField.hidden ? 1 : members().length;
+    const fonts = familyField.hidden ? 1 : all.length;
     familyCount.hidden = fonts === 1;
     familyCount.textContent = tn("download.familyCount", fonts);
+    // The other weights are drawn from the sliders' numbers, which a letter drawn by hand does not follow.
+    familyDrawn.hidden = !weight || !Object.keys(s.settings.drawings).length;
   };
 
   type Now = "making" | "woff2" | "fixed" | "ready" | "failed" | "woff2-failed";
@@ -489,16 +492,17 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       const licensed = licenseFor(s.font).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); });
       const fonts: Made["fonts"] = [];
       // One at a time: each build holds the whole font in the worker, and the first file is the one the check reads.
-      for (const [i, settings] of all.entries()) {
+      for (const [i, m] of all.entries()) {
         if (all.length > 1) progressText.textContent = t("download.makingFamily", { n: i + 1, total: all.length });
-        const m = i === 0 ? { font: s.font, settings } : familyMember(s.font, settings);
-        const n = i === 0 ? own : madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, fontInfo(info));
+        const n = i === 0 ? own : madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, fontInfo(info), m.weight);
         const { bytes, turkishFix } = await makeFont(m.font, m.settings, look, n, s.settings.subset, s.settings.subsetText);
+        // Another weight's letters are needed only here.
+        if (m.weight && m.font !== s.font) forgetFont(m.font);
         if (id !== job) return;
         // Made with the font, so the names and values are the ones this download was asked for.
         const fixed = hasSliders(m.settings) ? fixedSettings(m.settings, s.settings.axes) : null;
         fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, fixed: fixed
-          ? { names: madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info)), settings: fixed, files: {} }
+          ? { names: madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info), m.weight), settings: fixed, files: {} }
           : { names: n, settings: m.settings as Readonly<Record<string, number>>, ttf: bytes, files: {} } });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
       }

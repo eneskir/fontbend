@@ -383,6 +383,7 @@
   "download.family": "Familie",
   "download.familyWeights": "Auch Thin, Regular, Bold und Black",
   "download.familyItalics": "Auch kursiv",
+  "download.familyDrawn": "Selbst gezeichnete Buchstaben bleiben in jeder Stärke gleich.",
   "download.familyCount.one": "{n} Schrift im ZIP",
   "download.familyCount.other": "{n} Schriften im ZIP",
   "download.makingFamily": "Schrift {n} von {total} wird erstellt",

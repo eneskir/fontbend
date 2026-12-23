@@ -383,6 +383,7 @@
   "download.family": "Famille",
   "download.familyWeights": "Aussi Thin, Regular, Bold et Black",
   "download.familyItalics": "Aussi les italiques",
+  "download.familyDrawn": "Les lettres que tu as dessinées restent les mêmes dans toutes les graisses.",
   "download.familyCount.one": "{n} police dans le ZIP",
   "download.familyCount.other": "{n} polices dans le ZIP",
   "download.makingFamily": "Création de la police {n} sur {total}",

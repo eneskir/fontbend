@@ -2,7 +2,7 @@
 
 [English](README.md) | Türkçe
 
-Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Katalogdan bir font seç, sürgülerle biçim ver, hangi dilleri desteklediğine bak ve lisansıyla birlikte indir. Sürgüler fontun kalınlığını, genişliğini ve eğimini değiştirir, levha tırnak ekler ya da tırnaklı bir fontun tırnaklarını gövdesine katlar ve köşelerini yuvarlar. Çiz görünümünde her harfi nokta nokta değiştirir ya da sıfırdan bir alfabe çizersin; bütün alfabeyi sekiz sürgüyle de yapabilirsin.
+Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Katalogdan bir font seç, sürgülerle biçim ver, hangi dilleri desteklediğine bak ve lisansıyla birlikte indir. Sürgüler fontun kalınlığını, genişliğini ve eğimini değiştirir, levha tırnak ekler ya da tırnaklı bir fontun tırnaklarını gövdesine katlar ve köşelerini yuvarlar. Çiz görünümünde her harfi nokta nokta değiştirir ya da sıfırdan bir alfabe çizersin; bütün alfabeyi sekiz sürgüyle de yapabilirsin. Harfler tekrar ettikçe biçim değiştirebilir; örneğin "elli"deki iki l, el yazısındaki gibi birbirinden farklı olur.
 
 Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kaynakları, içinde font olan zip dosyaları. Dosyaların bilgisayarından çıkmaz. Tek kalınlığı olan bir font da en inceden en kalına giden bir Kalınlık sürgüsü alır.
 

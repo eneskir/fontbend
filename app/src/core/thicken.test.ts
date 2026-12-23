@@ -132,7 +132,7 @@ describe("a Weight for a font drawn at one weight", () => {
     expect(weights(await open(one.get("inter")!))).toEqual([[400, "drawn"]]);
     expect(weights(await open(file("inter")))).toEqual([[400, undefined]]);
     // An alphabet's Weight is its own slider, so the opened font's drawn one is not offered beside it.
-    expect(weights(mixedFont(await open(one.get("inter")!), {}, [], { kit: KIT, weights: false, tweaks: {}, drawings: {}, kerns: {}, pairing: { accents: false, even: false } }))).toEqual([]);
+    expect(weights(mixedFont(await open(one.get("inter")!), {}, [], { kit: KIT, weights: false, tweaks: {}, drawings: {}, kerns: {}, pairing: { accents: false, even: false }, living: null }))).toEqual([]);
   });
 
   it("gives a heavier letter more room, and none in a font of one width", async () => {

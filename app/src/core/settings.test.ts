@@ -16,6 +16,7 @@ const fraunces: FontSettings = {
   drawings: {},
   kerns: {},
   pairing: { accents: true, even: false },
+  living: null,
   effect: null,
   formats: ["ttf", "woff2"],
 };
@@ -24,7 +25,8 @@ describe("settings text", () => {
   it("comes back unchanged after encoding and decoding", () => {
     const own: FontSettings = { ...fraunces, source: { kind: "local", sha256: "ab".repeat(32) }, axes: { YTDE: -203 }, formats: ["woff2"] };
     const options: FontSettings = { ...fraunces, options: ["cv11", "ss01", "zero"] };
-    for (const s of [fraunces, own, options]) expect(decodeSettings(encodeSettings(s))).toEqual({ ok: true, settings: s });
+    const living: FontSettings[] = [{ ...fraunces, living: { kind: "hand", amount: 50 } }, { ...fraunces, living: { kind: "font", from: "inter", every: 4 } }];
+    for (const s of [fraunces, own, options, ...living]) expect(decodeSettings(encodeSettings(s))).toEqual({ ok: true, settings: s });
   });
 
   it("stays short and readable in a link", () => {

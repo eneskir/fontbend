@@ -303,6 +303,10 @@ hr.menu-rule { margin: 4px 0; }
 .starts > .fold-body { padding-bottom: 4px; }
 .start-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .effects .axis-list { margin-top: 16px; }
+.living .choice { margin-bottom: 0; }
+.living .axis-list { margin-top: 16px; }
+.living-font .input { margin-top: 12px; background: var(--paper); }
+.living .options-note { margin-top: 12px; }
 .start { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 8px 10px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .start:hover { background: var(--line); }
 .start[aria-pressed="true"] { background: var(--ink); color: var(--paper); }

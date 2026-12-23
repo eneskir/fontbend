@@ -79,6 +79,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     ...tweaked,
     ...kerned,
     ...(state.settings.pairing.even && !state.settings.kit ? [{ label: t("kern.even"), from: null, to: "" }] : []),
+    ...(state.settings.living ? [{ label: t("living.title"), from: null, to: state.settings.living.kind === "hand" ? `${state.settings.living.amount}%` : state.font.mixed?.families[state.settings.living.from] ?? state.settings.living.from }] : []),
     ...axes.map(row),
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
     ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),

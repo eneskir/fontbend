@@ -1,12 +1,18 @@
 import { expect, test } from "vitest";
-import { addPairs, evenPairs, kitPairs } from "./evenPairs";
+import { evenPairs, kitPairs, pairRoom, withKitPairs } from "./evenPairs";
+import { blankFont } from "./blank";
+import { glyphMap } from "./cmap";
+import { drawLetters } from "./draw";
 import { KIT, KITS, kitDrawings } from "./kit";
+import { advances } from "./otf";
+import { readTables } from "./sfnt";
+import { kernRows } from "./ufo";
 
 const box = (l: number, b: number, r: number, t: number) => `M${l} ${b}L${l} ${t}L${r} ${t}L${r} ${b}Z`;
 
 test("open pairs close up, straight and round ones stay, in every ready alphabet", () => {
   for (const [id, kit] of Object.entries(KITS)) {
-    const pairs = evenPairs(kitDrawings(kit));
+    const { pairs } = kitPairs(kit, {});
     for (const p of ["AV", "VA", "To", "LT", "P.", "r.", "Ya"]) expect(pairs[p], `${id} ${p}`).toBeLessThan(-25);
     for (const p of ["HH", "OO", "oo", "ıı", "()", "TT", "7.", ".4", "74"]) expect(pairs[p], `${id} ${p}`).toBeUndefined();
   }
@@ -28,8 +34,21 @@ test("letters whose ink would touch move apart; one without ink or without a mea
 
 test("a letter drawn by hand is paired as it is drawn, and the user's own pairs are added", () => {
   const own = { A: { d: box(60, 0, 140, 700), advance: 200 } };
-  expect(kitPairs(KIT, {}).AV).toBeLessThan(0);
-  expect(kitPairs(KIT, own).AA).toBeUndefined();
+  expect(kitPairs(KIT, {}).pairs.AV).toBeLessThan(0);
+  expect(kitPairs(KIT, own).pairs.AA).toBeUndefined();
   expect(kitPairs(KIT, own)).toBe(kitPairs({ ...KIT }, own));
-  expect(addPairs({ AV: -50, To: -90 }, { AV: 10, xy: 5 })).toEqual({ AV: -40, To: -90, xy: 5 });
+  const made = { pairs: { AV: -50, To: -90, Tö: -40 }, kin: new Map([["ö", "o"], ["ó", "o"], ["Á", "A"]]) };
+  expect("To Tö Tó ÁV AV xy".split(" ").map((p) => pairRoom(made, { AV: 10, xy: 5 }, p[0]!, p[1]!))).toEqual([-90, -40, -90, -50, -40, 5]);
+});
+
+test("accented letters share their letter's pairs in the font, but an accent stays clear of its neighbour", () => {
+  const letters = kitDrawings(KIT), made = kitPairs(KIT, {}), font = withKitPairs(drawLetters(blankFont(), letters), made), tables = readTables(font), map = glyphMap(tables.get("cmap")!);
+  const rows = kernRows(tables.get("GPOS"), advances(tables).length), gid = (c: string) => map.get(c.codePointAt(0)!)!, room = (p: string) => rows.get(gid(p[0]!))?.[gid(p[1]!)] ?? 0;
+  for (const p of ["AV", "ÁV", "ÀV", "To", "Tø", "Vą", "Va", "HH", "Hé", "Tö", "Tï", "Tî", "fî"]) expect(room(p), p).toBe(pairRoom(made, {}, p[0]!, p[1]!));
+  expect([room("ÁV"), room("Vą")]).toEqual([room("AV"), room("Va")]);
+  expect(room("To")).toBeLessThan(-25);
+  // î is wider than ı above it, where the T is.
+  expect(room("Tî")).toBeGreaterThan(room("Tı"));
+  // The pairs of all 353 characters stay small.
+  expect(tables.get("GPOS")!.length).toBeLessThan(40000);
 });

@@ -4,7 +4,7 @@
  * a strip at the left. The letter and what is selected live on the desk (ui/desk).
  */
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
-import { addPairs, kitPairs } from "../core/evenPairs";
+import { kitPairs, pairRoom } from "../core/evenPairs";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { SAMPLES } from "../core/samples";
 import type { Pt } from "../core/svg";
@@ -171,7 +171,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
   // The sample line in the letters as they are at this moment, the user's pair spacing in it.
   function paintWords() {
     const s = store.get(), { line: sentence, paragraph } = SAMPLES[s.sample], out: string[] = [];
-    const { kit, drawings, kerns } = s.settings, pairs = kit ? addPairs(kitPairs(kit, drawings), kerns) : kerns;
+    const { kit, drawings, kerns } = s.settings, pairs = kit && kitPairs(kit, drawings);
     // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
     const text = s.text ?? sentence, more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
     const rows: [string, number, number, string][] = height > 420 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
@@ -180,7 +180,7 @@ export function drawView(store: Store, desk: Desk, unsaved: () => boolean): Draw
       let x = 32, last = "";
       for (const c of row) {
         const look = desk.look(c);
-        x += (pairs[last + c] ?? 0) * k;
+        x += (pairs ? pairRoom(pairs, kerns, last, c) : kerns[last + c] ?? 0) * k;
         if (x > width) break;
         if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
         x += (look?.advance ?? 250) * k + s.settings.tracking * k;

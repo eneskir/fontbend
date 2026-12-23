@@ -222,3 +222,12 @@ export function withXHeight(font: Uint8Array, xHeight: number): Uint8Array {
   view(o).setInt16(86, Math.round((xHeight * view(head).getUint16(18)) / 1000));
   return writeFont(font, new Map(tables).set("OS/2", o));
 }
+
+/** `font` with a glyph for the space that keeps two words together and for the hyphen that shows only at a line's end: the usual ones'. */
+export function withSpaces(font: Uint8Array): Uint8Array {
+  const tables = readTables(font), cmap = tables.get("cmap");
+  if (!cmap) return font;
+  const map = new Map(glyphMap(cmap));
+  for (const [code, like] of [[0xa0, 0x20], [0xad, 0x2d]] as const) { const g = map.get(like); if (g !== undefined && !map.has(code)) map.set(code, g); }
+  return writeFont(font, new Map(tables).set("cmap", writeCmap(cmap, map)));
+}

@@ -1,19 +1,19 @@
 import { expect, test } from "vitest";
 import data from "../catalog.json";
-import { BLANK_CHARS, BLANK_SHA256, blankFont } from "./blank";
+import { BLANK_SHA256, blankFont } from "./blank";
 import { parseCatalog } from "./catalog";
 import { resetAxes, setDrawing, setKit, startEditing } from "./editor";
 import { linkText, openLink } from "./link";
 import { openedFont, readFontFile } from "./open";
 import { drawnOutline } from "./shapes";
-import { KIT, KITS, KIT_PARTS, KIT_RANGE, kitDrawings, kitLetters, kitText, readKit, type Kit } from "./kit";
+import { KIT, KITS, KIT_CHARS, KIT_PARTS, KIT_RANGE, kitDrawings, kitLetters, kitText, readKit, type Kit } from "./kit";
 
 /** The ink's box, from the outline's own points. */
 const boxOf = (d: string) => {
   const n = [...d.matchAll(/-?[0-9]+/g)].map(Number), xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
   return { l: Math.min(...xs), r: Math.max(...xs), b: Math.min(...ys), t: Math.max(...ys) };
 };
-const chars = [...BLANK_CHARS];
+const chars = [...KIT_CHARS];
 
 test("every ready alphabet, and one at each slider's end, draws every letter of the blank alphabet", () => {
   const ends = KIT_PARTS.flatMap((p): Kit[] => [{ ...KIT, [p]: KIT_RANGE[p].min }, { ...KIT, [p]: KIT_RANGE[p].max }]);

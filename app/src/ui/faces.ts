@@ -2,9 +2,9 @@ import type { CatalogFont, FontFile } from "../core/catalog";
 import { codePoints } from "../core/cmap";
 import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
-import { drawLetters, withXHeight } from "../core/draw";
+import { drawLetters, withSpaces, withXHeight } from "../core/draw";
 import { kitDrawings } from "../core/kit";
-import { addPairs, evenPairs } from "../core/evenPairs";
+import { kitPairs, withKitPairs } from "../core/evenPairs";
 import { kernLetters } from "../core/kern";
 import { followAccents, takenChars } from "../core/accents";
 import { mixedAt } from "../core/mixing";
@@ -59,8 +59,6 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
   const { base, mix, kit, tweaks, drawings: own, kerns } = font.mixed, drawings = kit ? { ...kitDrawings(kit, own), ...own } : own;
-  // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  const pairs = kit ? addPairs(evenPairs(drawings), kerns) : kerns;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => {
@@ -71,7 +69,9 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
   const plain = await fontBytes(base.files.upright);
-  return kernLetters(followAccents(tweakLetters(drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings), tweaks), changed), pairs).slice();
+  const drawn = followAccents(tweakLetters(drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings), tweaks), changed);
+  // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
+  return kernLetters(kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings)) : drawn, kerns).slice();
 }
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */

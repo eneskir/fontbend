@@ -5,6 +5,8 @@
  */
 import { BLANK_CHARS } from "./blank";
 import type { Drawing, Drawings } from "./draw";
+import { kitAccents, kitLatin, type Accent } from "./kitLatin";
+import { kitSigns } from "./kitSigns";
 import { moveNodes, rectangle } from "./shapeEdit";
 import { drawnOutline, shapesOf, type Drawn, type Node, type Shape } from "./shapes";
 import type { Pt } from "./svg";
@@ -98,9 +100,10 @@ const poly = (ink: Shape["ink"], ...points: readonly (readonly [number, number])
 
 /** What is on a letter's side, which decides its room there. */
 type Side = "flat" | "round" | "open" | "slant" | "none";
-type Letter = { readonly shapes: readonly Shape[]; readonly sides: readonly [Side, Side] };
+export type Letter = { readonly shapes: readonly Shape[]; readonly sides: readonly [Side, Side] };
 
-function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Letter>>; readonly marks: Readonly<Record<string, (l: number, r: number) => readonly Shape[]>> } {
+/** The numbers worked out, and the strokes, bowls and parts every letter is put together from. */
+function tools(kit: Kit) {
   const { stem: S, bar: H, small: X } = kit, S2 = S * kit.second / 100, round = kit.round / 100, over = 11 * round;
   /** The space inside n and inside H; heavier strokes grow the letter outward more than they fill it. */
   const inside = Math.max(40, (236 - (S - 90) * 0.22) * kit.width / 100), wide = Math.max(50, (322 - (S - 90) * 0.3) * kit.width / 100);
@@ -123,8 +126,8 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
    * thickness `S` upright (`S2` right of `mid`), `bar` level. `sharp`: corners that stay square. `join`: corners
    * hidden in a stem, whose inside is tighter so the stroke thins where it leaves the stem.
    */
-  const stroke = (path: readonly (readonly [number, number])[], { mid = Infinity, bar = H, sharp = [], join = [], tall = Infinity }: { mid?: number; bar?: number; sharp?: readonly number[]; join?: readonly number[]; tall?: number } = {}): Shape => {
-    const thick = (i: number) => (path[i]![1] === path[i + 1]![1] ? bar : path[i]![0] > mid ? S2 : S);
+  const stroke = (path: readonly (readonly [number, number])[], { mid = Infinity, bar = H, up, sharp = [], join = [], tall = Infinity }: { mid?: number; bar?: number; up?: number; sharp?: readonly number[]; join?: readonly number[]; tall?: number } = {}): Shape => {
+    const thick = (i: number) => (path[i]![1] === path[i + 1]![1] ? bar : up ?? (path[i]![0] > mid ? S2 : S));
     const left: Corner[] = [], right: Corner[] = [];
     path.forEach(([x, y], i) => {
       const a = path[i - 1], b = path[i + 1], along = b ? [Math.sign(b[0] - x), Math.sign(b[1] - y)] as const : null, from = a ? [Math.sign(x - a[0]), Math.sign(y - a[1])] as const : null;
@@ -150,8 +153,8 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
   };
 
   /** A closed bowl: its outside, and the space in it. `join`: the side hidden in a stem. */
-  const bowl = (l: number, b: number, r: number, t: number, { bar = H, join = null, flat = null }: { bar?: number; join?: "left" | "right" | null; flat?: "left" | null } = {}): [Shape, Shape] => {
-    const { rx, ry } = bend(r - l, t - b), wl = S, wr = S2;
+  const bowl = (l: number, b: number, r: number, t: number, { bar = H, up, join = null, flat = null }: { bar?: number; up?: number; join?: "left" | "right" | null; flat?: "left" | null } = {}): [Shape, Shape] => {
+    const { rx, ry } = bend(r - l, t - b), wl = up ?? S, wr = up ?? S2;
     const o = (side: "left" | "right") => (flat === side ? {} : join === side ? meeting({ rx, ry }, side === "left" ? wl : wr, bar) : { rx, ry });
     const iw = (r - l - wl - wr) / 2, ih = (t - b) / 2 - bar;
     const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side ? (notched ? 0 : 0.5) : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k }; };
@@ -169,9 +172,14 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
   };
 
   const letter = (shapes: readonly Shape[], left: Side, right: Side = left): Letter => ({ shapes, sides: [left, right] });
-  const mirrored = (shapes: readonly Shape[], w: number): Shape[] => shapes.map((s) => ({ ...s, nodes: s.nodes.map((p) => ({ ...p, ...at(w - p.x, p.y), ...(p.in && { in: at(w - p.in.x, p.in.y) }), ...(p.out && { out: at(w - p.out.x, p.out.y) }) })) }));
+  const mapped = (shapes: readonly Shape[], to: (x: number, y: number) => readonly [number, number]): Shape[] => {
+    const put = (p: Pt) => at(...to(p.x, p.y));
+    return shapes.map((s) => ({ ...s, nodes: s.nodes.map((p) => ({ ...p, ...put(p), ...(p.in && { in: put(p.in) }), ...(p.out && { out: put(p.out) }) })) }));
+  };
+  const moved = (shapes: readonly Shape[], dx: number, dy: number) => mapped(shapes, (x, y) => [x + n(dx), y + n(dy)]);
+  const mirrored = (shapes: readonly Shape[], w: number) => mapped(shapes, (x, y) => [w - x, y]);
   /** Turned half round inside a box of `w` by `h`. */
-  const turned = (shapes: readonly Shape[], w: number, h: number): Shape[] => mirrored(shapes, w).map((s) => ({ ...s, nodes: s.nodes.map((p) => ({ ...p, y: n(h) - p.y, ...(p.in && { in: at(p.in.x, h - p.in.y) }), ...(p.out && { out: at(p.out.x, h - p.out.y) }) })) }));
+  const turned = (shapes: readonly Shape[], w: number, h: number) => mapped(shapes, (x, y) => [w - x, h - y]);
   /** A straight slanted stroke, `w` wide on the level, from its foot's middle to its head's. */
   const slant = (x0: number, y0: number, x1: number, y1: number, w: number, ink: Shape["ink"] = "add") => poly(ink, [x0 - w / 2, y0], [x1 - w / 2, y1], [x1 + w / 2, y1], [x0 + w / 2, y0]);
   /** A slanted stroke whose head ends on the line through `p` and `q`, hidden under the stroke that runs there. */
@@ -257,18 +265,25 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
   const ring = (w: number, low: number, high: number, bar: number, inset = 0) => bowl(inset, low, w - inset, high, { bar });
   const eight = () => { const free = CAP + 2 * over - 3 * f3, low = -over + f3 + free * 0.53, [o1, i1] = ring(F, low, ct, f3, F * 0.025), [o2, i2] = ring(F, -over, low + f3, f3); return [o1, o2, i1, i2]; };
 
-  // ---- marks, over or under the middle of a letter
-  const dots = (m: number, y: number) => { const w = S * 0.98, off = Math.max(w * 0.62 + 14, inside * 0.3); return [dot(m - off - w / 2, y, w), dot(m + off - w / 2, y, w)]; };
-  const breve = (m: number, y: number) => { const w = Math.max(S * 1.6, inside * 0.95) + S * 0.4, t = Math.min(S * 0.42, H * 0.42, 40), h = 118; return [stroke2(m - w / 2, y, w, h, t)]; };
-  const stroke2 = (l: number, y: number, w: number, h: number, t: number): Shape => {
-    const r = l + w, rx = Math.max(0.35, round) * w / 2, ry = Math.min(h, Math.max(0.35, round) * h);
-    return contour([{ x: l, y: y + h }, { x: l, y, rx, ry }, { x: r, y, rx, ry }, { x: r, y: y + h }, { x: r - t * 1.5, y: y + h }, { x: r - t * 1.5, y: y + t * 1.7, rx: Math.max(0, rx - t * 1.5), ry: Math.max(0, ry - t * 1.7) }, { x: l + t * 1.5, y: y + t * 1.7, rx: Math.max(0, rx - t * 1.5), ry: Math.max(0, ry - t * 1.7) }, { x: l + t * 1.5, y: y + h }]);
+  return {
+    S, S2, H, X, N, C, O, OC, F, CAP, TALL, LOW, inside, wide, narrow, small, round, over, deep, notched, top, ct, tail, hook, c3, f3, dotHigh, aboveDot, dotAt, B, three,
+    box, poly, contour, letter, stroke, bowl, notch, mapped, moved, mirrored, turned, slant, slantTo, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, pee, six, two, treble, five, eight, reach,
+    accents: () => accentsOf(kit),
   };
-  const cedilla = (m: number, foot: number) => {
-    const w = Math.max(26, Math.min(S * 0.62, 84)), high = Math.max(24, Math.min(H * 0.6, 54)), low = LOW + 14, r = m + w * 0.5, l = m - w * 0.5 - Math.max(34, w * 0.7), rx = Math.max(0.3, round) * w * 1.1, ry = Math.max(0.3, round) * high * 1.3;
-    return contour([{ x: l, y: low }, { x: l, y: low + high }, { x: r - w, y: low + high, rx: Math.min(rx * 0.3, 14), ry: Math.min(ry * 0.3, 14) }, { x: r - w, y: foot + 12 }, { x: r, y: foot + 12 }, { x: r, y: low, rx, ry }]);
-  };
-  const above = CAP + Math.max(56, H * 0.7), over2 = Math.max(X + 64, CAP - 60);
+}
+export type KitParts = ReturnType<typeof tools>;
+
+let marked: { readonly kit: string; readonly accents: ReadonlyMap<string, Accent> } | null = null;
+/** The accents of the alphabet `kit` makes; the last ones are kept. */
+function accentsOf(kit: Kit): ReadonlyMap<string, Accent> {
+  const key = kitText(kit);
+  if (marked?.kit !== key) marked = { kit: key, accents: kitAccents(tools(kit)) };
+  return marked.accents;
+}
+
+function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
+  const parts = tools(kit), { S, S2, H, X, N, C, O, OC, F, inside, wide, narrow, over, deep, notched, top, ct, tail, c3, f3, dotHigh, aboveDot, B,
+    letter, stroke, bowl, notch, mirrored, turned, slant, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, pee, six, two, treble, five, eight } = parts, { slantTo } = parts, T = top - H / 2, x3 = parts.three(X + 2 * over);
   const with2 = (base: Letter, more: readonly Shape[]): Letter => ({ shapes: [...base.shapes, ...more], sides: base.sides });
 
   const table: Record<string, () => Letter> = {
@@ -281,7 +296,6 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
     g: () => letter([stroke([[S * 0.5, LOW + tail / 2], [O - S2 / 2, LOW + tail / 2], [O - S2 / 2, 20]], { mid: O / 2, bar: tail }), ...stemmed(O - S2, -20, X, "right")], "round", "flat"),
     h: () => letter([...arch(0, N), box(0, 0, S, TALL)], "flat"),
     ı: () => letter([box(0, 0, S, X)], "flat"),
-    j: () => letter([stroke([[hook + S / 2, X], [hook + S / 2, LOW + tail / 2], [0, LOW + tail / 2]], { bar: tail }), dot(hook - S * 0.06, dotAt)], "none", "flat"),
     k: () => letter(kay(S + inside * 1.02 + S2 * 0.5, TALL, X), "flat", "slant"),
     l: () => letter([box(0, 0, S, TALL)], "flat"),
     m: () => { const one = S + inside * 0.9 + S2, two = one - S2; return letter([...arch(0, one), ...arch(two, S2 + inside * 0.9 + S2, S2 - 0.01), box(0, 0, S, X), box(one - Math.min(8, S2), 0, one, notched ? top - H + deep(S2) : X * 0.5)], "flat"); },
@@ -358,48 +372,50 @@ function letters(kit: Kit): { readonly table: Readonly<Record<string, () => Lett
     },
   };
   const bracket = () => { const w = S * 0.92 + inside * 0.42, s = S * 0.92, l = LOW + 60, h = TALL + 10, m = (l + h) / 2, q = (h - l) * 0.3; return [{ ink: "add", nodes: [{ ...at(0, m), in: at(0, m - q), out: at(0, m + q), smooth: true }, { ...at(w - s * 0.8, h), in: at(w - s * 0.8 - (w - s) * 0.5, h - q * 0.42) }, { ...at(w, h), out: at(w - (w - s) * 0.62, h - q * 0.5) }, { ...at(s, m), in: at(s, m + q * 0.86), out: at(s, m - q * 0.86), smooth: true }, { ...at(w, l), in: at(w - (w - s) * 0.62, l + q * 0.5) }, { ...at(w - s * 0.8, l), out: at(w - s * 0.8 - (w - s) * 0.5, l + q * 0.42) }] } as Shape]; };
-  // The mark over or under a letter whose ink reaches from `l` to `r`.
-  const marks: Record<string, (l: number, r: number) => readonly Shape[]> = {};
-  const accented = (chars: string, mark: (m: number) => readonly Shape[]) => {
-    for (const c of chars) {
-      marks[c] = (l, r) => mark((l + r) / 2);
-      table[c] = () => { const base = table[BASE[c]!]!(); return { ...base, shapes: [...base.shapes, ...marks[c]!(...reach(base.shapes))] }; };
-    }
-  };
-  accented("çşÇŞ", (m) => [cedilla(m, -over)]);
-  accented("ğ", (m) => breve(m, over2));
-  accented("Ğ", (m) => breve(m, above));
-  accented("öü", (m) => dots(m, over2 + 10));
-  accented("ÖÜ", (m) => dots(m, above));
-  accented("İ", (m) => [dot(m - S * 0.56, above)]);
-  accented("i", (m) => [dot(m - S * 0.56, dotAt)]);
-  return { table, marks };
+  // Signs drawn small take heavier strokes, so they look as dark as the letters beside them.
+  let heavier: Readonly<Record<string, () => Letter>> | null = null;
+  const forSmall = () => (heavier ??= letters({ ...kit, stem: Math.min(kit.stem * 1.34, Math.max(kit.stem, 205)), bar: Math.min(kit.bar * 1.34, Math.max(kit.bar, 158)), notch: 0 }));
+  Object.assign(table, kitLatin(parts, table));
+  const plain = { ...table };
+  for (const [c, { base, draw }] of accentsOf(kit)) table[c] ??= () => { const b = table[base]!(); return { ...b, shapes: [...b.shapes, ...draw(...reach(b.shapes))] }; };
+  return Object.assign(table, kitSigns(parts, plain, forSmall));
 }
 
 /** Room at a letter's side, as a share of the room beside a straight stem. */
 const SIDE: Readonly<Record<Side, number>> = { flat: 1, round: 0.56, open: 0.46, slant: 0.18, none: 0.1 };
 
-/** The letter each accented one is made from, and i and j from theirs. */
-const BASE: Readonly<Record<string, string>> = { ç: "c", ş: "s", ğ: "g", ö: "o", ü: "u", i: "ı", Ç: "C", Ş: "S", Ğ: "G", Ö: "O", Ü: "U", İ: "I" };
+/** Every character an alphabet draws: the blank alphabet's, then the rest of Europe's letters and signs. */
+export const KIT_CHARS: string = (() => { const all = letters(KIT); return [...BLANK_CHARS, ...Object.keys(all).filter((c) => !BLANK_CHARS.includes(c)).sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)!)].join(""); })();
+
+/** Moves a letter's shapes so its ink starts after the room on its left, and gives its width. */
+function place({ shapes, sides }: Letter, beside: number): Drawn & { readonly from: number } {
+  const [l, r] = reach(shapes), before = n(beside * SIDE[sides[0]]), after = n(beside * SIDE[sides[1]]);
+  return { shapes: moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), before - l, 0), advance: before + r - l + after, from: before - l };
+}
+/** The room beside a straight stem: a line's rhythm has the room between two a little under the space inside n. */
+function roomOf(kit: Kit): number {
+  const inside = Math.max(40, (236 - (kit.stem - 90) * 0.22) * kit.width / 100);
+  return (0.31 * inside + 6) * Math.max(0.62, 1 - (kit.stem - 90) / 420) * kit.room / 100;
+}
 
 /**
  * The letters `chars` as the numbers make them, spaced. `own`: the letters the user drew by hand; an accented letter
  * takes its base from there, with the alphabet's own mark on it.
  */
-export function kitLetters(kit: Kit, own: Drawings = {}, chars: Iterable<string> = BLANK_CHARS): ReadonlyMap<string, Drawn> {
-  const { table, marks } = letters(kit), inside = Math.max(40, (236 - (kit.stem - 90) * 0.22) * kit.width / 100);
-  // The rhythm of a line: the room between two stems a little under the space inside n.
-  const beside = (0.31 * inside + 6) * Math.max(0.62, 1 - (kit.stem - 90) / 420) * kit.room / 100;
+export function kitLetters(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): ReadonlyMap<string, Drawn> {
+  const table = letters(kit), accents = accentsOf(kit), beside = roomOf(kit);
   return new Map([...chars].flatMap((c): [string, Drawn][] => {
-    const drawing = own[BASE[c] ?? ""], drawn = drawing && drawnOf(drawing);
-    if (drawn && drawn.shapes.length) return [[c, { ...drawn, shapes: [...drawn.shapes, ...marks[c]!(...reach(drawn.shapes))] }]];
+    const accent = accents.get(c), drawing = own[accent?.base ?? ""], drawn = drawing && drawnOf(drawing);
+    if (accent && drawn && drawn.shapes.length) return [[c, { ...drawn, shapes: [...drawn.shapes, ...accent.draw(...reach(drawn.shapes))] }]];
     if (!table[c]) return [];
-    const { shapes, sides } = table[c](), [l, r] = reach(shapes);
-    const before = n(beside * SIDE[sides[0]]), after = n(beside * SIDE[sides[1]]);
-    const placed = moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), before - l, 0);
-    return [[c, { shapes: placed, advance: before + r - l + after }]];
+    const { shapes, advance } = place(table[c](), beside);
+    return [[c, { shapes, advance }]];
   }));
 }
+
+/** The accented letters that are their letter with an accent clear of its sides, not one of `own`, each with its letter. */
+export const kitKin = (own: Drawings = {}): ReadonlyMap<string, string> =>
+  new Map([...accentsOf(KIT)].filter(([c]) => !own[c]).map(([c, { base }]) => [c, base === "i" ? "ı" : base]));
 
 /** The ink's left and right end. */
 function reach(shapes: readonly Shape[]): [number, number] {
@@ -409,9 +425,26 @@ function reach(shapes: readonly Shape[]): [number, number] {
 const drawnOf = (d: Drawing): Drawn | null => (d.shapes ? { shapes: d.shapes, advance: d.advance } : shapesOf(d));
 
 /** The alphabet as drawings (core/draw), without the letters in `own`. */
-export function kitDrawings(kit: Kit, own: Drawings = {}): Drawings {
-  return Object.fromEntries([...kitLetters(kit, own, [...BLANK_CHARS].filter((c) => !own[c]))].flatMap(([c, drawn]) => {
-    const outline = drawnOutline(drawn);
-    return outline ? [[c, outline]] : [];
-  }));
+export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): Drawings {
+  const wanted = [...chars].filter((c) => !own[c]), accents = accentsOf(kit), out: Record<string, Drawing> = {};
+  // An accent clear of its letter is drawn once and set beside the letter's finished outline, which is most of the work saved.
+  const apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
+  const whole = kitLetters(kit, own, new Set(wanted.flatMap((c) => { const a = apart(c); return a ? [a.base] : [c]; })));
+  const outlines = new Map([...whole].map(([c, drawn]) => [c, { drawn, outline: drawnOutline(drawn) }] as const));
+  const marks = new Map<string, { readonly d: string; readonly l: number; readonly r: number }>();
+  for (const c of wanted) {
+    const a = apart(c);
+    if (!a) { const o = outlines.get(c)?.outline; if (o) out[c] = o; continue; }
+    const under = outlines.get(a.base), base = under?.outline;
+    if (!under || !base) continue;
+    const [l, r] = reach(under.drawn.shapes), shapes = a.draw(l, r), key = JSON.stringify(shapes.map((s) => s.nodes.map((p) => [p.x - l, p.y])));
+    if (!marks.has(key)) { const d = drawnOutline({ shapes, advance: 1000 })?.d ?? "", [from, to] = reach(shapes); marks.set(key, { d: shiftX(d, -l), l: from - l, r: to - l }); }
+    // A mark wider than its letter takes room of its own, on both sides alike.
+    const mark = marks.get(key)!, before = Math.max(0, n(-mark.l)), after = Math.max(0, n(mark.r - (r - l)));
+    out[c] = { d: shiftX(base.d, before) + shiftX(mark.d, l + before), advance: base.advance + before + after };
+  }
+  return out;
 }
+
+/** An outline's text moved along the line. */
+const shiftX = (d: string, by: number): string => (by === 0 ? d : d.replace(/(-?[0-9.]+)( )(-?[0-9.]+)/g, (_, x: string, gap: string, y: string) => `${Number(x) + by}${gap}${y}`));

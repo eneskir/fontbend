@@ -1,4 +1,6 @@
 /** The drawer's Letters: every letter as the font draws it now, by kind, with how many the user drew; a click opens one in the Draw view. */
+import { BLANK_CHARS } from "../core/blank";
+import { KIT_CHARS } from "../core/kit";
 import { t, num } from "../i18n";
 import type { Desk } from "./desk";
 import { h } from "./dom";
@@ -9,37 +11,52 @@ const GROUPS = [
   ["desk.figures", "0123456789"],
   ["desk.marks", ".,:;!?'\"-()&"],
 ] as const;
+/** The rest of what an alphabet has, each group closed until it is wanted: letters by the letter they come from, then signs. */
+const REST = [...KIT_CHARS].filter((c) => !BLANK_CHARS.includes(c)), LETTER = /^[\p{Lu}\p{Ll}]$/u;
+const MORE = [
+  ["desk.moreLetters", REST.filter((c) => LETTER.test(c)).sort((a, b) => a.localeCompare(b, "en"))],
+  ["desk.moreMarks", REST.filter((c) => !LETTER.test(c))],
+] as const;
 /** A letter's cell, in thousandths of an em: its baseline and its height. */
 const FOOT = 300, TALL = 1300;
 
 export function letterList(desk: Desk, open: (char: string) => void): HTMLElement {
-  const cells = new Map<string, { cell: HTMLButtonElement; box: SVGElement; d: string | null }>();
-  const cell = (c: string) => {
+  const cells = new Map<string, { cell: HTMLButtonElement; box: SVGElement; d: string | null; fold: HTMLDetailsElement | null }>();
+  const cell = (c: string, fold: HTMLDetailsElement | null = null) => {
     const box = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     box.setAttribute("aria-hidden", "true");
     const el = h("button", { class: "letter-cell", type: "button", "aria-label": c, title: c, onclick: () => open(c) }, box);
-    cells.set(c, { cell: el, box, d: null });
+    cells.set(c, { cell: el, box, d: null, fold });
     return el;
   };
   const counts = GROUPS.map(() => h("span", { class: "count" }));
   const el = h("div", { class: "drawer letter-list", id: "drawer-letters", role: "tabpanel", "aria-label": t("drawer.letters"), hidden: true },
-    ...GROUPS.map(([label, chars], i) => h("section", {}, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t(label)), counts[i]!), h("div", { class: "letter-cells" }, ...[...chars].map(cell)))));
+    ...GROUPS.map(([label, chars], i) => h("section", {}, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t(label)), counts[i]!), h("div", { class: "letter-cells" }, ...[...chars].map((c) => cell(c))))),
+    ...MORE.map(([label, chars]) => {
+      const fold = h("details", { class: "use-help letter-fold" }, h("summary", {}, t(label)));
+      fold.append(h("div", { class: "letter-cells" }, ...chars.map((c) => cell(c, fold))));
+      fold.addEventListener("toggle", () => fill());
+      return fold;
+    }));
   // One stop for Tab; the arrows go from letter to letter, across the groups.
   el.addEventListener("keydown", (e) => {
-    const all = [...cells.values()].map((c) => c.cell), i = all.indexOf(document.activeElement as HTMLButtonElement);
+    const all = [...cells.values()].filter((c) => !c.fold || c.fold.open).map((c) => c.cell), i = all.indexOf(document.activeElement as HTMLButtonElement);
     const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 5, ArrowUp: -5 }[e.key];
     if (i < 0 || !by) return;
     e.preventDefault();
     all[Math.min(all.length - 1, Math.max(0, i + by))]!.focus();
   });
 
-  let queued = false;
+  let queued = false, shown = "";
   const fill = () => {
     if (queued || el.hidden) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
+      // A letter opened from the text shows where it is.
+      if (shown !== desk.char) { shown = desk.char; const fold = cells.get(shown)?.fold; if (fold) fold.open = true; }
       for (const [c, item] of cells) {
+        if (item.fold && !item.fold.open) continue;
         const look = desk.look(c), on = c === desk.char, d = look ? `${look.d} ${look.advance} ${look.empty}` : "";
         item.cell.classList.toggle("is-drawn", desk.isDrawn(c));
         item.cell.setAttribute("aria-current", String(on));

@@ -234,6 +234,8 @@
   "desk.capitals": "Großbuchstaben",
   "desk.figures": "Ziffern",
   "desk.marks": "Zeichen",
+  "desk.moreLetters": "Weitere Buchstaben",
+  "desk.moreMarks": "Weitere Zeichen",
   "desk.count": "{n} / {of}",
   "desk.shapes": "Formen",
   "desk.shape": "Form",

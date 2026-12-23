@@ -67,13 +67,18 @@ const HIDDEN = 3;
 const n = Math.round;
 const at = (x: number, y: number): Pt => ({ x: n(x), y: n(y) });
 
-/** A closed contour of corners, each rounded as far as `rx`, `ry` say; clockwise or not is the caller's. */
+/**
+ * A closed contour of corners, each rounded as far as `rx`, `ry` say; clockwise or not is the caller's. A corner that
+ * may be round has two nodes even where it ends up square, so an alphabet's letters keep their nodes at every weight
+ * (core/kitWeights); `tidy` takes the spare ones out.
+ */
 type Corner = { readonly x: number; readonly y: number; readonly rx?: number; readonly ry?: number };
 function contour(corners: readonly Corner[], ink: Shape["ink"] = "add"): Shape {
   const count = corners.length;
   const nodes = corners.flatMap((c, i): Node[] => {
-    const before = corners[(i + count - 1) % count]!, after = corners[(i + 1) % count]!, { rx = 0, ry = 0 } = c;
-    if (rx < 2 || ry < 2) return [at(c.x, c.y)];
+    const before = corners[(i + count - 1) % count]!, after = corners[(i + 1) % count]!, { rx, ry } = c, p = at(c.x, c.y);
+    if (rx === undefined || ry === undefined) return [p];
+    if (rx < 2 || ry < 2) return [{ ...p, out: p }, { ...p, in: p }];
     // The corner is left along the side it is reached by, so each rounding starts and ends on a straight.
     // A side may lean by the few units that hide a curve in its stem, and still counts as upright.
     const toward = (p: Corner) => { const dx = p.x - c.x, dy = p.y - c.y; return Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx) * rx, y: 0 } : { x: 0, y: Math.sign(dy) * ry }; };
@@ -83,17 +88,23 @@ function contour(corners: readonly Corner[], ink: Shape["ink"] = "add"): Shape {
       { ...at(c.x + b.x, c.y + b.y), in: at(c.x + b.x * (1 - BEND), c.y + b.y * (1 - BEND)), smooth: true },
     ];
   });
-  // Two roundings that meet leave one point where both ended.
+  return { ink, nodes };
+}
+
+const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
+/** The shapes without their spare nodes: two roundings that meet leave one node, and so does a corner that is square after all. */
+const tidy = (shapes: readonly Shape[]): Shape[] => shapes.flatMap((s) => {
+  const nodes = s.nodes.map(({ in: before, out: after, ...p }): Node => ({ ...p, ...(before && !same(before, p) && { in: before }), ...(after && !same(after, p) && { out: after }) }));
   const kept: Node[] = [];
   for (const p of nodes) {
     const last = kept.at(-1);
-    if (last && last.x === p.x && last.y === p.y) kept[kept.length - 1] = { ...last, ...(p.out && { out: p.out }) };
+    if (last && same(last, p)) kept[kept.length - 1] = { ...last, ...(p.out && { out: p.out }) };
     else kept.push(p);
   }
   const first = kept[0]!, last = kept.at(-1)!;
-  if (kept.length > 2 && first.x === last.x && first.y === last.y) { kept.pop(); kept[0] = { ...first, ...(last.in && { in: last.in }) }; }
-  return { ink, nodes: kept };
-}
+  if (kept.length > 2 && same(first, last)) { kept.pop(); kept[0] = { ...first, ...(last.in && { in: last.in }) }; }
+  return kept.length > 1 ? [{ ...s, nodes: kept }] : [];
+});
 
 const box = (l: number, b: number, r: number, t: number, ink: Shape["ink"] = "add"): Shape => rectangle(ink, at(l, b), at(r, t));
 const poly = (ink: Shape["ink"], ...points: readonly (readonly [number, number])[]): Shape => ({ ink, nodes: points.map(([x, y]) => at(x, y)) });
@@ -168,7 +179,9 @@ function tools(kit: Kit) {
   /** A notch where a stroke leaves the stem `w` wide at `x`: up or down from the inside's edge `y`, on its right or left. */
   const notch = (x: number, y: number, up: 1 | -1, right: 1 | -1, w: number): Shape[] => {
     const across = kit.notch / 100 * Math.min(S * 0.34, inside * 0.3);
-    return !notched ? [] : [poly("cut", [x - right, y - up * H * 0.5], [x - right, y + up * deep(w)], [x + right * across, y - up * H * 0.12], [x + right * across * 0.6, y - up * H * 0.5])];
+    if (!kit.notch) return [];
+    // Too shallow to show, it is a point: its nodes are still there for the weights where it is deeper.
+    return [!notched ? poly("cut", [x, y], [x, y], [x, y], [x, y]) : poly("cut", [x - right, y - up * H * 0.5], [x - right, y + up * deep(w)], [x + right * across, y - up * H * 0.12], [x + right * across * 0.6, y - up * H * 0.5])];
   };
 
   const letter = (shapes: readonly Shape[], left: Side, right: Side = left): Letter => ({ shapes, sides: [left, right] });
@@ -402,11 +415,29 @@ function roomOf(kit: Kit): number {
  * The letters `chars` as the numbers make them, spaced. `own`: the letters the user drew by hand; an accented letter
  * takes its base from there, with the alphabet's own mark on it.
  */
-export function kitLetters(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): ReadonlyMap<string, Drawn> {
+export const kitLetters = (kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): ReadonlyMap<string, Drawn> =>
+  new Map([...drawn(kit, own, chars)].map(([c, letter]) => [c, { ...letter, shapes: tidy(letter.shapes) }]));
+
+/**
+ * The letters with every node they have at some weight, spare ones too, so two alphabets that differ in their strokes
+ * only have the same nodes in the same order. A mark wider than its letter has its room here, as in `kitDrawings`.
+ */
+export function kitMaster(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): ReadonlyMap<string, Drawn> {
+  const accents = accentsOf(kit), wanted = [...chars].filter((c) => !own[c]), apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
+  const whole = drawn(kit, own, new Set(wanted.map((c) => apart(c)?.base ?? c)));
+  return new Map(wanted.flatMap((c): [string, Drawn][] => {
+    const a = apart(c), letter = whole.get(a?.base ?? c);
+    if (!a || !letter) return letter ? [[c, letter]] : [];
+    const [l, r] = reach(letter.shapes), marks = a.draw(l, r), [from, to] = reach(marks), before = Math.max(0, l - from), after = Math.max(0, to - r), shapes = [...letter.shapes, ...marks];
+    return [[c, { shapes: moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), before, 0), advance: letter.advance + before + after }]];
+  }));
+}
+
+function drawn(kit: Kit, own: Drawings, chars: Iterable<string>): ReadonlyMap<string, Drawn> {
   const table = letters(kit), accents = accentsOf(kit), beside = roomOf(kit);
   return new Map([...chars].flatMap((c): [string, Drawn][] => {
-    const accent = accents.get(c), drawing = own[accent?.base ?? ""], drawn = drawing && drawnOf(drawing);
-    if (accent && drawn && drawn.shapes.length) return [[c, { ...drawn, shapes: [...drawn.shapes, ...accent.draw(...reach(drawn.shapes))] }]];
+    const accent = accents.get(c), drawing = own[accent?.base ?? ""], base = drawing && drawnOf(drawing);
+    if (accent && base && base.shapes.length) return [[c, { ...base, shapes: [...base.shapes, ...accent.draw(...reach(base.shapes))] }]];
     if (!table[c]) return [];
     const { shapes, advance } = place(table[c](), beside);
     return [[c, { shapes, advance }]];
@@ -437,7 +468,7 @@ export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string
     if (!a) { const o = outlines.get(c)?.outline; if (o) out[c] = o; continue; }
     const under = outlines.get(a.base), base = under?.outline;
     if (!under || !base) continue;
-    const [l, r] = reach(under.drawn.shapes), shapes = a.draw(l, r), key = JSON.stringify(shapes.map((s) => s.nodes.map((p) => [p.x - l, p.y])));
+    const [l, r] = reach(under.drawn.shapes), shapes = tidy(a.draw(l, r)), key = JSON.stringify(shapes.map((s) => s.nodes.map((p) => [p.x - l, p.y])));
     if (!marks.has(key)) { const d = drawnOutline({ shapes, advance: 1000 })?.d ?? "", [from, to] = reach(shapes); marks.set(key, { d: shiftX(d, -l), l: from - l, r: to - l }); }
     // A mark wider than its letter takes room of its own, on both sides alike.
     const mark = marks.get(key)!, before = Math.max(0, n(-mark.l)), after = Math.max(0, n(mark.r - (r - l)));

@@ -6,6 +6,7 @@ import { drawLetters, withSpaces, withXHeight } from "../core/draw";
 import { kitDrawings } from "../core/kit";
 import { kitPairs, withKitPairs } from "../core/evenPairs";
 import { kernLetters } from "../core/kern";
+import { otherPairs, withWeights } from "../core/kitWeights";
 import { followAccents, takenChars } from "../core/accents";
 import { mixedAt } from "../core/mixing";
 import { readTables } from "../core/sfnt";
@@ -58,7 +59,7 @@ export const setDonors = (fonts: readonly CatalogFont[]) => { catalogFonts = fon
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns } = font.mixed, drawings = kit ? { ...kitDrawings(kit, own), ...own } : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, weights: every } = font.mixed, drawings = kit ? { ...kitDrawings(kit, own), ...own } : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => {
@@ -69,9 +70,10 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
   const plain = await fontBytes(base.files.upright);
-  const drawn = followAccents(tweakLetters(drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings), tweaks), changed);
+  const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
+  const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  return kernLetters(kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings)) : drawn, kerns).slice();
+  return kernLetters(kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : drawn, kerns).slice();
 }
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */

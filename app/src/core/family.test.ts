@@ -3,7 +3,8 @@ import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { fileStem, madeNames } from "./download";
 import type { Axis } from "./axis";
-import { FAMILY_WEIGHTS, familyMembers, familyOffers, familySettings, kitAt, kitWeight, keptVariable, offersWeights, variableOffers } from "./family";
+import { familyMembers, familyOffers, familySettings, keptVariable, offersWeights, slidingFont, variableOffers } from "./family";
+import { FAMILY_WEIGHTS, kitAt, kitWeight } from "./kitWeights";
 import { BLANK_SHA256, blankFont } from "./blank";
 import { setKit, startEditing } from "./editor";
 import { KIT, KITS, KIT_PARTS, KIT_RANGE, kitDrawings } from "./kit";
@@ -107,6 +108,12 @@ describe("the family of an alphabet made from numbers", () => {
     expect(members[0]!.font).toBe(own);
     expect(new Set(members.map((m) => `${m.weight} ${JSON.stringify(m.settings)}`)).size).toBe(members.length);
     expect(members.length).toBe(8);
+    // Weight kept as a slider makes one font of every weight, so the four are no longer offered beside it.
+    const sliding = slidingFont(own), kept = keptVariable(sliding.axes, settings.axes, new Set(["wght"]));
+    expect(variableOffers(sliding.axes)[0]).toMatchObject({ tag: "wght", min: 100, default: 900, max: 900 });
+    expect(offersWeights(sliding, kept)).toBe(false);
+    expect(familyMembers(sliding, kept, { weights: true, italics: false }).map((m) => [m.font === sliding, m.settings.wght])).toEqual([[true, [100, 900]]]);
+    expect(slidingFont(font("inter"))).toBe(font("inter"));
   });
 
   it("draws every letter at every weight", () => {

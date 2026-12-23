@@ -8,6 +8,8 @@ Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kay
 
 Web sitesi için indirilen zip'te fontun yanında CSS ve bir deneme sayfası da var. Font dillere bölünebilir: o zaman İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler. Font yüklenirken sayfada genişliği ve yüksekliği ona göre ayarlanmış bir sistem fontu görünür, yani yazı yerinden oynamaz.
 
+Aynı pencereden paylaşım için resim (PNG ya da SVG) ve fontu müşteriye ya da matbaaya gösteren bir PDF de alınır: yazdığın metin 96 puntodan 6 puntoya, akan metin, öteki kalınlıklar ve karakter tablosu.
+
 Arayüz Türkçe ve İngilizce. Almanca, İspanyolca, Fransızca, Endonezce, Portekizce ve Rusça makine çevirisi, henüz kimse gözden geçirmedi. Düzeltmeleri [çeviri formuyla](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) gönderebilirsin.
 
 Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor; Windows için Microsoft Store'da da var.

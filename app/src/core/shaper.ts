@@ -26,8 +26,8 @@ type Exports = {
   hb_shape(font: number, buffer: number, features: number, count: number): void;
 };
 
-/** A glyph and its place from the line's start, in font units. */
-export type Placed = { readonly gid: number; readonly x: number; readonly y: number };
+/** A glyph and its place from the line's start, in font units; `at` is where in the text its letter stands. */
+export type Placed = { readonly gid: number; readonly x: number; readonly y: number; readonly at: number };
 export type Line = { readonly glyphs: readonly Placed[]; readonly width: number };
 /** Lines of a font in a language, as `en`. */
 export type Shaper = (font: Uint8Array, lang: string, lines: readonly string[]) => Line[];
@@ -89,7 +89,7 @@ export async function loadShaper(start: (imports: WebAssembly.Imports) => Promis
           const words = new Int32Array(memory.buffer);
           for (let i = 0; i < count; i++) {
             const at = places + i * 5;
-            glyphs.push({ gid: words[infos + i * 5]!, x: width + words[at + 2]!, y: words[at + 3]! });
+            glyphs.push({ gid: words[infos + i * 5]!, at: words[infos + i * 5 + 2]!, x: width + words[at + 2]!, y: words[at + 3]! });
             width += words[at]!;
           }
           hb.hb_buffer_destroy(buffer);

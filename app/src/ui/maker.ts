@@ -9,6 +9,7 @@ import type { Picture } from "../core/pictureSvg";
 import type { SvgReply, SvgRequest } from "./svg.worker";
 import type { ConvertReply, ConvertRequest, Converted } from "./convert.worker";
 import type { CutPart, PartsReply, PartsRequest } from "./parts.worker";
+import type { MadeSheet, SheetReply, SheetRequest } from "./sheet.worker";
 import { dottedFonts, fontBytes } from "./faces";
 import { jobWorker } from "./jobs";
 
@@ -72,6 +73,15 @@ const svg = jobWorker<SvgReply, string | null>(
 
 /** The picture as an SVG file's text; null when the font lacks a letter of it. */
 export const makeSvg = (picture: Picture): Promise<string | null> => svg({ picture } satisfies Omit<SvgRequest, "id">);
+
+const sheets = jobWorker<SheetReply, MadeSheet>(
+  () => new Worker(new URL("./sheet.worker.ts", import.meta.url), { type: "module" }),
+  (r) => ("error" in r ? new MakeError(r.error, r.message) : r.sheet),
+  () => new MakeError("WORKER_STOPPED", "the PDF maker stopped"),
+);
+
+/** The pages that show a font, as a PDF and for the screen (core/sheet). */
+export const makeSheet = (request: Omit<SheetRequest, "id">): Promise<MadeSheet> => sheets(request);
 
 let woff2: { worker: Worker; id: number; no: (e: MakeError) => void } | null = null;
 let nextWoff2 = 0;

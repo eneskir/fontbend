@@ -811,6 +811,11 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .picture-canvas { display: block; max-width: 100%; max-height: min(384px, 45vh); outline: 1px solid var(--line); outline-offset: -1px; }
 .picture-frame.is-clear > .picture-canvas, .picture-swatch.is-clear { background: repeating-conic-gradient(#9A9DA0 0 25%, #C6C8CA 0 50%) 0 0 / 12px 12px; }
 .input.picture-text { height: auto; min-height: 56px; padding: 8px; font: inherit; font-weight: 500; line-height: 20px; resize: vertical; }
+.sheet-frame { flex-direction: column; align-items: center; gap: 4px; }
+.sheet-canvas { width: 100%; height: auto; max-height: min(520px, 60vh); object-fit: contain; }
+.sheet-pager { display: flex; align-items: center; gap: 8px; }
+.sheet-pager[hidden] { display: none; }
+.sheet-every { padding-left: 24px; }
 .picture-field { margin: 0; padding: 0; border: 0; min-width: 0; }
 .picture-field[hidden] { display: none; }
 .picture-field > legend { padding: 0 0 4px; }
@@ -915,7 +920,7 @@ label.file:has(:disabled) { cursor: default; }
   .bar-end > .history { order: -1; }
   .app-bar > .bar-end { order: 2; margin-left: 0; }
   .app-bar > .toolbar { order: 3; flex-basis: calc(100% + 32px); flex-wrap: wrap; margin: 0 -16px; padding: 8px 16px; border-top: 1px solid var(--line); }
-  .history .text-button, .copy-link { min-width: var(--control); justify-content: center; }
+  .history .text-button, .copy-link, .sheet-turn { min-width: var(--control); justify-content: center; }
   .history .bar-word, .copy-link .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .status-bar { order: 0; padding: 0 16px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .strip { display: contents; }

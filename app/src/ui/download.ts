@@ -13,7 +13,7 @@ import { uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { featureSettings, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
-import { ADDRESS, VERSION, type FontInfo } from "../core/names";
+import { ADDRESS, VERSION, leans, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
@@ -24,10 +24,11 @@ import type { Store } from "../store";
 import { currentLang, num, t, tn, type Key } from "../i18n";
 import { h, tabArrows } from "./dom";
 import { picturePanel } from "./picture";
+import { sheetPanel } from "./sheet";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
 import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, sampleFamilies, startedLoad } from "./faces";
-import { MakeError, convertFont, cutFont, makeFont, makeSvg, makeWoff2, stopWoff2 } from "./maker";
+import { MakeError, convertFont, cutFont, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
 
@@ -65,6 +66,9 @@ const SPLIT_KEY = "fontbend.split";
 
 // The font's own axes a download keeps as sliders, by tag, kept in this browser for every font.
 const VARIABLE_KEY = "fontbend.variable";
+
+/** What the family's weights are called in the PDF, as fonts name them everywhere. */
+const WEIGHT_NAMES: Readonly<Record<number, string>> = { 100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
 
 const LETTERS_AT_MOST = 12;
 
@@ -343,8 +347,9 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   body.addEventListener("scroll", markCut, { passive: true });
   const sizes = new ResizeObserver(markCut);
   for (const part of [body, ...body.children]) sizes.observe(part);
-  // Two ways out of the window (design 22.12): the font's files, or a picture of a text set in it (ui/picture).
-  const picture = picturePanel(store, {
+  // Three ways out of the window (design 22.12, 23.12): the font's files, a picture of a text set in it (ui/picture), or
+  // pages that show it as a PDF (ui/sheet).
+  const shared = {
     make: async () => {
       const s = store.get();
       const own = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, lookOf(s.settings));
@@ -352,9 +357,9 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     },
     family: () => names?.family ?? "",
     stem: () => { const s = store.get(); return fileStem(madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, lookOf(s.settings))); },
-    failText: (e) => failText(e instanceof MakeError ? e : new MakeError("INSTANCE_FAILED", String(e)), store.get().font.family),
-    missing: (words) => { const set = charsOf(store.get().font); return set ? [...new Set(words)].filter((c) => /\S/u.test(c) && !set.has(c.codePointAt(0)!)) : []; },
-    save: (blob, name) => saveBlob(blob, name),
+    failText: (e: unknown) => failText(e instanceof MakeError ? e : new MakeError("INSTANCE_FAILED", String(e)), store.get().font.family),
+    missing: (words: string) => { const set = charsOf(store.get().font); return set ? [...new Set(words)].filter((c) => /\S/u.test(c) && !set.has(c.codePointAt(0)!)) : []; },
+    save: (blob: Blob, name: string) => saveBlob(blob, name),
     svg: makeSvg,
     label: async () => {
       const font = catalog.fonts.find((f) => f.id === "recursive");
@@ -362,24 +367,50 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       const axes = Object.fromEntries(Object.entries(LABEL).filter(([tag]) => font.axes.some((a) => a.tag === tag))), look = { options: [], tracking: 0, leading: null, effect: null };
       return (await makeFont(font, axes, look, madeNames(font, "", font.axes, axes), "all", "")).bytes;
     },
+  };
+  const picture = picturePanel(store, shared);
+  const everyMember = () => { const s = store.get(); return familyMembers(s.font, s.settings.axes, { weights: true, italics: true }); };
+  const sheet = sheetPanel(store, {
+    ...shared,
+    hasMembers: () => everyMember().length > 1,
+    members: async (text) => {
+      const s = store.get(), look = lookOf(s.settings), out: { name: string; font: Uint8Array }[] = [];
+      // The font as it is comes first in the list and has pages of its own.
+      for (const m of everyMember().slice(1)) {
+        const weight = m.weight ?? m.settings.wght ?? m.font.axes.find((a) => a.tag === "wght")?.default, names = madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, undefined, m.weight, m.linked);
+        const style = [typeof weight === "number" ? WEIGHT_NAMES[weight] : null, leans(names.style) ? "Italic" : null].filter(Boolean).join(" ") || "Regular";
+        out.push({ name: `${style}${typeof weight === "number" ? ` ${Math.round(weight)}` : ""}`, font: (await makeFont(m.font, m.settings, look, names, "text", text)).bytes });
+        if (m.font !== s.font) forgetFont(m.font);
+      }
+      return out;
+    },
+    chars: () => charsOf(store.get().font),
+    size,
+    sheet: makeSheet,
   });
-  let onPicture = false;
-  const tabs = (["font", "picture"] as const).map((id) => h("button", { class: "download-tab", id: `download-tab-${id}`, type: "button", role: "tab", "aria-controls": `download-${id}`, onclick: () => openTab(id === "picture") }, t(`download.tab.${id}`)));
-  const tabBar = h("div", { class: "download-tabs", role: "tablist", "aria-label": t("download.title"), onkeydown: tabArrows(() => tabs, (_, i) => openTab(i === 1)) }, ...tabs);
-  const markTabs = () => tabs.forEach((tab, i) => { const on = (i === 1) === onPicture; tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; });
+  const TABS = ["font", "picture", "sheet"] as const;
+  type Tab = (typeof TABS)[number];
+  let tab: Tab = "font";
+  /** The panel beside the font's files that is on show. */
+  const side = () => (tab === "picture" ? picture : tab === "sheet" ? sheet : null);
+  const tabs = TABS.map((id) => h("button", { class: "download-tab", id: `download-tab-${id}`, type: "button", role: "tab", "aria-controls": `download-${id}`, onclick: () => openTab(id) }, t(`download.tab.${id}`)));
+  const tabBar = h("div", { class: "download-tabs", role: "tablist", "aria-label": t("download.title"), onkeydown: tabArrows(() => tabs, (_, i) => openTab(TABS[i]!)) }, ...tabs);
+  const markTabs = () => tabs.forEach((button, i) => { const on = TABS[i] === tab; button.setAttribute("aria-selected", String(on)); button.tabIndex = on ? 0 : -1; });
   // Only the tab on show makes its file.
-  const openTab = (toPicture: boolean) => {
-    if (toPicture === onPicture) return;
-    onPicture = toPicture;
+  const openTab = (to: Tab) => {
+    if (to === tab) return;
+    side()?.hide();
+    tab = to;
     markTabs();
-    main.hidden = toPicture;
+    main.hidden = to !== "font";
     clearTimeout(timer);
     job++;
     stopWoff2();
-    if (toPicture) picture.show(); else { picture.hide(); show(); void make(); }
+    const now = side();
+    if (now) now.show(); else { show(); void make(); }
   };
   markTabs();
-  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, tabBar, main, picture.el, check.panel, faults.panel);
+  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, tabBar, main, picture.el, sheet.el, check.panel, faults.panel);
 
   let names: MadeNames | null = null;
   let made: Made | null = null;
@@ -397,7 +428,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       // held the first look back by 10 s at 50 KB/s (measured 11.12).
       const first = startedLoad(firstLookFamily(font)) ?? Promise.resolve();
       first.catch(() => { /* the font itself still comes */ }).then(() => fontChars(font))
-        .then((set) => { chars = { font, set }; if (store.get().font === font) { show(); if (onPicture && panel.matches(":popover-open")) picture.changed(false); } }, () => { /* unread: no set warning */ })
+        .then((set) => { chars = { font, set }; if (store.get().font === font) { show(); if (panel.matches(":popover-open")) side()?.changed(false); } }, () => { /* unread: no set warning */ })
         .finally(() => { if (reading === font) reading = null; });
     }
     return null;
@@ -652,15 +683,16 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   panel.addEventListener("toggle", (e) => {
     const open = (e as ToggleEvent).newState === "open";
     button.setAttribute("aria-expanded", String(open));
-    if (open) { show(); void faults.update(); if (onPicture) picture.show(); else void make(); }
-    else { clearTimeout(timer); job++; stopWoff2(); picture.hide(); picture.el.hidden = !onPicture; main.hidden = onPicture; check.panel.hidden = true; faults.panel.hidden = true; }
+    if (open) { show(); void faults.update(); const now = side(); if (now) now.show(); else void make(); }
+    else { clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true; }
   });
   button.setAttribute("aria-expanded", "false");
 
   store.subscribe((now, before) => {
     const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
-    if (onPicture && panel.matches(":popover-open")) { show(); picture.changed(remake); return; }
+    const other = side();
+    if (other && panel.matches(":popover-open")) { show(); other.changed(remake); return; }
     if (!remake && !repack) return;
     show();
     if (!panel.matches(":popover-open")) return;
@@ -670,6 +702,6 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   });
   show();
   /** Opens the window at the Font check, from the note about an opened file. */
-  const openFaults = () => { openTab(false); panel.showPopover(); showFaults(true); };
+  const openFaults = () => { openTab("font"); panel.showPopover(); showFaults(true); };
   return { button, panel, openFaults };
 }

@@ -363,6 +363,7 @@ hr.menu-rule { margin: 4px 0; }
 .coding-all { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
 .coding-all .meta { display: block; margin-top: 2px; }
 .coding .chip { height: 28px; font-size: 14px; }
+.figures-row { margin-top: 16px; }
 .coding-look { margin: 8px 0 0; font-size: 20px; line-height: normal; white-space: pre; overflow: hidden; }
 .coding .options-note { margin-top: 12px; }
 .scripts-row + .scripts-row { margin-top: 12px; }

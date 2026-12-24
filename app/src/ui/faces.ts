@@ -9,6 +9,7 @@ import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { hasPairs, kernLetters } from "../core/kern";
 import { codingFont } from "../core/coding";
 import { otherPairs, withWeights } from "../core/kitWeights";
+import { evenFigures } from "../core/figures";
 import { fillFont } from "../core/fill";
 import { followAccents, takenChars } from "../core/accents";
 import { creditsOf, mixedAt } from "../core/mixing";
@@ -126,7 +127,7 @@ function scripted(base: CatalogFont, fill: boolean, scripts: Scripts): Promise<U
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, coding, fill, scripts, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
+  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, coding, fill, figures, scripts, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await donorBytes(from), chars })));
@@ -136,7 +137,7 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  const spaced = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
+  const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn, spaced = figures ? evenFigures(even) : even;
   const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;
   if (!living) return kerned.slice();
   const donor = living.kind === "font" ? await donorBytes(living.from) : null;

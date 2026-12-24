@@ -161,7 +161,7 @@
   "adjust.legendBeyond": "Deneysel: fontun kendi aralığının dışı",
   "adjust.legendBreaks": "Bazı harfler bozulmaya başlar",
   "closeUp.title": "Yakın plan",
-  "closeUp.note": "Mavi: değişikliklerinin yaptığı. Başka harfler için yukarıdaki kutuya yaz.",
+  "closeUp.note": "Dolu harf: senin fontun. Mavi çizgi: fontun aslı. Başka harfler için yukarıdaki kutuya yaz.",
   "closeUp.letter": "Gösterilecek harfler",
   "closeUp.auto": "Otomatik",
   "closeUp.close": "Yakın planı kapat",

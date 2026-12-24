@@ -161,7 +161,7 @@
   "adjust.legendBeyond": "Experimento: fuera del rango propio de la fuente",
   "adjust.legendBreaks": "Algunas letras empiezan a romperse",
   "closeUp.title": "De cerca",
-  "closeUp.note": "En azul: lo que hicieron tus cambios. Escribe arriba otras letras para verlas.",
+  "closeUp.note": "Relleno: tu fuente. Línea azul: la original. Escribe arriba otras letras para verlas.",
   "closeUp.letter": "Letras que se muestran",
   "closeUp.auto": "Auto",
   "closeUp.close": "Cerrar la vista de cerca",

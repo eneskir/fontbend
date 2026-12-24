@@ -364,7 +364,8 @@ export function writeGsub(g: Gsub, extension = EXTENSION): Uint8Array {
   // Each extension record's 32-bit offset is filled once the old table and the new subtables have their places.
   const targets: { slot: number; ext: number; old?: number; fresh?: number }[] = [];
   const fresh: Uint8Array[] = [];
-  g.lookups.forEach((l, i) => {
+  // The lookups come first and their extension records behind them, in one order: both are reached with 16 bits, and scripts such as Gujarati have thousands of each.
+  const records = g.lookups.map((l, i) => {
     const at = w.length;
     w.fill(lookupSlots[i]!, at - lookupList);
     const added = (data: readonly Uint8Array[]) => data.map((d) => ({ fresh: fresh.push(d) - 1 }));
@@ -372,14 +373,17 @@ export function writeGsub(g: Gsub, extension = EXTENSION): Uint8Array {
     w.u16(extension); w.u16(l.flag); w.u16(subs.length);
     const subSlots = subs.map(() => w.slot());
     if (l.markSet !== null) w.u16(l.markSet);
+    return { at, type: l.type, subs, subSlots };
+  });
+  for (const { at, type, subs, subSlots } of records) {
     subs.forEach((s, k) => {
       const ext = w.length;
       w.fill(subSlots[k]!, ext - at);
-      w.u16(1); w.u16(l.type);
+      w.u16(1); w.u16(type);
       targets.push({ slot: w.length, ext, ...s });
       w.u16(0); w.u16(0);
     });
-  });
+  }
 
   // The renumbered feature variations come just before the old table: their offsets reach forward into it.
   const variationsAt = g.variations ? renumberedVariations(w, g.bytes, g.variations, renumber) : 0;

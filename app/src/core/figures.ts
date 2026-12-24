@@ -12,7 +12,8 @@ import { advanceOffset, writeGlyphs } from "./newaxes";
 import { letterOptions } from "./options";
 import { glyphData, outline } from "./glyf";
 import { readTables, view, writeFont } from "./sfnt";
-import { encodeSimple } from "./transform";
+import { encodeSimple, pointCount, readSource } from "./transform";
+import { readTuples } from "./variation";
 
 const FIGURES = [..."0123456789"], PAIR = 2, GPOS_EXTENSION = 9;
 /** How much of a figure's height another drawing of it has at least. */
@@ -35,12 +36,28 @@ function othersOf(tables: Map<string, Uint8Array>, gids: readonly number[]): num
   return [...new Set(gids.flatMap((f) => { const least = tall(f) * WHOLE; return [...substitutes(g, [f], alone)].filter((o) => !gids.includes(o) && tall(o) >= least); }))];
 }
 
+/** Whether the glyphs are as wide as each other everywhere: at the default, and in how much each variation widens them. */
+function alike(tables: Map<string, Uint8Array>, gids: readonly number[]): boolean {
+  const gvar = tables.get("gvar"), hhea = tables.get("hhea")!, hmtx = view(tables.get("hmtx")!), first = hmtx.getUint16(advanceOffset(hhea, gids[0]!));
+  if (gids.some((g) => hmtx.getUint16(advanceOffset(hhea, g)) !== first)) return false;
+  if (!gvar) return true;
+  const wider = new Map<string, number[]>();
+  gids.forEach((g, i) => {
+    const n = pointCount(readSource(glyphData(tables, g)));
+    for (const { peak, start, end, points, dx } of readTuples(gvar, g, n + 4)) {
+      const key = `${peak}|${start}|${end}`, by = wider.get(key) ?? gids.map(() => 0), move = (p: number) => dx[points ? points.indexOf(p) : p] ?? 0;
+      by[i]! += move(n + 1) - move(n);
+      wider.set(key, by);
+    }
+  });
+  return [...wider.values()].every((by) => by.every((b) => Math.abs(b - by[0]!) < 1));
+}
+
 /** How a font can line its figures up: with its own (`tnum`), made here (`made`), or not at all as they already do or it lacks some. */
 export function figureOffer(font: Uint8Array): "tnum" | "made" | null {
   const tables = readTables(font), cmap = tables.get("cmap"), gids = cmap && tables.has("glyf") ? figuresOf(glyphMap(cmap)) : null;
   if (!gids) return null;
-  const { read } = masters(tables, gids), wides = gids.map((g) => read(g)?.advance);
-  if (wides.some((w) => !w) || wides.every((w) => w!.every((x, i) => Math.abs(x - wides[0]![i]!) < 1))) return null;
+  if (alike(tables, gids)) return null;
   return letterOptions(font).some((o) => o.tag === "tnum" && FIGURES.every((c) => o.chars.includes(codeOf(c)))) ? "tnum" : "made";
 }
 

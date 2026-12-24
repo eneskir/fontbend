@@ -9,8 +9,7 @@ import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { hasPairs, kernLetters } from "../core/kern";
 import { codingFont } from "../core/coding";
 import { otherPairs, withWeights } from "../core/kitWeights";
-import { evenFigures } from "../core/figures";
-import type { OneWidthReply, OneWidthRequest } from "./oneWidth.worker";
+import type { WidthReply, WidthRequest } from "./width.worker";
 import { fillFont } from "../core/fill";
 import { followAccents, takenChars } from "../core/accents";
 import { creditsOf, mixedAt } from "../core/mixing";
@@ -124,20 +123,20 @@ function scripted(base: CatalogFont, fill: boolean, scripts: Scripts): Promise<U
   return lastScripted.font;
 }
 
-const oneWidthJob = jobWorker<OneWidthReply, Uint8Array>(
-  () => new Worker(new URL("./oneWidth.worker.ts", import.meta.url), { type: "module" }),
+const widthJob = jobWorker<WidthReply, Uint8Array>(
+  () => new Worker(new URL("./width.worker.ts", import.meta.url), { type: "module" }),
   (r) => ("font" in r ? r.font : new Error(r.error)),
   () => new Error("the one-width worker stopped"),
 );
-let lastOneWidth: { readonly from: Uint8Array; readonly font: Promise<Uint8Array> } | null = null;
-/** A font's file with every letter in a cell of one width (core/oneWidth); the last one is kept, as pair spacing and the signs of code are set over it. */
-function oneWidthOf(font: Uint8Array): Promise<Uint8Array> {
-  if (!lastOneWidth || !sameBytes(lastOneWidth.from, font)) {
-    const made = { from: font, font: oneWidthJob({ font } satisfies Omit<OneWidthRequest, "id">) };
-    made.font.catch(() => { if (lastOneWidth === made) lastOneWidth = null; });
-    lastOneWidth = made;
+let lastWidth: { readonly from: Uint8Array; readonly what: WidthRequest["what"]; readonly font: Promise<Uint8Array> } | null = null;
+/** A font's file with every letter in a cell of one width (core/oneWidth), or its figures (core/figures); the last one is kept, as pair spacing and the signs of code are set over it. */
+function widthOf(font: Uint8Array, what: WidthRequest["what"]): Promise<Uint8Array> {
+  if (lastWidth?.what !== what || !sameBytes(lastWidth.from, font)) {
+    const made = { from: font, what, font: widthJob({ font, what } satisfies Omit<WidthRequest, "id">) };
+    made.font.catch(() => { if (lastWidth === made) lastWidth = null; });
+    lastWidth = made;
   }
-  return lastOneWidth.font;
+  return lastWidth.font;
 }
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -155,7 +154,7 @@ async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn, spaced = oneWidth ? await oneWidthOf(even) : figures ? evenFigures(even) : even;
+  const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn, spaced = oneWidth ? await widthOf(even, "letters") : figures ? await widthOf(even, "figures") : even;
   const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;
   if (!living) return kerned.slice();
   const donor = living.kind === "font" ? await donorBytes(living.from) : null;

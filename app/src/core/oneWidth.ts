@@ -25,6 +25,8 @@ const INK = 0.84, INK_WIDE = 0.95;
 const WIDEN = 1.3;
 /** How much of the thickness an upright loses, squeezed, it gets back; the rest keeps white between the many of an m. */
 const RESTORED = 0.8;
+/** The most a widened letter's strokes may grow. */
+const THICKER = 1.03;
 /** Glyphs that join letters would no longer stand one to a cell. */
 const LIGATURES = new Set(["liga", "clig", "dlig", "hlig"]);
 /** Where the stem stands in the cell, and where its foot and head start and end; a head with no end stops at the stem. */
@@ -46,6 +48,9 @@ const HAS_FEET = 1.35;
 /** What the font's letters measure at one place on its sliders, and the cell there. */
 type Place = { readonly small: Measure; readonly big: Measure; readonly cell: number };
 
+/** The end of an axis, as the font counts places on it. */
+const ONE = 0x4000;
+
 const codeOf = (c: string) => c.codePointAt(0)!;
 const boxOf = (xs: readonly number[]) => ({ l: Math.min(...xs), r: Math.max(...xs) });
 
@@ -54,7 +59,7 @@ export function oneWidth(font: Uint8Array): Uint8Array {
   const tables = readTables(font), map = glyphMap(tables.get("cmap")!), hhea = tables.get("hhea")!, old = view(tables.get("hmtx")!), count = view(tables.get("maxp")!).getUint16(4);
   const taking = Array.from({ length: count }, (_, g) => g).filter((g) => old.getUint16(advanceOffset(hhea, g)) > 0);
   // What letters look like and how wide the cell is, at each place a glyph has a drawing for.
-  const { at: letters } = donorLetters(font), places = new Map<string, Place | null>(), tags = tables.has("fvar") ? fvarTags(tables.get("fvar")!) : [], axes = tags.length, wdth = tags.indexOf("wdth"), wght = tags.indexOf("wght"), range = axisRanges(tables)[wght], ends = range ? [range.min < range.def ? -1 : 0, range.max > range.def ? 1 : 0] : [0];
+  const { at: letters } = donorLetters(font), places = new Map<string, Place | null>(), tags = tables.has("fvar") ? fvarTags(tables.get("fvar")!) : [], axes = tags.length, wdth = tags.indexOf("wdth"), wght = tags.indexOf("wght"), range = axisRanges(tables)[wght], ends = range ? [range.min < range.def ? -ONE : 0, range.max > range.def ? ONE : 0] : [0];
   const placeAt = (coords: readonly number[]): Place | null => {
     const key = coords.join();
     if (!places.has(key)) {
@@ -207,6 +212,9 @@ function fitted(letter: Letter, w: number, m: Measure, word: boolean): number[] 
     xs = xs.map((x) => (x - l) * s);
     const moves = rewidened(glyphOf({ ...letter, xs: [...xs] }), { xHeight: m.tall, capital: m.tall * 1.4, stem: m.stem, level: m.level, lean: m.lean }, by, { left: -w, right: w * 2 });
     if (moves) xs = xs.map((x, i) => x + moves[i]!);
+    // Widened, a stem alone or one between serifs has little white to grow into: no wider than leaves its thickness.
+    const was = goal > ink ? strokeOf(letter) : null, now = was && strokeOf({ ...letter, xs });
+    if (was && now && now > was * THICKER) { const part = (was * (THICKER - 1)) / (now - was); xs = xs.map((x, i) => (letter.xs[i]! - l) * (1 - part) + x * part); }
   }
   const now = boxOf(xs), last = Math.min(1, most / (now.r - now.l)), mid = (now.l + now.r) / 2;
   // A letter that leaned to one side of its room still does, by as much of what is left.
@@ -215,8 +223,8 @@ function fitted(letter: Letter, w: number, m: Measure, word: boolean): number[] 
 }
 
 /** How thick a glyph's own uprights are: the middle of the narrowest at a few heights; null where it has none. */
-function strokeOf(letter: Letter): number | null {
-  const glyph = glyphOf(letter), b = Math.min(...letter.ys), t = Math.max(...letter.ys);
+function strokeOf(letter: Pick<Letter, "on" | "ends" | "ys"> & { readonly xs: readonly number[] }): number | null {
+  const glyph = glyphOf({ ...letter, xs: [...letter.xs], advance: 0 }), b = Math.min(...letter.ys), t = Math.max(...letter.ys);
   const all = [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((s) => stemAt(glyph, b + (t - b) * s) ?? []).sort((p, q) => p - q);
   return all[all.length >> 1] ?? null;
 }

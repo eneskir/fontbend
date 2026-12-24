@@ -5,6 +5,7 @@ import { catalogFiles, checksumOk, places, shaper } from "./fixtures";
 import { outline } from "./glyf";
 import { oneWidth } from "./oneWidth";
 import { readTables, view } from "./sfnt";
+import { inkAt } from "./stem";
 
 const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
 /** The room of each glyph in a shaped line. */
@@ -36,6 +37,14 @@ describe("letters of one width", () => {
       expect(Math.min(...b.map((p) => p.x)), c).toBeGreaterThanOrEqual(0);
       expect(Math.max(...b.map((p) => p.x)), c).toBeLessThanOrEqual(cell);
       expect(ys(b).map((y, i) => Math.abs(y - ys(a)[i]!) <= 1), c).toEqual([true, true]);
+    }
+  });
+
+  it("keeps stems as thick as they were, those that get feet too", () => {
+    for (const id of ["nunito", "fraunces"]) {
+      const font = file(id), old = readTables(font), now = readTables(oneWidth(font)), map = glyphMap(old.get("cmap")!), at = view(old.get("OS/2")!).getInt16(86) / 2;
+      const stem = (tables: typeof old, c: string) => { const [a, b] = inkAt(outline(tables, map.get(c.codePointAt(0)!)!)!, at).at(-1)!; return b - a; };
+      for (const c of "ilI1nhu") expect(Math.abs(stem(now, c) / stem(old, c) - 1), `${id} ${c}`).toBeLessThan(0.08);
     }
   });
 

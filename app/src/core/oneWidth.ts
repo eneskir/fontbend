@@ -7,7 +7,7 @@ import { donorLetters, glyphOf, measure, type Letter, type Measure } from "./add
 import { glyphMap } from "./cmap";
 import { masters, type Dot, type Drawn, type Own, type V } from "./everywhere";
 import { glyphNames } from "./glyphNames";
-import { readGsub, writeGsub } from "./gsub";
+import { readGsub, writeGsub, writeSingles } from "./gsub";
 import { widenGvar, type Written } from "./gvar";
 import { advanceOffset, fvarTags, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
@@ -28,7 +28,7 @@ const RESTORED = 0.8;
 /** The most a widened letter's strokes may grow. */
 const THICKER = 1.03;
 /** Glyphs that join letters would no longer stand one to a cell. */
-const LIGATURES = new Set(["liga", "clig", "dlig", "hlig"]);
+const LIGATURES = new Set(["liga", "clig", "dlig", "hlig"]), MULTIPLE = 2;
 /** Where the stem stands in the cell, and where its foot and head start and end; a head with no end stops at the stem. */
 type Feet = { readonly stem: number; readonly foot: readonly [number, number] | null; readonly head: readonly [number, number | null] | null };
 const FEET: Readonly<Record<string, Feet>> = {
@@ -98,7 +98,9 @@ export function oneWidth(font: Uint8Array): Uint8Array {
   for (const tag of ["HVAR", "GPOS", "kern", "hdmx"]) out.delete(tag);
   if (tables.has("GSUB")) {
     const gsub = readGsub(tables.get("GSUB")!);
-    out.set("GSUB", writeGsub({ ...gsub, features: gsub.features.map((f) => (LIGATURES.has(f.tag) ? { ...f, lookups: [] } : f)) }));
+    // Nor is a letter split in two: its accent would need the places taken out above, and a stroke that joins handwriting the old widths.
+    const whole = gsub.lookups.map((l) => (l.type === MULTIPLE ? { type: 1, flag: 0, markSet: null, data: [writeSingles([[0, 0]])] } : l));
+    out.set("GSUB", writeGsub({ ...gsub, lookups: whole, features: gsub.features.map((f) => (LIGATURES.has(f.tag) ? { ...f, lookups: [] } : f)) }));
   }
   const os2 = tables.get("OS/2")?.slice();
   if (post) { view(post).setUint32(12, 1); out.set("post", post); }

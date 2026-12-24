@@ -3,8 +3,9 @@ import { glyphMap } from "./cmap";
 import { codingOffers } from "./coding";
 import { catalogFiles, checksumOk, places, shaper } from "./fixtures";
 import { outline } from "./glyf";
+import { addLookup, readGsub, writeGsub } from "./gsub";
 import { oneWidth } from "./oneWidth";
-import { readTables, view } from "./sfnt";
+import { readTables, view, writeFont } from "./sfnt";
 import { inkAt } from "./stem";
 
 const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
@@ -53,6 +54,18 @@ describe("letters of one width", () => {
     const kept = new Map<string, Uint8Array>(), made = (id: string) => { if (!kept.has(id)) kept.set(id, oneWidth(file(id))); return kept.get(id)!; };
     expect([..."iI"].map((c) => more("nunito", c))).toEqual([2, 2]);
     expect([..."lI1n"].map((c) => more("montagu-slab", c))).toEqual([0, 0, 0, 0]);
+  });
+
+  it("keeps an accented letter whole where the font splits it into its letter and its accent", async () => {
+    const font = file("nunito"), tables = readTables(font), map = glyphMap(tables.get("cmap")!), gid = (c: string) => map.get(c.codePointAt(0)!)!;
+    // A multiple substitution of one glyph: its coverage, then the letter and the accent.
+    const words = [1, 14, 1, 8, 2, gid("c"), gid("\u{327}"), 1, 1, gid("\u{E7}")], split = new Uint8Array(words.length * 2);
+    words.forEach((w, i) => view(split).setUint16(i * 2, w));
+    const splits = writeFont(font, new Map(tables).set("GSUB", writeGsub(addLookup(readGsub(tables.get("GSUB")!), "ccmp", { type: 2, flag: 0, markSet: null, data: [split] }))));
+    expect(rooms((await shaper(splits))("\u{E7}", "en"))).toHaveLength(2);
+    const got = rooms((await shaper(oneWidth(splits)))("\u{E7}n", "en"));
+    expect(got).toHaveLength(2);
+    expect(got[0]).toBe(got[1]);
   });
 
   it("says so to apps", () => {

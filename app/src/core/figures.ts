@@ -5,16 +5,18 @@
  */
 import { glyphMap } from "./cmap";
 import { every, masters, moved, reach, type Drawn, type Own, type V } from "./everywhere";
-import { readGsub, writeGsub } from "./gsub";
+import { aloneLookups, readGsub, substitutes, writeGsub } from "./gsub";
 import { widenGvar, type Written } from "./gvar";
 import { pairSubtables } from "./kern";
 import { advanceOffset, writeGlyphs } from "./newaxes";
 import { letterOptions } from "./options";
-import { glyphData } from "./glyf";
+import { glyphData, outline } from "./glyf";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
 
 const FIGURES = [..."0123456789"], PAIR = 2, GPOS_EXTENSION = 9;
+/** How much of a figure's height another drawing of it has at least. */
+const WHOLE = 0.8;
 /** What stands beside figures in a column: pair spacing with these would move one line and not the next. */
 const BESIDE = [" ", "\u{A0}", ..."0123456789.,:;'%+-/=()$", ..."–−×÷€£¥₺"];
 
@@ -23,6 +25,14 @@ const codeOf = (c: string) => c.codePointAt(0)!;
 function figuresOf(map: ReadonlyMap<number, number>): number[] | null {
   const gids = FIGURES.flatMap((c) => map.get(codeOf(c)) ?? []);
   return new Set(gids).size === FIGURES.length ? gids : null;
+}
+
+/** The figures' other drawings that a font puts in by itself, as handwriting does so that two alike differ; smaller ones, as in fractions, are left out. */
+function othersOf(tables: Map<string, Uint8Array>, gids: readonly number[]): number[] {
+  const gsub = tables.get("GSUB");
+  if (!gsub) return [];
+  const g = readGsub(gsub), alone = aloneLookups(g), tall = (gid: number) => { const ys = (outline(tables, gid)?.points ?? []).map((p) => p.y); return ys.length ? Math.max(...ys) - Math.min(...ys) : 0; };
+  return [...new Set(gids.flatMap((f) => { const least = tall(f) * WHOLE; return [...substitutes(g, [f], alone)].filter((o) => !gids.includes(o) && tall(o) >= least); }))];
 }
 
 /** How a font can line its figures up: with its own (`tnum`), made here (`made`), or not at all as they already do or it lacks some. */
@@ -64,8 +74,9 @@ function roomFor(figures: readonly Own[]): V {
 
 /** `font` with its figures as wide as each other at every place its sliders reach; the same bytes when they are, or one is missing. */
 export function evenFigures(font: Uint8Array): Uint8Array {
-  const tables = readTables(font), map = glyphMap(tables.get("cmap")!), gids = figuresOf(map);
-  if (!gids) return font;
+  const tables = readTables(font), map = glyphMap(tables.get("cmap")!), usual = figuresOf(map);
+  if (!usual) return font;
+  const gids = [...usual, ...othersOf(tables, usual)];
   const wholes = drawnWith(tables, gids), { read, written } = masters(tables, [...gids, ...wholes]), figures = gids.map(read);
   if (figures.some((f) => !f?.drawn.length)) return font;
   const own = figures as Own[], room = roomFor(own);
@@ -88,7 +99,7 @@ export function evenFigures(font: Uint8Array): Uint8Array {
   if (tables.has("gvar")) out.set("gvar", widenGvar(tables.get("gvar")!, 0, new Map(), varied));
   // It holds the old advances' variations.
   out.delete("HVAR");
-  const beside = [...new Set(BESIDE.flatMap((c) => map.get(codeOf(c)) ?? []))];
+  const beside = [...new Set([...BESIDE.flatMap((c) => map.get(codeOf(c)) ?? []), ...gids])];
   if (tables.has("GPOS")) out.set("GPOS", unkerned(tables.get("GPOS")!, gids, beside));
   if (tables.has("kern")) out.set("kern", unkernedOld(tables.get("kern")!, new Set(gids), new Set(beside)));
   return writeFont(font, out);

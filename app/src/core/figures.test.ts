@@ -3,7 +3,8 @@ import { glyphMap } from "./cmap";
 import { evenFigures, figureOffer } from "./figures";
 import { catalogFiles, checksumOk, places, shaper } from "./fixtures";
 import { outline } from "./glyf";
-import { readTables } from "./sfnt";
+import { addLookup, readGsub, writeGsub, writeSingles } from "./gsub";
+import { readTables, writeFont } from "./sfnt";
 
 const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
 const offers = catalogFiles.map(([name, bytes]) => ({ name, bytes, offer: figureOffer(bytes) })), made = offers.filter((o) => o.offer === "made");
@@ -31,6 +32,14 @@ describe("figures of one width", () => {
       for (const word of ["AVATAR To.", "½ ① x²"]) expect(shape(word, "en")).toBe(before(word, "en"));
     }
   }, 60_000);
+  it("evens another drawing of a figure too, where the font puts it in by itself", async () => {
+    const { bytes } = made[0]!, tables = readTables(bytes), map = glyphMap(tables.get("cmap")!), gid = (c: string) => map.get(c.codePointAt(0)!)!;
+    const swapped = writeFont(bytes, new Map(tables).set("GSUB", writeGsub(addLookup(readGsub(tables.get("GSUB")!), "calt", { type: 1, flag: 0, markSet: null, data: [writeSingles([[gid("1"), gid("l")]])] }))));
+    const before = await shaper(swapped), after = await shaper(evenFigures(swapped));
+    expect(line(before("1", "en"))[0]!.gid).toBe(gid("l"));
+    expect(new Set([..."0123456789"].map((d) => total(before(d, "en")))).size).toBeGreaterThan(1);
+    expect(new Set([..."0123456789"].map((d) => total(after(d, "en")))).size).toBe(1);
+  });
   it("only moves the drawings, and leaves what is made of figures alone", () => {
     for (const { name, bytes } of made) {
       const old = readTables(bytes), now = readTables(evenFigures(bytes)), map = glyphMap(old.get("cmap")!), figures = new Set([..."0123456789"].map((c) => map.get(c.codePointAt(0)!)!));

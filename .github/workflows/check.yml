@@ -42,11 +42,9 @@ jobs:
           npm test
           npm run build
 
-      # Browsers load web fonts through OpenType Sanitizer; every font Fontbend makes must pass it without a warning.
-      - name: Made fonts pass OpenType Sanitizer
-        run: |
-          python3 -m pip install --require-hashes --only-binary=:all: -r tools/requirements-ots.txt
-          python3 tools/check_made_fonts.py
+      # As the deploy does, so a font that can't be fetched or doesn't match its SHA-256 stops the pull request.
+      - name: The library's fonts are the ones it records
+        run: python3 tools/fetch_library.py dist
 
       # fontbend.com serves the built app with site/ on top, as the deploy puts them together.
       - name: Cache-safe file names, links and the assembled site
@@ -54,9 +52,11 @@ jobs:
           python3 tools/check_site_cache.py dist site
           python3 tools/assemble_site.py "$RUNNER_TEMP/site"
 
-      # As the deploy does, so a font that can't be fetched or doesn't match its SHA-256 stops the pull request.
-      - name: The library's fonts are the ones it records
-        run: python3 tools/fetch_library.py "$RUNNER_TEMP/site"
+      # Browsers load web fonts through OpenType Sanitizer; every font Fontbend makes must pass it without a warning.
+      - name: Made fonts pass OpenType Sanitizer
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r tools/requirements-ots.txt
+          python3 tools/check_made_fonts.py
 
       # The title is passed through the environment, never pasted into the command,
       # so a crafted title cannot change what runs.

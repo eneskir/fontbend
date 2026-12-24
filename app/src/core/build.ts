@@ -11,6 +11,7 @@ import { balanceSettings } from "./balance";
 import { drawEffect } from "./effects";
 import { dotsLift, letterDots } from "./dots";
 import { keepOptions } from "./options";
+import { sharpen } from "./sharpen";
 import { applySpacing } from "./spacing";
 import type { Look } from "./settings";
 import type { Category } from "./catalog";
@@ -207,6 +208,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     applySpacing(tables, look.tracking ?? 0, look.leading ?? null, look.level);
     const turkish = turkishFix(tables);
     if (turkish) tables.set("GSUB", turkish);
-    return { bytes: writeFont(instance, tables), turkishFix: turkish !== null };
+    // An effect's edges are no strokes to keep whole.
+    return { bytes: writeFont(instance, look.effect ? tables : sharpen(tables)), turkishFix: turkish !== null };
   };
 }

@@ -9,7 +9,7 @@ import { readNames } from "./names";
 import { readTables, view, writeFont } from "./sfnt";
 
 /** TrueType's outlines, instructions and what goes with them; a signature no longer fits the file. */
-const TRUETYPE_ONLY = ["glyf", "loca", "cvt ", "fpgm", "prep", "gasp", "hdmx", "VDMX", "LTSH", "DSIG"];
+const TRUETYPE_ONLY = ["glyf", "loca", "cvt ", "cvar", "fpgm", "prep", "gasp", "hdmx", "VDMX", "LTSH", "DSIG"];
 const OTTO = Uint8Array.of(0x4f, 0x54, 0x54, 0x4f);
 
 const joined = (parts: readonly (Uint8Array | readonly number[])[]): Uint8Array => {

@@ -316,8 +316,25 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
       try { localStorage.setItem(NAMES_KEY, named ? "on" : "off"); } catch { /* kept until the page closes */ }
       drawGuides();
     } }, t("preview.guideNames"));
-  const guidesControl = h("div", { class: "guide-control" },
+  const guideRow = h("div", { class: "guide-row" },
     h("label", { class: "guide-strength", title: t("preview.guidesOpacity") }, h("span", { class: "meta" }, t("preview.guides")), opacityInput), namesButton);
+  const guidesControl = h("div", { class: "guide-control" }, h("div", { class: "guide-slide" }, guideRow));
+  // Folded, the step in the canvas's corner is its arrow alone; open on the first visit, then as it was left (design 24.12).
+  const FOLD_KEY = "fontbend.viewOptions";
+  let folded = (() => { try { return localStorage.getItem(FOLD_KEY) === "off"; } catch { return false; } })();
+  const foldButton = h("button", { class: "guide-grip", type: "button", onclick: () => {
+    folded = !folded;
+    try { localStorage.setItem(FOLD_KEY, folded ? "off" : "on"); } catch { /* kept until the page closes */ }
+    showFold();
+  } });
+  const showFold = () => {
+    const label = t(folded ? "preview.optionsShow" : "preview.optionsHide");
+    guidesControl.classList.toggle("is-folded", folded);
+    foldButton.title = label;
+    foldButton.setAttribute("aria-label", label);
+  };
+  guidesControl.append(foldButton);
+  showFold();
   // Every name always shows at the right end over its line, behind the text: a letter covers a name, never the
   // other way round. Names of lines closer than a name's height are pushed apart, in line order.
   const NAME = 16;
@@ -363,7 +380,7 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     h("span", { class: "view-group" }, drawButton, glyphsButton, usageButton, compareViewButton),
     compareButton(store));
   const stage = h("div", { class: "stage" }, bar, sample, desk.el);
-  const canvas = h("main", { class: "canvas" }, banner, stage);
+  const canvas = h("main", { class: "canvas" }, banner, stage, guidesControl);
 
   const lineText = () => store.get().text ?? SAMPLES[store.get().sample].line;
   const sampleText = () => lineText() + SAMPLES[store.get().sample].paragraph;
@@ -579,6 +596,7 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(() => drawGuides()).observe(mainRow);
     new ResizeObserver(() => fitCompare()).observe(compareBox);
+    new ResizeObserver(() => stage.style.setProperty("--step-width", `${guidesControl.offsetWidth}px`)).observe(guidesControl);
   }
-  return { canvas, toolbar, status: statusRow, guides: guidesControl, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
+  return { canvas, toolbar, status: statusRow, guides: guideRow, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
 }

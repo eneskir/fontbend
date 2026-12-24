@@ -89,6 +89,8 @@
   "preview.guides": "Lines",
   "preview.guidesOpacity": "Strength of the guide lines",
   "preview.guideNames": "Names",
+  "preview.optionsShow": "Show the view options",
+  "preview.optionsHide": "Hide the view options",
   "preview.inUse": "In use",
   "preview.usePoster": "Poster",
   "preview.useArticle": "Article",

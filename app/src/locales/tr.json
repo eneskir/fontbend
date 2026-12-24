@@ -89,6 +89,8 @@
   "preview.guides": "Çizgiler",
   "preview.guidesOpacity": "Kılavuz çizgilerinin belirginliği",
   "preview.guideNames": "Adlar",
+  "preview.optionsShow": "Görünüm seçeneklerini göster",
+  "preview.optionsHide": "Görünüm seçeneklerini gizle",
   "preview.inUse": "Kullanımda",
   "preview.usePoster": "Afiş",
   "preview.useArticle": "Makale",

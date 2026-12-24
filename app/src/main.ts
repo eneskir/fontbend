@@ -106,7 +106,7 @@ const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered
   if (on && open !== "letters") listBefore = open;
   if (on || open === "letters") tabs.select(on ? "letters" : listBefore);
 });
-// Close up sits with the other ways of looking at the sample, under the canvas, right below the card it opens (design 20.12).
+// Close up sits with the other ways of looking at the sample, in the canvas's corner, right below the card it opens (design 24.12).
 guides.prepend(loupe(covered));
 dropFiles(canvas, (file) => void opener.openFile(file), (folder) => void opener.openFolder(folder));
 // One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).
@@ -150,7 +150,7 @@ document.getElementById("app")!.replaceChildren(
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
     h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, storeBadge()),
-    bar, h("footer", { class: "status-bar" }, status, guides), canvas, adjust.el, panel),
+    bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel),
   dl.panel,
 );
 

@@ -39,7 +39,7 @@ export type CatalogFont = {
   /** For a font's own italic (core/italic): the upright font it belongs to. */
   readonly italicOf?: CatalogFont;
   /** Set for a font with letters of other fonts (core/mixing): the font it was made from and which letters came from where. */
-  readonly mixed?: { readonly base: CatalogFont; readonly mix: Readonly<Record<string, string>>; readonly families: Readonly<Record<string, string>>; readonly credits: Readonly<Record<string, string>>; readonly kit: Kit | null; readonly tweaks: Tweaks; readonly drawings: Drawings; readonly kerns: Kerns; readonly pairing: Pairing; readonly living: Living | null; readonly coding: Coding | null; readonly fill?: boolean; readonly scripts?: Scripts; readonly weights: boolean };
+  readonly mixed?: { readonly base: CatalogFont; readonly mix: Readonly<Record<string, string>>; readonly families: Readonly<Record<string, string>>; readonly credits: Readonly<Record<string, string>>; readonly kit: Kit | null; readonly tweaks: Tweaks; readonly drawings: Drawings; readonly kerns: Kerns; readonly pairing: Pairing; readonly living: Living | null; readonly coding: Coding | null; readonly fill?: boolean; readonly figures?: boolean; readonly scripts?: Scripts; readonly weights: boolean };
 };
 
 export type Catalog = { readonly source: { readonly repository: string; readonly commit: string }; readonly fonts: readonly CatalogFont[] };

@@ -90,6 +90,7 @@ function movedAxes(state: EditorState): { label: string; from: string | null; to
     ...(state.settings.coding ? [{ label: t("coding.title"), from: null, to: "" }] : []),
     ...SCRIPT_IDS.flatMap((s) => { const from = state.settings.scripts[s]; return from ? [{ label: t(`scripts.${s}`), from: null, to: state.font.mixed?.families[from] ?? from }] : []; }),
     ...(state.settings.fill ? [{ label: t("doctor.filled"), from: null, to: "" }] : []),
+    ...(state.settings.figures ? [{ label: t("option.tnum"), from: null, to: "" }] : []),
     ...(state.settings.level ? [{ label: t("doctor.leveled"), from: null, to: "" }] : []),
     ...axes.map(row),
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),

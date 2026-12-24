@@ -6,7 +6,7 @@ import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setKern, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { TEXT } from "../core/colour";
@@ -15,11 +15,12 @@ import { fitOutline } from "../core/svg";
 import { KERN_RANGE, kernRoom, pairChars, type Pairing } from "../core/kern";
 import { heightsOf } from "../core/metrics";
 import { NO_TWEAK, TWEAK_RANGE, type Tweak } from "../core/tweak";
-import { MIXABLE, baseFont } from "../core/mixing";
+import { MIXABLE, baseFont, withOwn } from "../core/mixing";
 import { uprightFont } from "../core/italic";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
+import { figureOffer } from "../core/figures";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { num, t, tn, type Key } from "../i18n";
 import type { Store } from "../store";
@@ -208,7 +209,8 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     fontBytes(font.files.upright).then(letterOptions, () => []).then((list) => {
       if (store.get().font !== font) return;
       store.update((s) => keepFontOptions(s, list.map((o) => o.tag)));
-      optionRows = list.map((o) => {
+      const rows = list.filter((o) => o.tag !== "tnum"); // beside Spacing
+      optionRows = rows.map((o) => {
         const box = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => setOption(s, o.tag, box.checked)) }) as HTMLInputElement;
         const text = shownChars(o);
         const before = h("span", { class: "option-letters", "aria-hidden": "true" }, text);
@@ -218,17 +220,22 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
           h("span", { class: "option-sample" }, before, h("span", { class: "option-arrow", "aria-hidden": "true" }), after)));
         return { tag: o.tag, box, letters: [before, after] };
       });
-      optionsCount.textContent = String(list.length);
-      optionsTitle.setAttribute("aria-label", `${t("adjust.options")}, ${list.length}`);
-      optionsBox.hidden = list.length === 0;
+      optionsCount.textContent = String(rows.length);
+      optionsTitle.setAttribute("aria-label", `${t("adjust.options")}, ${rows.length}`);
+      optionsBox.hidden = rows.length === 0;
       sync();
     });
   };
   // Spacing and line height (core/spacing): ruled sliders that stop at their ends, the font's own line height its mark.
   const spacingList = h("div", { class: "axis-list" });
+  // Figures of one width: the font's own where it brings them, else made (core/figures).
+  let figureWay: ReturnType<typeof figureOffer> = null;
+  const figuresOn = ({ settings }: EditorState) => settings.figures || settings.options.includes("tnum");
+  const figuresBox = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => (figureWay === "tnum" ? setOption(s, "tnum", figuresBox.checked) : setFigures(s, figuresBox.checked))) }) as HTMLInputElement;
+  const figuresRow = h("label", { class: "figures-row coding-all", hidden: true }, figuresBox, h("span", {}, t("option.tnum"), h("span", { class: "meta" }, t("adjust.figuresNote"))));
   const spacingBox = h("div", { class: "spacing", hidden: true },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.spacing"))),
-    h("p", { class: "meta options-note" }, t("adjust.spacingNote")), spacingList);
+    h("p", { class: "meta options-note" }, t("adjust.spacingNote")), spacingList, figuresRow);
   let spacing: { tracking: Slider; leading: Slider; own: number } | null = null;
   let spacingFor: object | null = null;
   const buildSpacing = () => {
@@ -238,6 +245,13 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     spacing = null;
     spacingList.replaceChildren();
     spacingBox.hidden = true;
+    figuresRow.hidden = true;
+    // Asked of the font itself: one whose figures were made alike would have no more to offer.
+    fontBytes((font.mixed?.figures ? withOwn(font, { figures: false }) : font).files.upright).then(figureOffer).catch(() => null).then((way) => {
+      if (store.get().font !== font) return;
+      figureWay = way;
+      figuresRow.hidden = !way;
+    });
     fontBytes(font.files.upright).then((b) => fontLeading(readTables(b)), () => null).then((own) => {
       if (store.get().font !== font || own === null) return;
       const ruler = (tag: string, min: number, def: number, max: number) => ({ tag, min, default: def, max, synthetic: "drawn" as const });
@@ -666,9 +680,10 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     const state = store.get();
     syncStarts();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
-    const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, leading, pairing, living, coding, scripts, effect, italic } = state.settings;
-    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options, scripts].some((all) => Object.keys(all).length) && tracking === 0 && leading === null && !pairing.even && !living && !coding && !effect && !italic;
+    const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, leading, pairing, living, coding, figures, scripts, effect, italic } = state.settings;
+    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options, scripts].some((all) => Object.keys(all).length) && tracking === 0 && leading === null && !pairing.even && !living && !coding && !figures && !effect && !italic;
     syncEffects();
+    figuresBox.checked = figuresOn(state);
     if (spacing) { spacing.tracking.set(state.settings.tracking); spacing.leading.set(state.settings.leading ?? spacing.own); }
     const family = sampleFamilies(state.font), axes = drawnSettings(state);
     for (const { tag, box, letters } of optionRows) {

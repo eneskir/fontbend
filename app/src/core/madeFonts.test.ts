@@ -17,6 +17,7 @@ import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
 import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
+import { evenFigures, figureOffer } from "./figures";
 import { fillFont } from "./fill";
 import { addScript } from "./addScript";
 import { codingChars, codingFont, codingOffers } from "./coding";
@@ -117,6 +118,13 @@ describe.skipIf(!dir)("made fonts", () => {
     write("living-max", hand(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }).bytes);
     if (own.length) write("living-variable", hand(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
     write("living-font", alive({ kind: "font", from: next.id, every: 2 }, donor)({}, names).bytes);
+    // Figures of one width (core/figures).
+    if (figureOffer(file) === "made") {
+      const even = fontMaker(hb, { original: evenFigures(file), category: font.category, axes: font.axes });
+      write("figures", even({}, names).bytes);
+      write("figures-max", even(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }).bytes);
+      if (own.length) write("figures-variable", even(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    }
     // Signs that join, and a terminal's lines and marks (core/coding).
     if (codingOffers(file)) {
       const coding = { signs: SIGNS.map((s) => s.text), zero: "slash", terminal: true } as const, coded = fontMaker(hb, { original: codingFont(file, coding), category: font.category, axes: font.axes });

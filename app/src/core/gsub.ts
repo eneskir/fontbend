@@ -11,7 +11,7 @@ export type LangSys = { readonly required: number; readonly features: readonly n
 export type Script = { readonly tag: string; readonly base: LangSys | null; readonly langs: readonly { readonly tag: string; readonly sys: LangSys }[] };
 export type Feature = { readonly tag: string; readonly lookups: readonly number[]; readonly params: Uint8Array | null };
 /** A lookup; `at` holds its subtables' offsets in the table (through any Extension), `data` the bytes of a new one's. */
-export type Lookup = { readonly type: number; readonly flag: number; readonly markSet: number | null } & ({ readonly at: readonly number[] } | { readonly data: readonly Uint8Array[] });
+export type Lookup = { readonly type: number; readonly flag: number; readonly markSet: number | null } & ({ readonly at: readonly number[]; readonly first?: readonly Uint8Array[] } | { readonly data: readonly Uint8Array[] });
 export type Gsub = { readonly bytes: Uint8Array; readonly minor: number; readonly variations: number; readonly scripts: readonly Script[]; readonly features: readonly Feature[]; readonly lookups: readonly Lookup[] };
 
 const SINGLE = 1, ALTERNATE = 3, CONTEXT_SUB = 5, EXTENSION = 7, USE_MARK_FILTERING_SET = 0x10;
@@ -357,7 +357,8 @@ export function writeGsub(g: Gsub, extension = EXTENSION): Uint8Array {
   g.lookups.forEach((l, i) => {
     const at = w.length;
     w.fill(lookupSlots[i]!, at - lookupList);
-    const subs = "at" in l ? l.at.map((a) => ({ old: a })) : l.data.map((d) => ({ fresh: fresh.push(d) - 1 }));
+    const added = (data: readonly Uint8Array[]) => data.map((d) => ({ fresh: fresh.push(d) - 1 }));
+    const subs: ({ old: number } | { fresh: number })[] = "at" in l ? [...added(l.first ?? []), ...l.at.map((a) => ({ old: a }))] : added(l.data);
     w.u16(extension); w.u16(l.flag); w.u16(subs.length);
     const subSlots = subs.map(() => w.slot());
     if (l.markSet !== null) w.u16(l.markSet);

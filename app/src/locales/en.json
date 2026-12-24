@@ -161,7 +161,7 @@
   "adjust.legendBeyond": "Experiment: past the font's own range",
   "adjust.legendBreaks": "Some letters start to break",
   "closeUp.title": "Close up",
-  "closeUp.note": "Blue: what your changes did. Type in the box above to see other letters.",
+  "closeUp.note": "Filled: your font. Blue line: the original. Type in the box above to see other letters.",
   "closeUp.letter": "Letters to show",
   "closeUp.auto": "Auto",
   "closeUp.close": "Close the close up",

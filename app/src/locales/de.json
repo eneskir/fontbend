@@ -161,7 +161,7 @@
   "adjust.legendBeyond": "Experiment: außerhalb des Bereichs der Schrift",
   "adjust.legendBreaks": "Einige Buchstaben beginnen zu brechen",
   "closeUp.title": "Nahaufnahme",
-  "closeUp.note": "Blau: was deine Änderungen bewirkt haben. Tippe oben andere Buchstaben ein.",
+  "closeUp.note": "Gefüllt: deine Schrift. Blaue Linie: das Original. Tippe oben andere Buchstaben ein.",
   "closeUp.letter": "Angezeigte Buchstaben",
   "closeUp.auto": "Auto",
   "closeUp.close": "Nahaufnahme schließen",

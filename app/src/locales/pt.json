@@ -161,7 +161,7 @@
   "adjust.legendBeyond": "Experimento: fora do intervalo da fonte",
   "adjust.legendBreaks": "Algumas letras começam a quebrar",
   "closeUp.title": "De perto",
-  "closeUp.note": "Em azul: o que suas mudanças fizeram. Digite outras letras acima para vê-las.",
+  "closeUp.note": "Preenchido: sua fonte. Linha azul: a original. Digite outras letras acima para vê-las.",
   "closeUp.letter": "Letras mostradas",
   "closeUp.auto": "Auto",
   "closeUp.close": "Fechar a vista de perto",

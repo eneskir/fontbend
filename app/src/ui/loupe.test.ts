@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "../core/catalog";
 import { setAxis, startEditing } from "../core/editor";
-import { letterFor, movedAxes } from "./loupe";
+import { layOut, letterFor, movedAxes } from "./loupe";
 
 describe("close-up letter", () => {
   const every = () => true;
@@ -25,5 +25,23 @@ describe("close-up letter", () => {
     expect(movedAxes(a, setAxis(a, "wght", font.axes.find((x) => x.tag === "wght")!.default))).toEqual(["wght"]);
     // A change that moves no axis names none, so the close-up keeps its letters.
     expect(movedAxes(a, { ...a, settings: { ...a.settings } })).toEqual([]);
+  });
+});
+
+describe("close-up placing", () => {
+  it("centres each original letter on yours, whatever the first one's width did", () => {
+    const at = layOut([{ center: 50, width: 100 }, { center: 150, width: 100 }], [{ center: 40, width: 80 }, { center: 110, width: 60 }], 400);
+    expect(at).toEqual({ scale: 1, apart: 0, made: 100, original: [110, 220] });
+  });
+  it("moves your letters apart where the original's stand further from each other", () => {
+    const at = layOut([{ center: 20, width: 40 }, { center: 60, width: 40 }], [{ center: 50, width: 100 }, { center: 150, width: 100 }], 400);
+    expect(at.apart).toBe(60);
+    expect(at.original[1]! - at.original[0]!).toBe(100);
+  });
+  it("shrinks both to the room left by the margins", () => {
+    const at = layOut([{ center: 200, width: 400 }], [{ center: 400, width: 800 }], 432);
+    expect(at.scale).toBe(0.5);
+    expect(at.original).toEqual([16]);
+    expect(at.made).toBe(116);
   });
 });

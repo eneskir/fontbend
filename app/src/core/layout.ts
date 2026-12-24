@@ -5,8 +5,8 @@
  * store; y keeps its old items.
  *
  * Each positioning subtable (lookup types 1-6) is written anew at the back of GPOS and reached
- * through an Extension lookup, so it may grow without moving anything else: the old subtable's
- * first 8 bytes become the Extension subtable, and the lookup's own offsets stay. The old
+ * through an Extension subtable of a new lookup list, which goes before the old table, so it may
+ * grow without moving anything else, and is cut in parts where it outgrows its offsets. The old
  * bytes left behind are unreachable; HarfBuzz drops them when it makes a download.
  * Device tables for hinting (none in the catalog) are dropped with the rest of hinting.
  *
@@ -15,10 +15,12 @@
  * file grows 5-69% by the unreachable bytes, a download 0-6%.
  */
 import type { Shear } from "./transform";
+import { classDef as classDefOf, classes as classesOf, covered } from "./alike";
+import { coverage as glyphsOf } from "./gsub";
 import { view } from "./sfnt";
 import { VarStore, varRef, type VarRef } from "./varstore";
 
-const EXTENSION = 9, VARIATION_INDEX = 0x8000;
+const EXTENSION = 9, VARIATION_INDEX = 0x8000, MARK_SET = 0x10;
 // Value record fields, in their order in the record.
 export const X_PLA = 1, Y_PLA = 2, X_ADV = 4, Y_ADV = 8, X_PLA_DEV = 0x10, Y_PLA_DEV = 0x20, X_ADV_DEV = 0x40, Y_ADV_DEV = 0x80;
 
@@ -50,14 +52,14 @@ class Node {
  * that points to it (offsets are unsigned). Offsets are 16 bits, so orders are tried until one
  * keeps them all short: breadth first; breadth first with small tables first (a table whose
  * many small children come before its few large ones, as class kerning's devices before its
- * class definitions); depth first.
+ * class definitions); depth first. Null when none does.
  */
-function pack(root: Node): Uint8Array {
+function pack(root: Node): Uint8Array | null {
   for (const order of ORDERS) {
     const out = place(root, order);
     if (out) return out;
   }
-  fail("a subtable no longer fits 16-bit offsets");
+  return null;
 }
 
 type Order = { readonly lifo: boolean; readonly small: boolean };
@@ -132,11 +134,12 @@ export function mapLayout(tables: ReadonlyMap<string, Uint8Array>, t: Shear): Ma
 
 /**
  * GPOS and GDEF rewritten by the map `make` builds over GDEF's variation store (null when the font
- * has none); `addedAxes` new axes join the store's regions. Only the tables the font has.
+ * has none); `addedAxes` new axes join the store's regions, and a font whose kerning never varied gets
+ * a store for them. Else only the tables the font has.
  */
 export function rewriteLayout(tables: ReadonlyMap<string, Uint8Array>, make: (store: VarStore | null) => LayoutMap, addedAxes = 0): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>();
-  const gdef = tables.get("GDEF"), gpos = tables.get("GPOS");
+  const gpos = tables.get("GPOS"), gdef = gpos && addedAxes > 0 ? withRoom(tables.get("GDEF"), view(tables.get("fvar") ?? fail("no fvar table")).getUint16(8)) : tables.get("GDEF");
   const store = gdef ? gdefStore(gdef, addedAxes) : null;
   const m = make(store);
 
@@ -160,6 +163,25 @@ function gdefStore(gdef: Uint8Array, addedAxes: number): VarStore | null {
   return at ? new VarStore(gdef.subarray(at), addedAxes) : null;
 }
 
+/** GDEF with a variation store, an empty one of `axes` axes when it has none; without a GDEF, one that holds nothing else. */
+function withRoom(gdef: Uint8Array | undefined, axes: number): Uint8Array {
+  if (gdef && gdefStore(gdef, 0)) return gdef;
+  const HEADER = 18, old = gdef ? view(gdef) : null, minor = old ? old.getUint16(2) : 0, had = !old ? 0 : minor >= 3 ? 18 : minor >= 2 ? 14 : 12;
+  const body = gdef ? gdef.subarray(had) : new Uint8Array(0), at = HEADER + body.length + (body.length & 1);
+  const out = new Uint8Array(at + 12), v = view(out);
+  v.setUint16(0, 1); v.setUint16(2, 3);
+  for (let k = 4; k < Math.min(had, 14); k += 2) {
+    const to = old!.getUint16(k);
+    if (to + HEADER - had > 0xffff) fail("GDEF no longer fits 16-bit offsets");
+    if (to) v.setUint16(k, to + HEADER - had);
+  }
+  out.set(body, HEADER);
+  v.setUint32(14, at);
+  // Format 1, its region list right behind it, no item data; the list has no region yet.
+  v.setUint16(at, 1); v.setUint32(at + 2, 8); v.setUint16(at + 8, axes);
+  return out;
+}
+
 /** GDEF pointing at `store`, written after its other data; the old store's bytes stay, unreachable. */
 function withStore(gdef: Uint8Array, store: VarStore): Uint8Array {
   const s = store.write(), at = gdef.length + (gdef.length & 1);
@@ -171,7 +193,7 @@ function withStore(gdef: Uint8Array, store: VarStore): Uint8Array {
 
 /** Ligature carets, in place: a caret is where its line meets the baseline, so it maps as the point (x, 0). */
 function mapCarets(gdef: Uint8Array, caret: NonNullable<LayoutMap["caret"]>): Uint8Array {
-  const out = gdef.slice(), v = view(out);
+  const out = gdef.slice(), v = view(out), was = view(gdef);
   const list = v.getUint16(8);
   if (!list) return out;
   const done = new Set<number>();
@@ -185,7 +207,8 @@ function mapCarets(gdef: Uint8Array, caret: NonNullable<LayoutMap["caret"]>): Ui
       if (format === 2) continue; // a contour point, which moves with its glyph
       if (format !== 1 && format !== 3) fail(`unknown caret format ${format}`);
       const dev = format === 3 && v.getUint16(cv + 4) ? cv + v.getUint16(cv + 4) : 0;
-      const old = dev && v.getUint16(dev + 4) === VARIATION_INDEX ? varRef(v.getUint16(dev), v.getUint16(dev + 2)) : null;
+      // Read from the old table, as carets may share a device that is rewritten already.
+      const old = dev && was.getUint16(dev + 4) === VARIATION_INDEX ? varRef(was.getUint16(dev), was.getUint16(dev + 2)) : null;
       const mapped = caret(v.getInt16(cv + 2), old);
       v.setInt16(cv + 2, mapped.x);
       if (!dev || done.has(dev)) continue;
@@ -272,14 +295,19 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
     for (let i = 0; i < u16(at); i++) n.u16(u16(at + 2 + i * 4)).off(anchorAt(at, u16(at + 4 + i * 4)));
     return intern(n);
   };
-  const anchors = (at: number, classes: number) => {
-    const n = new Node().u16(u16(at));
-    for (let i = 0; i < u16(at) * classes; i++) n.off(anchorAt(at, u16(at + 2 + i * 2)));
+  const anchors = (at: number, classes: number, from = 0, to = u16(at)) => {
+    const n = new Node().u16(to - from);
+    for (let i = from * classes; i < to * classes; i++) n.off(anchorAt(at, u16(at + 2 + i * 2)));
     return intern(n);
   };
 
-  const subtable = (type: number, at: number): Node => {
-    const f = u16(at), n = new Node().u16(f);
+  /** The records a subtable can be cut between: its pair sets or first classes, or its bases; 1 for one that can't be. */
+  const records = (type: number, at: number) => (type === 2 ? u16(at + (u16(at) === 1 ? 8 : 12)) : type >= 4 ? u16(at + u16(at + 10)) : 1);
+  /** The subtable, with only its records `from` to `to`; null when no glyph comes with them. */
+  const subtable = (type: number, at: number, from: number, to: number): Node | null => {
+    const f = u16(at), n = new Node().u16(f), whole = from === 0 && to === records(type, at);
+    const node = (bytes: readonly number[]) => { const x = new Node(); x.data.push(...bytes); return intern(x); };
+    const some = (cov: number) => (whole ? coverage(cov) : node(covered(glyphsOf(v, cov).slice(from, to))));
     const bad = () => fail(`unknown format ${f} of lookup type ${type}`);
     switch (type) {
       case 1: {
@@ -292,18 +320,26 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
       }
       case 2: {
         const vf1 = u16(at + 4), vf2 = u16(at + 6);
-        n.off(coverage(at + u16(at + 2))).u16(format(vf1), format(vf2));
         if (f === 1) {
-          n.u16(u16(at + 8));
-          for (let i = 0; i < u16(at + 8); i++) {
+          n.off(some(at + u16(at + 2))).u16(format(vf1), format(vf2), to - from);
+          for (let i = from; i < to; i++) {
             const set = at + u16(at + 10 + i * 2), s = new Node().u16(u16(set));
             values(s, set + 2, u16(set), [vf1, vf2], set, true);
             n.off(intern(s));
           }
         } else if (f === 2) {
-          const c1 = u16(at + 12), c2 = u16(at + 14);
-          n.off(classDef(at + u16(at + 8))).off(classDef(at + u16(at + 10))).u16(c1, c2);
-          values(n, at + 16, c1 * c2, [vf1, vf2], at, false);
+          const c2 = u16(at + 14), row = c2 * (recordSize(vf1) + recordSize(vf2));
+          let cov: Node, firsts: Node;
+          if (whole) { cov = coverage(at + u16(at + 2)); firsts = classDef(at + u16(at + 8)); }
+          else {
+            const group = new Map(classesOf(v, at + u16(at + 8)));
+            const own = glyphsOf(v, at + u16(at + 2)).map((g) => [g, (group.get(g) ?? 0) - from] as const).filter(([, c]) => c >= 0 && c < to - from);
+            if (!own.length) return null;
+            cov = node(covered(own.map(([g]) => g)));
+            firsts = node(classDefOf(own));
+          }
+          n.off(cov).u16(format(vf1), format(vf2)).off(firsts).off(classDef(at + u16(at + 10))).u16(to - from, c2);
+          values(n, at + 16 + from * row, (to - from) * c2, [vf1, vf2], at, false);
         } else bad();
         break;
       }
@@ -316,12 +352,12 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
       case 4: case 5: case 6: {
         if (f !== 1) bad();
         const classes = u16(at + 6);
-        n.off(coverage(at + u16(at + 2))).off(coverage(at + u16(at + 4))).u16(classes).off(marks(at + u16(at + 8)));
+        n.off(coverage(at + u16(at + 2))).off(some(at + u16(at + 4))).u16(classes).off(marks(at + u16(at + 8)));
         const second = at + u16(at + 10);
-        if (type !== 5) n.off(anchors(second, classes));
+        if (type !== 5) n.off(anchors(second, classes, from, to));
         else {
-          const ligs = new Node().u16(u16(second));
-          for (let i = 0; i < u16(second); i++) ligs.off(anchors(second + u16(second + 2 + i * 2), classes));
+          const ligs = new Node().u16(to - from);
+          for (let i = from; i < to; i++) ligs.off(anchors(second + u16(second + 2 + i * 2), classes));
           n.off(intern(ligs));
         }
         break;
@@ -331,43 +367,59 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
     return n;
   };
 
-  const out = gpos.slice(), w = view(out);
-  const tail: Uint8Array[] = [];
-  let size = out.length + (out.length & 1);
-  const append = (stub: number, type: number, at: number) => {
-    const bytes = pack(subtable(type, at));
-    w.setUint16(stub, 1); w.setUint16(stub + 2, type); w.setUint32(stub + 4, size - stub);
-    tail.push(bytes);
-    size += bytes.length + (bytes.length & 1);
+  /** A subtable's bytes; where its 16-bit offsets can't hold it, those of the parts it is cut into, each with some of its records. */
+  const pieces = (type: number, at: number, from = 0, to = records(type, at)): Uint8Array[] => {
+    const table = subtable(type, at, from, to);
+    if (!table) return [];
+    const bytes = pack(table);
+    if (bytes) return [bytes];
+    if (to - from < 2) fail("a subtable no longer fits 16-bit offsets");
+    const mid = (from + to) >> 1;
+    return [...pieces(type, at, from, mid), ...pieces(type, at, mid, to)];
   };
-  const list = u16(8);
-  for (let i = 0; i < u16(list); i++) {
-    const lookup = list + u16(list + 2 + i * 2), type = u16(lookup);
-    for (let k = 0; k < u16(lookup + 4); k++) {
-      const at = lookup + u16(lookup + 6 + k * 2);
-      if (type === EXTENSION) {
-        const inner = u16(at + 2);
-        if (inner >= 1 && inner <= 6) append(at, inner, at + v.getUint32(at + 4));
-      } else if (type >= 1 && type <= 6) {
-        if (headerSize(v, type, at) < 8) fail("a subtable too small to become an Extension");
-        append(at, type, at);
-      }
-    }
-    if (type >= 1 && type <= 6) w.setUint16(lookup, EXTENSION);
-  }
-  const full = new Uint8Array(size);
-  full.set(out);
-  let at = out.length + (out.length & 1);
-  for (const b of tail) { full.set(b, at); at += b.length + (b.length & 1); }
-  return full;
-}
 
-/** Bytes a subtable's own header takes, which its Extension stub overwrites. */
-function headerSize(v: DataView, type: number, at: number): number {
-  const f = v.getUint16(at);
-  if (type === 1) return f === 1 ? 6 + 2 * popcount(v.getUint16(at + 4)) : 8;
-  if (type === 3) return 6 + 4 * v.getUint16(at + 4);
-  return 10;
+  // Every lookup again, each of its subtables an Extension to where that one's bytes are: new ones behind the old
+  // table, or, for a type that holds no positions of its own (contexts), in it.
+  type Sub = { readonly type: number; readonly made: readonly Uint8Array[]; readonly old: number };
+  const list = u16(8), lookups = Array.from({ length: u16(list) }, (_, i) => {
+    const at = list + u16(list + 2 + i * 2), type = u16(at), flag = u16(at + 2), count = u16(at + 4);
+    const subs = Array.from({ length: count }, (_, k): Sub => {
+      const sub = at + u16(at + 6 + k * 2), extended = type === EXTENSION, inner = extended ? u16(sub + 2) : type, old = extended ? sub + v.getUint32(sub + 4) : sub;
+      return { type: inner, old, made: inner >= 1 && inner <= 6 ? pieces(inner, old) : [] };
+    });
+    return { type, flag, subs, stubs: subs.reduce((n, x) => n + (x.made.length || Number(x.type > 6)), 0), markSet: flag & MARK_SET ? u16(at + 6 + count * 2) : null };
+  });
+  const header = u16(2) >= 1 ? 14 : 10, sizes = lookups.map((l) => 6 + l.stubs * 10 + (l.markSet === null ? 0 : 2));
+  const front = header + 2 + lookups.length * 2 + sizes.reduce((n, x) => n + x, 0), behind = front + gpos.length + (gpos.length & 1);
+  const news = lookups.flatMap((l) => l.subs.flatMap((x) => x.made));
+  const full = new Uint8Array(behind + news.reduce((n, x) => n + x.length + (x.length & 1), 0)), w = view(full);
+  const near = (at: number) => (at > 0xffff ? fail("the lookups no longer fit 16-bit offsets") : at);
+  full.set(gpos.subarray(0, header));
+  full.set(gpos, front);
+  for (const k of [4, 6]) if (u16(k)) w.setUint16(k, near(u16(k) + front));
+  w.setUint16(8, header);
+  if (header === 14 && v.getUint32(10)) w.setUint32(10, v.getUint32(10) + front);
+  w.setUint16(header, lookups.length);
+  let at = header + 2 + lookups.length * 2, tail = behind;
+  lookups.forEach((l, i) => {
+    w.setUint16(header + 2 + i * 2, near(at - header));
+    w.setUint16(at, l.stubs ? EXTENSION : l.type); w.setUint16(at + 2, l.flag); w.setUint16(at + 4, l.stubs);
+    if (l.markSet !== null) w.setUint16(at + 6 + l.stubs * 2, l.markSet);
+    let k = 0;
+    const stubsAt = at + sizes[i]! - l.stubs * 8;
+    const point = (type: number, to: number) => {
+      const stub = stubsAt + k * 8;
+      w.setUint16(at + 6 + k * 2, near(stub - at));
+      w.setUint16(stub, 1); w.setUint16(stub + 2, type); w.setUint32(stub + 4, to - stub);
+      k++;
+    };
+    for (const x of l.subs) {
+      if (x.type > 6) point(x.type, x.old + front);
+      for (const bytes of x.made) { full.set(bytes, tail); point(x.type, tail); tail += bytes.length + (bytes.length & 1); }
+    }
+    at += sizes[i]!;
+  });
+  return full;
 }
 
 function popcount(x: number): number {

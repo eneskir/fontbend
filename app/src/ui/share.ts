@@ -9,6 +9,7 @@ import { axisLabel } from "../core/sliders";
 import { listText, t, tn } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
+import { knowFonts } from "./library";
 import { allFonts } from "./opened";
 import type { MyFonts } from "./myFonts";
 
@@ -92,7 +93,7 @@ export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, 
     show(opened, hadFonts);
     return true;
   };
-  window.addEventListener("hashchange", () => void open());
+  window.addEventListener("hashchange", () => void knowFonts(catalog, [location.hash.slice(1)]).then(open));
   // The band tells about the font the link opened; another font makes it old news.
   store.subscribe((now, before) => { if (now.font !== before.font) hide(); });
   return { banner, open };

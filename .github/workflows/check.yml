@@ -54,6 +54,10 @@ jobs:
           python3 tools/check_site_cache.py dist site
           python3 tools/assemble_site.py "$RUNNER_TEMP/site"
 
+      # As the deploy does, so a font that can't be fetched or doesn't match its SHA-256 stops the pull request.
+      - name: The library's fonts are the ones it records
+        run: python3 tools/fetch_library.py "$RUNNER_TEMP/site"
+
       # The title is passed through the environment, never pasted into the command,
       # so a crafted title cannot change what runs.
       - name: Pull request title

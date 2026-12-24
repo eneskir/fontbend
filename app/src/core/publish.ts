@@ -25,13 +25,13 @@ const round = (n: number) => Math.round(n * 100) / 100;
 export const settingsLink = (font: CatalogFont, values: Readonly<Record<string, number>> = {}) =>
   `#v=1&f=${font.id}${Object.entries(values).map(([tag, v]) => `&${tag}=${v}`).join("")}&sub=all&out=ttf,woff2`;
 
-/** catalog.json: each font with its axes, how far Fontbend moves them, and where the font comes from. */
-export function publicCatalog(catalog: Catalog) {
+/** catalog.json: each font of the catalog, then of the library, with its axes, how far Fontbend moves them, and where the font comes from. */
+export function publicCatalog(catalog: Catalog, library: readonly CatalogFont[] = []) {
   return {
     schemaVersion: 1,
     source: catalog.source,
     link: "#v=1&f={id}&{tag}={value}&opt={ss01,cv11,zero,...}&sub={all|western-turkish|western|basic}&out={ttf,woff2,otf,ufo,line}",
-    fonts: catalog.fonts.map((f) => ({
+    fonts: [...catalog.fonts, ...library].map((f) => ({
       id: f.id,
       family: f.family,
       category: f.category,
@@ -39,7 +39,7 @@ export function publicCatalog(catalog: Catalog) {
       license: "OFL-1.1",
       copyright: f.copyright,
       glyphs: f.glyphs,
-      // catalog.ts admits only fonts with every Turkish letter.
+      // Both lists admit only fonts with every Turkish letter.
       turkish: true,
       source: `https://github.com/${catalog.source.repository}/blob/${catalog.source.commit}/${f.files.upright.source}`,
       axes: f.axes.map((a) => {
@@ -51,7 +51,7 @@ export function publicCatalog(catalog: Catalog) {
 }
 
 /** llms.txt: what Fontbend is, then each font, what it suits, its axes and a settings link to try. */
-export function llmsText(catalog: Catalog): string {
+export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = []): string {
   const font = (f: CatalogFont) => {
     const wght = f.axes.find((a) => a.tag === "wght")!;
     const bolder = Math.round(Math.min(reach(wght).max, wght.default + 200));
@@ -82,5 +82,6 @@ export function llmsText(catalog: Catalog): string {
     "",
     catalog.fonts.map(font).join("\n\n"),
     "",
+    ...(library.length ? ["## More fonts", "", `${library.length} more open fonts, by the id a settings link takes; their axes are in [catalog.json](/catalog.json).`, "", library.map((f) => f.id).join(", "), ""] : []),
   ].join("\n");
 }

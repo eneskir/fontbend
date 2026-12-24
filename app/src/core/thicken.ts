@@ -13,7 +13,7 @@
  * the rest comes out of its side bearings, as in families drawn by hand (measured on the
  * catalog's eighteen). In a font of one width nothing grows but the ink.
  */
-import type { Axis } from "./axis";
+import { drawnWeight, type Axis } from "./axis";
 import { glyphMap } from "./cmap";
 import { toGlyph } from "./cut";
 import { glyphData, outline, rings, segments, type Glyph } from "./glyf";
@@ -26,7 +26,6 @@ import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple, plainOffset, pointCount, readSource, type Part } from "./transform";
 import { readTuples } from "./variation";
 
-const WEIGHT_MIN = 100, WEIGHT_MAX = 900;
 const STEP = 0.0021; // of a Regular's stem, for each unit of weight: a Bold's stem is 1.63 times a Regular's
 const STEM_MOST = 0.1; // of the em: strokes already heavier grow no faster than ones this thick
 const LEVEL = 0.85, LEVEL_BEND = 1.5; // a level stroke's growth beside an upright's: LEVEL × (its thickness / the upright's) ^ LEVEL_BEND
@@ -52,7 +51,7 @@ export function weightAxis(font: Uint8Array): Axis | null {
   const tables = readTables(font), fvar = tables.get("fvar");
   if (fvar && fvarTags(fvar).includes("wght")) return null;
   const b = build(tables);
-  return b && { tag: "wght", min: Math.min(WEIGHT_MIN, b.weight), default: b.weight, max: Math.max(WEIGHT_MAX, b.weight), synthetic: "drawn" };
+  return b && drawnWeight(b.weight);
 }
 
 function build(tables: Map<string, Uint8Array>): Build | null {

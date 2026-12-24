@@ -1,5 +1,5 @@
 import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
-import type { CatalogFont } from "../core/catalog";
+import type { Catalog } from "../core/catalog";
 import { applyStart, startOf, startsFor, type StartId } from "../core/starts";
 import { linkText } from "../core/link";
 import { surprise, surpriseAxes } from "../core/surprise";
@@ -33,6 +33,7 @@ import { drawnSettings, loadStems } from "./drawn";
 import { effectFace } from "./effectFace";
 import { codingSection } from "./coding";
 import { scriptsSection } from "./scripts";
+import { donorFonts, donorOptions, onLibrary } from "./library";
 import { livingSection } from "./living";
 import { fontBytes, fontPaired, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 import { unevenList } from "./uneven";
@@ -75,7 +76,7 @@ function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLEl
 }
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el: HTMLElement; focusSliders: () => void } {
+export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; focusSliders: () => void } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
   // New values inside the range where no letter breaks (core/surprise); Undo takes them back.
   // The sliders Surprise leaves where they are, by tag, kept across fonts and visits; chosen in a menu beside it.
@@ -270,13 +271,13 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
       sync();
     });
   };
-  // Letters from another catalog font (core/mixing): typed letters, a font to take them from, and what is taken so far.
+  // Letters from another font of the list (core/mixing): typed letters, a font to take them from, and what is taken so far.
   const mixLetters = h("input", { class: "input mix-letters", id: "mix-letters", type: "text", maxlength: 24, autocomplete: "off", spellcheck: "false", placeholder: t("mix.letters"), "aria-label": t("mix.letters") }) as HTMLInputElement;
   const mixFrom = h("select", { class: "input", id: "mix-from", "aria-label": t("mix.from") }) as HTMLSelectElement;
   const take = () => {
     const chars = [...new Set([...mixLetters.value].filter((c) => MIXABLE.test(c)))];
     if (!chars.length || !mixFrom.value) return;
-    store.update((s) => chars.reduce((st, c) => setMix(st, c, mixFrom.value, catalog), s));
+    store.update((s) => chars.reduce((st, c) => setMix(st, c, mixFrom.value, donorFonts(catalog)), s));
     mixLetters.value = "";
   };
   mixLetters.addEventListener("keydown", (e) => { if (e.key === "Enter") take(); });
@@ -495,23 +496,24 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   /** Gives letters back to the font; the focus goes to the cell that takes the place of the one that left. */
   const giveBack = (cs: readonly string[]) => {
     const at = [...mixList.querySelectorAll(".taken-letter")].indexOf(document.activeElement as Element);
-    store.update((s) => cs.reduce((x, c) => setMix(x, c, null, catalog), s));
+    store.update((s) => cs.reduce((x, c) => setMix(x, c, null, donorFonts(catalog)), s));
     const left = mixList.querySelectorAll<HTMLElement>(".taken-letter");
     (left[Math.min(Math.max(at, 0), left.length - 1)] ?? mixLetters).focus({ preventScroll: true });
   };
   let mixFor: object | null = null;
+  onLibrary(() => { mixFor = null; buildMix(); });
   const buildMix = () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
     if (mixFor !== base) {
       mixFor = base;
       const keep = mixFrom.value;
-      mixFrom.replaceChildren(...catalog.filter((f) => f.id !== base.id).map((f) => h("option", { value: f.id }, f.family)));
+      mixFrom.replaceChildren(...donorOptions(catalog, base));
       if (keep && keep !== base.id) mixFrom.value = keep;
     }
     const by = new Map<string, string[]>();
     for (const [c, from] of Object.entries(s.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
     mixList.replaceChildren(...[...by].map(([from, cs]) => {
-      const donor = catalog.find((f) => f.id === from);
+      const donor = donorFonts(catalog).find((f) => f.id === from);
       const family = donor?.family ?? from;
       // A letter's cell gives that letter back; its cross shows on hover and focus, always on a touch screen.
       const letters = h("div", { class: "taken-letters" }, ...cs.map((c) =>
@@ -609,7 +611,7 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     drawTiles();
   };
   effectsBox.addEventListener("click", (e) => { if ((e.target as Element).closest(".fold-button")) drawTiles(); });
-  const [alphabet, starts, ...sections] = foldable([[alphabetSection(store), "alphabet"], [startsBox, "starts"], [effectsBox, "effects"], [livingSection(store, catalog), "living"], [codingSection(store), "coding"], [scriptsSection(store, catalog), "scripts"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
+  const [alphabet, starts, ...sections] = foldable([[alphabetSection(store), "alphabet"], [startsBox, "starts"], [effectsBox, "effects"], [livingSection(store, catalog), "living"], [codingSection(store), "coding"], [scriptsSection(store, catalog.fonts), "scripts"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     alphabet!, starts!, italicRow,

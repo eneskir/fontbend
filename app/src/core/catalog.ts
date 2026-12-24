@@ -27,8 +27,12 @@ export type CatalogFont = {
   readonly axes: readonly Axis[];
   readonly files: { readonly upright: FontFile; readonly italic?: FontFile };
   readonly licenseFile: string;
-  /** The default instance cut to the letters of the family name, for the font list. */
-  readonly nameFile: string;
+  /** The default instance cut to the letters of its cell in the font list; none for a library font. */
+  readonly nameFile?: string;
+  /** A library font's (core/library) letters for its cell in the font list: their outline, y down from the line, and their width, in thousandths of an em. */
+  readonly cell?: { readonly width: number; readonly path: string };
+  /** For a library font made for one alphabet beside Latin: that alphabet's ISO 15924 code. */
+  readonly script?: string;
   /**
    * The whole font with every axis, cut to the letters of the Latin samples, shown while the font downloads;
    * `text` is every letter it draws. None for a font file the user opened.
@@ -44,7 +48,7 @@ export type CatalogFont = {
 
 export type Catalog = { readonly source: { readonly repository: string; readonly commit: string }; readonly fonts: readonly CatalogFont[] };
 
-const CATEGORIES: readonly Category[] = ["sans", "serif", "slab", "display", "mono", "handwriting"];
+export const CATEGORIES: readonly Category[] = ["sans", "serif", "slab", "display", "mono", "handwriting"];
 /** The kinds of font whose serifs fold (core/serifs); a font the user opened has no kind. */
 export const SERIFED: ReadonlySet<Category | null> = new Set<Category>(["serif", "slab"]);
 
@@ -72,6 +76,16 @@ const withBreaks = (axis: Axis, below: unknown, above: unknown, letters: LetterB
   ...axis, ...(below !== undefined ? { breaksBelow: below as number } : {}), ...(above !== undefined ? { breaksAbove: above as number } : {}),
   ...(letters.below || letters.above ? { letters } : {}),
 });
+
+/** An axis as the catalog's files write it, or null when it doesn't hold; a break point lies past the font's own range and inside the slider's reach. */
+export function parseAxis(a: unknown): Axis | null {
+  if (!isObject(a) || typeof a.tag !== "string" || !TAG.test(a.tag) || typeof a.min !== "number" || typeof a.default !== "number" || typeof a.max !== "number" || !(a.min <= a.default && a.default <= a.max)) return null;
+  const axis: Axis = { tag: a.tag, min: a.min, default: a.default, max: a.max }, r = reach(axis), below = a.breaksBelow, above = a.breaksAbove;
+  if (below !== undefined && !(typeof below === "number" && below >= r.min && below <= a.min)) return null;
+  if (above !== undefined && !(typeof above === "number" && above <= r.max && above >= a.max)) return null;
+  const letters = parseLetters(a.letters, below, above, r.min, r.max);
+  return letters && withBreaks(axis, below, above, letters);
+}
 
 /**
  * Turns catalog.json, as scripts/build-catalog.py writes it, into the catalog the app uses.
@@ -105,18 +119,9 @@ export function parseCatalog(data: unknown, drawnBreaks: unknown = {}): Catalog 
     if (!Number.isInteger(glyphs) || (glyphs as number) < 1) fail(`bad glyph count ${String(glyphs)}`);
     if (!Array.isArray(missingTurkish) || missingTurkish.length > 0) fail(`missing Turkish letters ${JSON.stringify(missingTurkish)}`);
     const parsedAxes = Array.isArray(axes) ? axes.flatMap((a: unknown) => {
-      if (isObject(a) && typeof a.tag === "string" && TAG.test(a.tag) && typeof a.min === "number" && typeof a.default === "number" && typeof a.max === "number" && a.min <= a.default && a.default <= a.max) {
-        const axis: Axis = { tag: a.tag, min: a.min, default: a.default, max: a.max };
-        // A break point lies past the font's own range and inside the slider's reach.
-        const r = reach(axis);
-        const below = a.breaksBelow, above = a.breaksAbove;
-        const belowOk = below === undefined || (typeof below === "number" && below >= r.min && below <= a.min);
-        const aboveOk = above === undefined || (typeof above === "number" && above <= r.max && above >= a.max);
-        const letters = belowOk && aboveOk ? parseLetters(a.letters, below as number | undefined, above as number | undefined, r.min, r.max) : null;
-        if (letters) return [withBreaks(axis, below, above, letters)];
-      }
-      fail(`bad axis ${JSON.stringify(a)}`);
-      return [];
+      const axis = parseAxis(a);
+      if (!axis) fail(`bad axis ${JSON.stringify(a)}`);
+      return axis ? [axis] : [];
     }) : [];
     if (parsedAxes.length === 0) fail("not a variable font");
     const file = (f: unknown): FontFile | undefined =>

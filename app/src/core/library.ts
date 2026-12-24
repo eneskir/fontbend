@@ -1,0 +1,74 @@
+/**
+ * The library: the other open variable fonts of google/fonts beside the catalog, listed in library.json
+ * (scripts/build-library.py, which also says what enters). They work as catalog fonts do, with less measured:
+ * no first look, and no break marks on the sliders Fontbend adds.
+ */
+import { drawnWeight, withSynthetic } from "./axis";
+import { CATEGORIES, ID, parseAxis, SERIFED, type CatalogFont, type Category, type FontFile } from "./catalog";
+
+/** An axis's break point as library.json keeps it: the value, then each letter's own. */
+type Break = readonly [value: number, letters: Readonly<Record<string, number>>];
+type Entry = {
+  readonly id: string;
+  readonly family: string;
+  readonly category: string;
+  readonly version: string;
+  readonly copyright: string;
+  readonly trademark?: boolean;
+  readonly glyphs: number;
+  /** The file in google/fonts, its size and its SHA-256: the upright one, then the italic. */
+  readonly files: readonly (readonly [source: string, bytes: number, sha256: string])[];
+  readonly axes: readonly (readonly [tag: string, min: number, def: number, max: number])[];
+  readonly breaks?: Readonly<Record<string, { readonly breaksBelow?: Break; readonly breaksAbove?: Break }>>;
+  /** The weight a font without a Weight axis is drawn at. */
+  readonly weight?: number;
+  readonly script?: string;
+  readonly cell: readonly [width: number, path: string];
+};
+
+/** Where the site keeps a library font's file; tools/fetch_library.py puts it there. */
+const libraryPath = (id: string, sha256: string, italic: boolean): string => `catalog/${id}/${id}${italic ? "-italic" : ""}.${sha256.slice(0, 8)}.ttf`;
+
+/** An axis of the entry with its break points; null when it doesn't hold. */
+function axisOf(e: Entry, [tag, min, def, max]: Entry["axes"][number]) {
+  const { breaksBelow: below, breaksAbove: above } = e.breaks?.[tag] ?? {};
+  const letters = { ...(below && Object.keys(below[1]).length && { below: below[1] }), ...(above && Object.keys(above[1]).length && { above: above[1] }) };
+  return parseAxis({ tag, min, default: def, max, ...(below && { breaksBelow: below[0] }), ...(above && { breaksAbove: above[0] }), ...(Object.keys(letters).length && { letters }) });
+}
+
+/** The fonts of library.json; every problem is listed at once. `taken`: the catalog's ids. */
+export function parseLibrary(data: unknown, taken: Iterable<string> = []): CatalogFont[] {
+  const { schemaVersion, fonts: entries } = data as { schemaVersion?: unknown; fonts?: readonly Entry[] };
+  if (schemaVersion !== 1 || !Array.isArray(entries)) throw new Error("library.json: expected schemaVersion 1 and fonts");
+  const problems: string[] = [], seen = new Set(taken);
+  const fonts = (entries as readonly Entry[]).map((e): CatalogFont => {
+    const fail = (why: string) => void problems.push(`${e.id}: ${why}`);
+    if (!ID.test(e.id)) fail("id must be lowercase words joined by hyphens");
+    if (seen.has(e.id)) fail("id used twice");
+    seen.add(e.id);
+    const category = e.category as Category;
+    if (!CATEGORIES.includes(category)) fail(`unknown category ${e.category}`);
+    if (!e.family || !e.copyright || !(e.glyphs > 0)) fail("no family name, copyright line or glyph count");
+    if (/reserved\s+font\s+names?/i.test(e.copyright)) fail("declares a Reserved Font Name");
+    if (e.files.length < 1 || e.files.length > 2 || e.files.some(([source, bytes, sha]) => !source.startsWith("ofl/") || !(bytes > 0) || !/^[0-9a-f]{64}$/.test(sha))) fail("bad files");
+    if (!(e.cell[0] > 0) || !e.cell[1]) fail("no outline for its cell");
+    const own = e.axes.flatMap((raw) => {
+      const axis = axisOf(e, raw);
+      if (!axis) fail(`bad axis ${JSON.stringify(raw)}`);
+      return axis ? [axis] : [];
+    });
+    if (own.length === 0) fail("not a variable font");
+    if (own.some((a) => a.tag === "wght") === (e.weight !== undefined)) fail("names its one weight only when it has no Weight axis");
+    const [upright, italic] = e.files.map(([source, bytes, sha], i): FontFile => ({ path: libraryPath(e.id, sha, i === 1), source, bytes }));
+    return {
+      id: e.id, category, family: e.family, version: e.version, copyright: e.copyright, trademark: e.trademark === true, glyphs: e.glyphs,
+      axes: withSynthetic(e.weight === undefined ? own : [...own, drawnWeight(e.weight)], SERIFED.has(category)),
+      files: italic ? { upright: upright!, italic } : { upright: upright! },
+      licenseFile: `catalog/${e.id}/OFL.txt`,
+      cell: { width: e.cell[0], path: e.cell[1] },
+      ...(e.script !== undefined && { script: e.script }),
+    };
+  });
+  if (problems.length > 0) throw new Error(`library.json has ${problems.length} problem(s):\n${problems.join("\n")}`);
+  return fonts;
+}

@@ -296,6 +296,10 @@ hr.menu-rule { margin: 4px 0; }
 .secondary-button:hover, .secondary-button:focus-visible { border-color: var(--line-strong); }
 .open-own { flex: none; margin-top: 8px; }
 .font-cell-sample { font-size: 28px; line-height: 32px; font-weight: 400; }
+/* A library font's letters come as an outline, so the list needs no font file for each. */
+.font-cell-letters { height: 32px; max-width: 100%; align-self: flex-start; overflow: visible; fill: currentColor; }
+.show-all { margin-top: 4px; }
+.show-all[hidden] { display: none; }
 .font-cell-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .font-item:hover, .font-item:focus-visible { background: var(--line); }
 /* The lines that say what the arrow keys do: shown while the keys are in use and the focus is where they apply. */

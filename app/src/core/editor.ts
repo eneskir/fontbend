@@ -57,6 +57,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   coding: null,
   fill: false,
   figures: false,
+  oneWidth: false,
   scripts: {},
   level: false,
   effect: null,
@@ -142,8 +143,8 @@ export function setPairing(state: EditorState, change: Partial<Pairing>): Editor
 export function setLiving(state: EditorState, living: Living | null, fonts: readonly CatalogFont[]): EditorState {
   const { living: old, mix } = state.settings;
   if ((old && livingText(old)) === (living && livingText(living)) || (living?.kind === "font" && living.from === uprightFont(baseFont(state.font)).id)) return state;
-  const { kit, tweaks, drawings, kerns, pairing, coding, fill, figures, scripts } = state.settings;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, scripts }), settings: { ...state.settings, living } };
+  const { kit, tweaks, drawings, kerns, pairing, coding, fill, figures, oneWidth, scripts } = state.settings;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, living } };
 }
 
 /** The signs of code, the zero and the terminal's marks (core/coding); one that asks for nothing is none. */
@@ -160,12 +161,16 @@ export const setFill = (state: EditorState, fill: boolean): EditorState =>
 export const setFigures = (state: EditorState, figures: boolean): EditorState =>
   state.settings.figures === figures ? state : { ...state, font: withOwn(state.font, { figures }), settings: { ...state.settings, figures } };
 
+/** Draws every letter into a cell as wide as the next (core/oneWidth), or leaves them as the font has them. */
+export const setOneWidth = (state: EditorState, oneWidth: boolean): EditorState =>
+  state.settings.oneWidth === oneWidth ? state : { ...state, font: withOwn(state.font, { oneWidth }), settings: { ...state.settings, oneWidth } };
+
 /** An alphabet the font lacks (core/scripts), its letters taken from the catalog font `from`, or left out again with null; nothing for the font itself. */
 export function setScript(state: EditorState, script: Script, from: string | null, fonts: readonly CatalogFont[]): EditorState {
   const { [script]: old, ...rest } = state.settings.scripts;
   if ((old ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
-  const { mix, kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures } = state.settings, scripts = from ? { ...rest, [script]: from } : rest;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, scripts }), settings: { ...state.settings, scripts } };
+  const { mix, kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, oneWidth } = state.settings, scripts = from ? { ...rest, [script]: from } : rest;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, scripts } };
 }
 
 /** Lines as tall on every system, with text in their middle (core/spacing), or as the font has them. */
@@ -215,7 +220,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays, as do the faults put right in it. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, scripts: {}, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

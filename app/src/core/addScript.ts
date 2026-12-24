@@ -8,7 +8,7 @@ import { writeCmap } from "./draw";
 import { accentKin, evenPairs } from "./evenPairs";
 import { masters, type Dot, type Own, type V } from "./everywhere";
 import { flatten } from "./flatten";
-import type { Glyph } from "./glyf";
+import { outline, type Glyph } from "./glyf";
 import { readGsub, writeGsub } from "./gsub";
 import { widenGvar, type Written } from "./gvar";
 import { kernLetters, type Kerns } from "./kern";
@@ -27,16 +27,16 @@ const GPOS_EXTENSION = 9;
 /** Marks next to a letter, whose room beside an added one is evened too. */
 const BESIDE = [...".,:;!?-»«\"'()"];
 
-type Letter = { readonly xs: number[]; readonly ys: number[]; readonly on: readonly boolean[]; readonly ends: readonly number[]; readonly advance: number };
-type Look = (c: string) => Letter | null;
+export type Letter = { readonly xs: number[]; readonly ys: number[]; readonly on: readonly boolean[]; readonly ends: readonly number[]; readonly advance: number };
+export type Look = (c: string) => Letter | null;
 /** What letters of one size are like: how tall, how wide and how far apart they are, how thick a stem is, how thin a level stroke beside it, and how it leans. */
-type Measure = { readonly tall: number; readonly wide: number; readonly room: number; readonly stem: number; readonly level: number; readonly lean: number };
+export type Measure = { readonly tall: number; readonly wide: number; readonly room: number; readonly stem: number; readonly level: number; readonly lean: number };
 
-const glyphOf = (l: Letter): Glyph => ({ points: l.xs.map((x, i) => ({ x, y: l.ys[i]!, on: l.on[i]! })), ends: [...l.ends] });
+export const glyphOf = (l: Letter): Glyph => ({ points: l.xs.map((x, i) => ({ x, y: l.ys[i]!, on: l.on[i]! })), ends: [...l.ends] });
 const mean = (ns: readonly number[]) => ns.reduce((a, b) => a + b, 0) / ns.length;
 
 /** The small letters of a font, or its capitals, at one place on its sliders; null where it lacks those looked at. */
-function measure(look: Look, small: boolean): Measure | null {
+export function measure(look: Look, small: boolean): Measure | null {
   const flat = look(small ? "x" : "H"), stem = look(small ? "l" : "H"), letters = [...(small ? "nou" : "HOE")].flatMap((c) => look(c) ?? []);
   if (!flat || !stem || !letters.length) return null;
   // The l is looked at where it is a stem in any design: over a tail at its foot, under a flag at its top. An H, beside its bar.
@@ -49,10 +49,10 @@ function measure(look: Look, small: boolean): Measure | null {
 }
 
 /** A font's letters at any place on its own sliders. */
-function donorLetters(font: Uint8Array) {
-  const tables = readTables(font), map = glyphMap(tables.get("cmap")!), gvar = tables.get("gvar")!, hhea = tables.get("hhea")!, hmtx = view(tables.get("hmtx")!), kept = new Map<string, ReturnType<typeof taken>>();
+export function donorLetters(font: Uint8Array) {
+  const tables = readTables(font), map = glyphMap(tables.get("cmap")!), gvar = tables.get("gvar"), hhea = tables.get("hhea")!, hmtx = view(tables.get("hmtx")!), kept = new Map<string, ReturnType<typeof taken>>();
   const taken = (c: string) => {
-    const gid = map.get(codeOf(c)), f = gid === undefined ? null : flatten(tables, gvar, gid);
+    const gid = map.get(codeOf(c)), plain = gid === undefined || gvar ? null : outline(tables, gid), f = gid === undefined ? null : gvar ? flatten(tables, gvar, gid) : plain && { glyph: plain, tuples: [] };
     if (!f?.glyph.points.length) return null;
     return { ...f, deltas: f.tuples.map((t) => deltasFor(t, f.glyph)), wide: hmtx.getUint16(advanceOffset(hhea, gid!)), on: f.glyph.points.map((p) => p.on) };
   };
@@ -71,7 +71,7 @@ function donorLetters(font: Uint8Array) {
     });
     return { xs: xs.map((x) => x - left), ys, on: l.on, ends: l.glyph.ends, advance: right - left };
   };
-  return { map, axes: axisRanges(tables), place: normalizer(tables), at };
+  return { map, axes: axisRanges(tables), place: tables.has("fvar") ? normalizer(tables) : () => [], at };
 }
 
 /**

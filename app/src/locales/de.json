@@ -179,6 +179,8 @@
   "adjust.spacing": "Abstände",
   "adjust.spacingNote": "Wird in die heruntergeladene Schrift geschrieben und gilt in jeder App.",
   "adjust.figuresNote": "Zahlen stehen in Tabellen und Preislisten genau untereinander.",
+  "adjust.oneWidth": "Buchstaben gleicher Breite",
+  "adjust.oneWidthNote": "Wie in einer Schrift für Code. i, l, I und 1 bekommen Füße, damit man sie unterscheidet.",
   "adjust.more": "Mehr ↓",
   "adjust.starts": "Fertige Startpunkte",
   "adjust.about.starts": "Ein Klick stellt die Regler für einen Zweck ein.",

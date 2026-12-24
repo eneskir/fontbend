@@ -179,6 +179,8 @@
   "adjust.spacing": "Espaçamento",
   "adjust.spacingNote": "Gravado na fonte que você baixa, vale em qualquer app.",
   "adjust.figuresNote": "Os números ficam alinhados em tabelas e listas de preços.",
+  "adjust.oneWidth": "Letras da mesma largura",
+  "adjust.oneWidthNote": "Como em uma fonte para código. i, l, I e 1 ganham pés para você distinguir.",
   "adjust.more": "Mais ↓",
   "adjust.starts": "Pontos de partida",
   "adjust.about.starts": "Um clique ajusta os controles para um uso.",

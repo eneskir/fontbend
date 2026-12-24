@@ -6,7 +6,7 @@ import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { TEXT } from "../core/colour";
@@ -20,6 +20,7 @@ import { uprightFont } from "../core/italic";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
+import { codingOffers } from "../core/coding";
 import { figureOffer } from "../core/figures";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { num, t, tn, type Key } from "../i18n";
@@ -233,9 +234,11 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
   const figuresOn = ({ settings }: EditorState) => settings.figures || settings.options.includes("tnum");
   const figuresBox = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => (figureWay === "tnum" ? setOption(s, "tnum", figuresBox.checked) : setFigures(s, figuresBox.checked))) }) as HTMLInputElement;
   const figuresRow = h("label", { class: "figures-row coding-all", hidden: true }, figuresBox, h("span", {}, t("option.tnum"), h("span", { class: "meta" }, t("adjust.figuresNote"))));
+  const oneWidthBox = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => setOneWidth(s, oneWidthBox.checked)) }) as HTMLInputElement;
+  const oneWidthRow = h("label", { class: "figures-row coding-all", hidden: true }, oneWidthBox, h("span", {}, t("adjust.oneWidth"), h("span", { class: "meta" }, t("adjust.oneWidthNote"))));
   const spacingBox = h("div", { class: "spacing", hidden: true },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.spacing"))),
-    h("p", { class: "meta options-note" }, t("adjust.spacingNote")), spacingList, figuresRow);
+    h("p", { class: "meta options-note" }, t("adjust.spacingNote")), spacingList, figuresRow, oneWidthRow);
   let spacing: { tracking: Slider; leading: Slider; own: number } | null = null;
   let spacingFor: object | null = null;
   const buildSpacing = () => {
@@ -245,12 +248,14 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     spacing = null;
     spacingList.replaceChildren();
     spacingBox.hidden = true;
-    figuresRow.hidden = true;
-    // Asked of the font itself: one whose figures were made alike would have no more to offer.
-    fontBytes((font.mixed?.figures ? withOwn(font, { figures: false }) : font).files.upright).then(figureOffer).catch(() => null).then((way) => {
+    figuresRow.hidden = oneWidthRow.hidden = true;
+    // Asked of the font itself: one made alike already would have no more to offer.
+    fontBytes((font.mixed?.figures || font.mixed?.oneWidth ? withOwn(font, { figures: false, oneWidth: false }) : font).files.upright).then((b) => ({ way: figureOffer(b), even: !!codingOffers(b) }), () => ({ way: null, even: true })).then(({ way, even }) => {
       if (store.get().font !== font) return;
       figureWay = way;
-      figuresRow.hidden = !way;
+      // Letters of one width bring figures of one width.
+      figuresRow.hidden = !way || !!font.mixed?.oneWidth;
+      oneWidthRow.hidden = even;
     });
     fontBytes(font.files.upright).then((b) => fontLeading(readTables(b)), () => null).then((own) => {
       if (store.get().font !== font || own === null) return;
@@ -680,10 +685,11 @@ export function adjustPanel(store: Store, catalog: readonly CatalogFont[]): { el
     const state = store.get();
     syncStarts();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
-    const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, leading, pairing, living, coding, figures, scripts, effect, italic } = state.settings;
-    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options, scripts].some((all) => Object.keys(all).length) && tracking === 0 && leading === null && !pairing.even && !living && !coding && !figures && !effect && !italic;
+    const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, leading, pairing, living, coding, figures, oneWidth, scripts, effect, italic } = state.settings;
+    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options, scripts].some((all) => Object.keys(all).length) && tracking === 0 && leading === null && !pairing.even && !living && !coding && !figures && !oneWidth && !effect && !italic;
     syncEffects();
     figuresBox.checked = figuresOn(state);
+    oneWidthBox.checked = state.settings.oneWidth;
     if (spacing) { spacing.tracking.set(state.settings.tracking); spacing.leading.set(state.settings.leading ?? spacing.own); }
     const family = sampleFamilies(state.font), axes = drawnSettings(state);
     for (const { tag, box, letters } of optionRows) {

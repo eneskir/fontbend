@@ -52,6 +52,8 @@ export type FontSettings = {
   readonly fill: boolean;
   /** Figures as wide as each other, for tables (core/figures). */
   readonly figures: boolean;
+  /** Every letter as wide as the next, as for code (core/oneWidth). */
+  readonly oneWidth: boolean;
   /** Alphabets the font lacks, and the catalog font each comes from (core/scripts). */
   readonly scripts: Scripts;
   /** Lines as tall on every system, with text in their middle (core/spacing). */
@@ -73,7 +75,7 @@ export type Decoded = { readonly ok: true; readonly settings: FontSettings } | {
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2", "otf", "ufo", "line"] as const;
-const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "kn", "kg", "live", "code", "fill", "tf", "add", "lvl", "fx", "sub", "subt", "out"]);
+const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "kn", "kg", "live", "code", "fill", "tf", "mono", "add", "lvl", "fx", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -100,6 +102,7 @@ export function encodeSettings(s: FontSettings): string {
   if (s.coding) p.set("code", codingText(s.coding));
   if (s.fill) p.set("fill", "1");
   if (s.figures) p.set("tf", "1");
+  if (s.oneWidth) p.set("mono", "1");
   if (scriptsText(s.scripts)) p.set("add", scriptsText(s.scripts));
   if (s.level) p.set("lvl", "1");
   if (s.effect) p.set("fx", effectText(s.effect));
@@ -174,10 +177,11 @@ export function decodeSettings(text: string): Decoded {
   const code = p.get("code"), coding = code === null ? null : readCoding(code);
   if (code !== null && !coding) return err(`bad signs of code ${code}`);
 
-  const fill = p.get("fill"), level = p.get("lvl"), figures = p.get("tf");
+  const fill = p.get("fill"), level = p.get("lvl"), figures = p.get("tf"), oneWidth = p.get("mono");
   if ((fill !== null && fill !== "1") || (level !== null && level !== "1")) return err(`bad fixes ${fill} ${level}`);
 
   if (figures !== null && figures !== "1") return err(`bad figures ${figures}`);
+  if (oneWidth !== null && oneWidth !== "1") return err(`bad mono ${oneWidth}`);
 
   const add = p.get("add"), scripts = readScripts(add ?? "");
   if (!scripts || add === "") return err(`bad alphabets ${add}`);
@@ -193,5 +197,5 @@ export function decodeSettings(text: string): Decoded {
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, kerns, pairing, living, coding, fill: fill === "1", figures: figures === "1", scripts, level: level === "1", effect, subset: subset as Subset, subsetText, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, kerns, pairing, living, coding, fill: fill === "1", figures: figures === "1", oneWidth: oneWidth === "1", scripts, level: level === "1", effect, subset: subset as Subset, subsetText, formats } };
 }

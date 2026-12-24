@@ -89,6 +89,8 @@
   "preview.guides": "Linhas",
   "preview.guidesOpacity": "Intensidade das linhas-guia",
   "preview.guideNames": "Nomes",
+  "preview.optionsShow": "Mostrar as opções de visualização",
+  "preview.optionsHide": "Ocultar as opções de visualização",
   "preview.inUse": "Em uso",
   "preview.usePoster": "Cartaz",
   "preview.useArticle": "Artigo",

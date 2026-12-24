@@ -89,6 +89,8 @@
   "preview.guides": "Линии",
   "preview.guidesOpacity": "Яркость направляющих линий",
   "preview.guideNames": "Названия",
+  "preview.optionsShow": "Показать параметры вида",
+  "preview.optionsHide": "Скрыть параметры вида",
   "preview.inUse": "В деле",
   "preview.usePoster": "Плакат",
   "preview.useArticle": "Статья",

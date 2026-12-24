@@ -71,13 +71,32 @@ ul { list-style: none; }
 }
 /* The bar's fields and buttons start level with the document's tab and leave as much room under them as over them. */
 @media (width > 760px) { .app-bar { --control: 28px; } }
-/* How strongly the metric guides show (ui/preview.ts): in the status bar, ending where the canvas ends. */
-.guide-control { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 calc(400px - 16px) 0 auto; }
-.guide-opacity { width: 72px; accent-color: var(--ink-muted); }
-.guide-control { margin-left: auto; }
-.guide-opacity { height: 24px; }
+/* The ways of looking at the sample (ui/preview.ts): the chrome steps up into the canvas's lower right corner, with the
+   same curves as beside the document's tab, and folds to its arrow (design 24.12). --step is the curve, the canvas's own. */
+.guide-control { --step: 10px; position: absolute; right: 0; bottom: 0; z-index: 2; display: flex; align-items: center; height: 36px; padding: 4px 8px 0; background: var(--surface); border-radius: var(--step) 0 0 0; white-space: nowrap; }
+.guide-control::before, .guide-control::after { content: ""; position: absolute; width: var(--step); height: var(--step); background: radial-gradient(circle at 0 0, transparent calc(var(--step) - 0.5px), var(--surface) var(--step)); pointer-events: none; }
+.guide-control::before { right: 100%; bottom: 0; }
+.guide-control::after { right: 0; bottom: 100%; }
+/* It slides open and shut: the column goes between its content's width and none, and takes the step's edge along.
+   Shut, its controls leave the Tab order once the slide ends. The row's padding is room for its focus rings. */
+.guide-slide { display: grid; grid-template-columns: 1fr; transition: grid-template-columns 0.2s var(--slide), visibility 0.2s; --slide: cubic-bezier(0.3, 0, 0.1, 1); }
+.is-folded > .guide-slide { grid-template-columns: 0fr; visibility: hidden; }
+.guide-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 0; overflow: hidden; }
+.guide-row > :last-child { margin-right: 8px; }
+.guide-grip::before { transition: transform 0.2s; }
+@media (prefers-reduced-motion: reduce) { .guide-slide, .guide-grip::before { transition: none; } }
+/* The canvas's scrollbars end where the step's curves begin, the one along the foot as the step slides (--step-width,
+   ui/preview.ts). In Draw the words under the letter end above the step. */
+@media (width > 760px) {
+  .canvas:has(> .guide-control:not([hidden])) > .stage::-webkit-scrollbar-track:vertical { margin-bottom: 46px; }
+  .canvas:has(> .guide-control:not([hidden])) > .stage::-webkit-scrollbar-track:horizontal { margin-right: calc(var(--step-width, 0px) + 10px); }
+  .canvas > .stage.is-draw { padding-bottom: 36px; }
+}
+.guide-opacity { width: 72px; height: 24px; accent-color: var(--ink-muted); }
 .guide-strength { display: flex; align-items: center; gap: 6px; }
-.guide-names { height: 20px; padding: 0 6px; }
+/* Close up and Names are the same button; off, its edge still shows it can be pressed. */
+.guide-row > .chip { flex: none; height: 20px; padding: 0 6px; }
+.guide-row > .chip[aria-pressed="false"] { border-color: var(--line-strong); color: var(--ink); }
 /* The document's tab: the canvas grows up into it, with concave corners where the two meet. */
 .doc-name { position: relative; flex: none; align-self: flex-end; display: flex; max-width: 240px; height: 34px; align-items: center; margin-left: 0; padding: 0 14px 6px; /* its words on the line of the fields' words, its curve in the bar's gap */ background: var(--paper); border-radius: 6px 6px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
 .doc-name::before, .doc-name::after { content: ""; position: absolute; bottom: 0; width: 8px; height: 8px; }
@@ -109,9 +128,6 @@ ul { list-style: none; }
 .icon-redo { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.5 4.5 13 7l-2.5 2.5M12.75 7H6a3 3 0 0 0 0 6h3' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-link { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 9.5 9.5 7M6.25 7.75 4.5 9.5a2.12 2.12 0 0 0 3 3l1.75-1.75M9.75 8.25 11.5 6.5a2.12 2.12 0 0 0-3-3L6.75 5.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon[hidden] { display: none; }
-.icon-loupe { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7 2.75a4.25 4.25 0 1 0 0 8.5 4.25 4.25 0 1 0 0-8.5M10 10l3.5 3.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
-.loupe-toggle { height: 24px; padding: 0 8px; }
-.loupe-toggle[aria-pressed="true"] { background: var(--paper); }
 .text-button:disabled .icon { opacity: .45; }
 .status-bar { grid-column: 3 / 5; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; padding: 0 16px; }
 /* In a narrow window the words take a line of their own over the controls instead of a thin column beside them. */
@@ -138,12 +154,13 @@ ul { list-style: none; }
 #app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
 /* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
 /* The drawer's handle stands in the bar, just before the document's tab. */
-.drawer-grip { position: relative; display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: 28px; margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
-.drawer-grip::before { content: ""; display: block; width: 10px; height: 10px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.drawer-grip, .guide-grip { position: relative; display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: 28px; margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
+.guide-grip { margin-left: 0; }
+.drawer-grip::before, .guide-grip::before { content: ""; display: block; width: 10px; height: 10px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* The pointer reaches 24 px across, the arrow's own box stays narrow. */
-.drawer-grip::after { content: ""; position: absolute; inset: 0 -4px; }
-.drawer-grip:hover, .drawer-grip:focus-visible { color: var(--ink); }
-#app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before { transform: scaleX(-1); }
+.drawer-grip::after, .guide-grip::after { content: ""; position: absolute; inset: 0 -4px; }
+.drawer-grip:hover, .drawer-grip:focus-visible, .guide-grip:hover, .guide-grip:focus-visible { color: var(--ink); }
+#app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before, .is-folded > .guide-grip::before { transform: scaleX(-1); }
 .drawer, .stage, .panel { overflow: auto; }
 /* Scrollbars in the interface's colours: a thin bar with the controls' slight corner (1 px on the 4 px bar), no arrows. */
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -954,7 +971,7 @@ label.file:has(:disabled) { cursor: default; }
 /* The close-up window (ui/loupe.ts): one letter large, the font as made over the font as it ships.
    In .loupe-diff the two layers are white on black and their difference is white only where they differ;
    the SVG filter turns that white into the blue of a change and the rest into nothing. */
-.loupe { position: fixed; right: 344px; bottom: 40px; z-index: 30; width: 400px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
+.loupe { position: fixed; right: 344px; bottom: 76px; z-index: 30; width: 400px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
 .loupe-head { display: flex; align-items: center; gap: 8px; height: 36px; cursor: move; touch-action: none; user-select: none; }
 .loupe-title { flex: 1; font-weight: 500; }
 .loupe-letter { width: 120px; height: 26px; padding: 0 6px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); cursor: text; }
@@ -968,7 +985,6 @@ label.file:has(:disabled) { cursor: default; }
 .loupe-defs { position: absolute; width: 0; height: 0; }
 @media (max-width: 1100px) {
   .workspace { grid-template-columns: 48px auto minmax(0, 1fr) 320px; }
-  .guide-control { margin-right: calc(320px - 16px); }
 }
 /* Below 900 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
 @media (max-width: 900px) {

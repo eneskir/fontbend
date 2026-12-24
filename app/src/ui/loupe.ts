@@ -88,8 +88,7 @@ export function loupe(store: Store): HTMLButtonElement {
   const win = h("div", { class: "loupe", role: "dialog", "aria-label": t("closeUp.title"), hidden: true },
     head, view, h("p", { class: "meta loupe-note" }, t("closeUp.note")), changedFilter());
 
-  const toggle = h("button", { class: "text-button loupe-toggle", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "L", title: `${t("closeUp.title")} (L)`, onclick: () => setOpen(!open) },
-    h("span", { class: "icon icon-loupe", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("closeUp.title")));
+  const toggle = h("button", { class: "chip loupe-toggle", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "L", title: `${t("closeUp.title")} (L)`, onclick: () => setOpen(!open) }, t("closeUp.title"));
   document.addEventListener("keydown", (e) => {
     if (e.key.toLowerCase() !== "l" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(document.activeElement) || !toggle.offsetParent) return;
     e.preventDefault();

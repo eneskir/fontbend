@@ -89,6 +89,8 @@
   "preview.guides": "Linien",
   "preview.guidesOpacity": "Deutlichkeit der Hilfslinien",
   "preview.guideNames": "Namen",
+  "preview.optionsShow": "Ansichtsoptionen zeigen",
+  "preview.optionsHide": "Ansichtsoptionen ausblenden",
   "preview.inUse": "Im Einsatz",
   "preview.usePoster": "Plakat",
   "preview.useArticle": "Artikel",

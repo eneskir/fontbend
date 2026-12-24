@@ -110,7 +110,7 @@ function pairs(v: DataView, at: number, alike: Alike): Uint8Array[] {
 }
 
 /** The class of each glyph a ClassDef table names. */
-function classes(v: DataView, at: number): [number, number][] {
+export function classes(v: DataView, at: number): [number, number][] {
   const n = (k: number) => v.getUint16(at + k);
   if (n(0) === 1) return Array.from({ length: n(4) }, (_, i) => [n(2) + i, n(6 + i * 2)]);
   return Array.from({ length: n(2) }, (_, i) => 4 + i * 6).flatMap((r) => Array.from({ length: n(r + 2) - n(r) + 1 }, (_, i): [number, number] => [n(r) + i, n(r + 4)]));

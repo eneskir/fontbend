@@ -1,5 +1,5 @@
 import { BLANK_SHA256 } from "../core/blank";
-import type { Catalog, CatalogFont, Category } from "../core/catalog";
+import { CATEGORIES, type Catalog, type CatalogFont, type Category } from "../core/catalog";
 import { selectFont } from "../core/editor";
 import { FONT_FILTERS, fontFilters, type FontFilter } from "../core/fontFilter";
 import { baseFont } from "../core/mixing";
@@ -9,16 +9,35 @@ import type { Store } from "../store";
 import { h, listStep, tabArrows } from "./dom";
 import { matchBox } from "./match";
 import { loadName, nameFamily } from "./faces";
+import { loadLibrary } from "./library";
 import { onOpened, openedFonts } from "./opened";
 
-const CATEGORIES: readonly Category[] = ["sans", "serif", "slab", "display", "mono", "handwriting"];
+/** How many fonts the list holds in all (vite.config.ts). */
+declare const __FONTS__: number;
+
+/** The list's sections: the catalog's kinds, then the library's fonts made for one alphabet beside Latin. */
+type Section = Category | "other";
+const sectionOf = (font: CatalogFont): Section => (font.script ? "other" : font.category!);
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A library font's letters for its cell, on the same line as the letters the catalog's cells set in text: 28 px letters in 32 px. */
+function cellLetters({ width, path }: NonNullable<CatalogFont["cell"]>): SVGElement {
+  const svg = document.createElementNS(SVG, "svg"), letters = document.createElementNS(SVG, "path");
+  svg.setAttribute("viewBox", `0 -920 ${width} 1143`);
+  svg.setAttribute("class", "font-cell-letters");
+  svg.setAttribute("aria-hidden", "true");
+  letters.setAttribute("d", path);
+  svg.append(letters);
+  return svg;
+}
 
 /**
- * The left drawer: font files the user opened, then every catalog font by category, each name drawn
- * in its own font. `open` asks for a font file, offered when a search finds nothing.
+ * The left drawer: font files the user opened, then the catalog's fonts by category, each name drawn
+ * in its own font, and under each category the library's others, shown on asking; a search or a filter
+ * looks through them all. `open` asks for a font file, offered when a search finds nothing.
  */
 export function fontList(store: Store, catalog: Catalog, open: () => void): HTMLElement {
-  const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: catalog.fonts.length }), "aria-label": t("fonts.searchLabel") });
+  const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: __FONTS__ }), "aria-label": t("fonts.searchLabel") });
   const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
   // One axis filter at a time, with the search; pressed again, it lets go. The row is one Tab stop and the left
   // and right arrows move along it, so the fonts stay as near by Tab as before.
@@ -41,19 +60,42 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
   const buttons = new Map<string, HTMLButtonElement>();
   const item = (font: CatalogFont) => {
     // A cell: "Ag" in the font, its name under it in the interface's (design 19.12, Kasa).
-    const sample = h("span", { class: "font-cell-sample", "aria-hidden": "true" }, "Ag");
+    const sample = font.cell ? cellLetters(font.cell) : h("span", { class: "font-cell-sample", "aria-hidden": "true" }, "Ag");
     const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) },
       sample, h("span", { class: "font-cell-name" }, font.family));
     buttons.set(font.id, button);
     // "Ag" shows in the interface font until the font's own kilobyte arrives; the blank alphabet would draw empty boxes.
-    if (font.local?.sha256 !== BLANK_SHA256) loadName(font).then(() => { sample.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
+    const { nameFile } = font;
+    if (nameFile && font.local?.sha256 !== BLANK_SHA256) loadName({ ...font, nameFile }).then(() => { sample.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
     return h("li", {}, button);
   };
-  for (const category of CATEGORIES) {
-    const fonts = catalog.fonts.filter((f) => f.category === category);
-    if (fonts.length === 0) continue;
-    list.append(h("section", { class: "font-group" }, h("h3", { class: "meta" }, t(`category.${category}` as Key)), h("ul", {}, ...fonts.map(item))));
-  }
+  const shelves = [...CATEGORIES, "other" as const].map((id) => {
+    const cells = h("ul", {}, ...catalog.fonts.filter((f) => sectionOf(f) === id).map(item));
+    const more = h("button", { class: "text-button show-all", type: "button", hidden: true, "aria-expanded": "false", onclick: () => {
+      shelf.open = !shelf.open;
+      narrow();
+      // Folded from its far end, the section would leave the drawer somewhere below it.
+      if (!shelf.open) shelf.el.scrollIntoView({ block: "nearest" });
+    } });
+    const el = h("section", { class: "font-group" }, h("h3", { class: "meta" }, t(`category.${id}` as Key)), cells, more);
+    el.hidden = cells.childElementCount === 0;
+    const shelf = { id, cells, more, el, open: false };
+    return shelf;
+  });
+  list.append(...shelves.map((s) => s.el));
+  // The library's cells, folded under each section's own until asked for.
+  const inLibrary = new Set<HTMLButtonElement>();
+  const addLibrary = (fonts: readonly CatalogFont[]) => {
+    for (const { id, cells, more } of shelves) {
+      const own = fonts.filter((f) => sectionOf(f) === id);
+      if (own.length === 0) continue;
+      cells.append(...own.map(item));
+      for (const f of own) inLibrary.add(buttons.get(f.id)!);
+      more.dataset.count = String(cells.childElementCount);
+    }
+    mark();
+    narrow();
+  };
   // Opened files come first, in a section of their own that appears with the first one.
   const openedList = h("ul", {});
   const openedGroup = h("section", { class: "font-group", hidden: true }, h("h3", { class: "meta" }, t("fonts.opened")), openedList);
@@ -71,16 +113,25 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
   });
 
   const narrow = () => {
-    const q = fold(search.value.trim());
+    const q = fold(search.value.trim()), looking = q !== "" || filter !== null;
     let shown = 0;
     for (const group of list.children as HTMLCollectionOf<HTMLElement>) {
+      const shelf = shelves.find((s) => s.el === group);
       let inGroup = 0;
       for (const button of group.querySelectorAll<HTMLButtonElement>(".font-item")) {
         const match = button.dataset.family!.includes(q) && (filter === null || button.dataset.filters!.split(" ").includes(filter));
-        button.parentElement!.hidden = !match;
-        inGroup += Number(match);
+        // A library font waits behind its section's button, but for the one in use.
+        const folded = !looking && !shelf?.open && inLibrary.has(button) && !button.hasAttribute("aria-current");
+        button.parentElement!.hidden = !match || folded;
+        inGroup += Number(match && !folded);
       }
-      group.hidden = inGroup === 0;
+      const more = shelf?.more, all = more?.dataset.count;
+      if (more && all) {
+        more.hidden = looking;
+        more.textContent = shelf.open ? t("fonts.showFewer") : t("fonts.showAll", { n: Number(all) });
+        more.setAttribute("aria-expanded", String(shelf.open));
+      }
+      group.hidden = inGroup === 0 && (more?.hidden ?? true);
       shown += inGroup;
     }
     empty.hidden = shown > 0;
@@ -114,7 +165,10 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
     rove();
   };
   mark();
-  store.subscribe((now, before) => { if (now.font !== before.font) mark(); });
+  store.subscribe((now, before) => { if (now.font !== before.font) { mark(); narrow(); } });
+  // The library comes after the page's own work, and a search typed meanwhile is made again over it.
+  const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
+  idle(() => loadLibrary(catalog).then(addLibrary, (e: unknown) => console.warn("Fontbend couldn't load its library of fonts:", e)));
 
   // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.
   const openOwn = h("button", { class: "secondary-button open-own", type: "button", onclick: open }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("fonts.openFile"));

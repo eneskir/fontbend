@@ -70,6 +70,11 @@ export function withSynthetic(axes: readonly Axis[], serifed: boolean): Axis[] {
     .map((s) => (s === SERF && !serifed ? { ...s, min: 0 } : s))];
 }
 
+/** The Weight Fontbend draws for a font without one (core/thicken), from the weight the font is named as. */
+export function drawnWeight(named: number): Axis {
+  return { tag: "wght", min: 100, default: named >= 100 && named <= 900 ? named : 400, max: 900, synthetic: "drawn" };
+}
+
 /** How far past its own range Fontbend lets an axis go: this share of each side's span. */
 export const STRETCH = 0.5;
 

@@ -2,9 +2,13 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import data from "./app/src/catalog.json" with { type: "json" };
 import drawnBreaks from "./app/src/drawnBreaks.json" with { type: "json" };
+import libraryData from "./app/src/library.json" with { type: "json" };
 import { parseCatalog } from "./app/src/core/catalog";
+import { parseLibrary } from "./app/src/core/library";
 import { llmsText, publicCatalog } from "./app/src/core/publish";
 import { LANGS, MESSAGES } from "./app/src/i18n";
+
+const catalog = parseCatalog(data, drawnBreaks), library = parseLibrary(libraryData, catalog.fonts.map((f) => f.id));
 
 /** The loading screen's message in every interface language; boot.js sets the page's language before it shows. */
 function bootMessage(): Plugin {
@@ -40,10 +44,9 @@ function inlineStyles(): Plugin {
 
 /** catalog.json and llms.txt at the app's root, made from the catalog on every build and served by the dev server. */
 function publishCatalog(): Plugin {
-  const catalog = parseCatalog(data, drawnBreaks);
   const files: Record<string, { type: string; body: string }> = {
-    "catalog.json": { type: "application/json", body: `${JSON.stringify(publicCatalog(catalog), null, 2)}\n` },
-    "llms.txt": { type: "text/plain; charset=utf-8", body: llmsText(catalog) },
+    "catalog.json": { type: "application/json", body: `${JSON.stringify(publicCatalog(catalog, library), null, 2)}\n` },
+    "llms.txt": { type: "text/plain; charset=utf-8", body: llmsText(catalog, library) },
   };
   return {
     name: "fontbend-publish-catalog",
@@ -63,7 +66,7 @@ function publishCatalog(): Plugin {
 
 /**
  * The service worker (app/src/sw.ts) at /sw.js, with the lists of what this build keeps (offline.ts Build): the page,
- * every file the build made, the site's files the page links to, and the catalog's fonts.
+ * every file the build made, the site's files the page links to, and the fonts of the catalog and the library.
  */
 function serviceWorker(): Plugin {
   return {
@@ -76,10 +79,10 @@ function serviceWorker(): Plugin {
       const linked = [...String(html.source).matchAll(/(?:href|src)="(\/[^"/][^"]*)"|url\("(\/[^"]+)"\)/g)].map((m) => (m[1] ?? m[2])!);
       const made = Object.keys(bundle).filter((name) => !["index.html", "sw.js", "catalog.json", "llms.txt"].includes(name) && !name.endsWith(".map")).map((name) => `/${name}`);
       const shell = [...new Set(["/", ...linked, ...made])].sort();
-      const catalog = [...new Set(JSON.stringify(data).match(/catalog\/[^"]+\.(?:ttf|woff2)/g))].map((path) => `/${path}`).sort();
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([shell, catalog, sw.code])));
+      const fonts = [...new Set(JSON.stringify([data, library.map((f) => f.files)]).match(/catalog\/[^"]+\.(?:ttf|woff2)/g))].map((path) => `/${path}`).sort();
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([shell, fonts, sw.code])));
       const version = [...new Uint8Array(digest).slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
-      sw.code = `const BUILD = ${JSON.stringify({ version, shell, catalog })};\n${sw.code}`;
+      sw.code = `const BUILD = ${JSON.stringify({ version, shell, catalog: fonts })};\n${sw.code}`;
     },
   };
 }
@@ -87,6 +90,8 @@ function serviceWorker(): Plugin {
 // The app lives in app/ and builds to dist/; the deploy puts site/ on top of it.
 export default defineConfig({
   root: "app",
+  // How many fonts the list holds, known before the library's own list arrives (ui/fontList.ts).
+  define: { __FONTS__: catalog.fonts.length + library.length },
   plugins: [publishCatalog(), bootMessage(), inlineStyles(), serviceWorker()],
   // Browsers without modulepreload (Safari before 17) still load the modules, only without
   // the early hint, so the polyfill is left out.

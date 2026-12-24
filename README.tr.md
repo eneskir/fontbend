@@ -2,11 +2,11 @@
 
 [English](README.md) | Türkçe
 
-Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Katalogdan bir font seç, sürgülerle biçim ver, hangi dilleri desteklediğine bak ve lisansıyla birlikte indir. Sürgüler fontun kalınlığını, genişliğini ve eğimini değiştirir, levha tırnak ekler ya da tırnaklı bir fontun tırnaklarını gövdesine katlar ve köşelerini yuvarlar. Çiz görünümünde her harfi nokta nokta değiştirir ya da kalemle, fırçayla sıfırdan bir alfabe çizersin. Harfin altına bir eskiz ya da yazı fotoğrafı koyup içindeki harfe tıklayınca o harf çizilir. Bütün alfabeyi sekiz sürgüyle de yapabilirsin. Efektler her harfi kontur olarak çizer, gölge üstüne oturtur ya da dilimlere ayırır; tek renkli ya da iki renkli olabilirler. Harfler tekrar ettikçe biçim değiştirebilir; örneğin "elli"deki iki l, el yazısındaki gibi birbirinden farklı olur. Eş genişlikli bir font `->` ve `!=` gibi kod işaretlerini birleştirebilir, terminalin çerçeve ve bloklarını da alır. Kiril ya da Yunan alfabesi olmayan bir fonta bu alfabeler eklenebilir: eksik harfler katalogdaki başka bir fonttan gelir, fontun boyuna, kalınlığına ve genişliğine uydurulur.
+Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Yaklaşık 450 açık fonttan birini seç, sürgülerle biçim ver, hangi dilleri desteklediğine bak ve lisansıyla birlikte indir. Sürgüler fontun kalınlığını, genişliğini ve eğimini değiştirir, levha tırnak ekler ya da tırnaklı bir fontun tırnaklarını gövdesine katlar ve köşelerini yuvarlar. Çiz görünümünde her harfi nokta nokta değiştirir ya da kalemle, fırçayla sıfırdan bir alfabe çizersin. Harfin altına bir eskiz ya da yazı fotoğrafı koyup içindeki harfe tıklayınca o harf çizilir. Bütün alfabeyi sekiz sürgüyle de yapabilirsin. Efektler her harfi kontur olarak çizer, gölge üstüne oturtur ya da dilimlere ayırır; tek renkli ya da iki renkli olabilirler. Harfler tekrar ettikçe biçim değiştirebilir; örneğin "elli"deki iki l, el yazısındaki gibi birbirinden farklı olur. Eş genişlikli bir font `->` ve `!=` gibi kod işaretlerini birleştirebilir, terminalin çerçeve ve bloklarını da alır. Kiril ya da Yunan alfabesi olmayan bir fonta bu alfabeler eklenebilir: eksik harfler katalogdaki başka bir fonttan gelir, fontun boyuna, kalınlığına ve genişliğine uydurulur.
 
 Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kaynakları, eski PostScript Type 1 fontlar, içinde font olan zip dosyaları. Dosyaların bilgisayarından çıkmaz. Tek kalınlığı olan bir font da en inceden en kalına giden bir Kalınlık sürgüsü alır. Font kontrolü, kullanırken ortaya çıkan kusurları bulup düzeltir: eksik harfler, harf çifti aralığının olmaması, düğmede aşağıda duran yazı. Eksik aksanlı harfleri fontun kendi harflerinden kurar. Fontbend bir fontta göze batan harf çiftlerini de, örneğin fazla açık kalmış bir LW'yi, bulup düzeltir.
 
-Bir tabelada ya da logoda beğendiğin bir yazı mı var? Resmini ver, ne yazdığını söyle. Fontbend katalogdaki en yakın fontları bulur, sürgülerini de ona göre ayarlar.
+Bir tabelada ya da logoda beğendiğin bir yazı mı var? Resmini ver, ne yazdığını söyle. Fontbend 20 fontu arasından en yakınlarını bulur, sürgülerini de ona göre ayarlar.
 
 Web sitesi için indirilen zip'te fontun yanında CSS ve bir deneme sayfası da var. Font dillere bölünebilir: o zaman İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler. Font yüklenirken sayfada genişliği ve yüksekliği ona göre ayarlanmış bir sistem fontu görünür, yani yazı yerinden oynamaz.
 
@@ -22,7 +22,7 @@ Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor; Windows i
 
 ## Yapay zekâ ajanları ve diğer araçlar için
 
-fontbend.com kökünde iki dosya sunar: `/llms.txt` ve `/catalog.json`. İkisi de her derlemede depodaki `app/src/catalog.json`'dan üretilir.
+fontbend.com kökünde iki dosya sunar: `/llms.txt` ve `/catalog.json`. İkisi de her derlemede depodaki `app/src/catalog.json` ile `app/src/library.json`'dan üretilir.
 
 - `llms.txt`: Fontbend'in ne olduğu, her fontun hangi işe yaradığı, eksenleri ve denemek için bir ayar bağlantısı.
 - `catalog.json`: her font ve eksenleri, `schemaVersion` 1. Alanları [README.md](README.md) dosyasında anlatılıyor (İngilizce).

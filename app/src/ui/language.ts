@@ -72,6 +72,14 @@ export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">): HT
   return item;
 }
 
+/** The link the page goes on from after a language change, if any. */
+export function carriedLink(): string[] {
+  try {
+    const link: unknown = (JSON.parse(sessionStorage.getItem(CARRY) ?? "null") as Partial<Carry> | null)?.link;
+    return typeof link === "string" ? [link] : [];
+  } catch { return []; }
+}
+
 /**
  * Brings the page back as it was before a language change, once; false when there is nothing to
  * bring back or its font isn't here (an opened file is gone after a reload).

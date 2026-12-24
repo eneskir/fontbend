@@ -40,6 +40,9 @@ function kept(): Kept | null {
   }
 }
 
+/** The links of the fonts this browser keeps, before their list is made. */
+export const storedLinks = (): string[] => (parseRecent(kept()?.read() ?? null)?.entries ?? []).map((e) => e.link);
+
 export type MyFonts = {
   readonly view: HTMLElement;
   /** The latest changes found no room in this browser's storage. */

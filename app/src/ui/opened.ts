@@ -4,13 +4,14 @@
  */
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { OPEN_MAX, openedFont, readFontFile, type OpenedFile, type OpenProblem } from "../core/open";
+import { libraryFonts } from "./library";
 import type { Woff2Reply, Woff2Request } from "./woff2.worker";
 
 const fonts: CatalogFont[] = [];
 const listeners: ((font: CatalogFont) => void)[] = [];
 
-/** The catalog's fonts, then the files opened on this page. */
-export const allFonts = (catalog: Catalog): readonly CatalogFont[] => [...catalog.fonts, ...fonts];
+/** The catalog's fonts, the library's once they are here, then the files opened on this page. */
+export const allFonts = (catalog: Catalog): readonly CatalogFont[] => [...catalog.fonts, ...libraryFonts(), ...fonts];
 export const openedFonts = (): readonly CatalogFont[] => fonts;
 /** Called with each newly opened font. */
 export const onOpened = (listener: (font: CatalogFont) => void) => void listeners.push(listener);

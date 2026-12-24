@@ -21,13 +21,13 @@ export function isKept(path: string): boolean {
   return path.startsWith("/assets/") || /^\/catalog\/.+\.(ttf|woff2)$/.test(path) || /^\/fonts\/[^/]+\.woff2$/.test(path);
 }
 
-/** What one build of the app keeps: the files it opens with, and the catalog's fonts kept once used. */
+/** What one build of the app keeps: the files it opens with, and the catalog's and the library's fonts kept once used. */
 export interface Build {
   /** Changes whenever any listed file changes, so a new build gets a new service worker. */
   version: string;
   /** Fetched when the service worker installs: the page, its scripts, styles, workers and fonts. */
   shell: string[];
-  /** The catalog's font files in this build; a kept one no longer listed is deleted. */
+  /** The font files of the catalog and the library in this build; a kept one no longer listed is deleted. */
   catalog: string[];
 }
 

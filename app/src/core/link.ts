@@ -23,6 +23,14 @@ export type Opened =
   /** Nothing could be read; the first catalog font opened as designed. `reason` is for the console. */
   | { readonly kind: "damaged"; readonly reason: string };
 
+/** The ids of the catalog and library fonts a link draws from; none for a link that can't be read. */
+export function linkFonts(text: string): string[] {
+  const decoded = decodeSettings(text);
+  if (!decoded.ok) return [];
+  const { source, mix, living, scripts } = decoded.settings;
+  return [...new Set([...(source.kind === "catalog" ? [source.id] : []), ...Object.values(mix), ...(living?.kind === "font" ? [living.from] : []), ...Object.values(scripts)])];
+}
+
 /** The text after the # that opens `state`'s settings. */
 export const linkText = (state: EditorState): string => encodeSettings(state.settings);
 

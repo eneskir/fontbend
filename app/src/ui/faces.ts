@@ -62,9 +62,9 @@ const fontFiles = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  */
 export const fontBytes = (file: FontFile): Promise<Uint8Array<ArrayBuffer>> => once(fontFiles, file.path, () => (file.path.startsWith("mix:") ? mixedBytes(file.path) : readFile(file.path, file.bytes))).then((b) => b.slice());
 
-let catalogFonts: readonly CatalogFont[] = [];
-/** The catalog fonts letters may come from (core/mixing). */
-export const setDonors = (fonts: readonly CatalogFont[]) => { catalogFonts = fonts; };
+let catalogFonts: () => readonly CatalogFont[] = () => [];
+/** The catalog and library fonts letters may come from (core/mixing). */
+export const setDonors = (fonts: () => readonly CatalogFont[]) => { catalogFonts = fonts; };
 
 const evenJob = jobWorker<EvenReply, Uint8Array>(
   () => new Worker(new URL("./even.worker.ts", import.meta.url), { type: "module" }),
@@ -90,7 +90,7 @@ const livingJob = jobWorker<LivingReply, Uint8Array>(
 );
 /** The file of a catalog font letters come from. */
 const donorBytes = (id: string): Promise<Uint8Array> => {
-  const donor = catalogFonts.find((f) => f.id === id);
+  const donor = catalogFonts().find((f) => f.id === id);
   return donor ? fontBytes(donor.files.upright) : Promise.reject(new Error(`no font ${id} to take letters from`));
 };
 
@@ -113,7 +113,7 @@ const scriptJob = jobWorker<ScriptReply, Uint8Array>(
 let lastScripted: { readonly key: string; readonly font: Promise<Uint8Array> } | null = null;
 /** A font's file with the alphabets it lacks added (core/scripts), an italic's from italics; the last one is kept. */
 function scripted(base: CatalogFont, fill: boolean, scripts: Scripts): Promise<Uint8Array> {
-  const from = (id: string) => { const donor = catalogFonts.find((f) => f.id === id); return donor && base.italicOf ? fontBytes((italicFont(donor) ?? donor).files.upright) : donorBytes(id); };
+  const from = (id: string) => { const donor = catalogFonts().find((f) => f.id === id); return donor && base.italicOf ? fontBytes((italicFont(donor) ?? donor).files.upright) : donorBytes(id); };
   const key = `${base.files.upright.path} ${fill} ${scriptsText(scripts)}`;
   if (lastScripted?.key !== key) {
     const adds = Promise.all((Object.entries(scripts) as [Script, string][]).map(async ([script, id]) => ({ script, donor: await from(id) })));
@@ -289,6 +289,6 @@ export const fontTaken = (font: CatalogFont): Promise<ReadonlyMap<number, string
     ? fontBytes(font.files.upright).then((b) => takenChars(b, font.mixed!.mix, new Set(Object.keys(font.mixed!.drawings))))
     : Promise.resolve(new Map());
 
-/** A few kilobytes that draw only the letters of the family name, for the font list. */
+/** A few kilobytes that draw only the letters of its cell in the font list; for a font that has such a file. */
 export const nameFamily = (font: CatalogFont) => `fb-name-${font.id}`;
-export const loadName = (font: CatalogFont) => load(nameFamily(font), async () => `url("${url(font.nameFile)}")`, false);
+export const loadName = (font: CatalogFont & { nameFile: string }) => load(nameFamily(font), async () => `url("${url(font.nameFile)}")`, false);

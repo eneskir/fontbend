@@ -13,7 +13,7 @@ import { leftToFix } from "./ui/doctor";
 import { download } from "./ui/download";
 import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
-import { myFonts } from "./ui/myFonts";
+import { myFonts, storedLinks } from "./ui/myFonts";
 import { dropFiles, fileOpener } from "./ui/open";
 import { allFonts } from "./ui/opened";
 import { openLink } from "./core/link";
@@ -26,7 +26,8 @@ import { drawView } from "./ui/drawView";
 import { letterList } from "./ui/letterList";
 import { letterPanel } from "./ui/letterPanel";
 import { copyLinkButton, sharedLinks } from "./ui/share";
-import { carryOver, languageMenu } from "./ui/language";
+import { carriedLink, carryOver, languageMenu } from "./ui/language";
+import { donorFonts, knowFonts } from "./ui/library";
 import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
 import { compactBar } from "./ui/appBar";
@@ -37,20 +38,22 @@ import { BLANK_SHA256 } from "./core/blank";
 import { currentLang, t } from "./i18n";
 
 const catalog = parseCatalog(data, drawnBreaks);
-setDonors(catalog.fonts);
+// A link, a language change or My fonts may go on from a font of the library, which has to be here first; else it comes once the page is up.
+await knowFonts(catalog, [location.hash.slice(1), ...carriedLink(), ...storedLinks()]);
+setDonors(() => donorFonts(catalog));
 const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLang()]));
 // An opened file goes on where its latest entry in My fonts left off, shown there; else it starts
 // fresh, shown in the font list.
 const opener = fileOpener(catalog, (font) => {
   if (mine.openFor(font.local!.sha256)) tabs.select("mine");
   else { store.update((s) => selectFont(s, font)); tabs.select("fonts"); }
-}, () => tabs.select("mine"), (p, font) => {
+}, () => tabs.select("mine"), (p, font) => void knowFonts(catalog, [p.link]).then(() => {
   // A project goes on as a new entry in My fonts, with its own name, sample, text and size.
   const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
   mine.detach();
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   tabs.select("fonts");
-}, { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
+}), { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
 const startBlank = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
@@ -119,7 +122,7 @@ const gripLabel = () => {
 gripLabel();
 new MutationObserver(gripLabel).observe(tabs.bar, { attributes: true, attributeFilter: ["data-open"] });
 
-const adjust = adjustPanel(covered, catalog.fonts);
+const adjust = adjustPanel(covered, catalog);
 watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);

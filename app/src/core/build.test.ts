@@ -14,7 +14,9 @@ import { SIGNATURE, menuFamily, postScriptName, readNames, type Style } from "./
 import { catalogFiles, checksumOk, drawn, fraunces as original, outlineGap } from "./fixtures";
 import { previewFont } from "./previewFont";
 import type { AxisSetting } from "./settings";
+import { readEffect } from "./effects";
 import { readTables, tagAt, view } from "./sfnt";
+import { sharpen } from "./sharpen";
 import { stretchFont } from "./stretch";
 import { slant, transformFont } from "./transform";
 import data from "../catalog.json";
@@ -150,9 +152,15 @@ describe("fontMaker", () => {
     const t = { ...slant(original, 10), a: 0.8 };
     const want = hb.instance(transformFont(original, t), { wght });
     expect(readTables(made).has("fvar")).toBe(false);
-    expect(readTables(made).get("glyf")).toEqual(readTables(want).get("glyf"));
+    expect(readTables(made).get("glyf")).toEqual(sharpen(readTables(want)).get("glyf"));
     expect(readTables(made).get("hmtx")).toEqual(readTables(want).get("hmtx"));
     expect(() => fontMaker(hb, { original, category: null, axes: withAdded })({ wdth: [80, 120] }, names)).toThrow(/only be set to one value/);
+  });
+
+  it("gives a download the instructions that keep small text sharp, but not one with an effect", () => {
+    const make = fontMaker(hb, { original, category: null, axes });
+    for (const settings of [{ wght: 500 }, { wght: [300, 700] as const }]) expect([...readTables(make(settings, names).bytes).keys()]).toEqual(expect.arrayContaining(["fpgm", "prep", "cvt "]));
+    expect(readTables(make({ wght: 500 }, names, "basic", { effect: readEffect("outline.28")! }).bytes).has("fpgm")).toBe(false);
   });
 
   it.each(catalogFiles)("starts every letter of %s where its side bearing says, accented ones too, however it was drawn", (_, file) => {

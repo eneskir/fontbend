@@ -83,11 +83,21 @@ export function singleTarget(v: DataView, at: number, gid: number, k: number): n
   return v.getUint16(at) === 1 ? (gid + v.getInt16(at + 4)) & 0xffff : v.getUint16(at + 6 + k * 2);
 }
 
-/** `from` and the glyphs single and alternate substitutions turn them into, in any feature or context. */
-export function substitutes(g: Gsub, from: Iterable<number>): Set<number> {
+/** Features an app turns on by itself; the ones that join letters are not among them. */
+const ALONE = new Set(["ccmp", "locl", "rvrn", "rclt", "calt"]);
+
+/** The lookups that run without being asked for, and those they call. */
+export function aloneLookups(g: Gsub): Set<number> {
+  const v = view(g.bytes), out = new Set(g.features.filter((f) => ALONE.has(f.tag)).flatMap((f) => f.lookups));
+  for (const i of out) { const l = g.lookups[i]; if (l && (l.type === CONTEXT_SUB || l.type === CONTEXT_SUB + 1)) for (const k of called(v, l)) out.add(k); }
+  return out;
+}
+
+/** `from` and the glyphs single and alternate substitutions turn them into, in any feature or context, or only in the lookups `among`. */
+export function substitutes(g: Gsub, from: Iterable<number>, among?: ReadonlySet<number>): Set<number> {
   const v = view(g.bytes), out = new Set(from), pairs: [number, number][] = [];
-  for (const l of g.lookups) {
-    if (!("at" in l) || (l.type !== SINGLE && l.type !== ALTERNATE)) continue;
+  for (const [i, l] of g.lookups.entries()) {
+    if (!("at" in l) || (l.type !== SINGLE && l.type !== ALTERNATE) || among?.has(i) === false) continue;
     for (const at of l.at) {
       coverage(v, at + v.getUint16(at + 2)).forEach((gid, k) => {
         if (l.type === ALTERNATE) {

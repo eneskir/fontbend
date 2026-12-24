@@ -22,12 +22,12 @@ export const SHAPES = [
 ] as const satisfies readonly Shape[];
 export type ShapeId = (typeof SHAPES)[number]["id"];
 
-export const INKS = { dark: "#1D2125", light: "#F4F5F6" } as const;
+export const INKS = { dark: "#202020", light: "#F6F5F2" } as const;
 export type Ink = keyof typeof INKS;
 
 /** The grounds, each with the ink that reads on it; on the clear one (null) the user picks the ink. */
 export const GROUNDS = [
-  { id: "black", color: "#1A1B1C", ink: "light" },
+  { id: "black", color: "#1B1B1A", ink: "light" },
   { id: "white", color: "#FFFFFF", ink: "dark" },
   { id: "cream", color: "#F4EFE6", ink: "dark" },
   { id: "orange", color: "#F26B3A", ink: "dark" },

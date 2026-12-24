@@ -262,6 +262,10 @@ function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: nu
 export const reweighed = (glyph: Glyph, made: Omit<Build, "weight">, by: number, frame: { readonly left: number; readonly right: number }): Pick<Shape, "dx" | "dy" | "width"> | null =>
   drawn(glyph, { ...made, weight: 0 }, { x: by, y: by * LEVEL * made.level ** LEVEL_BEND }, frame);
 
+/** The same along x only, for a letter in a cell of one width whose level strokes stay as they are. */
+export const rewidened = (glyph: Glyph, made: Omit<Build, "weight" | "fixed">, by: number, frame: { readonly left: number; readonly right: number }): readonly number[] | null =>
+  drawn(glyph, { ...made, fixed: true, weight: 0 }, { x: by, y: 0 }, frame)?.dx ?? null;
+
 /** How far places move, by where they are: even between two knots, as at the end knot past the ends. */
 type Knots = readonly (readonly [place: number, move: number])[];
 function at(knots: Knots, v: number): number {

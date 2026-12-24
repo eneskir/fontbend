@@ -18,6 +18,7 @@ import { tweakLetters } from "./tweak";
 import { otherPairs, weightAxis, withWeights } from "./kitWeights";
 import { drawLetters, withSpaces } from "./draw";
 import { evenFigures, figureOffer } from "./figures";
+import { oneWidth } from "./oneWidth";
 import { fillFont } from "./fill";
 import { addScript } from "./addScript";
 import { codingChars, codingFont, codingOffers } from "./coding";
@@ -124,6 +125,12 @@ describe.skipIf(!dir)("made fonts", () => {
       write("figures", even({}, names).bytes);
       write("figures-max", even(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western", { options }).bytes);
       if (own.length) write("figures-variable", even(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
+    }
+    // Letters of one width (core/oneWidth), in the fonts that have none, the largest left out for its time.
+    if (!codingOffers(file) && file.length < 1e6) {
+      const one = fontMaker(hb, { original: oneWidth(file), category: font.category, axes: font.axes });
+      write("one-width", one({}, names).bytes);
+      write("one-width-max", one(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names, "western").bytes);
     }
     // Signs that join, and a terminal's lines and marks (core/coding).
     if (codingOffers(file)) {

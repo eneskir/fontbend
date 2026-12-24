@@ -3,7 +3,7 @@ import type { CatalogFont } from "../core/catalog";
 import { codingOffers, type Coding, type Zero } from "../core/coding";
 import { setCoding } from "../core/editor";
 import { uprightFont } from "../core/italic";
-import { baseFont } from "../core/mixing";
+import { baseFont, withOwn } from "../core/mixing";
 import { SIGN_GROUPS, SIGNS } from "../core/signs";
 import { t } from "../i18n";
 import type { Store } from "../store";
@@ -44,7 +44,7 @@ export function codingSection(store: Store): HTMLElement {
 
   let shownFor: CatalogFont | null = null;
   const sync = () => {
-    const state = store.get(), { coding } = state.settings, signs = coding?.signs ?? null, base = uprightFont(baseFont(state.font));
+    const state = store.get(), { coding } = state.settings, signs = coding?.signs ?? null, plain = uprightFont(baseFont(state.font)), base = state.settings.oneWidth ? withOwn(plain, { oneWidth: true }) : plain;
     if (shownFor !== base) {
       shownFor = base;
       el.hidden = true;

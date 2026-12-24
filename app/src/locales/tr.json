@@ -179,6 +179,8 @@
   "adjust.spacing": "Aralık",
   "adjust.spacingNote": "İndirdiğin fonta yazılır, her uygulamada aynı kalır.",
   "adjust.figuresNote": "Tablolarda ve fiyat listelerinde sayılar alt alta hizalanır.",
+  "adjust.oneWidth": "Harfler eşit genişlikte",
+  "adjust.oneWidthNote": "Kod fontlarındaki gibi. i, l, I ve 1 birbirinden ayrılsın diye ayak alır.",
   "adjust.more": "Diğer ↓",
   "adjust.starts": "Hazır başlangıçlar",
   "adjust.about.starts": "Tek tıkla sürgüleri bir kullanıma göre ayarlar.",

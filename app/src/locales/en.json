@@ -179,6 +179,8 @@
   "adjust.spacing": "Spacing",
   "adjust.spacingNote": "Written into the font you download, so it holds in every app.",
   "adjust.figuresNote": "Numbers line up in tables and price lists.",
+  "adjust.oneWidth": "Letters of one width",
+  "adjust.oneWidthNote": "As in a font for code. i, l, I and 1 get feet, so you can tell them apart.",
   "adjust.more": "More ↓",
   "adjust.starts": "Ready starts",
   "adjust.about.starts": "One click sets the sliders for a use.",

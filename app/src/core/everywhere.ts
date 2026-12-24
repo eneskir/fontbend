@@ -56,8 +56,8 @@ export function masters(tables: Map<string, Uint8Array>, gids: readonly number[]
   const read = (gid: number): Own | null => {
     const f = flat.get(gid);
     if (!f) return null;
-    const n = f.glyph.points.length, shares = at.map((m) => f.tuples.map((t) => (m ? scalar(t, m.peak) : 0)));
-    const value = (base: number, of: (t: Tuple) => number): V => shares.map((s) => s.reduce((sum, w, k) => (w ? sum + w * of(f.tuples[k]!) : sum), base));
+    const n = f.glyph.points.length, shares = at.map((m) => (m ? f.tuples.flatMap((t) => { const w = scalar(t, m.peak); return w ? [{ t, w }] : []; }) : []));
+    const value = (base: number, of: (t: Tuple) => number): V => shares.map((s) => { let sum = base; for (const { t, w } of s) sum += w * of(t); return sum; });
     const dots = f.glyph.points.map((p, i): Dot => ({ on: p.on, x: value(p.x, (t) => t.dx[i]!), y: value(p.y, (t) => t.dy[i]!) }));
     // A glyph starts where its first phantom point is, which a variation may move.
     const origin = value(0, (t) => t.dx[n] ?? 0), advance = value(hmtx.getUint16(advanceOffset(hhea, gid)), (t) => (t.dx[n + 1] ?? 0) - (t.dx[n] ?? 0));
@@ -67,10 +67,10 @@ export function masters(tables: Map<string, Uint8Array>, gids: readonly number[]
   };
 
   /** Each number's variations: a master takes what those reaching its place leave missing there. */
-  const weights = regions.map((m) => regions.map((u) => weight(m, u))), turns = order(weights);
+  const weights = regions.map((m) => regions.map((u) => weight(m, u))), turns = order(weights), reaching = weights.map((row, m) => row.flatMap((w, u) => (u !== m && w ? [{ u, w }] : [])));
   const deltas = (v: V, base: number): number[] => {
     const out = regions.map(() => 0);
-    for (const m of turns) out[m] = Math.round(weights[m]!.reduce((left, w, u) => (u !== m && w ? left - w * out[u]! : left), v[m + 1]! - base));
+    for (const m of turns) { let left = v[m + 1]! - base; for (const { u, w } of reaching[m]!) left -= w * out[u]!; out[m] = Math.round(left); }
     return out;
   };
   const written = (d: Drawn, advance: V) => {

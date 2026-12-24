@@ -179,6 +179,8 @@
   "adjust.spacing": "Spasi",
   "adjust.spacingNote": "Ditulis ke font yang kamu unduh, jadi sama di setiap aplikasi.",
   "adjust.figuresNote": "Angka sejajar di tabel dan daftar harga.",
+  "adjust.oneWidth": "Huruf selebar sama",
+  "adjust.oneWidthNote": "Seperti font untuk kode. i, l, I, dan 1 diberi kaki supaya mudah dibedakan.",
   "adjust.more": "Lainnya ↓",
   "adjust.starts": "Titik awal",
   "adjust.about.starts": "Satu klik mengatur penggeser untuk satu kegunaan.",

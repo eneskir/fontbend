@@ -465,9 +465,37 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .mine-missing .mine-meta { align-self: stretch; }
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .empty .label { color: var(--ink); }
+/* The start screen (design 24.12, A): over all but the strip, a row for each task, its word set in what it does. */
+.welcome { position: relative; z-index: 4; grid-column: 2 / -1; grid-row: 1 / 4; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); transition: opacity 0.18s ease-out; }
+.welcome[hidden] { display: none; }
+.welcome.is-leaving { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .welcome { transition: none; } }
+.welcome-head { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 8px 0 16px; }
+.welcome-name { font-weight: 600; }
+.welcome-sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; margin-right: 8px; background: var(--paper); border-radius: 10px; overflow: hidden; }
+.welcome-question { flex: none; margin: 0; padding: 32px 48px 24px; font-size: 16px; line-height: 24px; font-weight: 600; }
+/* The words share one size: what a row's height takes, or the widest word's column. */
+.welcome-rows { container-type: size; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+.welcome-row { --size: min(25cqh / 1.42, (58cqw - 80px) / var(--widest, 4)); flex: 1 0 88px; display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); align-items: center; gap: 32px; padding: 0 48px; border-top: 1px solid var(--line); text-align: left; }
+.welcome-row:is(:hover, :focus-visible) { background: var(--ink); color: var(--paper); }
+.welcome-row:focus-visible { outline: 2px solid var(--paper); outline-offset: -6px; }
+.welcome-text { display: flex; flex-direction: column; gap: 2px; max-width: 380px; }
+.welcome-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+.welcome-note { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.welcome-row:is(:hover, :focus-visible) .welcome-note { color: color-mix(in srgb, var(--paper) 78%, transparent); }
+.welcome-word { display: block; min-width: 0; height: calc(var(--size) * 0.7); }
+.welcome-word svg { display: block; width: calc(var(--size) * var(--w)); height: 100%; overflow: visible; fill: currentColor; }
+.welcome-letters.has-points { fill: color-mix(in srgb, currentColor 14%, transparent); stroke: currentColor; stroke-width: 6; }
+.welcome-arms { fill: none; stroke: currentColor; stroke-width: 3; opacity: 0.55; }
+.welcome-off { fill: var(--paper); stroke: currentColor; stroke-width: 4; }
+.welcome-row:is(:hover, :focus-visible) .welcome-off { fill: var(--ink); }
+.welcome-frames { fill: none; stroke: currentColor; stroke-width: 5; stroke-dasharray: 18 12; opacity: 0.7; }
+.welcome-foot { flex: none; display: flex; align-items: center; min-height: 28px; margin: 0; padding: 0 16px; font: 12px/16px var(--mono); color: var(--ink-muted); }
+.icon-start { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.75 7.25 8 2.75l5.25 4.5v6h-10.5zM6.5 13v-3.75h3V13' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.workspace:has(> .welcome:not([hidden], .is-leaving)) .strip .drawer-tab[aria-expanded="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
 /* While a file is dragged over the canvas (design: drop target). */
 .canvas { position: relative; }
-.canvas.is-dropping::after { content: attr(data-drop); position: absolute; inset: 16px; z-index: 2; display: flex; align-items: center; justify-content: center; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius); font-size: 14px; line-height: 20px; font-weight: 500; pointer-events: none; }
+:is(.canvas, .welcome).is-dropping::after { content: attr(data-drop); position: absolute; inset: 16px; z-index: 2; display: flex; align-items: center; justify-content: center; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius); font-size: 14px; line-height: 20px; font-weight: 500; pointer-events: none; }
 /* My fonts: each font's "Ag" in its own settings, its name and when it last changed; New font below them. */
 .mine-list { display: flex; flex-direction: column; gap: 16px; }
 /* History (ui/undo.ts): the font's steps, newest first; the one it is at is marked, steps undone are dimmed. */
@@ -1047,6 +1075,14 @@ label.file:has(:disabled) { cursor: default; }
   .drawer-column { display: contents; }
   #app:has(.drawer-tabs[data-open="false"]) .drawer-column { display: contents; }
   .drawer-column { position: static; width: auto; border: 0; box-shadow: none; }
+  /* The start screen takes the whole phone, a task's words under its own. */
+  .welcome { position: fixed; inset: 0; z-index: 8; overflow-y: auto; }
+  .welcome-head { height: calc(var(--control) + 4px); }
+  .welcome-sheet { flex: none; margin: 0; }
+  .welcome-question { padding: 20px 16px 16px; }
+  .welcome-rows { container-type: inline-size; flex: none; overflow: visible; }
+  .welcome-row { --size: min(84px, (100cqw - 40px) / var(--widest, 4)); flex: none; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 32px 16px 16px; }
+  .welcome-foot { min-height: 44px; }
   /* The Store sells a Windows app; a phone has no use for its badge. */
   .store-badge { display: none; }
   .doc-name-full { display: none; }

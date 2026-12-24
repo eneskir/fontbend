@@ -36,7 +36,7 @@ function cellLetters({ width, path }: NonNullable<CatalogFont["cell"]>): SVGElem
  * in its own font, and under each category the library's others, shown on asking; a search or a filter
  * looks through them all. `open` asks for a font file, offered when a search finds nothing.
  */
-export function fontList(store: Store, catalog: Catalog, open: () => void): HTMLElement {
+export function fontList(store: Store, catalog: Catalog, open: () => void): { readonly el: HTMLElement; readonly byPicture: (picture?: File) => void } {
   const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: __FONTS__ }), "aria-label": t("fonts.searchLabel") });
   const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
   // One axis filter at a time, with the search; pressed again, it lets go. The row is one Tab stop and the left
@@ -172,5 +172,6 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): HTML
 
   // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.
   const openOwn = h("button", { class: "secondary-button open-own", type: "button", onclick: open }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("fonts.openFile"));
-  return h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, match.button, match.box, keys, list, empty, openOwn);
+  const el = h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, match.button, match.box, keys, list, empty, openOwn);
+  return { el, byPicture: match.start };
 }

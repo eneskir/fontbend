@@ -20,6 +20,7 @@ import { openLink } from "./core/link";
 import { withLocalFont } from "./core/project";
 import { setDonors } from "./ui/faces";
 import { preview } from "./ui/preview";
+import { startScreen, startSeen } from "./ui/start";
 import { createBackdrop } from "./ui/backdrop";
 import { createDesk } from "./ui/desk";
 import { drawView } from "./ui/drawView";
@@ -47,7 +48,11 @@ const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLan
 const opener = fileOpener(catalog, (font) => {
   if (mine.openFor(font.local!.sha256)) tabs.select("mine");
   else { store.update((s) => selectFont(s, font)); tabs.select("fonts"); }
-}, () => tabs.select("mine"), (p, font) => void knowFonts(catalog, [p.link]).then(() => {
+}, () => {
+  // The start screen makes room for what the file says of itself, on a phone too, where the drawer is folded.
+  if (welcome.open()) { welcome.hide(); tabs.unfold(); }
+  tabs.select("mine");
+}, (p, font) => void knowFonts(catalog, [p.link]).then(() => {
   // A project goes on as a new entry in My fonts, with its own name, sample, text and size.
   const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
   mine.detach();
@@ -55,14 +60,19 @@ const opener = fileOpener(catalog, (font) => {
   tabs.select("fonts");
 }), { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
-const startBlank = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
+const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
 const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(selectFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
-const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), startBlank, startAlphabet, opener.status);
+const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), () => void startBlank(), startAlphabet, opener.status);
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was before a language change, else the latest font in My
 // fonts comes back; all before anything is drawn, so no font is fetched for nothing.
-const start = () => { if (!links.open() && !carryOver(store, catalog, mine)) mine.openLatest(); };
+let first = false;
+const start = () => {
+  if (links.open() || carryOver(store, catalog, mine)) return;
+  first = mine.count() === 0 && !startSeen();
+  mine.openLatest();
+};
 // The blank alphabet is made again first when an entry or the link was made from it, which takes a moment.
 if (mine.uses(BLANK_SHA256) || location.href.includes(BLANK_SHA256)) void opener.addBlank().then(start, start);
 else start();
@@ -80,7 +90,7 @@ name();
 store.subscribe((now, before) => { if (now.font !== before.font || now.name !== before.name) name(); });
 const dl = download(store, catalog);
 
-const fonts = fontList(store, catalog, () => opener.choose());
+const list = fontList(store, catalog, () => opener.choose()), fonts = list.el;
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
 // Below 900 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
 const narrow = matchMedia("(max-width: 900px)");
@@ -126,7 +136,26 @@ const adjust = adjustPanel(covered, catalog);
 watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine);
-const foot = h("div", { class: "drawer-foot" }, helpMenu(), theme, language), tools = h("div", { class: "drawer-tools" });
+// The start screen covers all but the strip, so the page under it takes no keys; a tab of the strip leaves it.
+const welcome = startScreen({
+  change: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts", true); },
+  draw: () => void startBlank().then(welcome.hide),
+  find: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts"); list.byPicture(); },
+  open: () => opener.choose(),
+}, (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .workspace > :not(.strip, .welcome)")) el.inert = on; });
+tabs.bar.addEventListener("click", (e) => {
+  const tab = (e.target as Element).closest(".drawer-tab");
+  if (!tab || !welcome.open()) return;
+  e.stopPropagation();
+  welcome.hide();
+  tabs.unfold();
+  tabs.select(tab.id.slice(4), true);
+}, true);
+dropFiles(welcome.el, (file) => {
+  if (!file.type.startsWith("image/")) return void opener.openFile(file);
+  welcome.hide(); tabs.unfold(); tabs.select("fonts"); list.byPicture(file);
+}, (folder) => void opener.openFolder(folder));
+const foot = h("div", { class: "drawer-foot" }, welcome.button, helpMenu(), theme, language), tools = h("div", { class: "drawer-tools" });
 // The narrowest phones need Theme's room for the open tab's word, so it stays at the foot there.
 const phone = matchMedia("(max-width: 760px)"), small = matchMedia("(max-width: 380px)");
 const place = () => {
@@ -153,9 +182,10 @@ document.getElementById("app")!.replaceChildren(
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
     h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, storeBadge()),
-    bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel),
+    bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );
+if (first) welcome.show();
 
 // Keeps the app's files so it opens without a network, as the installed app must (sw.ts). Without it
 // (the dev server, an old browser) the app works the same, online only.

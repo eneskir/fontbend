@@ -40,15 +40,15 @@ jobs:
           npm ci --ignore-scripts
           npm run build
 
+      # The library's fonts are too large for this repository; each is checked against its SHA-256 in library.json.
+      - name: Bring the library's fonts
+        run: python3 tools/fetch_library.py dist
+
       # The app is the home page; site/ adds About, the 404 page, the icons and their fonts.
       - name: Put the app and site/ together
         run: |
           python3 tools/check_site_cache.py dist site
           python3 tools/assemble_site.py "$RUNNER_TEMP/site"
-
-      # The library's fonts are too large for this repository; each is checked against its SHA-256 in library.json.
-      - name: Bring the library's fonts
-        run: python3 tools/fetch_library.py "$RUNNER_TEMP/site"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

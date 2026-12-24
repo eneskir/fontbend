@@ -5,12 +5,14 @@
  */
 import { glyphMap } from "./cmap";
 import type { Drawings } from "./draw";
+import { outline } from "./glyf";
 import { hasPairs, plainOf, type Kerns } from "./kern";
 import { kitDrawings, kitKin, kitText, type Kit } from "./kit";
 import { lettersOf } from "./letters";
 import { withPairs } from "./pairGroups";
 import type { Moves } from "./seed";
-import { readTables } from "./sfnt";
+import { advanceOffset } from "./newaxes";
+import { readTables, view } from "./sfnt";
 import { outlineOf } from "./shapes";
 import type { Outline } from "./svg";
 
@@ -154,7 +156,10 @@ const MEASURED = 400;
 /** Whether every pair of the font can be evened out: it has no pair spacing of its own, and its letters are not all as wide as each other on purpose. */
 export function canEven(font: Uint8Array): boolean {
   if (hasPairs(font)) return false;
-  const look = lettersOf(font, false), widths = [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap((c) => { const l = look(c, {}); return l?.ink.length ? [Math.round(l.advance)] : []; });
+  // Asked as every font opens, so only the letters' own numbers are read.
+  const tables = readTables(font), cmap = tables.get("cmap"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), head = tables.get("head");
+  if (!cmap || !hhea || !hmtx || !head) return true;
+  const map = glyphMap(cmap), em = view(head).getUint16(18), widths = [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap((c) => { const g = map.get(c.charCodeAt(0)); return g !== undefined && outline(tables, g)?.points.length ? [Math.round((view(hmtx).getUint16(advanceOffset(hhea, g)) * 1000) / em)] : []; });
   return widths.length < 3 || new Set(widths).size > 1;
 }
 

@@ -20,8 +20,8 @@ import { uprightFont } from "../core/italic";
 import { LEADING, TRACKING, fontLeading } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
-import { codingOffers } from "../core/coding";
 import { figureOffer } from "../core/figures";
+import { oneWidthOffer } from "../core/oneWidth";
 import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
 import { num, t, tn, type Key } from "../i18n";
 import type { Store } from "../store";
@@ -251,12 +251,12 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     spacingBox.hidden = true;
     figuresRow.hidden = oneWidthRow.hidden = true;
     // Asked of the font itself: one made alike already would have no more to offer.
-    fontBytes((font.mixed?.figures || font.mixed?.oneWidth ? withOwn(font, { figures: false, oneWidth: false }) : font).files.upright).then((b) => ({ way: figureOffer(b), even: !!codingOffers(b) }), () => ({ way: null, even: true })).then(({ way, even }) => {
+    fontBytes((font.mixed?.figures || font.mixed?.oneWidth ? withOwn(font, { figures: false, oneWidth: false }) : font).files.upright).then((b) => ({ way: figureOffer(b), one: oneWidthOffer(b) }), () => ({ way: null, one: false })).then(({ way, one }) => {
       if (store.get().font !== font) return;
       figureWay = way;
       // Letters of one width bring figures of one width.
       figuresRow.hidden = !way || !!font.mixed?.oneWidth;
-      oneWidthRow.hidden = even;
+      oneWidthRow.hidden = !one;
     });
     fontBytes(font.files.upright).then((b) => fontLeading(readTables(b)), () => null).then((own) => {
       if (store.get().font !== font || own === null) return;

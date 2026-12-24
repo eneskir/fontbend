@@ -5,7 +5,9 @@
  */
 import { donorLetters, glyphOf, measure, type Letter, type Measure } from "./addScript";
 import { glyphMap } from "./cmap";
+import { codingOffers } from "./coding";
 import { masters, type Dot, type Drawn, type Own, type V } from "./everywhere";
+import { outline } from "./glyf";
 import { glyphNames } from "./glyphNames";
 import { readGsub, writeGsub, writeSingles } from "./gsub";
 import { widenGvar, type Written } from "./gvar";
@@ -54,9 +56,27 @@ const ONE = 0x4000;
 const codeOf = (c: string) => c.codePointAt(0)!;
 const boxOf = (xs: readonly number[]) => ({ l: Math.min(...xs), r: Math.max(...xs) });
 
-/** `font` with every glyph that takes room as wide as the next. */
+/** Whether the font has stems to measure, by its letters as they stand; one put together from dots or squares has none. */
+function measurable(tables: Map<string, Uint8Array>, map: ReadonlyMap<number, number>): boolean {
+  const look = (c: string): Letter | null => {
+    const g = map.get(codeOf(c)), o = g === undefined ? null : outline(tables, g);
+    return o?.points.length ? { xs: o.points.map((p) => p.x), ys: o.points.map((p) => p.y), on: o.points.map((p) => p.on), ends: o.ends, advance: 0 } : null;
+  };
+  const l = look("l"), tall = (ys: readonly number[]) => Math.max(...ys) - Math.min(...ys);
+  return !!l && byContour(l.ends, l.ys).some((part) => tall(part) > tall(l.ys) / 2) && measure(look, true) !== null;
+}
+
+/** Whether `oneWidth` has something to do for the font: its letters differ in width, and can be measured. */
+export function oneWidthOffer(font: Uint8Array): boolean {
+  const tables = readTables(font), cmap = tables.get("cmap");
+  return !!cmap && tables.has("glyf") && !codingOffers(font) && measurable(tables, glyphMap(cmap));
+}
+
+/** `font` with every glyph that takes room as wide as the next; the font itself where its letters can't be measured. */
 export function oneWidth(font: Uint8Array): Uint8Array {
-  const tables = readTables(font), map = glyphMap(tables.get("cmap")!), hhea = tables.get("hhea")!, old = view(tables.get("hmtx")!), count = view(tables.get("maxp")!).getUint16(4);
+  const tables = readTables(font), map = glyphMap(tables.get("cmap")!);
+  if (!measurable(tables, map)) return font;
+  const hhea = tables.get("hhea")!, old = view(tables.get("hmtx")!), count = view(tables.get("maxp")!).getUint16(4);
   const taking = Array.from({ length: count }, (_, g) => g).filter((g) => old.getUint16(advanceOffset(hhea, g)) > 0);
   // What letters look like and how wide the cell is, at each place a glyph has a drawing for.
   const { at: letters } = donorLetters(font), places = new Map<string, Place | null>(), tags = tables.has("fvar") ? fvarTags(tables.get("fvar")!) : [], axes = tags.length, wdth = tags.indexOf("wdth"), wght = tags.indexOf("wght"), range = axisRanges(tables)[wght], ends = range ? [range.min < range.def ? -ONE : 0, range.max > range.def ? ONE : 0] : [0];

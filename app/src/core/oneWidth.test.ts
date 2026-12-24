@@ -4,9 +4,11 @@ import { codingOffers } from "./coding";
 import { catalogFiles, checksumOk, places, shaper } from "./fixtures";
 import { outline } from "./glyf";
 import { addLookup, readGsub, writeGsub } from "./gsub";
-import { oneWidth } from "./oneWidth";
+import { writeGlyphs } from "./newaxes";
+import { oneWidth, oneWidthOffer } from "./oneWidth";
 import { readTables, view, writeFont } from "./sfnt";
 import { inkAt } from "./stem";
+import { encodeSimple } from "./transform";
 
 const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
 /** The room of each glyph in a shaped line. */
@@ -14,6 +16,18 @@ const rooms = (run: string) => run.split(" ").map((g) => Number(/@(-?[\d.]+)/.ex
 const TEXT = "if (value !== null) return Ma\u{11F}aza[i]; // \u{130}\u{131}\u{E9} \u{2026} \u{2014} \u{BD}% fi ffl";
 
 describe("letters of one width", () => {
+  it("is offered where letters differ in width and have a stem to measure", () => {
+    expect(["nunito", "caveat", "jetbrains-mono"].map((id) => oneWidthOffer(file(id)))).toEqual([true, true, false]);
+    // An l put together from dots: none of them stands where a stem is looked for.
+    const font = file("nunito"), tables = new Map(readTables(font)), l = glyphMap(tables.get("cmap")!).get(0x6c)!;
+    const dot = (x: number, y: number) => [[x, y], [x + 40, y], [x + 40, y + 40], [x, y + 40]].map(([px, py]) => ({ x: px!, y: py!, on: true }));
+    const dots = [...dot(60, 0), ...dot(60, 80)];
+    writeGlyphs(new Map(tables), tables, new Map([[l, { data: encodeSimple({ points: dots, ends: [3, 7] }, false), lsb: 60 }]]));
+    const made = writeFont(font, tables);
+    expect(oneWidthOffer(made)).toBe(false);
+    expect(oneWidth(made)).toBe(made);
+  });
+
   // A sans, a serif with four axes, a hand, and one with a Width axis of its own.
   it.each(["nunito", "caveat", "montagu-slab", "big-shoulders", "instrument-sans"])("%s: every letter takes the same room at every place", async (id) => {
     const font = file(id), made = oneWidth(font), wide = new Map<string, number>();

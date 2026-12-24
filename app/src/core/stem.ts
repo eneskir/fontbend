@@ -43,13 +43,23 @@ function segments(glyph: Glyph): [number, number, number, number][] {
 
 /** Where each stretch of ink at height `y` starts and ends, from the left. */
 export function inkAt(glyph: Glyph, y: number): (readonly [from: number, to: number])[] {
-  const xs: number[] = [];
+  const met: { x: number; way: 1 | -1 }[] = [];
   for (const [x0, y0, x1, y1] of segments(glyph)) {
     if ((y0 <= y) === (y1 <= y)) continue;
-    xs.push(x0 + ((y - y0) / (y1 - y0)) * (x1 - x0));
+    met.push({ x: x0 + ((y - y0) / (y1 - y0)) * (x1 - x0), way: y1 > y0 ? 1 : -1 });
   }
-  xs.sort((a, b) => a - b);
-  return xs.flatMap((x, i) => (i % 2 === 0 && xs[i + 1]! > x ? [[x, xs[i + 1]!] as const] : []));
+  met.sort((a, b) => a.x - b.x);
+  // Contours laid over each other, as many variable fonts draw their letters, are one ink.
+  const ink: [from: number, to: number][] = [];
+  let depth = 0, from = 0;
+  for (const { x, way } of met) {
+    if (!depth) from = x;
+    depth += way;
+    if (depth || x <= from) continue;
+    const last = ink.at(-1);
+    if (last && from <= last[1]) last[1] = x; else ink.push([from, x]);
+  }
+  return ink;
 }
 
 /** The narrowest stretch of ink at height `y`, or null where the line meets no ink. */

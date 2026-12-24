@@ -56,11 +56,21 @@ export function masters(tables: Map<string, Uint8Array>, gids: readonly number[]
   const read = (gid: number): Own | null => {
     const f = flat.get(gid);
     if (!f) return null;
-    const n = f.glyph.points.length, shares = at.map((m) => (m ? f.tuples.flatMap((t) => { const w = scalar(t, m.peak); return w ? [{ t, w }] : []; }) : []));
-    const value = (base: number, of: (t: Tuple) => number): V => shares.map((s) => { let sum = base; for (const { t, w } of s) sum += w * of(t); return sum; });
-    const dots = f.glyph.points.map((p, i): Dot => ({ on: p.on, x: value(p.x, (t) => t.dx[i]!), y: value(p.y, (t) => t.dy[i]!) }));
+    const n = f.glyph.points.length;
+    // Every point's moves at each master, a list of numbers for each: letters of many small pieces have hundreds of thousands.
+    const moves = at.map((m) => {
+      const x = new Float64Array(n + 2), y = new Float64Array(n);
+      for (const t of m ? f.tuples : []) {
+        const w = scalar(t, m!.peak);
+        if (!w) continue;
+        for (let i = 0; i < n; i++) { x[i]! += w * t.dx[i]!; y[i]! += w * t.dy[i]!; }
+        x[n]! += w * (t.dx[n] ?? 0); x[n + 1]! += w * (t.dx[n + 1] ?? 0);
+      }
+      return { x, y };
+    });
+    const dots = f.glyph.points.map((p, i): Dot => ({ on: p.on, x: moves.map((m) => p.x + m.x[i]!), y: moves.map((m) => p.y + m.y[i]!) }));
     // A glyph starts where its first phantom point is, which a variation may move.
-    const origin = value(0, (t) => t.dx[n] ?? 0), advance = value(hmtx.getUint16(advanceOffset(hhea, gid)), (t) => (t.dx[n + 1] ?? 0) - (t.dx[n] ?? 0));
+    const wide = hmtx.getUint16(advanceOffset(hhea, gid)), origin = moves.map((m) => m.x[n]!), advance = moves.map((m) => wide + m.x[n + 1]! - m.x[n]!);
     let first = 0;
     const contours = f.glyph.ends.map((last) => { const c = dots.slice(first, last + 1); first = last + 1; return c; });
     return { drawn: moved(contours, every((o) => -o, origin), null), advance };

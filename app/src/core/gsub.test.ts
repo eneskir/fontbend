@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogFiles, places, shaper } from "./fixtures";
 import { glyphMap } from "./cmap";
-import { readGsub, substitutes, writeGsub } from "./gsub";
+import { EMPTY, readGsub, substitutes, writeGsub, writeSingles } from "./gsub";
 import { readTables, writeFont } from "./sfnt";
 
 // Text that reaches most lookups: both cases, digits, punctuation, Turkish and other accented letters.
@@ -52,6 +52,13 @@ describe("GSUB written with a feature added", () => {
     const before = await shapeAt(font), after = await shapeAt(writeFont(font, tables));
     for (const at of places(font, 2)) for (const lang of ["en", "tr"]) for (const line of LINES) expect(after(line, lang, at), `${lang} ${JSON.stringify(at)}`).toBe(before(line, lang, at));
   });
+});
+
+it("writes as many lookups and subtables as a font for Gujarati has", () => {
+  // Baloo Bhai 2: 2854 lookups with 7447 subtables among them.
+  const single = writeSingles([[1, 2]]), lookups = Array.from({ length: 2854 }, (_, i) => ({ type: 1, flag: 0, markSet: null, data: Array.from({ length: i % 150 ? 2 : 90 }, () => single) }));
+  const read = readGsub(writeGsub({ ...EMPTY, lookups }));
+  expect(read.lookups.map((l) => "at" in l && l.at.length)).toEqual(lookups.map((l) => l.data.length));
 });
 
 describe("substitutes", () => {

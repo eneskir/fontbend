@@ -7,6 +7,7 @@ import { readMix, mixText, type Mix } from "./mixing";
 import { readTweaks, tweakText, type Tweaks } from "./tweak";
 import { kitText, readKit, type Kit } from "./kit";
 import { drawingsText, readDrawings, type Drawings } from "./draw";
+import { homesText, readHomes, type Homes } from "./drawnWeight";
 import { kernText, readKerns, type Kerns, type Pairing } from "./kern";
 import { effectText, readEffect, type Effect } from "./effects";
 import { codingText, readCoding, type Coding } from "./coding";
@@ -43,6 +44,8 @@ export type FontSettings = {
   /** The room between pairs of characters, added to the font's own kerning (core/kern). */
   readonly kerns: Kerns;
   /** How far those pairs reach, and whether every pair is evened out. */
+  /** The Weight each drawn letter was drawn beside, from which the others are drawn (core/drawnWeight); one without stays as drawn. */
+  readonly homes: Homes;
   readonly pairing: Pairing;
   /** Letters that change as they repeat (core/living), null for none. */
   readonly living: Living | null;
@@ -75,7 +78,7 @@ export type Decoded = { readonly ok: true; readonly settings: FontSettings } | {
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2", "otf", "ufo", "line"] as const;
-const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "kn", "kg", "live", "code", "fill", "tf", "mono", "add", "lvl", "fx", "sub", "subt", "out"]);
+const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "dw", "kn", "kg", "live", "code", "fill", "tf", "mono", "add", "lvl", "fx", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -95,6 +98,7 @@ export function encodeSettings(s: FontSettings): string {
   if (s.kit) p.set("kit", kitText(s.kit));
   if (tweakText(s.tweaks)) p.set("tw", tweakText(s.tweaks));
   if (drawingsText(s.drawings)) p.set("dr", drawingsText(s.drawings));
+  if (homesText(s.homes, s.drawings)) p.set("dw", homesText(s.homes, s.drawings));
   if (kernText(s.kerns)) p.set("kn", kernText(s.kerns));
   const pairing = (s.pairing.accents && kernText(s.kerns) ? "a" : "") + (s.pairing.even ? "e" : "");
   if (pairing) p.set("kg", pairing);
@@ -164,6 +168,8 @@ export function decodeSettings(text: string): Decoded {
   if (numbers !== null && !kit) return err(`bad alphabet ${numbers}`);
   const drawings = readDrawings(p.get("dr") ?? "");
   if (!drawings) return err("bad drawings");
+  const homes = readHomes(p.get("dw") ?? "");
+  if (!homes || Object.keys(homes).some((c) => !(c in drawings))) return err(`bad weights of drawings ${p.get("dw")}`);
   const kerns = readKerns(p.get("kn") ?? "");
   if (!kerns) return err(`bad pair spacing ${p.get("kn")}`);
   const reach = p.get("kg") ?? "";
@@ -197,5 +203,5 @@ export function decodeSettings(text: string): Decoded {
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, kerns, pairing, living, coding, fill: fill === "1", figures: figures === "1", oneWidth: oneWidth === "1", scripts, level: level === "1", effect, subset: subset as Subset, subsetText, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill: fill === "1", figures: figures === "1", oneWidth: oneWidth === "1", scripts, level: level === "1", effect, subset: subset as Subset, subsetText, formats } };
 }

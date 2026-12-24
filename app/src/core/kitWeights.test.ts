@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { blankFont } from "./blank";
-import { drawLetters, type Drawings } from "./draw";
+import { drawLetters, drawnFont, type Drawings } from "./draw";
 import { kitPairs, withKitPairs } from "./evenPairs";
-import { shaper } from "./fixtures";
+import { catalogFiles, shaper } from "./fixtures";
 import { segments } from "./glyf";
 import { kernLetters } from "./kern";
 import { KIT, KITS, KIT_CHARS, kitDrawings, type Kit } from "./kit";
@@ -11,10 +11,11 @@ import { lettersOf } from "./letters";
 import { readNames } from "./names";
 import { pointAt, type Contours } from "./planar";
 import { readTables, view } from "./sfnt";
+import { outlineOf } from "./shapes";
 import { stretchFont } from "./stretch";
 import { readOutline, type Outline } from "./svg";
 
-const make = async (kit: Kit, own: Drawings = {}) => withWeights(drawLetters(blankFont(), { ...kitDrawings(kit, own), ...own }), kit, own);
+const make = async (kit: Kit, own: Drawings = {}) => { const { font, gids } = drawnFont(blankFont(), { ...kitDrawings(kit, own), ...own }); return withWeights(font, kit, own, gids); };
 
 /** Where a level line enters and leaves the ink. */
 function spans(ink: Contours, y: number): number[] {
@@ -55,11 +56,16 @@ it("gets heavier all the way between the weights", async () => {
   }
 });
 
-it("keeps a letter drawn by hand as it is, with the alphabet's accent on it", async () => {
-  const n = { d: "M50 0L50 500L450 500L450 0Z", advance: 500 }, letters = lettersOf(await make(KIT, { n }));
-  for (const wght of [100, 900]) expect(apart(letters("n", { wght })!.ink, inkOf(n))).toBeLessThan(0.01);
-  const [thin, black] = [100, 900].map((wght) => letters("ń", { wght })!.ink);
-  expect(apart(thin!, black!)).toBeGreaterThan(2);
+it("takes a letter drawn by hand along, with the alphabet's accent on it, and leaves the user's own symbol", async () => {
+  // An n of two stems and a bar, as thick as the alphabet's own.
+  const { stem } = KIT, n = { d: `M50 0L50 500L450 500L450 0L${450 - stem} 0L${450 - stem} ${500 - stem}L${50 + stem} ${500 - stem}L${50 + stem} 0Z`, advance: 500 };
+  const letters = lettersOf(await make(KIT, { n, "\u{E000}": n })), thick = (c: string, wght: number) => { const s = spans(letters(c, { wght })!.ink, 200.3); return s[1]! - s[0]!; };
+  expect(apart(letters("n", { wght: 400 })!.ink, inkOf(n))).toBeLessThan(0.01);
+  for (const wght of FAMILY_WEIGHTS) {
+    expect(Math.abs(thick("n", wght) - kitAt(KIT, wght).stem), `${wght}`).toBeLessThan(3);
+    expect(Math.abs(thick("ń", wght) - thick("n", wght)), `accented ${wght}`).toBeLessThan(1.5);
+    expect(apart(letters("\u{E000}", { wght })!.ink, inkOf(n))).toBeLessThan(0.01);
+  }
 });
 
 it("names the axis and its weights, with the user's own as the one the font opens at", async () => {
@@ -86,4 +92,14 @@ it("takes its pairs and can still be stretched, as moving its dots needs", async
   const font = withKitPairs(await make(KIT), kitPairs(KIT, {}), await otherPairs(KIT));
   expect(stretchFont(font).axes.map((a) => a.tag)).toEqual(["wght"]);
   expect(stretchFont(kernLetters(await make(KIT), { AV: -40 })).axes.map((a) => a.tag)).toEqual(["wght"]);
+});
+
+it("draws an accented letter between two weights as the letter under it", async () => {
+  const inter = lettersOf(catalogFiles.find(([n]) => n.startsWith("inter."))![1]), own = Object.fromEntries([..."ag"].map((c) => { const l = inter(c, {})!; return [c, { d: outlineOf(l.ink), advance: Math.round(l.advance) }]; }));
+  const letters = lettersOf(await make(KIT, own));
+  for (const wght of [100, 250, 550, 800, 900]) for (const [plain, accented] of ["aá", "gğ"]) for (const y of [100.3, 180.3, 300.3]) {
+    const [under, over] = [plain!, accented!].map((c) => spans(letters(c, { wght })!.ink, y));
+    expect(over!.length, `${accented} ${wght} ${y}`).toBe(under!.length);
+    over!.forEach((x, i) => expect(Math.abs(x - over![0]! - (under![i]! - under![0]!)), `${accented} ${wght} ${y}`).toBeLessThan(1.5));
+  }
 });

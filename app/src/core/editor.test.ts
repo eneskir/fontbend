@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseCatalog } from "./catalog";
-import { axisValue, drawnMoved, movesDrawn, resetAxes, selectFont, setAxis, setFormat, setSubset, setSubsetText, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
+import { BLANK_SHA256 } from "./blank";
+import { parseCatalog, type CatalogFont } from "./catalog";
+import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
+import { KIT } from "./kit";
+import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
 import data from "../catalog.json";
 
@@ -126,5 +129,46 @@ describe("text set", () => {
     expect(setSubsetText(logo, "  ")).toBe(logo);
     expect(setSubset(logo, "basic").settings.subsetText).toBe("");
     expect(setSubsetText(start, "Çay")).toBe(start);
+  });
+});
+
+describe("the Weight a drawn letter was drawn at", () => {
+  const L = { d: "M0 0L0 500L100 500L100 0Z", advance: 100 }, wide = { ...L, advance: 140 };
+
+  it("is where the slider stood when it was first drawn, and stays through later changes", () => {
+    const drawn = setDrawing(setAxis(startEditing(inter), "wght", 620), "l", L), later = setDrawing(setAxis(drawn, "wght", 300), "l", wide);
+    expect(drawn.settings.homes).toEqual({ l: 620 });
+    expect(later.settings.homes).toEqual({ l: 620 });
+    expect(followsWeight(later, "l")).toBe(true);
+    expect(later.font.id).toContain("~h6c.620");
+    expect(setDrawing(later, "l", null).settings.homes).toEqual({});
+    expect(setDrawing(later, "l", null).font).toBe(inter);
+    expect(resetAxes(later).settings.homes).toEqual({});
+  });
+
+  it("can be let go, and taken again from where the slider stands", () => {
+    const drawn = setDrawing(startEditing(inter), "l", L), off = setFollows(drawn, "l", false), on = setFollows(setAxis(off, "wght", 800), "l", true);
+    expect([off.settings.homes, followsWeight(off, "l"), off.font.id.includes("~h")]).toEqual([{}, false, false]);
+    expect(on.settings.homes).toEqual({ l: 800 });
+    expect(setFollows(on, "l", true)).toBe(on);
+    expect(setFollows(on, "n", true)).toBe(on);
+  });
+
+  it("goes with a share link, and a link from before leaves the letter as drawn", () => {
+    const text = linkText(setDrawing(setAxis(startEditing(inter), "wght", 620), "l", L));
+    expect(openLink(fonts, text).state.settings.homes).toEqual({ l: 620 });
+    const old = openLink(fonts, text.replace(/&dw=[^&]*/, "")).state;
+    expect([old.settings.homes, followsWeight(old, "l")]).toEqual([{}, false]);
+    expect(decodeSettings(text.replace("dw=6c", "dw=6d")).ok).toBe(false);
+  });
+
+  it("is no question for a symbol, a font without weights or an alphabet of one's own, which gets a Weight once a letter is drawn", () => {
+    const symbol = setDrawing(startEditing(inter), "\u{E000}", L);
+    expect([symbol.settings.homes, followsWeight(symbol, "\u{E000}")]).toEqual([{}, null]);
+    const blank: CatalogFont = { ...inter, id: "local-blank", axes: [], local: { sha256: BLANK_SHA256, fileName: "Blank.ttf", license: "unknown" } };
+    const drawn = setDrawing(startEditing(blank), "l", L), made = setDrawing(setKit(startEditing(blank), KIT), "l", L);
+    expect([drawn, made].map((s) => [s.settings.homes, followsWeight(s, "l")])).toEqual([[{}, null], [{}, null]]);
+    expect(drawn.font.axes.map((a) => [a.tag, a.default, !!a.synthetic])).toEqual([["wght", 400, true]]);
+    expect(setDrawing(startEditing(blank), "?", L).font.axes).toEqual([]);
   });
 });

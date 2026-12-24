@@ -13,7 +13,7 @@ const fraunces: FontSettings = {
   subsetText: "",
   italic: false,
   kit: null, tweaks: {},
-  drawings: {},
+  drawings: {}, homes: {},
   kerns: {},
   pairing: { accents: true, even: false },
   living: null, coding: null, fill: false, figures: false, oneWidth: false, scripts: {}, level: false,

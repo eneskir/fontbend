@@ -1,7 +1,7 @@
 /**
  * The user's own drawings as letters (core/svg): each replaces the glyph of its character, or is added
- * as a new glyph when the font has none, a Private Use Area symbol for one. A drawing has no variations,
- * so it stays as drawn at every axis value; single-letter changes (core/tweak) apply to it like any letter.
+ * as a new glyph when the font has none, a Private Use Area symbol for one. A drawing has no variations here,
+ * so it stays as drawn at every axis value, Weight aside (core/drawnWeight); single-letter changes (core/tweak) apply to it like any letter.
  *
  * Adding glyphs (core/moreGlyphs) also grows gvar and the cmap (written anew, its variation sequences kept).
  * HVAR goes, as the drawings change its advances.
@@ -132,8 +132,11 @@ const glyphName = (key: string): string => formOf(key) ? `${glyphName([...key][0
 }).join("_");
 
 /** `font` with each drawing as its character's glyph; the same bytes when there are none. */
-export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
-  if (!Object.keys(drawings).length) return font;
+export const drawLetters = (font: Uint8Array, drawings: Drawings): Uint8Array => drawnFont(font, drawings).font;
+
+/** The same, with the glyph each drawing became. */
+export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font: Uint8Array; readonly gids: ReadonlyMap<string, number> } {
+  if (!Object.keys(drawings).length) return { font, gids: new Map() };
   const tables = readTables(font);
   const need = (tag: string) => tables.get(tag) ?? (() => { throw new Error(`drawLetters: no ${tag} table`); })();
   const em = view(need("head")).getUint16(18), map = glyphMap(need("cmap")), count = view(need("maxp")).getUint16(4);
@@ -195,7 +198,7 @@ export function drawLetters(font: Uint8Array, drawings: Drawings): Uint8Array {
     w.setUint16(76, Math.max(w.getUint16(76), Math.ceil(-foot)));
     out.set("OS/2", o);
   }
-  return writeFont(font, out);
+  return { font: writeFont(font, out), gids };
 }
 
 /** `font` saying its small letters are `xHeight` tall (thousandths of an em), as slant, serifs and accents read it. */

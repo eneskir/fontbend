@@ -6,7 +6,7 @@
 import { accentOf } from "../core/accents";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
-import { movesDrawn, setDrawing, setTweak, type EditorState } from "../core/editor";
+import { followsWeight, movesDrawn, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
 import { kitLetters } from "../core/kit";
 import { lettersOf, type Letters } from "../core/letters";
 import { joins } from "../core/ligatures";
@@ -142,6 +142,7 @@ export function createDesk(store: Store) {
       for (const c of [...looks.keys()]) if (redrawn.includes(c) || (c.length > 1 && redrawn.some((r) => c.includes(r)))) looks.delete(c);
       make();
     }
+    if (now.settings.homes !== before.settings.homes) { make(); tell("shapes"); }
     refresh();
     const same = own && plain(now) === own.font;
     if (same && now.settings.axes !== before.settings.axes) return settle();
@@ -179,6 +180,11 @@ export function createDesk(store: Store) {
     get failed() { return failed; },
     get blank() { return blank(); },
     isDrawn: (c: string) => drawingOf(c) !== undefined,
+    /** Whether the open letter follows the font's Weight (core/drawnWeight); null where that is no question. */
+    get follows() { return followsWeight(store.get(), char); },
+    setFollows(on: boolean) { store.update((s) => setFollows(s, char, on)); },
+    /** The Weight the open letter was drawn at. */
+    get home() { return store.get().settings.homes[char] ?? null; },
     /** The other shapes the user drew for letters, letter by letter. */
     get others() { return Object.keys(store.get().settings.drawings).filter(variantOf).sort(); },
     /** The key for one more shape of the open letter; null for letters that join, and past the last set. */

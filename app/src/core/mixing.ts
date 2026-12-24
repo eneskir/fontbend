@@ -3,10 +3,12 @@
  * its own font: its id and file path carry the mix, so every preview, cache and download made for
  * a font works for it unchanged, and its file is made the first time it is asked for (ui/faces).
  */
-import { BLANK_CHARS } from "./blank";
+import { drawnWeight } from "./axis";
+import { BLANK_CHARS, BLANK_SHA256 } from "./blank";
 import { ID, type CatalogFont } from "./catalog";
 import { tweakText, type Tweaks } from "./tweak";
 import { drawingsKey, type Drawings } from "./draw";
+import { homesText, type Homes } from "./drawnWeight";
 import { KIT_CHARS, kitText, type Kit } from "./kit";
 import { EXTRA_KEYS } from "./kitExtras";
 import { kernText, PAIRING, type Kerns, type Pairing } from "./kern";
@@ -51,8 +53,8 @@ export const baseFont = (font: CatalogFont): CatalogFont => font.mixed?.base ?? 
 
 const made = new Map<string, CatalogFont>();
 
-/** The user's own letters: an alphabet made from numbers (core/kit), single-letter changes (core/tweak), drawings (core/draw), pair spacing (core/kern), letters that change as they repeat (core/living) and the signs of code (core/coding). `fill`: the letters the font lacks, built from its own (core/fill). `figures`: its figures made of one width (core/figures). `oneWidth`: every letter in a cell as wide as the next (core/oneWidth). `scripts`: the alphabets it lacks and the font each comes from (core/scripts). `weights`: the alphabet runs through every weight (core/kitWeights), as a download that keeps Weight as a slider needs. */
-export type Own = { readonly kit: Kit | null; readonly tweaks: Tweaks; readonly drawings: Drawings; readonly kerns: Kerns; readonly pairing: Pairing; readonly living: Living | null; readonly coding: Coding | null; readonly fill?: boolean; readonly figures?: boolean; readonly oneWidth?: boolean; readonly scripts?: Scripts; readonly weights?: boolean };
+/** The user's own letters: an alphabet made from numbers (core/kit), single-letter changes (core/tweak), drawings (core/draw) and the weights they were drawn at (`homes`, core/drawnWeight), pair spacing (core/kern), letters that change as they repeat (core/living) and the signs of code (core/coding). `fill`: the letters the font lacks, built from its own (core/fill). `figures`: its figures made of one width (core/figures). `oneWidth`: every letter in a cell as wide as the next (core/oneWidth). `scripts`: the alphabets it lacks and the font each comes from (core/scripts). `weights`: the alphabet runs through every weight (core/kitWeights), as a download that keeps Weight as a slider needs. */
+export type Own = { readonly kit: Kit | null; readonly tweaks: Tweaks; readonly drawings: Drawings; readonly homes?: Homes; readonly kerns: Kerns; readonly pairing: Pairing; readonly living: Living | null; readonly coding: Coding | null; readonly fill?: boolean; readonly figures?: boolean; readonly oneWidth?: boolean; readonly scripts?: Scripts; readonly weights?: boolean };
 const NONE: Own = { kit: null, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null };
 
 /**
@@ -61,16 +63,16 @@ const NONE: Own = { kit: null, tweaks: {}, drawings: {}, kerns: {}, pairing: PAI
  */
 export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFont[], own: Own = NONE): CatalogFont {
   const { kit, tweaks, drawings, kerns, pairing, living, coding } = own, weights = !!kit && !!own.weights, fill = !kit && !!own.fill, figures = !!own.figures, oneWidth = !!own.oneWidth, scripts: Scripts = (!kit && own.scripts) || {}, added = scriptsText(scripts);
-  const text = mixText(mix), changed = tweakText(tweaks), drawn = Object.keys(drawings).length ? drawingsKey(drawings) : "", kerned = kernText(kerns);
+  const text = mixText(mix), changed = tweakText(tweaks), drawn = Object.keys(drawings).length ? drawingsKey(drawings) : "", homes = (!kit && own.homes) || {}, home = homesText(homes, drawings), kerned = kernText(kerns);
   // An alphabet made from numbers has even pairs already.
   const reach = (kerned && pairing.accents ? "a" : "") + (pairing.even && !kit ? "e" : "");
   if (!text && !kit && !changed && !drawn && !kerned && !reach && !living && !coding && !fill && !figures && !oneWidth && !added) return base;
-  const id = `${base.id}~${text}${kit ? `~a${kitText(kit)}` : ""}${changed ? `~${changed}` : ""}${drawn ? `~d${drawn}` : ""}${kerned ? `~k${kerned}` : ""}${reach ? `~g${reach}` : ""}${living ? `~l${livingText(living)}` : ""}${coding ? `~c${codingText(coding)}` : ""}${fill ? "~f" : ""}${figures ? "~t" : ""}${oneWidth ? "~o" : ""}${added ? `~s${added}` : ""}${weights ? "~w" : ""}`, path = `mix:${id}`;
+  const id = `${base.id}~${text}${kit ? `~a${kitText(kit)}` : ""}${changed ? `~${changed}` : ""}${drawn ? `~d${drawn}` : ""}${home ? `~h${home}` : ""}${kerned ? `~k${kerned}` : ""}${reach ? `~g${reach}` : ""}${living ? `~l${livingText(living)}` : ""}${coding ? `~c${codingText(coding)}` : ""}${fill ? "~f" : ""}${figures ? "~t" : ""}${oneWidth ? "~o" : ""}${added ? `~s${added}` : ""}${weights ? "~w" : ""}`, path = `mix:${id}`;
   const { firstLook: _drawsOldLetters, ...rest } = base;
   const families = Object.fromEntries([...new Set([...Object.values(mix), ...(living?.kind === "font" ? [living.from] : []), ...Object.values(scripts)])].map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.family ?? from]));
   // Every copy of a font carries the copyright line of each font its letters come from (OFL 1.1, condition 2).
   const credits = Object.fromEntries(Object.keys(families).map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.copyright ?? ""]));
-  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length + EXTRA_KEYS.length - [...BLANK_CHARS].length }), ...(kit && { axes: [...(weights ? [weightAxis(kit)] : []), ...base.axes.filter((a) => a.tag !== "wght")] }), mixed: { weights, fill, figures, oneWidth, scripts, base, mix, families, credits, kit, tweaks, drawings, kerns, pairing, living, coding } };
+  const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length + EXTRA_KEYS.length - [...BLANK_CHARS].length }), ...(kit && { axes: [...(weights ? [weightAxis(kit)] : []), ...base.axes.filter((a) => a.tag !== "wght")] }), ...(!kit && base.local?.sha256 === BLANK_SHA256 && Object.keys(drawings).some((c) => /^[a-z]$/i.test(c)) && { axes: [drawnWeight(400), ...base.axes] }), mixed: { weights, fill, figures, oneWidth, scripts, base, mix, families, credits, kit, tweaks, drawings, homes, kerns, pairing, living, coding } };
   made.set(path, font);
   return font;
 }
@@ -83,7 +85,7 @@ export function withBase(font: CatalogFont, base: CatalogFont): CatalogFont {
 /** `font` with the user's letters in `own` in place of its own, the rest kept. */
 export const withOwn = (font: CatalogFont, own: Partial<Own>): CatalogFont =>
   mixedFont(baseFont(font), font.mixed?.mix ?? {}, donorsOf(font), {
-    kit: own.kit === undefined ? font.mixed?.kit ?? null : own.kit, tweaks: own.tweaks ?? font.mixed?.tweaks ?? {}, drawings: own.drawings ?? font.mixed?.drawings ?? {}, kerns: own.kerns ?? font.mixed?.kerns ?? {}, pairing: own.pairing ?? font.mixed?.pairing ?? PAIRING, living: own.living === undefined ? font.mixed?.living ?? null : own.living, coding: own.coding === undefined ? font.mixed?.coding ?? null : own.coding, fill: own.fill ?? font.mixed?.fill ?? false, figures: own.figures ?? font.mixed?.figures ?? false, oneWidth: own.oneWidth ?? font.mixed?.oneWidth ?? false, scripts: own.scripts ?? font.mixed?.scripts ?? {}, weights: own.weights ?? font.mixed?.weights ?? false,
+    kit: own.kit === undefined ? font.mixed?.kit ?? null : own.kit, tweaks: own.tweaks ?? font.mixed?.tweaks ?? {}, drawings: own.drawings ?? font.mixed?.drawings ?? {}, homes: own.homes ?? font.mixed?.homes ?? {}, kerns: own.kerns ?? font.mixed?.kerns ?? {}, pairing: own.pairing ?? font.mixed?.pairing ?? PAIRING, living: own.living === undefined ? font.mixed?.living ?? null : own.living, coding: own.coding === undefined ? font.mixed?.coding ?? null : own.coding, fill: own.fill ?? font.mixed?.fill ?? false, figures: own.figures ?? font.mixed?.figures ?? false, oneWidth: own.oneWidth ?? font.mixed?.oneWidth ?? false, scripts: own.scripts ?? font.mixed?.scripts ?? {}, weights: own.weights ?? font.mixed?.weights ?? false,
   });
 
 // The donors' family names and copyright lines are already known; mixedFont reads only those.

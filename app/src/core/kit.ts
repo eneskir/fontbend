@@ -59,7 +59,8 @@ export function readKit(text: string): Kit | null {
 }
 
 /** The capitals' height, the tall small letters', and how far the low ones reach. */
-const CAP = 700, TALL = 740, LOW = -200;
+export const CAP = 700;
+const TALL = 740, LOW = -200;
 /** How far a handle reaches along a rounded corner: a little more than a circle's, as type is drawn. */
 const BEND = 0.585;
 /** A curve that leaves a stem starts this far inside it: starting right on its edge, the two would run into one line. */
@@ -451,6 +452,9 @@ function drawn(kit: Kit, own: Drawings, chars: Iterable<string>): ReadonlyMap<st
     return [[c, { shapes, advance }]];
   }));
 }
+
+/** The letter an accented one is drawn from; undefined for one without an accent. */
+export const baseOf = (c: string): string | undefined => accentsOf(KIT).get(c)?.base;
 
 /** The accented letters that are their letter with an accent clear of its sides, not one of `own`, each with its letter. */
 export const kitKin = (own: Drawings = {}): ReadonlyMap<string, string> =>

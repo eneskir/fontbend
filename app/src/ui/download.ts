@@ -15,7 +15,7 @@ import { scriptChars } from "../core/scripts";
 import { uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { Catalog, CatalogFont } from "../core/catalog";
-import { featureSettings, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
+import { featureSettings, followsWeight, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
 import { ADDRESS, VERSION, leans, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
@@ -528,8 +528,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const fonts = familyField.hidden ? 1 : all.length;
     familyCount.hidden = familyLinked.hidden = fonts === 1;
     familyCount.textContent = tn("download.familyCount", fonts);
-    // The other weights are drawn from the sliders' numbers, which a letter drawn by hand does not follow.
-    familyDrawn.hidden = !(weight || source() !== s.font) || !Object.keys(s.settings.drawings).length;
+    familyDrawn.hidden = fonts === 1 || !Object.keys(s.settings.drawings).some((c) => followsWeight(s, c) === false);
   };
 
   /** What a page saves by the parts, once they are made. */

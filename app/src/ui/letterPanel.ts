@@ -23,6 +23,8 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
   const title = h("h2", { class: "title" });
   const reset = h("button", { class: "text-button", type: "button", onclick: () => desk.reset() }, t("desk.reset"));
   const note = h("p", { class: "meta" });
+  const followsBox = h("input", { type: "checkbox", class: "check", onchange: () => desk.setFollows(followsBox.checked) }) as HTMLInputElement;
+  const follows = h("label", { class: "coding-all letter-follows", hidden: true }, followsBox, h("span", {}, t("desk.follows"), h("span", { class: "meta" }, t("desk.followsNote"))));
   const rooms = h("div", { class: "axis-list" });
   let sliders: { left: Slider; right: Slider } | null = null, resting = 0, sliding = false, from = "";
   // The ruler's mark stands where the drawing left the room; only the slider's own moves count from it.
@@ -91,7 +93,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
   const ready = h("button", { class: "text-button letter-ready", type: "button", onclick: alphabet }, t("desk.ready"));
 
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset), note, ready, brushBox, pictureBox, rooms, another, shapesBox, pointBox, shapeBox);
+    h("div", { class: "panel-head" }, title, reset), note, follows, ready, brushBox, pictureBox, rooms, another, shapesBox, pointBox, shapeBox);
 
   let rowsFor = "";
   function fill() {
@@ -105,8 +107,10 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
     lean.set(Math.round((backdrop.place.a * 1800) / Math.PI) / 10);
     reset.hidden = !drawn;
     another.hidden = !desk.another || (desk.blank && !shapes.length);
-    note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : t(drawn ? "desk.yours" : "desk.fonts");
+    note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : drawn ? (desk.home ? t("desk.yoursAt", { weight: num(desk.home) }) : t("desk.yours")) : t("desk.fonts");
     note.hidden = !note.textContent;
+    follows.hidden = desk.follows === null;
+    followsBox.checked = desk.follows === true;
     ready.hidden = !desk.blank;
     const room = roomOf(desk.drawn);
     if (!sliding && !rooms.contains(document.activeElement) && from !== JSON.stringify(room)) buildRooms();

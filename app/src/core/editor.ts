@@ -3,6 +3,7 @@ import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
 import { drawable, type Drawing } from "./draw";
+import { weighs } from "./drawnWeight";
 import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
 import { codingText, type Coding } from "./coding";
@@ -51,6 +52,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   kit: null,
   tweaks: {},
   drawings: {},
+  homes: {},
   kerns: {},
   pairing: PAIRING,
   living: null,
@@ -102,7 +104,28 @@ export function setDrawing(state: EditorState, char: string, drawing: Drawing | 
   if (!drawable(char)) return state;
   const { [char]: old, ...rest } = state.settings.drawings;
   if (!old && !drawing) return state;
-  return withDrawings(state, drawing ? { ...rest, [char]: drawing } : rest);
+  const { [char]: _home, ...homes } = state.settings.homes, weight = ownWeight(state);
+  // A letter drawn for the first time belongs to the weight it was drawn beside.
+  return withDrawings(state, drawing ? { ...rest, [char]: drawing } : rest, old && drawing ? state.settings.homes : drawing && weight !== null && weighs(char) ? { ...homes, [char]: weight } : homes);
+}
+
+/** The place on the font's own Weight slider; null without one, as an alphabet of the user's own and a Weight Fontbend draws take every letter along. */
+function ownWeight(state: EditorState): number | null {
+  const axis = state.settings.kit ? undefined : baseFont(state.font).axes.find((a) => a.tag === "wght" && !a.synthetic && a.min < a.max);
+  if (!axis) return null;
+  const at = state.settings.axes.wght;
+  return Math.round(Math.min(axis.max, Math.max(axis.min, typeof at === "number" ? at : axis.default)));
+}
+
+/** Whether the letter the user drew follows the font's Weight, or stays as drawn; null where that is no question. */
+export const followsWeight = (state: EditorState, char: string): boolean | null =>
+  ownWeight(state) === null || !weighs(char) || !(char in state.settings.drawings) ? null : char in state.settings.homes;
+
+/** Lets a drawn letter follow the font's Weight from where the slider stands, or stay as drawn. */
+export function setFollows(state: EditorState, char: string, on: boolean): EditorState {
+  const weight = ownWeight(state), { [char]: _home, ...rest } = state.settings.homes;
+  if (weight === null || followsWeight(state, char) !== !on) return state;
+  return withDrawings(state, state.settings.drawings, on ? { ...rest, [char]: weight } : rest);
 }
 
 /** The blank alphabet's letters put together from `kit`'s numbers (core/kit), or its empty slots again with null; drawn letters stay. */
@@ -112,8 +135,8 @@ export function setKit(state: EditorState, kit: Kit | null): EditorState {
   return { ...state, font: withOwn(state.font, { kit }), settings: { ...state.settings, kit } };
 }
 
-const withDrawings = (state: EditorState, drawings: FontSettings["drawings"]): EditorState =>
-  ({ ...state, font: withOwn(state.font, { drawings }), settings: { ...state.settings, drawings } });
+const withDrawings = (state: EditorState, drawings: FontSettings["drawings"], homes = state.settings.homes): EditorState =>
+  ({ ...state, font: withOwn(state.font, { drawings, homes }), settings: { ...state.settings, drawings, homes } });
 
 /** The state of a share link with the shapes kept beside it (core/shapes), so its drawn letters stay editable. */
 export function withShapes(state: EditorState, text: string | undefined): EditorState {
@@ -143,8 +166,8 @@ export function setPairing(state: EditorState, change: Partial<Pairing>): Editor
 export function setLiving(state: EditorState, living: Living | null, fonts: readonly CatalogFont[]): EditorState {
   const { living: old, mix } = state.settings;
   if ((old && livingText(old)) === (living && livingText(living)) || (living?.kind === "font" && living.from === uprightFont(baseFont(state.font)).id)) return state;
-  const { kit, tweaks, drawings, kerns, pairing, coding, fill, figures, oneWidth, scripts } = state.settings;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, living } };
+  const { kit, tweaks, drawings, homes, kerns, pairing, coding, fill, figures, oneWidth, scripts } = state.settings;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, living } };
 }
 
 /** The signs of code, the zero and the terminal's marks (core/coding); one that asks for nothing is none. */
@@ -169,8 +192,8 @@ export const setOneWidth = (state: EditorState, oneWidth: boolean): EditorState 
 export function setScript(state: EditorState, script: Script, from: string | null, fonts: readonly CatalogFont[]): EditorState {
   const { [script]: old, ...rest } = state.settings.scripts;
   if ((old ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
-  const { mix, kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, oneWidth } = state.settings, scripts = from ? { ...rest, [script]: from } : rest;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, scripts } };
+  const { mix, kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth } = state.settings, scripts = from ? { ...rest, [script]: from } : rest;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, scripts } };
 }
 
 /** Lines as tall on every system, with text in their middle (core/spacing), or as the font has them. */
@@ -220,7 +243,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays, as do the faults put right in it. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

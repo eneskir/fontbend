@@ -5,18 +5,21 @@
  */
 import { nameAxes } from "./axisNames";
 import { glyphMap } from "./cmap";
-import type { Drawings } from "./draw";
+import type { Drawing, Drawings } from "./draw";
+import { heavier, weighs } from "./drawnWeight";
 import { writeGvar, type Written } from "./gvar";
 import { evenPairs, type OtherPairs } from "./evenPairs";
 import type { Kerns } from "./kern";
 import { formGlyph, formOf } from "./forms";
 import { EMPTY, readGsub } from "./gsub";
-import { KIT_CHARS, KIT_RANGE, kitDrawings, kitKin, kitMaster, type Kit } from "./kit";
+import { baseOf, CAP, KIT_CHARS, KIT_RANGE, kitDrawings, kitKin, kitMaster, type Kit } from "./kit";
 import { EXTRA_KEYS, extrasMaster } from "./kitExtras";
 import { advanceOffset, ONE, writeFvar, writeGlyphs } from "./newaxes";
-import { atWeights } from "./sameEdge";
+import { atWeights, type Weights } from "./sameEdge";
 import { seedVariable } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
+import type { Drawn } from "./shapes";
+import { readOutline } from "./svg";
 import { encodeSimple } from "./transform";
 
 /** Thin, Regular, Bold and Black, as OpenType numbers weights. */
@@ -47,30 +50,52 @@ export function kitAt(kit: Kit, weight: number): Kit {
   return weight === from ? kit : { ...kit, stem, bar, second: Math.min(100, Math.max(kit.second, Math.ceil(KIT_RANGE.stem.min / stem * 100))) };
 }
 
+/** The letters the user drew for an alphabet, at another weight of its family: their strokes grow as much as its own do. */
+export function ownAt(kit: Kit, own: Drawings, weight: number): Drawings {
+  const made = { xHeight: kit.small, capital: CAP, stem: kit.stem, level: Math.min(1, kit.bar / kit.stem), fixed: false, lean: 0 }, by = (kitAt(kit, weight).stem - kit.stem) / 2;
+  return Object.fromEntries(Object.entries(own).map(([c, d]) => [c, weighs(c) ? heavier(d, made, by) : d]));
+}
+
+/** One letter's drawings at every weight, point for point; null where one can't be read. */
+function drawnAtWeights(all: readonly Drawing[]) {
+  const read = all.map((d) => readOutline(d.d, 1000)), first = read[0];
+  if (!first || read.some((g) => g?.points.length !== first.points.length)) return null;
+  return { on: first.points.map((p) => p.on), ends: first.ends, at: read.map((g) => g!.points), advances: all.map((d) => d.advance) };
+}
+
+/** An accented letter on one the user drew: that letter point for point, with the alphabet's accent over it; null where the accent cuts into it. */
+function accentedAtWeights(all: readonly Drawing[], letters: readonly Drawn[], now: number): Weights | null {
+  const under = drawnAtWeights(all), marks = letters.map((l, i) => ({ shapes: l.shapes.slice(all[i]!.shapes?.length ?? l.shapes.length), advance: l.advance }));
+  if (!under || marks.some((m) => !m.shapes.length || m.shapes.some((s) => s.ink === "cut"))) return null;
+  const over = atWeights(marks, now), count = under.on.length;
+  return over && { on: [...under.on, ...over.on], ends: [...under.ends, ...over.ends.map((e) => e + count)], at: under.at.map((ps, i) => [...ps, ...over.at[i]!]), advances: over.advances };
+}
+
 /** The Weight an alphabet's own strokes are at, and how far it goes. */
 export const weightAxis = (kit: Kit) => ({ tag: "wght", min: FAMILY_WEIGHTS[0]!, default: kitWeight(kit), max: FAMILY_WEIGHTS.at(-1)! });
 
 /**
  * The font of an alphabet (its letters drawn in, core/draw) with a Weight axis. `own`: the letters the user drew by
- * hand, which stay as they are at every weight; an accent on one still changes with the alphabet. It takes a second or
- * two, so the page gets its turn in between.
+ * hand, whose strokes grow with the alphabet's, and `gids` the glyph of each. It takes a second or two, so the page
+ * gets its turn in between.
  */
-export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}): Promise<Uint8Array> {
+export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}, gids: ReadonlyMap<string, number> = new Map()): Promise<Uint8Array> {
   const tables = readTables(seedVariable(font)), out = new Map(tables), map = glyphMap(tables.get("cmap")!), hhea = tables.get("hhea")!, axis = weightAxis(kit), now = FAMILY_WEIGHTS.indexOf(axis.default);
-  const alphabets: ReturnType<typeof kitMaster>[] = [];
-  for (const w of FAMILY_WEIGHTS) { const at = kitAt(kit, w), letters = kitMaster(at, own); alphabets.push(new Map([...letters, ...extrasMaster(at, own, letters)])); await turn(); }
+  const alphabets: ReturnType<typeof kitMaster>[] = [], yours = FAMILY_WEIGHTS.map((w) => ownAt(kit, own, w));
+  for (const [i, w] of FAMILY_WEIGHTS.entries()) { const at = kitAt(kit, w), letters = kitMaster(at, yours[i]); alphabets.push(new Map([...letters, ...extrasMaster(at, yours[i]!, letters)])); await turn(); }
   const gsub = tables.has("GSUB") ? readGsub(tables.get("GSUB")!) : EMPTY;
   const spans = spansOf(kit);
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), tuples: Written[][] = Array.from({ length: view(tables.get("maxp")!).getUint16(4) }, () => []), hmtx = tables.get("hmtx")!.slice();
   let since = performance.now();
-  for (const c of [...KIT_CHARS, ...EXTRA_KEYS]) {
+  for (const c of new Set([...KIT_CHARS, ...EXTRA_KEYS, ...Object.keys(own)])) {
     if (performance.now() - since > 12) { await turn(); since = performance.now(); }
-    const g = formOf(c) ? formGlyph(gsub, map, c) : map.get(c.codePointAt(0)!), letters = alphabets.map((a) => a.get(c));
-    if (g === undefined || letters.some((l) => !l)) continue;
-    const edge = atWeights(letters.map((l) => l!), now);
+    const g = c in own ? gids.get(c) : formOf(c) ? formGlyph(gsub, map, c) : map.get(c.codePointAt(0)!), letters = alphabets.map((a) => a.get(c));
+    if (g === undefined || (!(c in own) && letters.some((l) => !l))) continue;
+    const base = baseOf(c), accented = !(c in own) && base !== undefined && base in own ? accentedAtWeights(yours.map((all) => all[base]!), letters.map((l) => l!), now) : null;
+    const edge = accented ?? (c in own ? drawnAtWeights(yours.map((all) => all[c]!)) : atWeights(letters.map((l) => l!), now));
     if (!edge) continue;
     const { on, ends, at, advances } = edge, here = at[now]!;
-    const data = encodeSimple({ points: here.map((p, i) => ({ ...p, on: on[i]! })), ends: [...ends] }, false);
+    const data = encodeSimple({ points: here.map((p, i) => ({ ...p, on: on[i]! })), ends: [...ends] }, !!accented);
     replaced.set(g, { data, lsb: view(data).getInt16(2) });
     view(hmtx).setUint16(advanceOffset(hhea, g), advances[now]!);
     tuples[g] = at.flatMap((there, i): Written[] => {
@@ -92,7 +117,7 @@ export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}
 /** The pairs of an alphabet (core/evenPairs) at the other weights of its family, for the font of `withWeights`. */
 export async function otherPairs(kit: Kit, own: Drawings = {}): Promise<OtherPairs> {
   const others = FAMILY_WEIGHTS.filter((w) => w !== kitWeight(kit)), pairs: Kerns[] = [], spans = spansOf(kit), kin = kitKin(own);
-  for (const w of others) { pairs.push(evenPairs({ ...kitDrawings(kitAt(kit, w), own), ...own }, kin)); await turn(); }
+  for (const w of others) { const yours = ownAt(kit, own, w); pairs.push(evenPairs({ ...kitDrawings(kitAt(kit, w), yours), ...yours }, kin)); await turn(); }
   return { regions: others.map((w) => [spans[FAMILY_WEIGHTS.indexOf(w)]!]), pairs };
 }
 

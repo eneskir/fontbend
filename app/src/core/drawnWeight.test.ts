@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { drawnFont, type Drawing } from "./draw";
+import { followWeight, heavier, homesText, readHomes, weighs } from "./drawnWeight";
+import { followAccents } from "./accents";
+import { catalogFiles, checksumOk } from "./fixtures";
+import { lettersOf } from "./letters";
+import { outlineOf } from "./shapes";
+import { inkAt } from "./stem";
+import { readOutline } from "./svg";
+
+const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
+/** A letter as the font draws it at a weight, as if the user had drawn it. */
+const taken = (font: Uint8Array, c: string, values: Readonly<Record<string, number>>): Drawing => { const l = lettersOf(font)(c, values)!; return { d: outlineOf(l.ink), advance: Math.round(l.advance) }; };
+/** How thick the first stroke of a letter is halfway up its small letters. */
+const stroke = (font: Uint8Array, c: string, values: Readonly<Record<string, number>>) => { const g = readOutline(taken(font, c, values).d, 1000)!, [a, b] = inkAt(g, 240)[0]!; return b - a; };
+
+describe("letters drawn by hand at the font's other weights", () => {
+  it.each([["inter", 400], ["inter", 700], ["literata", 300], ["big-shoulders", 500]] as const)("%s: a letter drawn at %i keeps its look there and grows like the font's own", (id, home) => {
+    const plain = file(id), l = taken(plain, "l", { wght: home }), n = taken(plain, "n", { wght: home });
+    const { font, gids } = drawnFont(plain, { n, l }), made = followWeight(font, plain, { n: home, l: home }, gids);
+    expect(checksumOk(made)).toBe(true);
+    const at = lettersOf(made)("n", { wght: home })!;
+    expect(Math.abs(at.advance - n.advance)).toBeLessThan(1.5);
+    expect(Math.abs(stroke(made, "n", { wght: home }) - stroke(plain, "n", { wght: home }))).toBeLessThan(2);
+    for (const wght of [100, 400, 650, 900]) {
+      const own = stroke(plain, "l", { wght }), drawn = stroke(made, "l", { wght });
+      expect(Math.abs(drawn - own), `${wght}: ${drawn} beside ${own}`).toBeLessThan(Math.max(3, own * 0.06));
+    }
+  });
+
+  it("leaves a letter without a home as drawn, and takes the accents along with one that has it", () => {
+    const plain = file("inter"), n = taken(plain, "n", {}), o = taken(plain, "o", {}), { font, gids } = drawnFont(plain, { n, o });
+    const made = followAccents(followWeight(font, plain, { n: 400 }, gids), new Set(["n", "o"]));
+    expect(stroke(made, "o", { wght: 900 })).toBe(stroke(made, "o", { wght: 400 }));
+    expect(stroke(made, "n", { wght: 900 })).toBeGreaterThan(1.5 * stroke(made, "n", { wght: 400 }));
+    expect(stroke(made, "ñ", { wght: 900 })).toBeCloseTo(stroke(made, "n", { wght: 900 }), 0);
+  });
+
+  it("draws a letter with the same points at every weight", () => {
+    const n = taken(file("nunito"), "n", { wght: 400 }), made = { xHeight: 484, capital: 705, stem: 80, level: 0.9, fixed: false, lean: 0 };
+    const steps = (d: Drawing) => d.d.replace(/[-0-9 ]/g, "");
+    for (const by of [-35, -10, 0, 20, 60]) expect(steps(heavier(n, made, by))).toBe(steps(heavier(n, made, 0)));
+  });
+
+  it("writes the weights into a link and reads them back", () => {
+    const n = taken(file("nunito"), "n", {}), homes = { n: 700, fi: 400 };
+    expect(homesText(homes, { n, fi: n })).toBe("66-69.400,6e.700");
+    expect(readHomes("66-69.400,6e.700")).toEqual(homes);
+    expect(homesText({ a: 400 }, { n })).toBe("");
+    for (const bad of ["6e", "6e.0", "6e.1001", "6e.400,6e.500", "zz.400"]) expect(readHomes(bad), bad).toBeNull();
+    expect([weighs("a"), weighs("fi"), weighs("\u{E000}")]).toEqual([true, true, false]);
+  });
+});

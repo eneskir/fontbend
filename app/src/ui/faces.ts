@@ -3,7 +3,8 @@ import { codePoints } from "../core/cmap";
 import { BLANK_SHA256 } from "../core/blank";
 import { mixLetters } from "../core/mix";
 import { tweakLetters } from "../core/tweak";
-import { drawLetters, withSpaces, withXHeight } from "../core/draw";
+import { drawnFont, withSpaces, withXHeight } from "../core/draw";
+import { followWeight } from "../core/drawnWeight";
 import { wholeAlphabet } from "../core/kitExtras";
 import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
 import { hasPairs, kernLetters } from "../core/kern";
@@ -72,8 +73,8 @@ const evenJob = jobWorker<EvenReply, Uint8Array>(
 );
 let lastEven: { readonly of: readonly unknown[]; readonly font: Promise<Uint8Array> } | null = null;
 /** `drawn` with its pairs evened out; the last one is kept, so the user's own pairs move without the wait. */
-function evened({ base, mix, tweaks, drawings }: NonNullable<CatalogFont["mixed"]>, drawn: Uint8Array, own: readonly string[] | null): Promise<Uint8Array> {
-  const of = [base, mix, tweaks, drawings];
+function evened({ base, mix, tweaks, drawings, homes }: NonNullable<CatalogFont["mixed"]>, drawn: Uint8Array, own: readonly string[] | null): Promise<Uint8Array> {
+  const of = [base, mix, tweaks, drawings, homes];
   if (!lastEven || lastEven.of.some((o, i) => o !== of[i])) {
     const made = { of, font: evenJob({ font: drawn, own } satisfies Omit<EvenRequest, "id">) };
     made.font.catch(() => { if (lastEven === made) lastEven = null; });
@@ -144,15 +145,16 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.e
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
   if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
+  const { base, mix, kit, tweaks, drawings: own, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await donorBytes(from), chars })));
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
   const plain = addCopyright(scripts && scriptsText(scripts) ? await scripted(base, !!fill, scripts) : fill ? await filled(base) : await fontBytes(base.files.upright), creditsOf(font));
-  const letters = drawLetters(mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), drawings);
-  const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own) : letters, tweaks), changed);
+  const mixed = mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), { font: placed, gids } = drawnFont(mixed, drawings);
+  const letters = homes && !kit ? followWeight(placed, plain, homes, gids) : placed;
+  const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
   const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn, spaced = oneWidth ? await widthOf(even, "letters") : figures ? await widthOf(even, "figures") : even;
   const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;

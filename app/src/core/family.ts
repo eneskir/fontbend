@@ -10,7 +10,7 @@ import { isSloped, settingsCode } from "./settingsCode";
 import type { CatalogFont } from "./catalog";
 import type { Linked } from "./download";
 import { italicFont } from "./italic";
-import { FAMILY_WEIGHTS, kitAt, kitWeight } from "./kitWeights";
+import { FAMILY_WEIGHTS, kitAt, kitWeight, ownAt } from "./kitWeights";
 import { withBase, withOwn } from "./mixing";
 
 export type FamilyChoice = { readonly weights: boolean; readonly italics: boolean };
@@ -114,7 +114,7 @@ function membersOf(font: CatalogFont, settings: Settings, choice: FamilyChoice):
   const offers = familyOffers(font.axes, settings), italics = choice.italics && offers.italics && !font.italicOf, kit = font.mixed?.kit;
   if (kit && choice.weights && !font.mixed?.weights) {
     const own = kitWeight(kit), slopes = familySettings(font.axes, settings, { weights: false, italics });
-    return [own, ...FAMILY_WEIGHTS.filter((w) => w !== own)].flatMap((weight) => slopes.map((s) => ({ font: weight === own ? font : withOwn(font, { kit: kitAt(kit, weight) }), settings: s, weight })));
+    return [own, ...FAMILY_WEIGHTS.filter((w) => w !== own)].flatMap((weight) => slopes.map((s) => ({ font: weight === own ? font : withOwn(font, { kit: kitAt(kit, weight), drawings: ownAt(kit, font.mixed!.drawings, weight) }), settings: s, weight })));
   }
   return familySettings(font.axes, settings, { weights: choice.weights && offers.weights, italics }).map((s, i) => (i === 0 ? { font, settings: s } : familyMember(font, s)));
 }

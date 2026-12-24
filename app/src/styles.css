@@ -1,4 +1,4 @@
-/* Tokens from the Figma design (V7), light then dark; greys are neutral (no hue), at the design's lightness. Blue only means "changed from the original"; red only errors.
+/* Tokens from the Figma design (V7), light then dark; greys are warm like the logo sheet, at half strength in the dark, where full strength reads as olive. Blue only means "changed from the original"; red only errors.
    Dark is the default; the Theme menu sets data-theme="light", and data-canvas when the canvas takes its own colours. */
 :root { color-scheme: dark; }
 /* Height of every control; a phone takes 44 px, the touch target the product keeps there. */
@@ -6,15 +6,15 @@
 /* Declared on the stage too, so its colours follow its own color-scheme (the build turns light-dark() into variables resolved where declared).
    Only the stage takes the canvas theme; the band with Sample and Size above it is interface. */
 :root, .stage {
-  /* Redesign 19.12 (plan 10): the canvas is a white or near-black sheet set into a cool grey chrome. */
-  --paper: light-dark(#FFFFFF, #1A1B1C);
-  --surface: light-dark(#EBEDEF, #26282A);
-  --line: light-dark(#D9DDE0, #3A3D40);
+  /* Redesign 19.12 (plan 10): the canvas is a white or near-black sheet set into a warm grey chrome. */
+  --paper: light-dark(#FFFFFF, #1B1B1A);
+  --surface: light-dark(#EEEDE8, #282826);
+  --line: light-dark(#DEDCD6, #3D3D3B);
   /* The shade under a typed number: in the dark a touch deeper than a line, so blue on it keeps 4.5:1. */
-  --field: light-dark(#D9DDE0, #313336);
-  --line-strong: light-dark(#808080, #7B7B7B);
-  --ink: light-dark(#1D2125, #E6E8EA);
-  --ink-muted: light-dark(#555C62, #B0B6BB);
+  --field: light-dark(#DEDCD6, #333331);
+  --line-strong: light-dark(#82807A, #7C7B78);
+  --ink: light-dark(#202020, #E9E8E5);
+  --ink-muted: light-dark(#5C5B56, #B6B5B1);
   --red: light-dark(#C0261F, #F0675C);
   --changed: light-dark(#0062E6, #3D8EFF);
   --mono: "Recursive Mono", ui-monospace, monospace;
@@ -888,7 +888,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .picture-frame { display: flex; justify-content: center; flex: none; }
 /* The line round it shows where the picture ends on a ground as dark or light as the window. */
 .picture-canvas { display: block; max-width: 100%; max-height: min(384px, 45vh); outline: 1px solid var(--line); outline-offset: -1px; }
-.picture-frame.is-clear > .picture-canvas, .picture-swatch.is-clear { background: repeating-conic-gradient(#9A9DA0 0 25%, #C6C8CA 0 50%) 0 0 / 12px 12px; }
+.picture-frame.is-clear > .picture-canvas, .picture-swatch.is-clear { background: repeating-conic-gradient(#9F9D96 0 25%, #CAC8C2 0 50%) 0 0 / 12px 12px; }
 .input.picture-text { height: auto; min-height: 56px; padding: 8px; font: inherit; font-weight: 500; line-height: 20px; resize: vertical; }
 .sheet-frame { flex-direction: column; align-items: center; gap: 4px; }
 .sheet-canvas { width: 100%; height: auto; max-height: min(520px, 60vh); object-fit: contain; }

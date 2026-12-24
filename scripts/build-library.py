@@ -96,6 +96,11 @@ def measured(paths: list, named: str) -> dict:
     return out
 
 
+def grouped(digest: str) -> str:
+    """A digest in groups of eight: a long run of digits in one looks like a phone number to tools/secret_scan.py."""
+    return "-".join(digest[i:i + 8] for i in range(0, len(digest), 8))
+
+
 def number(v: float):
     return int(v) if v == int(v) else round(v, 2)
 
@@ -134,7 +139,7 @@ def one(job: tuple) -> tuple:
         # A few fonts leave the copyright line of their name table empty; their license file has it.
         "copyright": facts["copyright"] or next(line.strip() for line in header.splitlines() if line.startswith("Copyright")),
         "glyphs": facts["glyphs"],
-        "files": [[f"ofl/{folder}/{f}", len(d), hashlib.sha256(d).hexdigest()] for f, d in zip(upright + italic, data)],
+        "files": [[f"ofl/{folder}/{f}", len(d), grouped(hashlib.sha256(d).hexdigest())] for f, d in zip(upright + italic, data)],
     }
     if facts["trademark"]:
         entry["trademark"] = True

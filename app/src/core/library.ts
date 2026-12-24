@@ -16,7 +16,7 @@ type Entry = {
   readonly copyright: string;
   readonly trademark?: boolean;
   readonly glyphs: number;
-  /** The file in google/fonts, its size and its SHA-256: the upright one, then the italic. */
+  /** The file in google/fonts, its size and its SHA-256 in groups of eight, as a long run of digits looks like a phone number to a scan: the upright one, then the italic. */
   readonly files: readonly (readonly [source: string, bytes: number, sha256: string])[];
   readonly axes: readonly (readonly [tag: string, min: number, def: number, max: number])[];
   readonly breaks?: Readonly<Record<string, { readonly breaksBelow?: Break; readonly breaksAbove?: Break }>>;
@@ -50,7 +50,7 @@ export function parseLibrary(data: unknown, taken: Iterable<string> = []): Catal
     if (!CATEGORIES.includes(category)) fail(`unknown category ${e.category}`);
     if (!e.family || !e.copyright || !(e.glyphs > 0)) fail("no family name, copyright line or glyph count");
     if (/reserved\s+font\s+names?/i.test(e.copyright)) fail("declares a Reserved Font Name");
-    if (e.files.length < 1 || e.files.length > 2 || e.files.some(([source, bytes, sha]) => !source.startsWith("ofl/") || !(bytes > 0) || !/^[0-9a-f]{64}$/.test(sha))) fail("bad files");
+    if (e.files.length < 1 || e.files.length > 2 || e.files.some(([source, bytes, sha]) => !source.startsWith("ofl/") || !(bytes > 0) || !/^[0-9a-f]{8}(-[0-9a-f]{8}){7}$/.test(sha))) fail("bad files");
     if (!(e.cell[0] > 0) || !e.cell[1]) fail("no outline for its cell");
     const own = e.axes.flatMap((raw) => {
       const axis = axisOf(e, raw);

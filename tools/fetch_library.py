@@ -64,7 +64,7 @@ def main() -> int:
             for (source, _, sha), style in zip(font["files"], ("", "-italic")):
                 path = checkout / source
                 data = path.read_bytes() if path.is_file() else b""
-                if hashlib.sha256(data).hexdigest() != sha:
+                if hashlib.sha256(data).hexdigest() != sha.replace("-", ""):
                     wrong.append(source)
                     continue
                 (target / f"{font['id']}{style}.{sha[:8]}.ttf").write_bytes(data)

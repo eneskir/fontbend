@@ -19,7 +19,7 @@ const SVG = "http://www.w3.org/2000/svg";
 
 type Box = { readonly l: number; readonly t: number; readonly r: number; readonly b: number };
 
-export function matchBox(store: Store, catalog: Catalog): { readonly button: HTMLElement; readonly box: HTMLElement } {
+export function matchBox(store: Store, catalog: Catalog): { readonly button: HTMLElement; readonly box: HTMLElement; readonly start: (picture?: File) => void } {
   let worker: Worker | null = null, ready: Promise<void> | null = null, turn = 0, boxes: readonly Box[] = [], left = new Set<number>(), canvas: HTMLCanvasElement | null = null, next = 0;
   const waiting = new Map<number, { ok: (r: MatchReply) => void; no: (e: Error) => void }>();
   const status = h("p", { class: "label match-status", role: "status", hidden: true });
@@ -137,5 +137,11 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   document.addEventListener("paste", (e) => { const f = box.checkVisibility() ? pictureOf(e.clipboardData?.files) : undefined; if (f && !e.defaultPrevented) { e.preventDefault(); void open(f); } });
 
   const button = h("button", { class: "secondary-button match-open", type: "button", "aria-expanded": "false", "aria-controls": "match-box", onclick: () => { box.hidden = !box.hidden; button.setAttribute("aria-expanded", String(!box.hidden)); } }, h("span", { class: "icon icon-picture", "aria-hidden": "true" }), t("match.open"));
-  return { button, box };
+  /** Opens the box on a picture, or on the choice of one. */
+  const start = (picture?: File) => {
+    if (box.hidden) button.click();
+    if (picture) void open(picture); else file.click();
+    button.scrollIntoView({ block: "nearest" });
+  };
+  return { button, box, start };
 }

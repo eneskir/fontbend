@@ -430,7 +430,20 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     if (now) now.show(); else { show(); void make(); }
   };
   markTabs();
-  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, tabBar, main, picture.el, sheet.el, check.panel, faults.panel);
+  // The window's first Tab stop, out of sight until it has the focus: over the fields to the button that saves. While
+  // the file is being made, the focus waits here and goes on once the button can be pressed.
+  const skip = h("a", { class: "skip-link", href: "#download", onclick: (e) => {
+    e.preventDefault();
+    const to = [...panel.querySelectorAll<HTMLButtonElement>(".download-foot > .primary-button, .picture-saves > .primary-button")].find((b) => b.offsetParent);
+    if (!to?.disabled) return to?.focus();
+    const ready = new MutationObserver(() => {
+      if (document.activeElement === skip && to.disabled) return;
+      ready.disconnect();
+      if (document.activeElement === skip) to.focus();
+    });
+    ready.observe(to, { attributes: true, attributeFilter: ["disabled"] });
+  } }, t("download.skip"));
+  const panel = h("section", { class: "download", id: "download", popover: "auto", role: "dialog", "aria-labelledby": "download-title" }, skip, tabBar, main, picture.el, sheet.el, check.panel, faults.panel);
 
   let names: MadeNames | null = null;
   let made: Made | null = null;

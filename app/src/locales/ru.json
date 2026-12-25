@@ -491,6 +491,7 @@
   "picture.save": "Скачать PNG",
   "picture.saveSvg": "Скачать SVG",
   "picture.svgMissing": "В SVG могут быть только буквы, которые есть в шрифте.",
+  "download.skip": "Перейти к кнопке загрузки",
   "name.rename": "Переименовать «{name}»",
   "download.fontName": "Название шрифта",
   "download.info": "Сведения о шрифте",

@@ -491,6 +491,7 @@
   "picture.save": "Download PNG",
   "picture.saveSvg": "Download SVG",
   "picture.svgMissing": "An SVG can hold only letters the font has.",
+  "download.skip": "Skip to the download button",
   "name.rename": "Rename “{name}”",
   "download.fontName": "Font name",
   "download.info": "Font details",

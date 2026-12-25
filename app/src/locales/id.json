@@ -491,6 +491,7 @@
   "picture.save": "Unduh PNG",
   "picture.saveSvg": "Unduh SVG",
   "picture.svgMissing": "SVG hanya bisa memuat huruf yang ada di font.",
+  "download.skip": "Lompat ke tombol unduh",
   "name.rename": "Ganti nama “{name}”",
   "download.fontName": "Nama font",
   "download.info": "Detail font",

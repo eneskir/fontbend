@@ -35,9 +35,9 @@ const USAGE = `fontbend makes a font from a small text file.
   letter <file> <letters>          letters as they stand, to change
   change <file> '{"letters": ...}' puts these into the file; or edit it yourself
   look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
-                                   a picture: letters large with their points, the alphabet, your lines
+                                   letters large with their points, the alphabet, your lines
   check <file>                     what is off, in numbers
-  make <file>                      <file>.ttf, and <file>.fontbend, which a person opens and changes on fontbend.com
+  make <file>                      <file>.ttf, and <file>.fontbend, which a person changes on fontbend.com
   take <file> <their.fontbend>     brings back what they changed and lists it
   fonts [word]                     open fonts to start from
   mcp [folder]                     the same as tools for an AI
@@ -57,14 +57,14 @@ export const FORMAT = `The file:
 
 alphabet  makes every letter you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
-          Or start from an open font: "font": "inter", "axes": { "wght": 700 }
+          Or an open font: "font": "inter", "axes": { "wght": 700 }
 sizes     names for numbers; sums too: x-B, S*.5+10
 letters   in thousandths of an em, y up: baseline 0, capitals 700, b d h k l 740. "advance", or "sides": room [left, right].
           á ç ñ follow their base letter.
-shapes    closed outlines, added or "cut", in order; the font joins those that overlap.
-          Corners: x,y or x,y/radius, or x,y/90,200: 90 back along the edge before it, 200 on along the next; ~70 after it: squarer.
+shapes    closed outlines, added or "cut", in order; overlaps are joined.
+          Corners: x,y or x,y/radius, or x,y/90,200: 90 back along the edge before it, 200 on along the next; ~70 after it: squarer, ~58,70 for each side.
           Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too, y up.
-          @name x,y mirror flip: a part or letter, moved, turned over where it stands.
+          @name: a part or letter. x,y moves it by that, mirror and flip turn it over in place: 9 is "@6 mirror flip".
 strokes   S thick where upright, B where level, ends cut level or upright.
           ring S,B ...            the outside of a closed one: O
           stroke S,B outside ...  its outer edge, turning one way: C J U

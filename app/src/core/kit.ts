@@ -80,7 +80,7 @@ function contour(corners: readonly Corner[], ink: Shape["ink"] = "add"): Shape {
   const nodes = corners.flatMap((c, i): Node[] => {
     const before = corners[(i + count - 1) % count]!, after = corners[(i + 1) % count]!, { rx, ry } = c, p = at(c.x, c.y);
     if (rx === undefined || ry === undefined) return [p];
-    if (rx < 2 || ry < 2) return [{ ...p, out: p }, { ...p, in: p }];
+    if (rx < 5 || ry < 5) return [{ ...p, out: p }, { ...p, in: p }];
     // The corner is left along the side it is reached by, so each rounding starts and ends on a straight.
     // A side may lean by the few units that hide a curve in its stem, and still counts as upright.
     const toward = (p: Corner) => { const dx = p.x - c.x, dy = p.y - c.y; return Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx) * rx, y: 0 } : { x: 0, y: Math.sign(dy) * ry }; };
@@ -119,7 +119,9 @@ export type Letter = { readonly shapes: readonly Shape[]; readonly sides: readon
 
 /** The numbers worked out, and the strokes, bowls and parts every letter is put together from. */
 function tools(kit: Kit) {
-  const { stem: S, bar: H, small: X } = kit, S2 = S * kit.second / 100, round = kit.round / 100, over = 11 * round;
+  const { stem: S, bar: H, small: X } = kit, S2 = S * kit.second / 100, round = kit.round / 100;
+  /** How far round letters go past the lines; one of nearly square corners stands on them as a flat one does. */
+  const over = 11 * Math.max(0, (round - 0.3) / 0.7);
   /** The space inside n and inside H; heavier strokes grow the letter outward more than they fill it. */
   const inside = Math.max(40, (236 - (S - 90) * 0.22) * kit.width / 100), wide = Math.max(50, (322 - (S - 90) * 0.3) * kit.width / 100);
   const N = S + inside + S2, C = S + wide + S2;

@@ -138,6 +138,14 @@ test("4's slanted stroke starts at the end of its bar", () => {
   }
 });
 
+test("an alphabet of square corners keeps to its lines and has no edge of a few units", () => {
+  for (const [char, { shapes }] of kitLetters(KITS.square, {}, "nbdpqaesco")) {
+    const edges = inkOf(shapes)!.flat(), ys = edges.flatMap((s) => [s.y0, s.y1]);
+    for (const line of [0, KITS.square.small]) expect(ys.filter((y) => y !== line && Math.abs(y - line) < 4), char).toEqual([]);
+    for (const s of edges) { const from = pointAt(s, 0), to = pointAt(s, 1); expect(Math.hypot(to.x - from.x, to.y - from.y), char).toBeGreaterThan(2); }
+  }
+});
+
 test("a thick stroke runs into a thin one without a step in S, s and &", () => {
   for (const kit of [KITS.deco, { ...KIT, stem: 150, second: 40 }]) for (const [char, letter] of kitLetters(kit, {}, "Ss&")) {
     const edges = inkOf(letter.shapes)!.flat(), xs = edges.map((s) => s.x0), left = Math.min(...xs) + kit.stem, right = left + 0.55 * (Math.max(...xs) - left);

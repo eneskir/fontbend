@@ -67,11 +67,14 @@ describe("the user's drawings as letters", () => {
     expect(variableGlyph(made, 0x62)!({ wght: 900 })).toEqual(variableGlyph(font, 0x62)!({ wght: 900 }));
     expect(drawLetters(font, {})).toBe(font);
   });
-  it("raise the heights Windows cuts ink off at to a letter that passes them, and leave the line height", () => {
-    const heights = (f: Uint8Array) => { const o = view(readTables(f).get("OS/2")!), h = view(readTables(f).get("hhea")!); return { cut: [o.getUint16(74), o.getUint16(76)], line: [o.getInt16(68), o.getInt16(70), h.getInt16(4), h.getInt16(6)] }; };
+  it("raise the heights Windows cuts ink off at to a letter that passes them, and leave the lines as far apart", () => {
+    const heights = (f: Uint8Array) => { const o = view(readTables(f).get("OS/2")!), h = view(readTables(f).get("hhea")!); return { cut: [o.getUint16(74), o.getUint16(76)], line: [o.getInt16(68), o.getInt16(70), o.getInt16(72)], mac: [h.getInt16(4), h.getInt16(6), h.getInt16(8)] }; };
     const box = (foot: number, top: number) => ({ d: `M0 ${foot}L0 ${top}L100 ${top}L100 ${foot}Z`, advance: 100 }), blank = blankFont(), was = heights(blank);
     expect(heights(drawLetters(blank, { a: box(0, 500) }))).toEqual(was);
-    expect(heights(drawLetters(blank, { a: box(-340, 1040) }))).toEqual({ cut: [1040, 340], line: was.line });
+    expect(heights(drawLetters(blank, { a: box(-340, 1040) }))).toEqual({ cut: [1040, 340], line: [1000, -200, 0], mac: [1000, -200, 0] });
+    expect(heights(drawLetters(blank, { a: box(-340, 500) })).mac).toEqual([860, -340, 0]);
+    expect(heights(drawLetters(blank, { a: box(0, 900) })).mac).toEqual([950, -250, 0]);
+    expect(was.mac).toEqual([800, -200, 200]);
     expect(view(readTables(withXHeight(blank, 560)).get("OS/2")!).getInt16(86)).toBe(560);
   });
 });

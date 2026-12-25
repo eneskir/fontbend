@@ -33,6 +33,12 @@ describe("a picture of a font", () => {
     expect(blue(look(shape, inter, { letters: ["H"] }).pixels)).toBe(0);
   });
 
+  it("marks no point where two shapes run into each other", () => {
+    const box = (l: number, r: number) => ({ ink: "add" as const, nodes: [{ x: l, y: 0 }, { x: l, y: 700 }, { x: r, y: 700 }, { x: r, y: 0 }] });
+    const count = (shapes: ReturnType<typeof box>[]) => { const p = look(shape, inter, { letters: ["H"], shapes: () => shapes }).pixels; let n = 0; for (let y = 0; y < 700; y++) for (let x = 0; x < p.width; x++) { const [r, , b] = p.at(x, y); if (b > r + 80) n++; } return n; };
+    expect(count([box(100, 300), box(200, 500)])).toBe(count([box(100, 500)]));
+  });
+
   it("keeps a long line inside the picture", () => {
     const p = look(shape, inter, { text: ["W".repeat(60)] }).pixels;
     for (let y = 0; y < p.height; y++) expect(p.at(p.width - 10, y)[0]).toBe(255);

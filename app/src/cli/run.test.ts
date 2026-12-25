@@ -26,7 +26,7 @@ describe("the commands", () => {
   it("make the file the help shows, and draw it beside an earlier one", async () => {
     const f = folder(), example = HELP.slice(HELP.indexOf("{ \"name\""), HELP.indexOf("\n\nalphabet"));
     await f.put("a.json", example);
-    await f.put("b.json", example.replace("380,top/190", "360,top/170"));
+    await f.put("b.json", example.replace("0,0 380,top", "0,0 360,top/170"));
     expect((await f.run("check", "a.json")).data).toEqual([]);
     const plain = (await f.run("look", "a.json", "--letters", "né"), f.files.get("a.png")!);
     await f.run("look", "a.json", "--letters", "né", "--before", "b.json");

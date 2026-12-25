@@ -6,7 +6,7 @@ import type { Store } from "../store";
 import { h } from "./dom";
 
 const KEY = "fontbend.picture";
-type Choice = { shape: ShapeId; ground: GroundId; ink: Ink; name: boolean };
+type Choice = { shape: ShapeId; ground: GroundId; ink: Ink; named: boolean };
 
 /** What was picked last, kept in this browser. */
 function savedChoice(): Choice {
@@ -16,7 +16,7 @@ function savedChoice(): Choice {
     shape: SHAPES.find((s) => s.id === v.shape)?.id ?? "square",
     ground: GROUNDS.find((g) => g.id === v.ground)?.id ?? "cream",
     ink: v.ink === "light" ? "light" : "dark",
-    name: v.name !== false,
+    named: v.named === true,
   };
 }
 
@@ -102,7 +102,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
     h("div", { class: "picture-swatches" }, ...GROUNDS.map((g) => swatch("picture-ground", g.id, `picture.ground.${g.id}` as Key, g.color, g.id === choice.ground, () => pick({ ground: g.id })))));
   const inks = h("fieldset", { class: "download-field picture-field" }, h("legend", { class: "meta" }, t("picture.ink")),
     h("div", { class: "picture-swatches" }, ...(Object.keys(INKS) as Ink[]).map((k) => swatch("picture-ink", k, `picture.ink.${k}` as Key, INKS[k], k === choice.ink, () => pick({ ink: k })))));
-  const nameBox = h("input", { type: "checkbox", class: "check", checked: choice.name, onchange: () => pick({ name: nameBox.checked }) }) as HTMLInputElement;
+  const nameBox = h("input", { type: "checkbox", class: "check", checked: choice.named, onchange: () => pick({ named: nameBox.checked }) }) as HTMLInputElement;
   const nameRow = h("label", { class: "option-row" }, nameBox, h("span", { class: "option-name" }, t("picture.name")));
 
   const progress = h("div", { class: "download-progress", hidden: true }, h("div", { class: "progress-bar" }), h("p", { class: "meta" }, t("download.making")));
@@ -148,7 +148,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
       const m = ctx.measureText(line);
       return { width: m.width / MEASURED_AT, left: -m.actualBoundingBoxLeft / MEASURED_AT, right: m.actualBoundingBoxRight / MEASURED_AT, up: m.actualBoundingBoxAscent / MEASURED_AT, down: m.actualBoundingBoxDescent / MEASURED_AT };
     };
-    const named = choice.name && !shape.trim;
+    const named = choice.named && !shape.trim;
     const set = fitText(words, { width: shape.width - 2 * shape.pad.x, height: shape.height - shape.pad.top - shape.pad.bottom - (named ? NAME_SIZE + NAME_GAP : 0) }, measure, s.settings.leading);
     save.disabled = !set;
     saveSvg.disabled = !set || writing || lacks.length > 0;

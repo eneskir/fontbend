@@ -115,6 +115,18 @@ test("the space under an arch is highest near its middle, and the arch leaves it
   }
 });
 
+test("the joined outlines of Y, Q, 2, 6 and 9 have the pieces the letter has, and no slivers", () => {
+  for (const kit of [KIT, { ...KIT, stem: 34, bar: 30 }, { ...KIT, stem: 118, bar: 98, width: 62 }, { ...KIT, stem: 190, bar: 140, width: 90 }, { ...KIT, stem: 110, width: 150 }]) {
+    const letters = kitLetters(kit, {}, "YQ269");
+    for (const [char, pieces] of [["Y", 1], ["Q", 2], ["2", 1], ["6", 2], ["9", 2]] as const) {
+      const ink = inkOf(letters.get(char)!.shapes)!, name = `${char} ${kitText(kit)}`;
+      expect(ink.length, name).toBe(pieces);
+      for (const s of ink.flat()) { const from = pointAt(s, 0), to = pointAt(s, 1); expect(Math.hypot(to.x - from.x, to.y - from.y), `${name} at ${Math.round(from.x)},${Math.round(from.y)}`).toBeGreaterThan(3); }
+    }
+    expect(inkOf(letters.get("Y")!.shapes)!.flat().length, kitText(kit)).toBe(9);
+  }
+});
+
 test("the numbers as text, and nothing else", () => {
   for (const kit of Object.values(KITS)) expect(readKit(kitText(kit))).toEqual(kit);
   for (const bad of ["", "90", "90,78,100,100,500,100,0", "90,78,100,100,500,100,0,100,1", "9,78,100,100,500,100,0,100", "90,78,100,100,900,100,0,100", "90,78,100,100,500,100,-1,100", "90,78,100,100,5e2,100,0,100"]) expect(readKit(bad), bad).toBeNull();

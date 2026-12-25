@@ -150,9 +150,10 @@ function tools(kit: Kit) {
   /**
    * A stroke along level and upright lines through `path`, given by the middle of each line, its corners rounded:
    * thickness `S` upright (`S2` right of `mid`), `bar` level. `sharp`: corners that stay square. `join`: corners
-   * hidden in a stem, whose inside is tighter so the stroke thins where it leaves the stem.
+   * hidden in a stem, whose inside is tighter so the stroke thins where it leaves the stem. `reach`: how much further
+   * a rounding beside a free end may go.
    */
-  const stroke = (path: readonly (readonly [number, number])[], { mid = Infinity, bar = H, up, sharp = [], join = [], tall = Infinity }: { mid?: number; bar?: number; up?: number; sharp?: readonly number[]; join?: readonly number[]; tall?: number } = {}): Shape => {
+  const stroke = (path: readonly (readonly [number, number])[], { mid = Infinity, bar = H, up, sharp = [], join = [], tall = Infinity, reach = 1.3 }: { mid?: number; bar?: number; up?: number; sharp?: readonly number[]; join?: readonly number[]; tall?: number; reach?: number } = {}): Shape => {
     const thick = (i: number) => (path[i]![1] === path[i + 1]![1] ? bar : up ?? (path[i]![0] > mid ? S2 : S));
     const left: Corner[] = [], right: Corner[] = [];
     path.forEach(([x, y], i) => {
@@ -167,7 +168,7 @@ function tools(kit: Kit) {
       // The left side is the inside of a left turn.
       const l = { x: x - (from[1] + along[1]) * v / 2, y: y + (from[0] + along[0]) * h / 2 }, r = { x: x + (from[1] + along[1]) * v / 2, y: y - (from[0] + along[0]) * h / 2 };
       const w = Math.abs((level ? x - a![0] : b![0] - x)) + v, t = Math.abs(level ? b![1] - y : y - a![1]) + h;
-      const ends = (k: number) => k === 0 || k === path.length - 1, free = (k: number, d: number) => (ends(k) ? d * 1.3 : d);
+      const free = (k: number, d: number) => (k === 0 || k === path.length - 1 ? d * reach : d);
       const box = bend(free(level ? i - 1 : i + 1, w), free(level ? i + 1 : i - 1, t)), square = sharp.includes(i);
       const rx = square ? 0 : box.rx, ry = square ? 0 : Math.min(box.ry, tall / 2, rx * 1.12);
       if (join.includes(i)) { const inside = turn > 0 ? l : r; inside.x -= HIDDEN * Math.sign(inside.x - x); }
@@ -180,17 +181,17 @@ function tools(kit: Kit) {
     return contour([...left, ...right.reverse()]);
   };
 
-  /** A closed bowl: its outside, and the space in it. `join`: the side hidden in a stem. */
-  const bowl = (l: number, b: number, r: number, t: number, { bar = H, up, join = null, flat = null }: { bar?: number; up?: number; join?: "left" | "right" | null; flat?: "left" | null } = {}): [Shape, Shape] => {
+  /** A closed bowl: its outside, and the space in it. `join`: the side hidden in a stem; `foot`: that side is free at its foot, as in 6. */
+  const bowl = (l: number, b: number, r: number, t: number, { bar = H, up, join = null, flat = null, foot = false }: { bar?: number; up?: number; join?: "left" | "right" | null; flat?: "left" | null; foot?: boolean } = {}): [Shape, Shape] => {
     const { rx, ry } = bend(r - l, t - b), wl = up ?? S, wr = up ?? S2;
     const forked = join && branch({ rx, ry }, join === "left" ? wl : wr, bar), ol = l + (join === "left" && forked ? forked.by : 0), or = r - (join === "right" && forked ? forked.by : 0);
     const o = (side: "left" | "right") => (flat === side ? {} : join === side ? (forked ?? meeting({ rx, ry }, side === "left" ? wl : wr, bar)) : { rx, ry });
     const iw = (r - l - wl - wr) / 2, ih = (t - b) / 2 - bar;
     const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side && !forked ? (notched ? 0 : 0.5) : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k * (join === side && forked ? 0.8 : 1) }; };
-    const il = l + wl - (join === "left" ? HIDDEN : 0), ir = r - wr + (join === "right" ? HIDDEN : 0);
+    const il = l + wl - (join === "left" && !foot ? HIDDEN : 0), ir = r - wr + (join === "right" ? HIDDEN : 0);
     return [
-      contour([{ x: ol, y: b, ...o("left") }, { x: ol, y: t, ...o("left") }, { x: or, y: t, ...o("right") }, { x: or, y: b, ...o("right") }]),
-      contour([{ x: il, y: b + bar, ...i("left") }, { x: il, y: t - bar, ...i("left") }, { x: ir, y: t - bar, ...i("right") }, { x: ir, y: b + bar, ...i("right") }], "cut"),
+      contour([foot ? { x: l, y: b, rx, ry } : { x: ol, y: b, ...o("left") }, { x: ol, y: t, ...o("left") }, { x: or, y: t, ...o("right") }, { x: or, y: b, ...o("right") }]),
+      contour([foot ? { x: l + wl, y: b + bar, rx: within(rx, wl, iw), ry: within(ry, bar, ih) } : { x: il, y: b + bar, ...i("left") }, { x: il, y: t - bar, ...i("left") }, { x: ir, y: t - bar, ...i("right") }, { x: ir, y: b + bar, ...i("right") }], "cut"),
     ];
   };
 
@@ -253,7 +254,7 @@ function tools(kit: Kit) {
   const smallA = () => {
     const w = small, free = top + over - 3 * x3, low = -over + x3 + free * 0.48, m = low + x3 / 2;
     return [stroke([[S / 2, low + x3 + 1], [S / 2, top - x3 / 2], [w - S2 / 2, top - x3 / 2], [w - S2 / 2, 0]], { mid: w / 2, bar: x3, tall: top + over }), gap(w, -1, low + x3, low + x3 + free * 0.52 * 0.6),
-      stroke([[w - S2 / 2, m], [S / 2, m], [S / 2, x3 / 2], [w - S2 / 2, x3 / 2]], { mid: w / 2, bar: x3 }), box(w - S2, 0, w, X * 0.5)];
+      stroke([[w - S2 / 2, m], [S / 2, m], [S / 2, x3 / 2], [w - S2 / 2, x3 / 2]], { mid: w / 2, bar: x3, reach: 1 }), box(w - S2, 0, w, X * 0.5)];
   };
   /** Two slanted strokes that meet at the foot. */
   const vee = (w: number, height: number, l = 0, a = S, b = S2) => { const m = l + w / 2, sa = lean(w / 2, height, a), sb = lean(w / 2, height, b); return [slant(m, 0, l + sa / 2, height, sa), slant(m, 0, l + w - sb / 2, height, sb)]; };
@@ -270,19 +271,23 @@ function tools(kit: Kit) {
     const m = (height + foot) / 2, t = height - bar / 2, b = foot + bar / 2, h = (height - foot - 2 * bar) * open / 2;
     return [stroke([[w - S2 / 2, m + 1], [w - S2 / 2, t], [S / 2, t], [S / 2, b], [w - S2 / 2, b], [w - S2 / 2, m - 1]], { mid: w / 2, bar, tall: height - foot }), gap(w, 1, m - h, m + h)];
   };
-  const loop = (w: number, low: number, high: number, bar: number) => stroke([[S / 2, high - bar / 2], [w - S2 / 2, high - bar / 2], [w - S2 / 2, low + bar / 2], [S / 2, low + bar / 2]], { mid: w / 2, bar });
+  const loop = (w: number, low: number, high: number, bar: number, reach = 1) => stroke([[S / 2, high - bar / 2], [w - S2 / 2, high - bar / 2], [w - S2 / 2, low + bar / 2], [S / 2, low + bar / 2]], { mid: w / 2, bar, reach });
   const pee = (w: number, bar = H) => [loop(w, CAP * 0.42, CAP, bar), box(0, 0, S, CAP)];
 
   // ---- figures
   const F = S + inside * 1.06 + S2, f3 = three(CAP + 2 * over);
   const six = () => {
-    const w = F, free = CAP + 2 * over - 3 * f3, low = -over + f3 + free * 0.52, m = low + f3 / 2, t = ct - f3 / 2, b = -over + f3 / 2;
-    return [stroke([[w - S2 / 2, low + f3 + 1], [w - S2 / 2, t], [S / 2, t], [S / 2, b], [w - S2 / 2, b], [w - S2 / 2, m], [S / 2, m]], { mid: w / 2, bar: f3, tall: CAP * 0.72 }), gap(w, 1, low + f3, low + f3 + free * 0.48 * 0.52)];
+    // A bowl that branches out of the left stroke, which stops inside it where its rounding at the foot begins.
+    const w = F, free = CAP + 2 * over - 3 * f3, low = -over + f3 + free * 0.52, head = low + f3, { ry } = bend(w, head + over), t = ct - f3 / 2;
+    return [...bowl(0, -over, w, head, { bar: f3, join: "left", foot: true }), stroke([[w - S2 / 2, head + 1], [w - S2 / 2, t], [S / 2, t], [S / 2, ry - over]], { mid: w / 2, bar: f3, tall: CAP * 0.72 }), gap(w, 1, head, head + free * 0.48 * 0.52)];
   };
   const two = () => {
-    const w = F, y = CAP * 0.62, t = ct - H / 2, d = lean(w * 0.7, y - H, S) * 1.02;
-    return [stroke([[S / 2, CAP * 0.46], [S / 2, t], [w - S2 / 2, t], [w - S2 / 2, y - 1]], { mid: w / 2, tall: CAP * 0.72 }), gap(w, -1, CAP * 0.3, CAP - H - CAP * 0.1),
-      { ink: "add", nodes: [{ ...at(w - S2, y), out: at(w - S2, y - CAP * 0.13) }, { ...at(0, H - 1), in: at(w * 0.02, H + CAP * 0.1) }, { ...at(d, H - 1), out: at(d + w * 0.02, H + CAP * 0.08) }, { ...at(w, y), in: at(w, y - CAP * 0.17) }] } as Shape, box(0, 0, w, H)];
+    // Two parallel straights, each running into its side of the bowl in one curve.
+    const w = F, y = CAP * 0.66, t = ct - H / 2, foot = H, turn = y - CAP * 0.13, d = lean(w - S2, turn - foot, S), turn2 = foot + (turn - foot) * (w - d) / (w - S2);
+    const run = (x: number, low: number, side: number, corner: number, far: number) => { const on = (k: number) => at(side + (x - side) * k, corner + (low - corner) * k); return { on: on(far), toward: on(far * (1 - BEND)), down: at(side, y + (corner - y) * BEND) }; };
+    const inner = run(0, foot, w - S2, turn, 0.4), outer = run(d, foot, w, turn2, 0.6);
+    return [stroke([[S / 2, CAP * 0.46], [S / 2, t], [w - S2 / 2, t], [w - S2 / 2, y]], { mid: w / 2, tall: CAP * 0.62 }), gap(w, -1, CAP * 0.3, CAP - H - CAP * 0.1),
+      { ink: "add", nodes: [at(w, y + 8), at(w - S2, y + 8), { ...at(w - S2, y), out: inner.down }, { ...inner.on, in: inner.toward }, at(0, foot), at(0, foot - 8), at(d, foot - 8), at(d, foot), { ...outer.on, out: outer.toward }, { ...at(w, y), in: outer.down }] } as Shape, box(0, 0, w, H)];
   };
   const treble = () => {
     const w = F, free = CAP + 2 * over - 3 * f3, low = -over + f3 + free * 0.52, m = low + f3 / 2, t = ct - f3 / 2, b = -over + f3 / 2, from = w * 0.36, r = w - S2 / 2;
@@ -298,7 +303,7 @@ function tools(kit: Kit) {
 
   return {
     S, S2, H, X, N, C, O, OC, F, CAP, TALL, LOW, inside, wide, narrow, small, round, over, deep, notched, top, ct, tail, hook, c3, f3, dotHigh, aboveDot, dotAt, B, three,
-    box, poly, contour, letter, stroke, bowl, notch, mapped, moved, mirrored, turned, slant, slantTo, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, pee, six, two, treble, five, eight, reach,
+    bend, box, poly, contour, letter, stroke, bowl, notch, mapped, moved, mirrored, turned, slant, slantTo, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, pee, six, two, treble, five, eight, reach,
     accents: () => accentsOf(kit),
   };
 }
@@ -319,7 +324,7 @@ export const kitMark = (kit: Kit, c: string, width: number): Outline | null => {
 };
 
 function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
-  const parts = tools(kit), { S, S2, H, X, N, C, O, OC, F, inside, wide, narrow, over, deep, notched, top, ct, tail, c3, f3, dotHigh, aboveDot, B,
+  const parts = tools(kit), { bend, S, S2, H, X, N, C, O, OC, F, inside, wide, narrow, over, deep, notched, top, ct, tail, c3, f3, dotHigh, aboveDot, B,
     letter, stroke, bowl, notch, mirrored, turned, slant, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, pee, six, two, treble, five, eight } = parts, { slantTo } = parts, T = top - H / 2, x3 = parts.three(X + 2 * over);
   const with2 = (base: Letter, more: readonly Shape[]): Letter => ({ shapes: [...base.shapes, ...more], sides: base.sides });
 
@@ -353,7 +358,7 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
     A: () => { const w = C * 1.08 + S * 0.15, sa = lean(w / 2, CAP, S), sb = lean(w / 2, CAP, S2), y = CAP * 0.2; return letter([slant(sa / 2, 0, w / 2, CAP, sa), slant(w - sb / 2, 0, w / 2, CAP, sb), box(sa / 2 + (w - sa) / 2 * (y + H / 2) / CAP, y, w - sb / 2 - (w - sb) / 2 * (y + H / 2) / CAP, y + H)], "slant"); },
     B: () => { const w = narrow + S2 * 0.95, m = CAP * 0.5; return letter([loop(w * 0.95, m - c3 / 2, CAP, c3), loop(w, 0, m + c3 / 2, c3), box(0, 0, S, CAP)], "flat", "round"); },
     C: () => letter(round2(OC * 0.96, ct, -over, 0.36), "round", "open"),
-    D: () => letter([loop(OC * 0.98, 0, CAP, H), box(0, 0, S, CAP)], "flat", "round"),
+    D: () => letter([loop(OC * 0.98, 0, CAP, H, 1.3), box(0, 0, S, CAP)], "flat", "round"),
     E: () => { const w = narrow * 0.96, m = CAP * 0.51; return letter([box(0, 0, S, CAP), box(0, CAP - c3, w, CAP), box(0, m - c3 / 2, w * 0.92, m + c3 / 2), box(0, 0, w, c3)], "flat", "open"); },
     F: () => { const w = narrow * 0.93, m = CAP * 0.47; return letter([box(0, 0, S, CAP), box(0, CAP - H, w, CAP), box(0, m - H / 2, w * 0.92, m + H / 2)], "flat", "open"); },
     G: () => { const w = OC, g = CAP * 0.43, r = w - S2 / 2, t = ct - H / 2, b = -over + H / 2; return letter([stroke([[r, g + H / 2 + 1], [r, t], [S / 2, t], [S / 2, b], [r, b], [r, g], [w * 0.52, g]], { mid: w / 2, sharp: [5], tall: CAP + 2 * over }), gap(w, 1, g + H / 2, g + H / 2 + (CAP - H - g) * 0.42)], "round", "flat"); },
@@ -366,7 +371,7 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
     N: () => { const w = C * 1.02, d = lean(w * 0.6, CAP, S2); return letter([box(0, 0, S, CAP), slant(w - d / 2, 0, d / 2, CAP, d), box(w - S2, 0, w, CAP)], "flat"); },
     O: () => letter(bowl(0, -over, OC, ct), "round"),
     P: () => letter(pee(narrow + S2 * 0.9), "flat", "round"),
-    Q: () => { const d = S * 0.95; return letter([...bowl(0, -over, OC, ct), slant(OC * 0.98 - d * 0.1, -CAP * 0.09, OC * 0.62, CAP * 0.17, d)], "round"); },
+    Q: () => { const d = Math.min(S, S2 * 2) * 0.95, { rx, ry } = bend(OC, ct + over); const [ring, space] = bowl(0, -over, OC, ct); return letter([ring, slant(OC * 0.98 - d * 0.1, -CAP * 0.09, OC - rx * 0.29 - S2 * 0.45, ry * 0.29 - over + H * 0.3, d), space], "round"); },
     R: () => { const w = narrow + S2 * 0.95, low = CAP * 0.42, d = lean(w * 0.3, low, S2); return letter([loop(w * 0.98, low, CAP, H), slant(w * 1.02 - d / 2, 0, w * 0.52, low + H * 0.5, d), box(0, 0, S, CAP)], "flat", "slant"); },
     S: () => letter(crook(narrow + S2 * 0.95, ct, -over, c3, 0.46, 0.52), "round"),
     T: () => { const w = C * 0.98; return letter([box(0, CAP - H, w, CAP), box(w / 2 - S / 2, 0, w / 2 + S / 2, CAP)], "open"); },
@@ -374,7 +379,12 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
     V: () => letter(vee(C * 1.07 + S * 0.1, CAP), "slant"),
     W: () => { const w = C * 0.92, a = S * 0.92, b = S2 * 0.92; return letter([...vee(w, CAP, 0, a, b), ...vee(w, CAP, w - lean(w / 2, CAP, b), a, b)], "slant"); },
     X: () => { const w = C * 1.04, a = lean(w * 0.75, CAP, S), b = lean(w * 0.75, CAP, S2); return letter([slant(w - a / 2, 0, a / 2, CAP, a), slant(b / 2, 0, w - b / 2, CAP, b)], "slant"); },
-    Y: () => { const w = C * 1.05, y = CAP * 0.36, sa = lean(w / 2, CAP - y, S), sb = lean(w / 2, CAP - y, S2); return letter([slant(w / 2, y, sa / 2, CAP, sa), slant(w / 2, y, w - sb / 2, CAP, sb), box(w / 2 - S / 2, 0, w / 2 + S / 2, y + H * 0.3)], "slant"); },
+    Y: () => {
+      const w = C * 1.05, y = CAP * 0.36, half = (w - S) / 2, a = lean(half, CAP - y, S), b = lean(half, CAP - y, S2);
+      // The outsides run into the stem's edges, the insides to where the two arms meet.
+      const free = Math.max(8, w - a - b) / 2, fork = [a + free, CAP - free * (CAP - y) / half] as const;
+      return letter([poly("add", [0, CAP], [a, CAP], fork, [w / 2, y], [half, y]), poly("add", [w, CAP], [w - half, y], [w / 2, y], fork, [w - b, CAP]), box(w / 2 - S / 2, 0, w / 2 + S / 2, y + H * 0.3)], "slant");
+    },
     Z: () => letter(zed(C * 0.96, CAP), "open"),
 
     0: () => letter(bowl(0, -over, F, ct), "round"),

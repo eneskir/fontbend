@@ -76,6 +76,21 @@ function kink({ points, ends }: Glyph): number {
   return most;
 }
 
+it("leaves out points on a straight edge, a step of one unit too, and keeps a corner and a curve's ends", () => {
+  const ps = [[0, 0], [0, 78], [0, 318], [0, 700], [90, 700], [90, 699], [91, 699], [300, 20], [300, 0], [150, 0]] as const, on = ps.map(() => true);
+  const { at } = withoutKinks({ on, ends: [ps.length - 1], at: [ps.map(([x, y]) => p(x, y))] });
+  expect(at[0]!.map(({ x, y }) => `${x},${y}`).join(" ")).toMatch(/^0,0 0,700 9[01],(700|699) 300,20 300,0$/);
+  // The same places with a handle in the middle: both ends of its curve stay, though they lie on straight lines.
+  const bent = withoutKinks({ on: [true, true, false, true, true, true], ends: [5], at: [[p(0, 0), p(0, 100), p(0, 200), p(100, 200), p(200, 200), p(200, 0)]] });
+  expect(bent.at[0]).toEqual([p(0, 0), p(0, 100), p(0, 200), p(100, 200), p(200, 200), p(200, 0)]);
+});
+
+it("keeps a point that leaves the straight edge at another weight", () => {
+  const thin = [p(0, 0), p(0, 300), p(0, 700), p(100, 700), p(100, 0)], heavy = thin.map((q, i) => (i === 1 ? p(12, 300) : q));
+  const count = (...at: Pt[][]) => withoutKinks({ on: thin.map(() => true), ends: [4], at }).at[0]!.length;
+  expect([count(thin), count(thin, thin), count(thin, heavy)]).toEqual([4, 4, 5]);
+});
+
 it("draws the round letters of an alphabet without a kink the eye would find", () => {
   const { font } = drawnFont(blankFont(), kitDrawings(KIT)), tables = readTables(font), map = glyphMap(tables.get("cmap")!);
   const kinked = [..."OCGQSoce069"].map((c) => [c, kink(outline(tables, map.get(c.charCodeAt(0))!)!)] as const).filter(([, turn]) => turn > 1.5);

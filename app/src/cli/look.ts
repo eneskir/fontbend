@@ -54,7 +54,7 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
 
   const high = (at: number) => (os2.byteLength > at + 1 ? Math.round((os2.getInt16(at) / em) * 1000) : 0), lines = [...new Set([0, high(86), high(88)])];
   // Few letters stand large, many smaller, so that a whole alphabet still fits in one picture.
-  const beside = letters.length > 24 ? 10 : letters.length > 8 ? 6 : letters.length > 6 ? 4 : Math.max(2, letters.length), cell = (WIDE - 2 * EDGE) / beside, size = Math.min(620, cell * 1.05), k = size / 1000;
+  const beside = letters.length > 24 ? 10 : letters.length > 8 ? 6 : letters.length > 6 ? 4 : Math.max(2, letters.length), cell = (WIDE - 2 * EDGE) / beside, widest = Math.max(1, ...letters.map((c) => width(c))), size = Math.min(620, cell * 1.05, (cell - 12) / widest), k = size / 1000;
   for (let from = 0; from < letters.length; from += beside) {
     const some = letters.slice(from, from + beside), ends = some.flatMap((c) => [[c, em, drawnOf(c)] as const, [c, wasEm, earlier(c)] as const]).flatMap(([, of, ink]) => ink.flat().map((s) => (s.y0 / of) * 1000));
     y += Math.max(...lines, ...ends) * k + 28;

@@ -134,4 +134,29 @@ describe("what a person changed on the page", () => {
     await expect(app.take(own, other)).rejects.toThrow("another font");
     await expect(app.take(own, "{}")).rejects.toThrow("not a project");
   });
+
+  it("keeps a letter made of another one as it stands when they change that one", async () => {
+    const box = "0,0 0,500 200,500 200,0", s = source({ alphabet: KITS.narrow, letters: { o: { sides: [40, 40], shapes: [box] }, q: { sides: [30, 50], shapes: ["@o", "150,-200 150,0 200,0 200,-200"] }, p: { advance: 300, shapes: ["@l", "cut @o 20,20"] } } });
+    const mine = await app.stateOf(s), look = (from: Source, c: string) => app.stateOf(from).then((state) => state.settings.drawings[c]!.d);
+    const wide = (x: number) => drawnOutline({ shapes: [{ ink: "add", nodes: [{ x: 40, y: 0 }, { x: 40, y: 500 }, { x, y: 500 }, { x, y: 0 }] }], advance: x + 40 })!;
+    const { source: next, changes } = await back(s, (state) => setDrawing(state, "o", { ...wide(400), shapes: [{ ink: "add", nodes: [{ x: 40, y: 0 }, { x: 40, y: 500 }, { x: 400, y: 500 }, { x: 400, y: 0 }] }] }));
+    expect(await look(next, "o")).not.toBe(await look(s, "o"));
+    for (const c of ["q", "p"]) expect(await look(next, c), c).toBe(mine.settings.drawings[c]!.d);
+    expect(next.letters.p!.shapes[0]).toBe("@l");
+    expect(changes.filter((line) => /^[qp]: written out/.test(line))).toHaveLength(2);
+    // With their o gone, q still has the one it was drawn with.
+    const gone = (await back(s, (state) => setDrawing(state, "o", null))).source;
+    expect(await look(gone, "q")).toBe(mine.settings.drawings.q!.d);
+  });
+
+  it("sets the accents of an open font over a letter drawn in it, and the user's own accent over all", async () => {
+    const box = "0,0 0,500 500,500 500,0", id = "inter", bytes = async (rest: object) => (await app.make(await app.stateOf(source({ font: id, ...rest })))).bytes;
+    const plain = lettersOf(await bytes({ letters: {} })), e = lettersOf(await bytes({ letters: { e: { advance: 640, shapes: [box] } } })), sign = lettersOf(await bytes({ letters: { "´": { advance: 300, shapes: ["100,600 100,650 200,650 200,600"] } } }));
+    expect(e("é", {})!.advance).toBeCloseTo(640, 0);
+    expect(e("á", {})).toEqual(plain("á", {}));
+    const top = (l: ReturnType<typeof plain>) => l!.ink.map((ring) => Math.max(...ring.map((s) => s.y0))).sort((a, b) => b - a)[0]!;
+    expect(top(sign("á", {}))).toBeCloseTo(650, 0);
+    expect(top(sign("Á", {}))).toBeGreaterThan(780);
+    expect(sign("à", {})).toEqual(plain("à", {}));
+  }, 60000);
 });

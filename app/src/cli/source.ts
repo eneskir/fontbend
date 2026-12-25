@@ -5,7 +5,7 @@
  * page comes back into it and is not undone the next time the font is made.
  */
 import { drawable } from "../core/draw";
-import { pairChars } from "../core/kern";
+import { KERN_RANGE, pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
 import { boxOf, inkBoxOf } from "../core/shapeEdit";
 import type { Drawn, Node, Shape } from "../core/shapes";
@@ -67,7 +67,10 @@ export function readSource(text: string): Source {
     ...(evenPairs !== undefined && { evenPairs }),
     ...(settings !== undefined && { settings }),
   };
-  for (const pair of Object.keys(source.pairs ?? {})) if (!pairChars(pair)) throw new Error(`pairs: "${pair}" is not two characters`);
+  for (const [pair, room] of Object.entries(source.pairs ?? {})) {
+    if (!pairChars(pair)) throw new Error(`pairs: "${pair}" is not two characters`);
+    if (room < KERN_RANGE.min || room > KERN_RANGE.max) throw new Error(`pairs: "${pair}" is ${room}; it goes from ${KERN_RANGE.min} to ${KERN_RANGE.max}`);
+  }
   // Every letter is read once here, so a mistake shows with its place, whatever is asked of the font.
   for (const c of Object.keys(source.letters)) drawnLetter(source, c);
   return source;
@@ -80,9 +83,14 @@ export function changed(source: Source, text: string): { readonly source: Source
   if (!isObject(set) || !Object.keys(set).length) throw new Error(`write the change with the file's own keys: ${list(KEYS)}`);
   const next: Record<string, unknown> = { ...source }, touched: string[] = [];
   for (const [key, value] of Object.entries(set)) {
+    if (value === null && next[key] === undefined) throw new Error(`there is no "${key}" to take away`);
     if (!isObject(value)) { if (value === null) delete next[key]; else next[key] = value; touched.push(key); continue; }
     const inner: Record<string, unknown> = isObject(next[key]) ? { ...next[key] } : {};
-    for (const [k, v] of Object.entries(value)) { if (v === null) delete inner[k]; else inner[k] = v; touched.push(k); }
+    for (const [k, v] of Object.entries(value)) {
+      if (v === null && !Object.hasOwn(inner, k)) throw new Error(`${key}: there is no "${k}" to take away`);
+      if (v === null) delete inner[k]; else inner[k] = v;
+      touched.push(k);
+    }
     next[key] = inner;
   }
   // One start takes the other's place.
@@ -140,6 +148,15 @@ function readLetters(data: unknown): Record<string, LetterText> {
   }));
 }
 
+/** The farthest a point may lie and the widest a letter may be, in thousandths of an em: a font file holds no more in every size of em. */
+const FAR = 5000;
+function near(c: string, drawn: Drawn): Drawn {
+  const p = drawn.shapes.flatMap((s) => s.nodes).find((p) => Math.max(Math.abs(p.x), Math.abs(p.y)) > FAR);
+  if (p) throw new Error(`${c}: the point ${p.x},${p.y} is too far away; a letter goes from -${FAR} to ${FAR}`);
+  if (drawn.advance > FAR) throw new Error(`${c}: its width comes to ${drawn.advance}; the widest is ${FAR}`);
+  return drawn;
+}
+
 const moved = (shapes: readonly Shape[], to: (p: { x: number; y: number }) => { x: number; y: number }): Shape[] =>
   shapes.map((s) => ({ ...s, nodes: s.nodes.map((p): Node => ({ ...p, ...to(p), ...(p.in && { in: to(p.in) }), ...(p.out && { out: to(p.out) }) })) }));
 
@@ -154,9 +171,9 @@ function shapesIn(source: Source, where: string, texts: readonly string[], withi
   return texts.flatMap((written, i): Shape[] => {
     const at = `${where}${texts.length > 1 ? `, shape ${i + 1}` : ""}`, text = placed(at, () => sized(written, sizes)), use = /^(cut +)?@(\S+)(.*)$/.exec(text.trim());
     if (!use) return placed(at, () => readShapes(text, less));
-    const [, cut, name, rest] = use as unknown as [string, string | undefined, string, string], own = source.parts?.[name], letter = own ? undefined : source.letters[name];
+    const [, cut, name, rest] = use as unknown as [string, string | undefined, string, string], own = source.parts && Object.hasOwn(source.parts, name) ? source.parts[name] : undefined, letter = own || !Object.hasOwn(source.letters, name) ? undefined : source.letters[name];
     if (within.includes(name)) throw new Error(`${at}: @${name} is made of itself`);
-    const made = own ? shapesIn(source, `part ${name}`, own, [...within, name], less) : letter ? shapesIn(source, name, letter.shapes, [...within, name], less) : source.alphabet && [...kitLetters(source.alphabet, {}, [name]).values()][0]?.shapes;
+    const made = own ? shapesIn(source, `part ${name}`, own, [...within, name], less) : letter ? shapesIn(source, name, letter.shapes, [...within, name], less) : source.alphabet && drawable(name) && [...kitLetters(source.alphabet, {}, [name]).values()][0]?.shapes;
     if (!made) throw new Error(`${at}: there is no part or letter "${name}"`);
     let shapes = [...made];
     if (cut) {
@@ -181,11 +198,11 @@ export function drawnLetter(source: Source, c: string, less?: Less): Drawn | und
   if (!letter) return undefined;
   const shapes = shapesIn(source, c, letter.shapes, [c], less), sizes = sizesIn(source.sizes), size = (v: Size) => placed(c, () => sizeOf(v, sizes));
   const wide = (advance: number) => { if (advance < 0) throw new Error(`${c}: its width comes to ${Math.round(advance)}`); return Math.round(advance); };
-  if (letter.advance !== undefined) return { shapes, advance: wide(size(letter.advance)) };
+  if (letter.advance !== undefined) return near(c, { shapes, advance: wide(size(letter.advance)) });
   const box = inkBoxOf(shapes), [left, right] = letter.sides!.map(size) as [number, number];
   if (!box) throw new Error(`${c}: it has no ink to give room to`);
   const by = Math.round(left - box.l);
-  return { shapes: moved(shapes, (p) => ({ x: p.x + by, y: p.y })), advance: wide(box.r + by + right) };
+  return near(c, { shapes: moved(shapes, (p) => ({ x: p.x + by, y: p.y })), advance: wide(box.r + by + right) });
 }
 
 /** `drawn` as the file writes it. */
@@ -206,6 +223,7 @@ export function writeSource(s: Source): string {
     s.sizes && `"sizes": ${row(s.sizes)}`,
     s.parts && `"parts": ${block(Object.entries(s.parts).map(([name, all]) => `${q(name)}: ${shapes(all, "    ")}`))}`,
     `"letters": ${block(Object.entries(s.letters).map(([c, l]) => `${q(c)}: { ${l.advance !== undefined ? `"advance": ${q(l.advance)}` : `"sides": [${l.sides!.map(q).join(", ")}]`}, "shapes": ${shapes(l.shapes, "    ")} }`))}`,
+    s.space !== undefined && `"space": ${q(s.space)}`,
     s.pairs && `"pairs": ${block(wide)}`,
     s.evenPairs !== undefined && `"evenPairs": ${s.evenPairs}`,
     s.settings && `"settings": ${q(s.settings)}`,

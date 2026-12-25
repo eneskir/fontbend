@@ -9,7 +9,7 @@ import { KITS, KIT_IDS, type KitId } from "../core/kit";
 import { parseLibrary } from "../core/library";
 import type { Shaper } from "../core/shaper";
 import { check } from "./check";
-import { charsOf, engine } from "./engine";
+import { charsOf, engine, savedByHand } from "./engine";
 import { look } from "./look";
 import type { Less } from "./shapeText";
 import { changed, drawnLetter, readSource, writeSource, type Source } from "./source";
@@ -116,10 +116,13 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   if (command === "fonts") return listed((path ?? "").toLowerCase());
   if (!COMMANDS.includes(command)) throw new Error(`there is no "${command}"; it knows ${COMMANDS.join(", ")}, fonts and help`);
   if (!path) throw new Error(`${command} needs the font's file: fontbend ${command} harbor.json`);
+  // What the commands write stands beside the file, under its name.
+  if (/[.](ttf|otf|fontbend|png)$/i.test(path)) throw new Error(`${path}: the font's file is text and ends in .json; the font, the project and the pictures are made from it`);
 
   if (command === "new") {
     if (await around.exists(path)) throw new Error(`${path} is there already`);
     const like = (options.like ?? "plain") as KitId, name = titled(stemOf(path));
+    if (options.font !== undefined && options.like !== undefined) throw new Error("start from an alphabet (--like) or from an open font (--font), not from both");
     if (options.font === undefined && !KIT_IDS.includes(like)) throw new Error(`--like takes ${KIT_IDS.join(", ")}`);
     const source: Source = options.font === undefined ? { name, alphabet: KITS[like], letters: {} } : { name, font: options.font, letters: {} };
     if (source.font !== undefined && !(await fonts()).some((f) => f.id === source.font)) throw new Error(`there is no "${source.font}"; fontbend fonts lists them`);
@@ -135,7 +138,7 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
     return { say: `${touched.join(", ")} changed in ${path}`, data: { file: path, touched } };
   }
   if (command === "letter") {
-    if (!rest.length) throw new Error(`which letter? fontbend letter ${path} R`);
+    if (!rest.join("")) throw new Error(`which letter? fontbend letter ${path} R`);
     const asked = [...rest.join("")], found = await Promise.all(asked.map((c) => app.letter(source, c))), lost = asked.filter((_, i) => !found[i]);
     if (lost.length) throw new Error(`the font has no ${lost.join(" ")}`);
     const letters = Object.fromEntries(asked.map((c, i) => [c, found[i]!]));
@@ -148,10 +151,12 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
     return { say: changes.length ? `${changes.join("\n")}\n${path} has it all now` : "nothing changed", data: { changes } };
   }
 
-  const state = await app.stateOf(source), { bytes } = await app.make(state), stem = stemOf(path);
+  const state = await app.stateOf(source), { bytes, menu } = await app.make(state), stem = stemOf(path);
   if (command === "look") {
     const letters = [...(options.letters ?? "")], has = charsOf(bytes), lost = letters.filter((c) => !has.has(c.codePointAt(0)!)), out = options.o ?? `${stem}.png`;
+    lost.push(...new Set([...(options.text ?? []).join("")].filter((c) => c.trim() && !has.has(c.codePointAt(0)!))));
     if (lost.length) throw new Error(`the font has no ${lost.join(" ")}`);
+    if (!/[.]png$/i.test(out)) throw new Error(`-o ${out}: the picture's name ends in .png`);
     const earlier = options.before === undefined ? undefined : await open(options.before);
     const { pixels } = look(await around.shaper(), bytes, {
       letters, shapes: (c) => drawnLetter(source, c)?.shapes ?? null, text: options.text ?? [source.name],
@@ -162,13 +167,23 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   }
   if (command === "check") {
     const tight: Record<string, Parameters<Less>[0][]> = {}, shapes = Object.fromEntries(Object.keys(source.letters).map((c) => [c, drawnLetter(source, c, (corner) => { if (corner.got < corner.asked * 0.9) (tight[c] ??= []).push(corner); })!.shapes]));
-    const found = check(bytes, await around.shaper(), shapes, tight);
+    const found = check(bytes, await around.shaper(), shapes, tight, [...`ßẞæÆœŒþÞðŋŊ${source.alphabet ? "" : "łŁđĐøØħĦŧŦ"}`].filter((c) => charsOf(bytes).has(c.codePointAt(0)!)));
     return { say: found.length ? found.map((f) => `${f.kind} ${f.of}: ${f.say}`).join("\n") : "nothing stands out", data: found };
   }
   const files = [`${stem}.ttf`, `${stem}.fontbend`] as const;
+  // A project someone saved over ours holds their work until it is taken back: it is kept under another name.
+  let kept: string | null = null;
+  if (await around.exists(files[1])) {
+    const old = new TextDecoder().decode(await around.read(files[1]));
+    if (savedByHand(old)) {
+      for (let i = 1; !kept || await around.exists(kept); i++) kept = `${stem}-theirs${i > 1 ? `-${i}` : ""}.fontbend`;
+      await around.write(kept, old);
+    }
+  }
   await around.write(files[0], bytes);
   await around.write(files[1], await app.projectOf(state));
-  return { say: `${files[0]}, ${Math.round(bytes.length / 1024)} KB\n${files[1]}, which a person opens on fontbend.com to change it`, data: { files, bytes: bytes.length } };
+  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
+  return { say: say.join("\n"), data: { files, bytes: bytes.length, name: menu, ...(kept && { kept }) } };
 }
 
 const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take"];
@@ -178,6 +193,8 @@ const ONE = ["like", "font", "letters", "before", "o"];
 
 function parted(args: readonly string[]): { readonly words: string[]; readonly options: Options } {
   const words: string[] = [], text: string[] = [], one: Record<string, string> = {};
+  // Every sign is a letter to ask for, - too.
+  if (args[0] === "letter") return { words: args.filter((a) => a !== "--json"), options: {} };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!, name = /^--?([a-z]+)$/.exec(a)?.[1];
     if (!name) { words.push(a); continue; }

@@ -105,6 +105,15 @@ describe("a stroke", () => {
 });
 
 describe("a ring", () => {
+  it("is as round inside as outside however much thicker its sides are than its top", () => {
+    for (const pen of ["130,62", "150,34", "60,150"]) {
+      const [, inner] = readShapes(`ring ${pen} 0,-10/300 0,710/300 600,710/300 600,-10/300`) as [Shape, Shape];
+      // A point at each turn and at the ends of straight pieces, none in the curves between.
+      expect(inner.nodes.length, pen).toBeLessThan(9);
+      for (const p of inner.nodes) for (const q of [p.in, p.out]) if (q) expect(Math.min(Math.abs(q.x - p.x), Math.abs(q.y - p.y)), pen).toBe(0);
+    }
+  });
+
   it.each([
     ["a round letter", "ring 108,90 0,-12/255,176 352,-12/176,255 352,712/255,176 0,712/176,255"],
     ["a squarer one", "ring 120,102 0,-10/198,222~62 396,-10/222,198~62 396,710/198,222~62 0,710/222,198~62"],

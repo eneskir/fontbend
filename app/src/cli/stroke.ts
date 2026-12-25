@@ -94,12 +94,12 @@ const strays = (line: readonly Pt[], places: readonly Pt[], pen: Pen) => { const
 function alike(piece: Piece, spots: readonly Spot[], pen: Pen): Piece | null {
   const a = spots[0]!, d = spots.at(-1)!, was = rounded(piece), is = cornerOf(a.p, a.way, d.p, d.way);
   if (!was || !is || is[1] <= pen.inside || is[2] <= pen.inside) return null;
-  const back = foldsOf(spots), folds = back.some((b) => b), [, one, two] = is;
+  const back = foldsOf(spots), [, one, two] = is;
   const like: Piece = { from: a.p, to: d.p, leaves: a.way, arrives: d.way, reach: [(piece.reach![0] / was[1]) * one, (piece.reach![1] / was[2]) * two] };
   const line = Array.from({ length: 65 }, (_, i) => at(like, i / 64).p), sure = spots.filter((_, i) => !back[i - 1] && !back[i]).map(({ p }) => p);
-  // From a level place to an upright one both ends are as thick as the pen, and so it is what every round letter has inside.
+  // From a level place to an upright one both ends are as thick as the pen, and so it is what every round letter has inside; the edge a nib of strong contrast leaves there comes to a point.
   const quarter = [a.way, d.way].every((w) => Math.min(Math.abs(w.x), Math.abs(w.y)) < 0.01);
-  return Math.max(strays(line, sure, pen), strays(sure, line, pen)) <= (folds ? FOLDED : NEARLY) || (folds && quarter) ? like : null;
+  return quarter || Math.max(strays(line, sure, pen), strays(sure, line, pen)) <= (back.some((b) => b) ? FOLDED : NEARLY) ? like : null;
 }
 
 /**

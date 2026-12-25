@@ -124,6 +124,8 @@ describe("the check of a font", () => {
     const box = (l: number, b: number, r: number, t: number) => `${l},${b} ${l},${t} ${r},${t} ${r},${b}`;
     expect(await said({ letters: { E: { advance: 400, shapes: [box(50, 0, 350, 600)] } } }, "height")).toEqual([expect.stringMatching(/^height E: its top is at 600, far from the capitals' line at 700/)]);
     expect(await said({ letters: { n: { advance: 500, shapes: [box(900, 0, 1100, 500)] } } }, "place")).toEqual([expect.stringContaining("place n: its ink goes from 900 to 1100")]);
+    expect(await said({ letters: { 9: { advance: 500, shapes: ["@6 0,700 mirror flip"] } } }, "place")).toEqual([expect.stringMatching(/^place 9: it stands at 6[0-9]{2} to/)]);
+    expect(await said({ letters: { 9: { advance: 500, shapes: ["@6 mirror flip"] } } }, "place")).toEqual([]);
     expect(await said({ letters: { "¨": { advance: 300, shapes: [box(20, 400, 120, 500), box(160, 400, 260, 500)] } } }, "accent")).toEqual([expect.stringContaining("accent ¨: it starts at 400")]);
     expect(await said({ letters: { "¨": { advance: 300, shapes: [box(20, 580, 120, 680), box(160, 580, 260, 680)] } } }, "accent")).toEqual([]);
   });

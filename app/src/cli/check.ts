@@ -30,6 +30,8 @@ const LEVEL = 0.35, NO_LEVEL = new Set("gij");
 const PAST = 26, ANOTHER = 40;
 /** The share of a letter's ink that may lie outside its width; the hooks of f and j do. */
 const OUTSIDE = 0.45;
+/** How high over the baseline a letter's foot may be. */
+const FLOATS = 250;
 /** An inward corner sharper than this, in degrees, is a waist; curves beside it bend no tighter than this radius, within this distance. */
 const NOTCH = 75, BEND = 42, BESIDE = 60;
 /** A dot whose top rises by more than this share of its width is no level one; an accent is as good as the same shape when both share this much. */
@@ -69,7 +71,7 @@ function undrawn(shapes: Readonly<Record<string, readonly Shape[]>>, own: readon
   const rare = own.filter((c) => !shapes[c]);
   return [
     ...(left.length ? [{ kind: "undrawn" as const, of: left.join(""), say: "you drew most letters and figures, these come as they are from what you started with; see that they fit beside yours" }] : []),
-    ...(rare.length ? [{ kind: "undrawn" as const, of: rare.join(""), say: "letters of other languages that follow none of yours and come as they are from what you started with" }] : []),
+    ...(rare.length ? [{ kind: "undrawn" as const, of: rare.join(""), say: "letters of other languages that follow none of yours and come as they are from what you started with; so do signs you did not draw, such as % # + €" }] : []),
   ];
 }
 
@@ -97,10 +99,12 @@ const boxOf = (ink: Contours) => { const ys = ink.flat().flatMap((s) => (s.cy ==
 /** Where a curve turns back in height, or its start where it does not. */
 const reach = (s: Segment): number => { const c = s.cy!, d = s.y0 - 2 * c + s.y1, t = d ? (s.y0 - c) / d : 0; return t > 0 && t < 1 ? (1 - t) ** 2 * s.y0 + 2 * t * (1 - t) * c + t * t * s.y1 : s.y0; };
 
-/** Drawn letters whose ink lies for a good part outside the room they take. */
+/** Drawn letters whose ink lies for a good part outside the room they take, or off the line they stand on. */
 function outside(known: ReadonlyMap<string, Contours>, wide: ReadonlyMap<string, number>, shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
   return [...known].flatMap(([c, ink]): Finding[] => {
     const xs = ink.flat().map((s) => s.x0), l = Math.min(...xs), r = Math.max(...xs), room = wide.get(c)!, out = Math.max(0, -l) + Math.max(0, r - room);
+    const { top, low } = boxOf(ink);
+    if (shapes[c] && /[A-Za-z0-9]/.test(c) && (low > FLOATS || top < 0)) return [{ kind: "place", of: c, say: `it stands at ${n(low)} to ${n(top)}, ${top < 0 ? "under" : "high over"} the baseline at 0` }];
     return shapes[c] && out > (r - l) * OUTSIDE ? [{ kind: "place", of: c, say: `its ink goes from ${n(l)} to ${n(r)} and its width from 0 to ${n(room)}, so it stands in the letter beside it` }] : [];
   });
 }

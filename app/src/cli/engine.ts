@@ -24,6 +24,7 @@ import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "..
 import { lookOf } from "../core/settings";
 import { boxOf } from "../core/shapeEdit";
 import { drawnLetter, letterText, type LetterText, type Source } from "./source";
+import { sized, sizeOf, sizesIn } from "./sizes";
 import { writeShape } from "./shapeText";
 
 /** What the engine asks of the program around it. */
@@ -146,7 +147,7 @@ function taken(source: Source, mine: EditorState, theirs: EditorState): Taken {
     if (!news.length) continue;
     const own = before && again(source, c, before, after);
     letters[c] = own?.text ?? letterText(after);
-    changes.push(`${c}: ${news.join(", ")}${own?.parted.length ? `; ${own.parted.join(", ")} is its own drawing here now, other letters keep the shared one` : ""}`);
+    changes.push(`${c}: ${news.join(", ")}${own?.parted.length ? `; ${own.parted.join(", ")} is its own drawing here now, other letters keep the shared one` : ""}${own?.plain ? `; ${own.plain} line${own.plain > 1 ? "s" : ""} with strokes or sizes by name ${own.plain > 1 ? "are outlines" : "is an outline"} in plain numbers now` : ""}`);
   }
 
   const pairs: Record<string, number> = { ...source.pairs };
@@ -195,23 +196,26 @@ function changed(before: Drawn, after: Drawn): string[] {
 
 /**
  * A changed letter as the file writes it. A line whose shapes they left alone keeps its words, so a part that letters
- * share stays shared; one they changed becomes the letter's own drawing, and `parted` names the parts that did.
+ * share stays shared; one they changed becomes the letter's own drawing, and `parted` names the parts that did. `plain`:
+ * how many lines lost their strokes or the sizes they named, which a point moved by hand can't keep.
  */
-function again(source: Source, c: string, before: Drawn, after: Drawn): { readonly text: LetterText; readonly parted: readonly string[] } {
+function again(source: Source, c: string, before: Drawn, after: Drawn): { readonly text: LetterText; readonly parted: readonly string[]; readonly plain: number } {
   const text = source.letters[c]!, plain = (shapes: readonly string[]) => drawnLetter({ ...source, letters: { ...source.letters, [c]: { advance: 0, shapes } } }, c)!.shapes;
   // Lines of a letter with room at its sides stand where they were written, so its ink moves back there.
   const box = text.sides && boxOf(after.shapes.filter((s) => s.ink === "add")), by = box ? before.shapes[0]!.nodes[0]!.x - plain(text.shapes)[0]!.nodes[0]!.x : 0;
   const back = (s: Shape): string => writeShape(by ? { ...s, nodes: s.nodes.map((p) => ({ ...p, x: p.x - by, ...(p.in && { in: { x: p.in.x - by, y: p.in.y } }), ...(p.out && { out: { x: p.out.x - by, y: p.out.y } }) })) } : s);
-  const parted: string[] = [];
-  let from = 0;
+  const parted: string[] = [], sizes = sizesIn(source.sizes), named = (line: string) => /^(cut +)?(stroke|ring) /.test(line) || sized(line, sizes) !== line.trim().replace(/ +/g, " ");
+  let from = 0, loose = 0;
   const shapes = text.shapes.flatMap((line) => {
     const was = before.shapes.slice(from, from += plain([line]).length), is = after.shapes.slice(from - was.length, from);
     if (was.length === is.length && was.every((s, i) => sameShape(s, is[i]!))) return [line];
-    if (line.startsWith("@")) parted.push(line.split(" ")[0]!);
+    if (line.startsWith("@")) parted.push(line.split(" ")[0]!); else if (named(line)) loose++;
     return is.map(back);
   });
   shapes.push(...after.shapes.slice(from).map(back));
-  return { text: box ? { sides: [box.l, after.advance - box.r], shapes } : { advance: after.advance, shapes }, parted };
+  // A room they left as it was keeps its words too.
+  const kept = <T extends number | string>(was: T | undefined, now: number) => (was !== undefined && Math.round(sizeOf(was, sizes)) === Math.round(now) ? was : now);
+  return { text: box ? { sides: [kept(text.sides?.[0], box.l), kept(text.sides?.[1], after.advance - box.r)], shapes } : { advance: kept(text.advance, after.advance), shapes }, parted, plain: loose };
 }
 
 /** The characters a font has, and the outline of one, for whoever checks it. */

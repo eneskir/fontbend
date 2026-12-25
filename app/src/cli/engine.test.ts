@@ -109,6 +109,15 @@ describe("what a person changed on the page", () => {
     expect(more.source.letters.b!.shapes.length).toBe(3);
   });
 
+  it("says where a stroke or a size by name became plain points, and keeps the words of all they left alone", async () => {
+    const s = source({ alphabet: KITS.narrow, sizes: { S: 90, B: 78 }, letters: { o: { sides: ["S-50", 40], shapes: ["ring S,B 0,0 0,500 300,500 300,0", "S,0 S,20 200,20"] } } });
+    const edit = (at: number) => (x: EditorState) => { const l = drawnOf(x.settings.drawings["o"]!)!, shapes = l.shapes.map((d, i) => (i === at ? { ...d, nodes: d.nodes.map((p, k) => (k === 1 ? { ...p, y: p.y - 6 } : p)) } : d)); return setDrawing(x, "o", { ...drawnOutline({ ...l, shapes })!, shapes }); };
+    const ring = await back(s, edit(1)), foot = await back(s, edit(2));
+    expect(ring.changes).toEqual([expect.stringMatching(/^o: 1 point moved; 1 line with strokes or sizes by name /)]);
+    expect(ring.source.letters.o!.shapes.at(-1)).toBe("S,0 S,20 200,20");
+    expect(foot.source.letters.o).toMatchObject({ sides: ["S-50", 40], shapes: ["ring S,B 0,0 0,500 300,500 300,0", expect.not.stringContaining("S")] });
+  });
+
   it("is not taken from a project of another font", async () => {
     const other = await app.projectOf(await app.stateOf(source({ font: "fraunces" })));
     await expect(app.take(own, other)).rejects.toThrow("another font");

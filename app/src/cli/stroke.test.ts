@@ -43,6 +43,31 @@ describe("a stroke", () => {
     expect(() => readShapes("stroke 100,80 outside 0,0 0,500")).toThrow("a straight stroke has no outside");
   });
 
+  it("ends in its corners at the height they are written at, sharp where they are its outside", () => {
+    expect(text("stroke 90,78 0,0 200,700 400,0")).toEqual(["-46,0 154,700 246,700 446,0 354,0 200,538 46,0"]);
+    const [{ nodes }] = readShapes("stroke 90,78 outside 0,0 200,700 400,0") as [Shape];
+    expect(nodes.filter((p) => p.y > 690)).toEqual([{ x: 200, y: 700 }]);
+  });
+
+  it("is as thick at the turns of a C as it says, with a point at each and no more", () => {
+    for (const [line, turns] of [
+      ["stroke 90,78 outside 400,150 (400,-20 0,-20) 0,350 (0,720 400,720) 400,550", [[0, 350], [90, 350]]],
+      ["stroke 90,78 outside 400,450 (380,520 0,520) 0,250 (0,-20 380,-20) 400,50", [[0, 250], [90, 250], [285, 11], [285, 89], [285, 411], [285, 489]]],
+      ["stroke 90,78 outside 460,700 460,200 (460,-80 60,-80) 60,200 60,700", [[460, 200], [370, 200], [150, 200], [60, 200], [260, -10], [260, 68]]],
+      // Far thinner where level than where upright.
+      ["stroke 120,30 outside 350,140 (315,-10 0,-15) 0,350 (0,710 315,725) 350,560", [[0, 350], [120, 350]]],
+    ] as const) {
+      const [{ nodes }] = readShapes(line) as [Shape];
+      expect(nodes.length, line).toBeLessThanOrEqual(12);
+      for (const [x, y] of turns) expect(nodes.some((p) => Math.hypot(p.x - x, p.y - y) <= 1), `${line}: ${x},${y}`).toBe(true);
+    }
+  });
+
+  it("goes no further than its ends, however near a turn they lie", () => {
+    const [{ nodes }] = readShapes("stroke 160,130 outside 390,200 (370,-10 0,-10) 0,350 (0,710 370,710) 390,500") as [Shape], xs = along({ ink: "add", nodes }).map((p) => p.x);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(391);
+  });
+
   it("is a ring where it comes back to where it starts", () => {
     const [outer, inner] = readShapes("stroke 40 200,0 400,0 400,400 0,400 0,0 200,0");
     expect(outer!.ink + inner!.ink).toBe("addcut");
@@ -78,6 +103,16 @@ describe("a ring", () => {
     expect(inside("ring 108,90,12 0,0 0,700/68 352,700/68 352,0")).toMatch(/^cut 108,90 108,610\/12(~5[0-9])? 244,610\/12(~5[0-9])? 244,90$/);
   });
 
+  it.each([
+    ["one round all over", "ring 90,78 0,-10/215,255 0,510/255,215 430,510/215,255 430,-10/255,215", 8],
+    ["one of free curves, thin where level", "ring 120,30 180,-10 (275,-10 360,151) 360,322 (360,512 281,645) 180,645 (92,645 0,499) 0,322 (0,135 92,-10)", 8],
+    ["one with straight sides", "ring 90,78 0,-10/125,280 0,630/135,160 410,630/140,210 410,-10/120,115", 17],
+    ["a triangle", "ring 90,78 0,0 215,700 430,0", 6],
+  ])("has no point too many in %s", (_, line, most) => {
+    const shapes = readShapes(line);
+    expect(shapes.reduce((n, s) => n + s.nodes.length, 0)).toBeLessThanOrEqual(most);
+  });
+
   it("tells of radii that had no room", () => {
     const less: unknown[] = [];
     readShapes("ring 40 0,0/200 300,0/200 300,600/90 0,600/90", (corner) => less.push(corner));
@@ -89,5 +124,10 @@ describe("a ring", () => {
     expect(() => readShapes("ring 0,0 0,700 352,700 352,0")).toThrow(/thicker than 0/);
     expect(() => readShapes("stroke x 0,0 0,700")).toThrow('write how thick it is after "stroke"');
     expect(() => readShapes("cut ring 40 0,0 0,700 352,700 352,0")).toThrow("a ring has its hole already");
+    expect(() => readShapes("ring 40,40,-3 0,0 0,700 352,700 352,0")).toThrow("the radius of the corners inside is 0 or more");
+    expect(() => readShapes("stroke 90,78 outside 300,0 300,500/250 0,500/250 0,0/250 400,0/250")).toThrow("the ends of a stroke take no radius (what follows a / is one; half of x is x*.5)");
+    // It names the points as they are written.
+    expect(() => readShapes("stroke 120,24 0,350 (100,600 300,100) 400,350")).toThrow("between 0,350 and 400,350 the curve is tighter than the stroke is thick");
+    expect(() => readShapes("ring 160,130 0,-10/110,245 0,550/230,110 320,550/135,110 320,-10/200,160")).toThrow("nothing is open inside");
   });
 });

@@ -41,7 +41,10 @@ export function sizesIn(data: Readonly<Record<string, number | string>> = {}): S
   const sizes = new Map<string, number>();
   for (const [name, size] of Object.entries(data)) {
     if (!NAME.test(name) || WORDS.includes(name) || /^m$/i.test(name)) throw new Error(`sizes: "${name}" can't be a name: use letters, digits and _, but not ${WORDS.join(", ")} or M`);
-    try { sizes.set(name, sizeOf(size, sizes)); } catch (e) { throw new Error(`sizes: ${name}: ${(e as Error).message}`); }
+    try { sizes.set(name, sizeOf(size, sizes)); } catch (e) {
+      const { message } = e as Error, later = /^there is no size "(.+)"$/.exec(message)?.[1];
+      throw new Error(`sizes: ${name}: ${later && later in data ? `"${later}" has to be written before it` : message}`);
+    }
   }
   return sizes;
 }

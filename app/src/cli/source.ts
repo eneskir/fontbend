@@ -159,13 +159,13 @@ function shapesIn(source: Source, where: string, texts: readonly string[], withi
       if (shapes.some((s) => s.ink === "cut")) throw new Error(`${at}: @${name} has a cut in it already, so it can't be cut out`);
       shapes = shapes.map((s) => ({ ...s, ink: "cut" }));
     }
-    const box = boxOf(shapes);
     for (const word of rest.trim().split(/ +/).filter(Boolean)) {
-      const by = /^(-?[0-9.]+),(-?[0-9.]+)$/.exec(word);
+      // Turned over where it stands, whatever came before.
+      const by = /^(-?[0-9.]+),(-?[0-9.]+)$/.exec(word), box = boxOf(shapes);
       if (by) shapes = moved(shapes, (p) => ({ x: Math.round(p.x + Number(by[1])), y: Math.round(p.y + Number(by[2])) }));
       else if (word === "mirror" && box) shapes = moved(shapes, (p) => ({ x: box.l + box.r - p.x, y: p.y }));
       else if (word === "flip" && box) shapes = moved(shapes, (p) => ({ x: p.x, y: box.b + box.t - p.y }));
-      else throw new Error(`${at}: "${word}" after @${name}; it takes x,y to move it, mirror and flip`);
+      else throw new Error(`${at}: "${word}" after @${name}; it takes x,y to move it, mirror and flip to turn it over where it stands`);
     }
     return shapes;
   });
@@ -176,11 +176,12 @@ export function drawnLetter(source: Source, c: string, less?: Less): Drawn | und
   const letter = source.letters[c];
   if (!letter) return undefined;
   const shapes = shapesIn(source, c, letter.shapes, [c], less), sizes = sizesIn(source.sizes), size = (v: Size) => placed(c, () => sizeOf(v, sizes));
-  if (letter.advance !== undefined) return { shapes, advance: Math.round(size(letter.advance)) };
+  const wide = (advance: number) => { if (advance < 0) throw new Error(`${c}: its width comes to ${Math.round(advance)}`); return Math.round(advance); };
+  if (letter.advance !== undefined) return { shapes, advance: wide(size(letter.advance)) };
   const box = boxOf(shapes.filter((s) => s.ink === "add")), [left, right] = letter.sides!.map(size) as [number, number];
   if (!box) throw new Error(`${c}: it has no ink to give room to`);
   const by = Math.round(left - box.l);
-  return { shapes: moved(shapes, (p) => ({ x: p.x + by, y: p.y })), advance: Math.round(box.r + by + right) };
+  return { shapes: moved(shapes, (p) => ({ x: p.x + by, y: p.y })), advance: wide(box.r + by + right) };
 }
 
 /** `drawn` as the file writes it. */

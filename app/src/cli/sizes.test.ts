@@ -12,7 +12,8 @@ it("reads sums of numbers and sizes", () => {
 it("says which name or sum it can't read", () => {
   expect(() => sized("0,y 10,10 20,0", sizesIn({ x: 1 }))).toThrow('there is no size "y"');
   expect(() => sizeOf("4/2", sizesIn())).toThrow('"4/2" is no number');
-  expect(() => sizesIn({ a: "b", b: 1 })).toThrow('sizes: a: there is no size "b"');
+  expect(() => sizesIn({ a: "b", b: 1 })).toThrow('sizes: a: "b" has to be written before it');
+  expect(() => sizesIn({ a: "b" })).toThrow('sizes: a: there is no size "b"');
   expect(() => sizesIn({ cut: 3 })).toThrow('"cut" can\'t be a name');
   expect(() => readSource('{ "sizes": { "S": 100 }, "letters": { "I": { "sides": ["S*.5", "T"], "shapes": ["stroke S 0,0 0,700"] } } }')).toThrow('I: there is no size "T"');
 });

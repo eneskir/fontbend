@@ -25,6 +25,9 @@ describe("a font file", () => {
     expect(at("@foot 30,-10")).toBe("30,-10 30,90 230,-10");
     expect(at("@foot mirror")).toBe("200,0 200,100 0,0");
     expect(at("@foot flip 0,600")).toBe("0,700 0,600 200,700");
+    // Turned over where it stands, so the order of the words changes nothing.
+    expect(at("@foot 30,-10 mirror")).toBe("230,-10 230,90 30,-10");
+    expect(at("@foot mirror 30,-10")).toBe(at("@foot 30,-10 mirror"));
     expect(of("cut @foot").ink).toBe("cut");
   });
 
@@ -45,6 +48,7 @@ describe("a font file", () => {
     expect(fails({ parts: { a1: ["@b1"], b1: ["@a1"] }, letters: { B: { advance: 9, shapes: ["@a1"] } } })).toContain("is made of itself");
     expect(fails({ letters: { B: { shapes: [STEM] } } })).toContain('B: give its "advance"');
     expect(fails({ letters: { B: { advance: 9, width: 3, shapes: [STEM] } } })).toContain('"width" means nothing here');
+    for (const room of [{ advance: "S-200" }, { sides: [-90, -90] }]) expect(() => drawnLetter(readSource(file({ sizes: { S: 90 }, letters: { B: { ...room, shapes: [STEM] } } })), "B")).toThrow(/^B: its width comes to -/);
     expect(fails({ alphabet: { stem: 9000 } })).toContain("alphabet: stem is 9000; it goes from");
     expect(fails({ alphabet: {}, font: "inter" })).toContain("not from both");
     expect(fails({ pairs: { AVA: -3 } })).toContain('pairs: "AVA"');

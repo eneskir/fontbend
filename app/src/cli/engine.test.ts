@@ -1,0 +1,99 @@
+import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
+import { describe, expect, it } from "vitest";
+import data from "../catalog.json";
+import { parseCatalog, type FontFile } from "../core/catalog";
+import { catalogFiles } from "../core/fixtures";
+import { setAxis, setDrawing, setKern, setKit, setPairing, type EditorState } from "../core/editor";
+import { loadInstancer, type Instancer } from "../core/harfbuzz";
+import { drawnOf, KITS } from "../core/kit";
+import { drawnOutline } from "../core/shapes";
+import { charsOf, engine, pathIn } from "./engine";
+import { readSource, writeSource, type Source } from "./source";
+
+let hb: Promise<Instancer> | null = null;
+const instancer = () => hb ??= initWasm({}).then(loadInstancer);
+const fonts = parseCatalog(data).fonts, read = async (file: FontFile) => catalogFiles.find(([name]) => file.path.endsWith(`/${name}`))![1];
+const app = engine({ fonts, read, instancer });
+
+const STEM = "50,0 50,700 150,700 150,0";
+const source = (rest: object): Source => readSource(JSON.stringify({ name: "Trial", ...rest }));
+const own = source({
+  alphabet: KITS.narrow, parts: { bowl: ["0,0 0,500 300,500/200 300,0/200", "cut 90,90 90,410 210,410/110 210,90/110"] },
+  letters: { b: { advance: 420, shapes: [STEM, "@bowl 60,0"] }, l: { sides: [50, 40], shapes: [STEM] }, d: { advance: 400, shapes: ["250,0 250,700 350,700 350,0", "0,0 0,500/200 260,500 260,0"] } },
+  pairs: { AV: -20 },
+});
+/** What someone does on the page with the font open, saved there and taken back into the file. */
+const back = async (s: Source, edit: (state: EditorState) => EditorState) => app.take(s, await app.projectOf(edit(await app.stateOf(s))));
+
+describe("a font file made into a font", () => {
+  it("has the letters it draws and the alphabet's others, named after it", async () => {
+    const { bytes, stem } = await app.make(await app.stateOf(own));
+    expect(stem).toContain("Trial");
+    expect([..."AbldğŞ7"].every((c) => pathIn(bytes, c))).toBe(true);
+    expect(pathIn(bytes, "l")).toBe("M50 700L150 700L150 0L50 0L50 700Z");
+    expect(charsOf(bytes).size).toBeGreaterThan(100);
+  });
+
+  it("is the same font once it went through a project and back", async () => {
+    const state = await app.stateOf(own), again = await app.openProject(await app.projectOf(state));
+    expect((await app.make(again)).bytes).toEqual((await app.make(state)).bytes);
+  });
+
+  it("starts from an open font too, at the settings it gives", async () => {
+    const s = source({ font: "fraunces", axes: { wght: 700 }, letters: { l: { advance: 200, shapes: [STEM] } } });
+    const heavy = await app.make(await app.stateOf(s)), plain = await app.make(await app.stateOf(source({ font: "fraunces" })));
+    // Fraunces is drawn on 2000 units, the file on 1000.
+    expect(pathIn(heavy.bytes, "l")).toBe("M100 1400L300 1400L300 0L100 0L100 1400Z");
+    expect(pathIn(heavy.bytes, "o")).not.toBe(pathIn(plain.bytes, "o"));
+    await expect(app.stateOf(source({ font: "frauncs" }))).rejects.toThrow('there is no "frauncs"');
+    await expect(app.stateOf(source({ font: "fraunces", axes: { XXXX: 1 } }))).rejects.toThrow("Fraunces has no XXXX; it has");
+  });
+});
+
+describe("a letter to draw on from", () => {
+  it("is as the file writes it, else the alphabet's or the font's own", async () => {
+    expect(await app.letter(own, "b")).toBe(own.letters.b);
+    expect((await app.letter(own, "n"))!.shapes.length).toBeGreaterThan(0);
+    expect((await app.letter(source({ font: "fraunces" }), "g"))!.shapes.length).toBeGreaterThan(1);
+    expect(await app.letter(own, "漢")).toBeNull();
+  });
+});
+
+describe("what a person changed on the page", () => {
+  it("is nothing where they changed nothing", async () => {
+    const { changes, source: s } = await back(own, (x) => x);
+    expect(changes).toEqual([]);
+    expect(writeSource(s)).toBe(writeSource(own));
+  });
+
+  it("comes back told in words, and leaves every line they did not touch", async () => {
+    const { changes, source: s } = await back(own, (x) => {
+      const l = drawnOf(x.settings.drawings["d"]!)!, moved = { ...l, shapes: [l.shapes[0]!, { ...l.shapes[1]!, nodes: l.shapes[1]!.nodes.map((p, i) => (i ? p : { ...p, y: p.y - 12 })) }] };
+      return { ...setPairing(setKern(setKit(setDrawing(x, "d", { ...drawnOutline(moved)!, shapes: moved.shapes }), { ...KITS.narrow, stem: KITS.narrow.stem + 8 }), "To", -30), { even: false }), name: "Theirs" };
+    });
+    expect(changes).toEqual(["name: Trial -> Theirs", `alphabet stem: ${KITS.narrow.stem} -> ${KITS.narrow.stem + 8}`, "d: 1 point moved", "pair To: none -> -30", "evenPairs: true -> false"]);
+    expect(s.letters.d!.shapes[0]).toBe(own.letters.d!.shapes[0]);
+    expect(s.letters.d!.shapes[1]).not.toBe(own.letters.d!.shapes[1]);
+    expect(s.letters.b).toBe(own.letters.b);
+    expect(s.pairs).toEqual({ AV: -20, To: -30 });
+    // The file now is what they saw.
+    expect((await back(s, (x) => x)).changes).toEqual([]);
+  });
+
+  it("keeps a letter's room at its sides, and takes a slider and a letter they drew or dropped", async () => {
+    const wide = await back(own, (x) => { const l = drawnOf(x.settings.drawings["l"]!)!; return setDrawing(x, "l", { ...drawnOutline({ ...l, advance: l.advance + 15 })!, shapes: l.shapes }); });
+    expect(wide.source.letters.l).toEqual({ sides: [50, 55], shapes: [STEM] });
+    expect(wide.changes).toEqual(["l: advance 190 -> 205"]);
+    const gone = await back(own, (x) => setDrawing(x, "b", null));
+    expect(gone.source.letters.b).toBeUndefined();
+    const open = await back(source({ font: "fraunces" }), (x) => setAxis(x, "wght", 650));
+    expect(open).toMatchObject({ changes: ["slider wght: none -> 650"], source: { axes: { wght: 650 } } });
+    expect((await back(open.source, (x) => x)).changes).toEqual([]);
+  });
+
+  it("is not taken from a project of another font", async () => {
+    const other = await app.projectOf(await app.stateOf(source({ font: "fraunces" })));
+    await expect(app.take(own, other)).rejects.toThrow("another font");
+    await expect(app.take(own, "{}")).rejects.toThrow("not a project");
+  });
+});

@@ -1,0 +1,210 @@
+/**
+ * The page's engine for a program without a page: a font file (cli/source) made into a font, the same as the page's
+ * download of the same settings, into a project a person opens there, and back.
+ */
+import { assemble, inPlace } from "../core/assemble";
+import { blankFont, BLANK_FAMILY, BLANK_SHA256 } from "../core/blank";
+import { fontMaker } from "../core/build";
+import type { CatalogFont, FontFile } from "../core/catalog";
+import { codingChars } from "../core/coding";
+import { withDrawings } from "../core/colour";
+import { fileStem, madeNames } from "../core/download";
+import { setAxis, setDrawings, setKerns, setKit, setPairing, startEditing, withShapes, type EditorState } from "../core/editor";
+import { glyphMap } from "../core/cmap";
+import { glyphPath } from "../core/glyphPath";
+import type { Instancer } from "../core/harfbuzz";
+import { drawnOf, KIT_PARTS, kitLetters } from "../core/kit";
+import { lettersOf } from "../core/letters";
+import { linkText, openLink } from "../core/link";
+import { openedFont, readFontFile } from "../core/open";
+import { readProject, writeProject } from "../core/project";
+import { scriptChars } from "../core/scripts";
+import { readTables } from "../core/sfnt";
+import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "../core/shapes";
+import { lookOf } from "../core/settings";
+import { boxOf } from "../core/shapeEdit";
+import { drawnLetter, letterText, type LetterText, type Source } from "./source";
+import { writeShape } from "./shapeText";
+
+/** What the engine asks of the program around it. */
+export type Around = {
+  /** The catalog's fonts and the library's, for their letters and settings. */
+  readonly fonts: readonly CatalogFont[];
+  /** A font file of the catalog. */
+  readonly read: (file: FontFile) => Promise<Uint8Array>;
+  /** HarfBuzz's subset build (core/harfbuzz). */
+  readonly instancer: () => Promise<Instancer>;
+};
+export type Engine = ReturnType<typeof engine>;
+
+/** The link's keys that the font file has a place of its own for. */
+const PLACED = ["v", "f", "kit", "dr", "kn", "kg"];
+
+export function engine({ fonts, read, instancer }: Around) {
+  let blank: Promise<{ readonly font: CatalogFont; readonly bytes: Uint8Array }> | null = null;
+  const blankOf = () => blank ??= (async () => {
+    const opened = await readFontFile(blankFont() as Uint8Array<ArrayBuffer>, async (b) => b);
+    if (!opened.ok) throw new Error("the empty alphabet did not open");
+    return { font: openedFont(opened.file, { sha256: BLANK_SHA256, fileName: `${BLANK_FAMILY}.ttf`, url: "blank:", oflTemplate: "" }), bytes: opened.file.bytes };
+  })();
+  const fileOf = async (file: FontFile) => { const b = await blankOf(); return file.path === b.font.files.upright.path ? b.bytes : read(file); };
+
+  /** The state the page would have with this font open. */
+  async function stateOf(source: Source): Promise<EditorState> {
+    const font = source.font === undefined ? (await blankOf()).font : fonts.find((f) => f.id === source.font);
+    if (!font) throw new Error(`font: there is no "${source.font}"; fontbend fonts lists them`);
+    let state = startEditing(font);
+    if (source.alphabet) state = setKit(state, source.alphabet);
+    for (const [tag, value] of Object.entries(source.axes ?? {})) {
+      const axis = font.axes.find((a) => a.tag === tag);
+      if (!axis) throw new Error(`axes: ${font.family} has no ${tag}; it has ${font.axes.map((a) => `${a.tag} ${a.min}-${a.max}`).join(", ")}`);
+      state = setAxis(state, tag, value);
+    }
+    state = setDrawings(state, Object.fromEntries(Object.keys(source.letters).map((c) => {
+      const drawn = drawnLetter(source, c)!, made = drawnOutline(drawn);
+      if (!made) throw new Error(`${c}: its shapes leave no ink`);
+      return [c, { ...made, shapes: drawn.shapes }];
+    })));
+    state = setKerns(state, source.pairs ?? {});
+    state = setPairing(state, { even: source.evenPairs ?? evenByDefault(source) });
+    if (source.settings) {
+      const text = new URLSearchParams(linkText(state));
+      for (const [k, v] of new URLSearchParams(source.settings)) {
+        if (PLACED.includes(k)) throw new Error(`settings: "${k}" has a place of its own in the file`);
+        text.set(k, v);
+      }
+      const { state: whole, opened } = openLink([...fonts, (await blankOf()).font], text.toString());
+      if (opened.kind !== "shared") throw new Error(`settings: ${opened.kind === "damaged" ? opened.reason : opened.kind === "older" ? `${opened.skipped.join(", ")} can't be read` : "they can't be read"}`);
+      state = withShapes(whole, shapesText(state.settings.drawings));
+    }
+    return { ...state, name: source.name };
+  }
+
+  /** The font, letters of its own and all, before its axes are set. */
+  const assembled = async (state: EditorState): Promise<Uint8Array<ArrayBuffer>> =>
+    state.font.mixed ? assemble(state.font, inPlace(fileOf, fonts)) : (await fileOf(state.font.files.upright)).slice();
+
+  /** The font file as the page's Download window makes it, and the name it goes by. */
+  async function make(state: EditorState): Promise<{ readonly bytes: Uint8Array; readonly stem: string }> {
+    const { font, settings: s } = state, look = lookOf(s), names = madeNames(font, state.name ?? "", font.axes, s.axes, look);
+    const drawn = Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {});
+    const { bytes } = fontMaker(await instancer(), { original: await assembled(state), axes: font.axes, category: font.category })(s.axes, names, s.subset, look, s.subsetText, drawn);
+    return { bytes: withDrawings(bytes), stem: fileStem(names) };
+  }
+
+  /** The project a person opens on the page. */
+  const projectOf = async (state: EditorState): Promise<string> =>
+    writeProject(state, linkText(state), state.font.local ? { fileName: `${BLANK_FAMILY}.ttf`, bytes: (await blankOf()).bytes } : null);
+
+  /** The state a project holds. */
+  async function openProject(text: string): Promise<EditorState> {
+    const p = readProject(text);
+    if (!p) throw new Error("this is not a project saved in Fontbend");
+    const { state, opened } = openLink([...fonts, (await blankOf()).font], p.link);
+    if (opened.kind !== "shared") throw new Error(opened.kind === "noFile" ? "the project is of a font opened from a file; only those started from an alphabet or an open font can be taken back" : "the project can't be read; it may come from a newer Fontbend");
+    return { ...withShapes(state, p.shapes), name: p.name };
+  }
+
+  /** A letter as it stands in the font, to draw on from. */
+  async function letter(source: Source, c: string): Promise<LetterText | null> {
+    if (source.letters[c]) return source.letters[c]!;
+    const own = source.alphabet && kitLetters(source.alphabet, {}, [c]).get(c);
+    if (own) return letterText(own, true);
+    const state = await stateOf(source), found = lettersOf(await assembled(state))(c, numbersOf(state));
+    return found && found.ink.length ? letterText(shapesFrom(found), true) : null;
+  }
+
+  return { stateOf, make, projectOf, openProject, letter, take: async (source: Source, project: string) => taken(source, await stateOf(source), await openProject(project)) };
+}
+
+/** An alphabet of one's own has no pairs but Fontbend's; an open font brings its own. */
+const evenByDefault = (source: Source): boolean => source.font === undefined;
+
+/** Each axis at one value: its own, or where a range is kept, the font's. */
+const numbersOf = (state: EditorState): Record<string, number> => Object.fromEntries(Object.entries(state.settings.axes).filter((e): e is [string, number] => typeof e[1] === "number"));
+
+export type Taken = { readonly source: Source; readonly changes: readonly string[] };
+
+const sameShape = (a: Shape, b: Shape) => writeShape(a) === writeShape(b);
+
+/** The font file with what a person changed on the page, `theirs`, in it, and what that was. What they left alone stays as it is written. */
+function taken(source: Source, mine: EditorState, theirs: EditorState): Taken {
+  const changes: string[] = [], a = mine.settings, b = theirs.settings;
+  if (JSON.stringify(a.source) !== JSON.stringify(b.source)) throw new Error("the project started from another font than this file");
+  const said = (what: string, was: unknown, is: unknown) => { changes.push(`${what}: ${was ?? "none"} -> ${is ?? "none"}`); };
+
+  const name = theirs.name ?? source.name;
+  if (name !== source.name) said("name", source.name, name);
+  const alphabet = b.kit ?? undefined;
+  for (const p of KIT_PARTS) if (a.kit?.[p] !== alphabet?.[p]) said(`alphabet ${p}`, a.kit?.[p], alphabet?.[p]);
+
+  const letters: Record<string, LetterText> = { ...source.letters };
+  for (const c of new Set([...Object.keys(a.drawings), ...Object.keys(b.drawings)])) {
+    const was = a.drawings[c], is = b.drawings[c], before = was && drawnOf(was), after = is && drawnOf(is);
+    if (!after) { changes.push(`${c}: their drawing is gone`); delete letters[c]; continue; }
+    const news = before && before.shapes.length ? changed(before, after) : ["drawn by them"];
+    if (!news.length) continue;
+    changes.push(`${c}: ${news.join(", ")}`);
+    letters[c] = before ? again(source, c, before, after) : letterText(after);
+  }
+
+  const pairs: Record<string, number> = { ...source.pairs };
+  for (const p of new Set([...Object.keys(a.kerns), ...Object.keys(b.kerns)])) if (a.kerns[p] !== b.kerns[p]) {
+    said(`pair ${p}`, a.kerns[p], b.kerns[p]);
+    if (b.kerns[p] === undefined) delete pairs[p]; else pairs[p] = b.kerns[p]!;
+  }
+  if (a.pairing.even !== b.pairing.even) said("evenPairs", a.pairing.even, b.pairing.even);
+
+  // The rest is told as the link writes it, sliders by their axis.
+  const p = new URLSearchParams(linkText(mine)), q = new URLSearchParams(linkText(theirs)), axes: Record<string, number> = { ...source.axes }, settings = new URLSearchParams(source.settings);
+  for (const k of new Set([...p.keys(), ...q.keys()])) {
+    if (PLACED.includes(k) || p.get(k) === q.get(k)) continue;
+    const slider = theirs.font.axes.some((x) => x.tag === k), value = b.axes[k];
+    said(slider ? `slider ${k}` : `setting ${k}`, p.get(k), q.get(k));
+    delete axes[k]; settings.delete(k);
+    if (slider && typeof value === "number") axes[k] = value; else if (q.get(k) !== null) settings.set(k, q.get(k)!);
+  }
+  const { alphabet: _a, axes: _x, pairs: _p, evenPairs: _e, settings: _s, letters: _l, name: _n, ...kept } = source;
+  return { changes, source: {
+    ...kept, name,
+    ...(alphabet && { alphabet }),
+    ...((source.axes || Object.keys(axes).length > 0) && { axes }),
+    letters,
+    ...((source.pairs || Object.keys(pairs).length > 0) && { pairs }),
+    ...((source.evenPairs !== undefined || b.pairing.even !== evenByDefault(source)) && { evenPairs: b.pairing.even }),
+    ...(settings.size > 0 && { settings: settings.toString() }),
+  } };
+}
+
+/** What differs between a letter and the same letter later, in a few words. */
+function changed(before: Drawn, after: Drawn): string[] {
+  const news: string[] = [], counts = [before, after].map((d) => d.shapes.reduce((n, s) => n + s.nodes.length, 0)) as [number, number];
+  if (before.shapes.length !== after.shapes.length) news.push(`${before.shapes.length} -> ${after.shapes.length} shapes`);
+  else if (before.shapes.some((s, i) => s.nodes.length !== after.shapes[i]!.nodes.length || s.ink !== after.shapes[i]!.ink)) news.push(`${counts[0]} -> ${counts[1]} points`);
+  else {
+    let points = 0, handles = 0;
+    const at = (p: { x: number; y: number } | undefined) => (p ? `${p.x},${p.y}` : "");
+    before.shapes.forEach((s, i) => s.nodes.forEach((p, k) => { const q = after.shapes[i]!.nodes[k]!; if (at(p) !== at(q)) points++; else if (at(p.in) !== at(q.in) || at(p.out) !== at(q.out)) handles++; }));
+    if (points) news.push(`${points} point${points > 1 ? "s" : ""} moved`);
+    if (handles) news.push(`${handles} curve${handles > 1 ? "s" : ""} bent`);
+  }
+  if (before.advance !== after.advance) news.push(`advance ${before.advance} -> ${after.advance}`);
+  return news;
+}
+
+/** A changed letter as the file writes it: a shape they left alone keeps its words, a part they changed becomes the letter's own drawing. */
+function again(source: Source, c: string, before: Drawn, after: Drawn): LetterText {
+  const text = source.letters[c]!, lines = text.shapes.length === before.shapes.length && !text.shapes.some((t) => t.includes("@"));
+  const shapes = before.shapes.length === after.shapes.length && before.shapes.every((s, i) => sameShape(s, after.shapes[i]!)) ? text.shapes
+    : after.shapes.map((s, i) => (lines && before.shapes[i] && sameShape(before.shapes[i]!, s) ? text.shapes[i]! : writeShape(s)));
+  // Lines kept from a letter with room at its sides stand where they were written, so its ink moves back there.
+  const box = text.sides && boxOf(after.shapes.filter((s) => s.ink === "add"));
+  if (!box) return { advance: after.advance, shapes };
+  const own = drawnLetter({ ...source, letters: { ...source.letters, [c]: { advance: 0, shapes: text.shapes } } }, c)!, by = before.shapes[0]!.nodes[0]!.x - own.shapes[0]!.nodes[0]!.x;
+  const back = (s: Shape): Shape => ({ ...s, nodes: s.nodes.map((p) => ({ ...p, x: p.x - by, ...(p.in && { in: { x: p.in.x - by, y: p.in.y } }), ...(p.out && { out: { x: p.out.x - by, y: p.out.y } }) })) });
+  return { sides: [box.l, after.advance - box.r], shapes: shapes === text.shapes ? shapes : after.shapes.map((s, i) => (lines && before.shapes[i] && sameShape(before.shapes[i]!, s) ? text.shapes[i]! : writeShape(back(s)))) };
+}
+
+/** The characters a font has, and the outline of one, for whoever checks it. */
+export const charsOf = (font: Uint8Array): ReadonlyMap<number, number> => glyphMap(readTables(font).get("cmap")!);
+export const pathIn = (font: Uint8Array, c: string): string => { const t = readTables(font), g = charsOf(font).get(c.codePointAt(0)!); return g === undefined ? "" : glyphPath(t, g); };

@@ -1,5 +1,6 @@
 /** Contours as font sources and PostScript fonts hold them, with cubic curves, and as the TrueType points Fontbend works on. */
 import type { Point } from "./glyf";
+import { smooth } from "./quads";
 import { cubicToQuads, type Contour, type Pt } from "./svg";
 
 /** One closed contour: lines, quadratic curves (`c`) and cubic ones (`a`, `b`). */
@@ -26,5 +27,6 @@ export function trueTypePoints(contours: readonly Drawn[], scale: number, tolera
     out.push(whole[0]!, ...(turn ? whole.slice(1).reverse() : whole.slice(1)));
     ends.push(out.length - 1);
   }
-  return { points: out, ends };
+  // Quadratic curves come as their maker rounded them.
+  return contours.some((c) => c.segs.some((s) => "a" in s)) ? smooth(out, ends) : { points: out, ends };
 }

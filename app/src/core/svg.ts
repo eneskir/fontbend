@@ -9,6 +9,8 @@
  * TrueType draws quadratic curves: a short text a share link can carry, read back by `readOutline`.
  */
 
+import { handles, middle, piecesFor } from "./quads";
+
 export type Pt = { x: number; y: number };
 /** A closed contour: a start point, then lines (one point) and quadratic curves (control point, end point). */
 export type Contour = { start: Pt; segs: ({ kind: "L"; to: Pt } | { kind: "Q"; c: Pt; to: Pt })[] };
@@ -45,17 +47,10 @@ export function parseTransform(text: string): Matrix {
   return m;
 }
 
-/** A cubic curve as quadratics within `tolerance` of it. */
-export function cubicToQuads(p0: Pt, p1: Pt, p2: Pt, p3: Pt, tolerance: number, out: Contour["segs"], depth = 0): void {
-  // The quadratic through the cubic's ends whose control point is where the two end tangents meet, approximately.
-  const c = { x: (3 * (p1.x + p2.x) - p0.x - p3.x) / 4, y: (3 * (p1.y + p2.y) - p0.y - p3.y) / 4 };
-  // The distance between the cubic and that quadratic is at most √3/18 of the third differences.
-  const err = (Math.sqrt(3) / 18) * Math.hypot(p3.x - 3 * p2.x + 3 * p1.x - p0.x, p3.y - 3 * p2.y + 3 * p1.y - p0.y);
-  if (err <= tolerance || depth > 8) { out.push({ kind: "Q", c, to: p3 }); return; }
-  const mid = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  const a = mid(p0, p1), b = mid(p1, p2), d = mid(p2, p3), e = mid(a, b), f = mid(b, d), g = mid(e, f);
-  cubicToQuads(p0, a, e, g, tolerance, out, depth + 1);
-  cubicToQuads(g, f, d, p3, tolerance, out, depth + 1);
+/** A cubic curve as quadratics within `tolerance` of it, as few as that takes, each running over into the next. */
+export function cubicToQuads(p0: Pt, p1: Pt, p2: Pt, p3: Pt, tolerance: number, out: Contour["segs"]): void {
+  const cubic = [p0, p1, p2, p3] as const, hs = handles(cubic, piecesFor([cubic], tolerance));
+  hs.forEach((c, i) => out.push({ kind: "Q", c, to: i < hs.length - 1 ? middle(c, hs[i + 1]!) : p3 }));
 }
 
 /** An elliptical arc (SVG endpoint form) as cubic curves, each passed to `cubic`. */

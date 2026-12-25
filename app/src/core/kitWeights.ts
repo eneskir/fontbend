@@ -19,6 +19,7 @@ import { atWeights, type Weights } from "./sameEdge";
 import { seedVariable } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
 import type { Drawn } from "./shapes";
+import { withoutKinks } from "./quads";
 import { readOutline } from "./svg";
 import { encodeSimple } from "./transform";
 
@@ -56,16 +57,21 @@ export function ownAt(kit: Kit, own: Drawings, weight: number): Drawings {
   return Object.fromEntries(Object.entries(own).map(([c, d]) => [c, weighs(c) ? heavier(d, made, by) : d]));
 }
 
+/** How far off the middle of its handles a drawing's point may be at the weights its edges were moved to, in thousandths of an em. */
+const MOVED = 1.5;
+
 /** One letter's drawings at every weight, point for point; null where one can't be read. */
-function drawnAtWeights(all: readonly Drawing[]) {
+function drawnAtWeights(all: readonly Drawing[], now: number) {
   const read = all.map((d) => readOutline(d.d, 1000)), first = read[0];
   if (!first || read.some((g) => g?.points.length !== first.points.length)) return null;
-  return { on: first.points.map((p) => p.on), ends: first.ends, at: read.map((g) => g!.points), advances: all.map((d) => d.advance) };
+  const drawn = read.map((g) => g!.points.map(({ x, y }) => ({ x, y }))), others = drawn.filter((_, i) => i !== now);
+  const { on, ends, at } = withoutKinks({ on: first.points.map((p) => p.on), ends: first.ends, at: [drawn[now]!, ...others] }, 1, MOVED);
+  return { on, ends, at: [...at.slice(1, now + 1), at[0]!, ...at.slice(now + 1)], advances: all.map((d) => d.advance) };
 }
 
 /** An accented letter on one the user drew: that letter point for point, with the alphabet's accent over it; null where the accent cuts into it. */
 function accentedAtWeights(all: readonly Drawing[], letters: readonly Drawn[], now: number): Weights | null {
-  const under = drawnAtWeights(all), marks = letters.map((l, i) => ({ shapes: l.shapes.slice(all[i]!.shapes?.length ?? l.shapes.length), advance: l.advance }));
+  const under = drawnAtWeights(all, now), marks = letters.map((l, i) => ({ shapes: l.shapes.slice(all[i]!.shapes?.length ?? l.shapes.length), advance: l.advance }));
   if (!under || marks.some((m) => !m.shapes.length || m.shapes.some((s) => s.ink === "cut"))) return null;
   const over = atWeights(marks, now), count = under.on.length;
   return over && { on: [...under.on, ...over.on], ends: [...under.ends, ...over.ends.map((e) => e + count)], at: under.at.map((ps, i) => [...ps, ...over.at[i]!]), advances: over.advances };
@@ -92,7 +98,7 @@ export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}
     const g = c in own ? gids.get(c) : formOf(c) ? formGlyph(gsub, map, c) : map.get(c.codePointAt(0)!), letters = alphabets.map((a) => a.get(c));
     if (g === undefined || (!(c in own) && letters.some((l) => !l))) continue;
     const base = baseOf(c), accented = !(c in own) && base !== undefined && base in own ? accentedAtWeights(yours.map((all) => all[base]!), letters.map((l) => l!), now) : null;
-    const edge = accented ?? (c in own ? drawnAtWeights(yours.map((all) => all[c]!)) : atWeights(letters.map((l) => l!), now));
+    const edge = accented ?? (c in own ? drawnAtWeights(yours.map((all) => all[c]!), now) : atWeights(letters.map((l) => l!), now));
     if (!edge) continue;
     const { on, ends, at, advances } = edge, here = at[now]!;
     const data = encodeSimple({ points: here.map((p, i) => ({ ...p, on: on[i]! })), ends: [...ends] }, !!accented);

@@ -57,6 +57,11 @@ describe("the check of a font", () => {
     const { stem, bar } = KITS.plain, four = (b: number) => ({ alphabet: KITS.plain, letters: { 4: { sides: [20, 20], shapes: [`stroke ${stem},${bar} 330,0 330,700`, `stroke ${stem},${bar} left ${stem / 2},180 330,700`, `0,150 0,${150 + b} 480,${150 + b} 480,150`] } } });
     expect(await said(four(bar * 1.6), "stroke")).toEqual([expect.stringMatching(new RegExp(`^stroke 4: its thickest level stroke is ${Math.round(bar * 1.6)}, most others' (${bar}|${bar + 1})$`))]);
     expect(await said(four(bar), "stroke")).toEqual([]);
+    const w = (thin: number) => ({ letters: {
+      V: { sides: [4, 4] as const, shapes: ["0,700 184,700 356,0 268,0", "626,700 462,700 272,0 356,0"] },
+      W: { sides: [6, 6] as const, shapes: ["0,700 176,700 314,0 226,0", `506,700 ${506 - thin},700 244,0 314,0`, `442,700 ${442 + thin},700 722,0 640,0`, "940,700 776,700 648,0 722,0"] } } });
+    expect((await said(w(66), "stroke")).filter((s) => s.startsWith("stroke W"))).toEqual([expect.stringMatching(/^stroke W: its thinnest stroke is 6[0-9], that of V 12[0-9], so it looks lighter/)]);
+    expect((await said(w(120), "stroke")).filter((s) => s.includes("thinnest"))).toEqual([]);
     // The ends of c, s and S in square letters are as wide as they are tall, no bars.
     for (const alphabet of Object.values(KITS)) expect(await said({ alphabet }, "stroke")).toEqual([]);
   });

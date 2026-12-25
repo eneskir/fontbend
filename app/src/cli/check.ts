@@ -23,7 +23,7 @@ const ROUND = new Set("CGOSQUacegors");
 /** Letters with two bowls that meet at a waist. */
 const WAISTED = ["B", "3", "8"];
 /** How much an upright stroke may differ from those of its group, as a share. */
-const STROKE = 0.16;
+const STROKE = 0.16, LIGHT = 0.6;
 /** How much thicker a level stroke may be, dots are none, and g has many. */
 const LEVEL = 0.35, NO_LEVEL = new Set("gij");
 /** How far a round top may go past the line a flat one stands on, and how far off a flat one may be before it reads as another height, in thousandths of an em. */
@@ -54,7 +54,7 @@ export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<s
   const em = view(readTables(font).get("head")!).getUint16(18), k = 1000 / em, letterAt = lettersOf(font);
   const known = new Map<string, Contours>(), wide = new Map<string, number>();
   for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
-  return [...missing(font), ...undrawn(shapes, own), ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
+  return [...missing(font), ...undrawn(shapes, own), ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known), ...light(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
 }
 
 function missing(font: Uint8Array): Finding[] {
@@ -137,6 +137,25 @@ function strokes(known: ReadonlyMap<string, Contours>): Finding[] {
   return groups.flatMap((all) => {
     const usual = middle(all.map(([, w]) => w));
     return all.filter(([, w]) => Math.abs(w - usual) > Math.max(6, usual * STROKE) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest upright stroke is ${n(w)}, most others' ${n(usual)}` }));
+  });
+}
+
+/** The strokes of V and W where they stand apart, across. */
+function slanted(ink: Contours, many: number): number[] | null {
+  const { top, low } = boxOf(ink);
+  // Higher up first: lower down V's two strokes are one.
+  for (const part of [0.6, 0.5, 0.4]) {
+    const at = met(ink, low + (top - low) * part + 0.37);
+    if (at.length === many * 2) return Array.from({ length: many }, (_, i) => { const a = at[i * 2]!, b = at[i * 2 + 1]!; return (b.x - a.x) * Math.cos(Math.atan((a.lean + b.lean) / 2)); });
+  }
+  return null;
+}
+
+/** W beside V: its thinnest stroke is 85 % of V's in good fonts, and over 60 % even where every letter is as wide as the others. */
+function light(known: ReadonlyMap<string, Contours>): Finding[] {
+  return (["VW", "vw"] as const).flatMap(([v, w]) => {
+    const [one, two] = [known.get(v!), known.get(w!)].map((ink, i) => ink && slanted(ink, i ? 4 : 2)), thin = Math.min(...(two ?? [])), beside = Math.min(...(one ?? []));
+    return one && two && thin < beside * LIGHT ? [{ kind: "stroke" as const, of: w!, say: `its thinnest stroke is ${n(thin)}, that of ${v} ${n(beside)}, so it looks lighter; widen the letter or keep over ${n(beside * 0.75)}` }] : [];
   });
 }
 

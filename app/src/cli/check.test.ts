@@ -39,6 +39,13 @@ describe("the check of a font", () => {
     expect(more).toEqual([]);
   });
 
+  it("names figures that are hard to tell apart", async () => {
+    const ring = "ring 100 0,-10/250,360 0,710/250,360 500,710/250,360 500,-10/250,360", bar = "100,300 100,400 400,400 400,300", letters = { 8: { sides: [40, 40], shapes: [ring, bar] } };
+    const six = { sides: [40, 40], shapes: [ring, bar, "cut 390,450 390,560 510,560 510,450"] }, narrow = { sides: [40, 40], shapes: ["ring 100 0,-10/190,250 0,440/190,250 380,440/190,250 380,-10/190,250", "0,200 0,480 180,710 300,710 100,440 100,200"] };
+    expect((await said({ letters: { ...letters, 6: six } }, "alike"))[0]).toMatch(/^alike 68: laid over each other they share 9[0-9]% of their ink, where good fonts stay under 8[59]%/);
+    expect((await said({ letters: { ...letters, 6: narrow } }, "alike")).filter((f) => f.startsWith("alike 68"))).toEqual([]);
+  });
+
   it("measures in thousandths of an em whatever a font's own em is", async () => {
     // Half as many units to the em: everything is twice as large.
     const letters = { I: { sides: [60, 60], shapes: ["0,0 0,700 60,700 60,0"] } }, [one, two] = [await said({ letters }, "stroke"), await said({ letters }, "stroke", 500)];

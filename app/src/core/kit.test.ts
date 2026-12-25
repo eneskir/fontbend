@@ -127,6 +127,14 @@ test("the joined outlines of Y, Q, 2, 6 and 9 have the pieces the letter has, an
   }
 });
 
+test("a thick stroke runs into a thin one without a step in S, s and &", () => {
+  for (const kit of [KITS.deco, { ...KIT, stem: 150, second: 40 }]) for (const [char, letter] of kitLetters(kit, {}, "Ss&")) {
+    const edges = inkOf(letter.shapes)!.flat(), xs = edges.map((s) => s.x0), left = Math.min(...xs) + kit.stem, right = left + 0.55 * (Math.max(...xs) - left);
+    // An upright edge right of the thick stroke, in the space inside, is a step.
+    expect(edges.filter((s) => s.cx === null && Math.abs(s.x1 - s.x0) < 1 && s.x0 > left + 3 && s.x0 < right && Math.abs(s.y1 - s.y0) > 1).map((s) => `${char} ${Math.round(s.x0)},${Math.round(s.y0)}`)).toEqual([]);
+  }
+});
+
 test("the numbers as text, and nothing else", () => {
   for (const kit of Object.values(KITS)) expect(readKit(kitText(kit))).toEqual(kit);
   for (const bad of ["", "90", "90,78,100,100,500,100,0", "90,78,100,100,500,100,0,100,1", "9,78,100,100,500,100,0,100", "90,78,100,100,900,100,0,100", "90,78,100,100,500,100,-1,100", "90,78,100,100,5e2,100,0,100"]) expect(readKit(bad), bad).toBeNull();

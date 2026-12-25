@@ -11,7 +11,7 @@ const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** What a sum is written with; anything else is left for the shape's own words about it. */
 const SUM = /^[A-Za-z0-9_.+*-]+$/;
 /** Words of a shape that are no numbers. */
-const WORDS: readonly string[] = ["cut", "stroke", "ring", ...SIDES, "mirror", "flip"];
+const WORDS: readonly string[] = ["cut", "stroke", "ring", "arch", "bowl", ...SIDES, "mirror", "flip"];
 
 /** The value of a number or a sum. */
 export function sizeOf(text: number | string, sizes: Sizes): number {

@@ -59,6 +59,15 @@ describe("the check of a font", () => {
     expect(await said(four(bar), "stroke")).toEqual([]);
   });
 
+  it("names an arch that leans, and none that grows out of its stem as arch does", async () => {
+    const letters = (arch: string, cup: string) => ({ n: { sides: [50, 45], shapes: ["0,0 0,500 118,500 118,0", arch] }, u: { sides: [45, 50], shapes: ["262,0 262,500 380,500 380,0", cup] } });
+    const square = letters("stroke 118,98 outside 0,0 0,510 380,510/190 380,0", "stroke 118,98 outside 380,500 380,-10 0,-10/190 0,500"), even = letters("arch 118,98 0,0 380,510", "arch 118,98 380,500 0,-10");
+    expect(await said({ letters: square }, "arch")).toEqual([expect.stringMatching(/^arch n: the space inside is highest at [123][0-9] %/), expect.stringMatching(/^arch u: the space inside is deepest at [123][0-9] %/)]);
+    expect(await said({ letters: even }, "arch")).toEqual([]);
+    // A notch at the stem is drawn on purpose.
+    for (const alphabet of Object.values(KITS)) expect(await said({ alphabet }, "arch")).toEqual([]);
+  });
+
   it("names a shape whose edge crosses itself, and not a stroke that goes over itself", async () => {
     const drawn = (shape: string) => said({ letters: { J: { sides: [40, 40], shapes: [shape] } } }, "crossed");
     // The last two corners the wrong way round.

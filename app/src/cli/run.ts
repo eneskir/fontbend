@@ -48,7 +48,7 @@ const USAGE = `fontbend makes a font from a small text file.
 export const FORMAT = `The file:
 { "name": "Harbor", "alphabet": { "stem": 90, "bar": 78 },
   "sizes": { "S": 90, "B": 78, "x": 500, "top": "x+10" },
-  "parts": { "arch": "stroke S,B outside 0,0 0,top/190 380,top/190 380,0" },
+  "parts": { "arch": "arch S,B 0,0 380,top" },
   "letters": {
     "o": { "sides": [42, 42], "shapes": ["ring S,B 0,-10/215,255 0,top/255,215 430,top/215,255 430,-10/255,215"] },
     "n": { "sides": [62, 54], "shapes": ["0,0 0,x S,x S,0", "@arch"] },
@@ -67,7 +67,9 @@ shapes    closed outlines, added or "cut", in order; the font joins those that o
           @name x,y mirror flip: a part or letter, moved, turned over where it stands.
 strokes   S thick where upright, B where level, ends cut level or upright; the inside is worked out.
           ring S,B ...            the outside of a closed one: O, bowls. ring S,B,12 rounds the corners inside
-          stroke S,B outside ...  the outer edge of one that turns one way: C, J, U, arches
+          stroke S,B outside ...  the outer edge of one that turns one way: C, J, U
+          arch S,B 0,0 380,top    grows out of a stem: from the stem's foot to the far corner. n h m r; from 380,x to 0,-10 it is u's
+          bowl S,B 0,-10 430,top  the same all round: b p; from 430,-10 to 0,top it is that of d q g. A radius on the second corner: /190,210
           stroke S,B ...          the middle of any: S, s, diagonals. Or left, right: the side its ink lies on
 pairs     all are spaced by themselves; numbers here add to that. space: how wide it is`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
@@ -88,6 +90,8 @@ room      "sides" of a straight stem: about half its thickness. A round side tak
 alike     6 9 8 0, D O, u v must differ at a glance. The bowl of 6 reaches 63 % of its height (61-66) and its arm ends open;
           the upper opening of 8 is 86 % as wide as the lower; D has square corners at its stem; v is pointed, u is round
           and keeps its right stem down to the line.
+joins     An arch leaves its stem about half a level stroke below the top, and the space under it is highest at 48-64 % of its width: rounded at the
+          stem nearly as on the other side. A square corner there makes n lean. "arch" and "bowl" do this; b d p q are one bowl, turned over.
 inside    An opening under 45 fills in on a small or distant sign: a e s first. Thin the level strokes there before you widen the letter.
           Soft curves outside want soft ones inside. An inner corner is sharp only where the idea says so.
           Where two bowls meet, as in 8 B 3 &, the waist is one smooth joint without a shelf or a nick. S is one curve, not two halves.

@@ -64,7 +64,7 @@ export function kitAccents(p: KitParts): ReadonlyMap<string, Accent> {
   };
   const comma = (m: number, y: number) => { const w = Math.min(S * 0.98, 112); return [poly("add", [m - w * 0.42, y], [m + w * 0.58, y], [m + w * 0.12, y - 134], [m - w * 0.46, y - 134])]; };
 
-  const above = CAP + Math.max(56, H * 0.7), small = Math.max(X + 64, CAP - 60), tall = TALL + 48;
+  const free = Math.max(56, H * 0.7), above = CAP + free, small = X + free, tall = TALL + 48;
   const draws: Readonly<Record<number, (m: number, y: number) => readonly Shape[]>> = {
     [GRAVE]: (m, y) => flip(acute(m, y), m), [ACUTE]: acute, [CIRCUMFLEX]: roof, [CARON]: (m, y) => over180(roof(m, y), y + high / 2), [TILDE]: wave, [MACRON]: bar,
     [BREVE]: bow, [DOT]: (m, y) => [dot(m - S * 0.56, y)], [DIAERESIS]: dots, [RING]: (m, y) => ring(m, y - 14), [DOUBLE_ACUTE]: two,

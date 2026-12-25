@@ -135,6 +135,15 @@ test("a thick stroke runs into a thin one without a step in S, s and &", () => {
   }
 });
 
+test("an accent is as far from a small letter as from a capital, also one drawn by hand", () => {
+  const ys = (d: string) => [...d.matchAll(/-?[0-9.]+ (-?[0-9.]+)/g)].map((m) => Number(m[1]));
+  const own = { "´": { d: "M10 590L10 700L90 700L90 590Z", advance: 100 } };
+  for (const kit of [KIT, KITS.narrow, KITS.deco, { ...KIT, bar: 160, small: 420 }]) for (const drawn of [kitDrawings(kit), kitDrawings(kit, own)]) {
+    const [small, capital] = [["z", "ź"], ["Z", "Ź"]].map(([base, worn]) => Math.min(...ys(drawn[worn!]!.d.slice(drawn[base!]!.d.length))) - Math.max(...ys(drawn[base!]!.d)));
+    expect(Math.abs(small! - capital!)).toBeLessThanOrEqual(1);
+  }
+});
+
 test("the numbers as text, and nothing else", () => {
   for (const kit of Object.values(KITS)) expect(readKit(kitText(kit))).toEqual(kit);
   for (const bad of ["", "90", "90,78,100,100,500,100,0", "90,78,100,100,500,100,0,100,1", "9,78,100,100,500,100,0,100", "90,78,100,100,900,100,0,100", "90,78,100,100,500,100,-1,100", "90,78,100,100,5e2,100,0,100"]) expect(readKit(bad), bad).toBeNull();

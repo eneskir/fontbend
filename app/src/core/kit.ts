@@ -462,12 +462,27 @@ function drawn(kit: Kit, own: Drawings, chars: Iterable<string>): ReadonlyMap<st
   const table = letters(kit), accents = withOwnAccents(accentsOf(kit), own), beside = roomOf(kit);
   return new Map([...chars].flatMap((c): [string, Drawn][] => {
     const accent = accents.get(c), drawing = own[accent?.base ?? ""], base = drawing && drawnOf(drawing);
+    const kin = KIN[c], from = kin && own[kin.of], under = from && drawnOf(from);
+    if (kin && under?.shapes.length && table[c] && table[kin.of]) return [[c, joinedOn(under, table[c]!(), table[kin.of]!(), kin.at, beside)]];
     if (accent && base && base.shapes.length) return [[c, { ...base, shapes: [...base.shapes, ...accent.draw(...reach(base.shapes))] }]];
     if (!table[c]) return [];
     const { shapes, advance } = place(table[accent?.own ? accent.base : c]!(), beside);
     if (accent?.own) return [[c, { shapes: [...shapes, ...accent.draw(...reach(shapes))], advance }]];
     return [[c, { shapes, advance }]];
   }));
+}
+
+/** Letters that are another one with a stroke through it or a sign beside it, and what of that letter the stroke keeps to: its right end, its left end or its middle. */
+const KIN: Readonly<Record<string, { readonly of: string; readonly at: 0 | 0.5 | 1 }>> = {
+  ď: { of: "d", at: 1 }, ľ: { of: "l", at: 1 }, Ľ: { of: "L", at: 0 }, ť: { of: "t", at: 1 }, đ: { of: "d", at: 1 }, Đ: { of: "D", at: 0 }, Ð: { of: "D", at: 0 },
+  Ł: { of: "L", at: 0 }, ł: { of: "l", at: 0.5 }, Ŀ: { of: "L", at: 0 }, ŀ: { of: "l", at: 1 }, ø: { of: "o", at: 0.5 }, Ø: { of: "O", at: 0.5 }, Ħ: { of: "H", at: 0.5 }, ħ: { of: "h", at: 0 }, Ŧ: { of: "T", at: 0.5 }, ŧ: { of: "t", at: 0.5 },
+};
+/** The user's letter `own` with what the alphabet's `whole` has more than its `plain` one. */
+function joinedOn(own: Drawn, whole: Letter, plain: Letter, at: number, beside: number): Drawn {
+  const text = (s: Shape) => JSON.stringify(s), has = new Set(plain.shapes.map(text)), more = whole.shapes.filter((s) => !has.has(text(s)));
+  const [l, r] = reach(own.shapes), [l0, r0] = reach(plain.shapes), by = Math.round(l + (r - l) * at - (l0 + (r0 - l0) * at)), moved = (shapes: readonly Shape[], x: number) => moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), x, 0);
+  // What sticks out at the left takes room of its own, as in the alphabet's letter.
+  return { shapes: moved([...own.shapes, ...moved(more, by)], Math.max(0, n(l0 - reach(whole.shapes)[0]))), advance: own.advance + place(whole, beside).advance - place(plain, beside).advance };
 }
 
 /** The letter an accented one is drawn from; undefined for one without an accent. */

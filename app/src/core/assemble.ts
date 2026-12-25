@@ -22,6 +22,7 @@ import { mixLetters } from "./mix";
 import { creditsOf } from "./mixing";
 import { addCopyright } from "./names";
 import { oneWidth as inOneWidth } from "./oneWidth";
+import { withDotless } from "./ownAccents";
 import { scriptsText, type Script, type Scripts } from "./scripts";
 import { readTables, view } from "./sfnt";
 import { tweakLetters } from "./tweak";
@@ -69,7 +70,7 @@ export function inPlace(read: (file: FontFile) => Promise<Uint8Array>, fonts: re
 /** The file of `font`, a mixed one: its base with the letters of each donor and the user's own drawn in. */
 export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Array<ArrayBuffer>> {
   if (!font.mixed) throw new Error(`${font.id} has no letters of its own`);
-  const { base, mix, kit, tweaks, drawings: own, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
+  const { base, mix, kit, tweaks, drawings: given, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, own = withDotless(given), drawings = kit ? wholeAlphabet(kit, own) : own;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await steps.donor(from), chars })));
@@ -78,7 +79,7 @@ export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Ar
   const plain = addCopyright(await steps.base(base, !!fill, scripts && scriptsText(scripts) ? scripts : {}), creditsOf(font));
   const mixed = mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), { font: placed, gids } = drawnFont(mixed, drawings);
   const letters = homes && !kit ? followWeight(placed, plain, homes, gids) : placed;
-  const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed);
+  const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed, changed, plain);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
   const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings, pairing.even), every ? await otherPairs(kit, own, pairing.even) : undefined)
     : pairing.even ? await steps.evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;

@@ -11,6 +11,7 @@ import { flatten } from "./flatten";
 import { glyphData, type Glyph } from "./glyf";
 import { widenGvar, type Written } from "./gvar";
 import { advanceOffset, writeGlyphs } from "./newaxes";
+import { SIGN, WITH_COMMA } from "./ownAccents";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
 
@@ -72,8 +73,15 @@ export function takenChars(font: Uint8Array, mix: Readonly<Record<string, string
   return out;
 }
 
-/** `font` with the accented letters of the `changed` letters that don't follow them built again; `kept` are left as they are. */
-export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, kept: ReadonlySet<string> = changed): Uint8Array {
+/** Letters whose caron or cedilla is another sign than the one over other letters. */
+const OTHER_SIGN = `ďťľĽ${WITH_COMMA}`;
+
+/**
+ * `font` with the accented letters of the `changed` letters that don't follow them built again; `kept` are left as they are.
+ * `before`: the font as it was, for the letters that do follow but were made for the old one's width and height. An
+ * accent the user drew alone (´) stands on every letter that wears it.
+ */
+export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, kept: ReadonlySet<string> = changed, before: Uint8Array | null = null): Uint8Array {
   if (!changed.size) return font;
   const tables = readTables(font);
   const gvar = tables.get("gvar"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), cmap = tables.get("cmap"), os2 = tables.get("OS/2");
@@ -83,11 +91,23 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
   const gid = (c: string) => map.get(c.codePointAt(0)!);
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), tuples = new Map<number, Written[]>(), advances = new Map<number, number>();
 
+  const old = before && { tables: readTables(before) }, was = old && { ...old, map: glyphMap(old.tables.get("cmap")!), hhea: old.tables.get("hhea")!, hmtx: old.tables.get("hmtx")!, gvar: old.tables.get("gvar") };
+  /** Whether a letter is as wide and as high as it was and its middle where it was, so what the font set over it still fits. */
+  const inPlace = (c: string, b: number): boolean => {
+    const o = was?.map.get(c.codePointAt(0)!), now = flatten(tables, gvar, b)?.glyph.points, then = was?.gvar && o !== undefined ? flatten(was.tables, was.gvar, o)?.glyph.points : null;
+    if (!was || o === undefined || !now?.length || !then?.length) return true;
+    const measure = (p: typeof now) => { const x = p.map((q) => q.x); return [(Math.min(...x) + Math.max(...x)) / 2, Math.max(...p.map((q) => q.y))] as const; }, [x0, y0] = measure(then), [x1, y1] = measure(now), slack = view(tables.get("head")!).getUint16(18) / 200;
+    return Math.abs(x0 - x1) <= slack && Math.abs(y0 - y1) <= slack && Math.abs(view(was.hmtx).getUint16(advanceOffset(was.hhea, o)) - view(hmtx).getUint16(advanceOffset(hhea, b))) <= slack;
+  };
+  const still = new Map<string, boolean>();
+
   for (const code of map.keys()) {
-    const c = String.fromCodePoint(code), a = accentOf(c);
-    if (!a || kept.has(c) || !changed.has(a.base)) continue;
-    const g = gid(c), b = gid(a.base), m = map.get(a.mark);
-    if (g === undefined || b === undefined || m === undefined || replaced.has(g) || uses(tables, g).has(b)) continue;
+    const c = String.fromCodePoint(code), a = accentOf(c), sign = a && !OTHER_SIGN.includes(c) ? SIGN[a.mark]?.[0] : undefined, own = sign !== undefined && changed.has(sign);
+    if (!a || kept.has(c) || !(changed.has(a.base) || own)) continue;
+    const g = gid(c), b = gid(a.base), m = own ? gid(sign) : map.get(a.mark);
+    if (g === undefined || b === undefined || m === undefined || replaced.has(g)) continue;
+    if (!still.has(a.base)) still.set(a.base, inPlace(a.base, b));
+    if (!own && uses(tables, g).has(b) && still.get(a.base)) continue;
     const base = flatten(tables, gvar, b), mark = flatten(tables, gvar, m);
     if (!base || !mark || !base.glyph.points.length || !mark.glyph.points.length) continue;
     const nb = base.glyph.points.length, nm = mark.glyph.points.length;
@@ -99,7 +119,8 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
     const markMid = (Math.min(...xs(mark.glyph)) + Math.max(...xs(mark.glyph))) / 2;
     const dx = Math.round(a.mark === OGONEK ? Math.max(...xs(base.glyph)) - Math.max(...xs(mark.glyph))
       : (base.glyph.points[left]!.x + base.glyph.points[right]!.x) / 2 - markMid);
-    const dy = below ? 0 : Math.round(Math.max(...ys(base.glyph)) - (xHeight || Math.max(...ys(base.glyph))));
+    // An accent of the user's own stands over a small letter where they drew it.
+    const dy = below || (own && Math.max(...ys(base.glyph)) < xHeight * 1.15) ? 0 : Math.round(Math.max(...ys(base.glyph)) - (xHeight || Math.max(...ys(base.glyph))));
     const glyph: Glyph = {
       points: [...base.glyph.points, ...mark.glyph.points.map((p) => ({ x: p.x + dx, y: p.y + dy, on: p.on }))],
       ends: [...base.glyph.ends, ...mark.glyph.ends.map((e) => e + nb)],

@@ -8,6 +8,7 @@ import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
 import { followsWeight, movesDrawn, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
 import { kitLetters } from "../core/kit";
+import { withDotless } from "../core/ownAccents";
 import { lettersOf, type Letters } from "../core/letters";
 import { joins } from "../core/ligatures";
 import { heightsOf, type Heights } from "../core/metrics";
@@ -74,7 +75,7 @@ export function createDesk(store: Store) {
     // Another shape of a letter starts as the letter is.
     const other = variantOf(char);
     if (other) return read(other.char);
-    if (s.settings.kit) return kitLetters(s.settings.kit, s.settings.drawings, [char]).get(char) ?? NEW;
+    if (s.settings.kit) { const own = withDotless(s.settings.drawings), bare = own[char]?.shapes; return bare ? { shapes: bare, advance: own[char]!.advance } : kitLetters(s.settings.kit, own, [char]).get(char) ?? NEW; }
     if (blank(s)) return NEW;
     const letter = own?.letters(char, values());
     return letter ? shapesFrom(letter) : NEW;

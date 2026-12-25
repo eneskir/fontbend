@@ -23,9 +23,16 @@ async function font({ path }) {
   const right = (bytes) => createHash("sha256").update(bytes).digest("hex").startsWith(path.split(".").at(-2)), kept = join(KEPT, path);
   const old = await readFile(kept).catch(() => null);
   if (old && right(old)) return new Uint8Array(old);
-  const r = await fetch(SITE + path).catch(() => null);
-  if (!r?.ok) throw new Error(`${path} did not load from ${SITE}; an alphabet of your own needs no connection`);
-  const bytes = new Uint8Array(await r.arrayBuffer());
+  // A connection that breaks once is no reason to stop: three tries, a second and two apart. A page that is not there is.
+  let bytes = null, why = "";
+  for (let i = 0; i < 3 && !bytes; i++) {
+    if (i) await new Promise((go) => { setTimeout(go, i * 1000); });
+    try {
+      const r = await fetch(SITE + path);
+      if (r.ok) bytes = new Uint8Array(await r.arrayBuffer()); else { why = `it answers ${r.status}`; if (r.status < 500) break; }
+    } catch (e) { why = e.cause?.code ?? e.message; }
+  }
+  if (!bytes) throw new Error(`${path} did not load from ${SITE} (${why}); an alphabet of your own needs no connection`);
   if (!right(bytes)) throw new Error(`${path} came damaged; try again`);
   // Written beside its place and moved there, so two commands at once never read half a file.
   await mkdir(dirname(kept), { recursive: true });

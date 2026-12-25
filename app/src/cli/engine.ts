@@ -23,7 +23,7 @@ import { readTables } from "../core/sfnt";
 import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "../core/shapes";
 import { lookOf } from "../core/settings";
 import { inColumns, WORD_SPACING } from "../core/spacing";
-import { boxOf } from "../core/shapeEdit";
+import { inkBoxOf } from "../core/shapeEdit";
 import { drawnLetter, letterText, type LetterText, type Source } from "./source";
 import { sized, sizeOf, sizesIn } from "./sizes";
 import { writeShape } from "./shapeText";
@@ -223,7 +223,7 @@ function changed(before: Drawn, after: Drawn): string[] {
 function again(source: Source, c: string, before: Drawn, after: Drawn): { readonly text: LetterText; readonly parted: readonly string[]; readonly plain: number } {
   const text = source.letters[c]!, plain = (shapes: readonly string[]) => drawnLetter({ ...source, letters: { ...source.letters, [c]: { advance: 0, shapes } } }, c)!.shapes;
   // Lines of a letter with room at its sides stand where they were written, so its ink moves back there.
-  const box = text.sides && boxOf(after.shapes.filter((s) => s.ink === "add")), by = box ? before.shapes[0]!.nodes[0]!.x - plain(text.shapes)[0]!.nodes[0]!.x : 0;
+  const box = text.sides && inkBoxOf(after.shapes), by = box ? before.shapes[0]!.nodes[0]!.x - plain(text.shapes)[0]!.nodes[0]!.x : 0;
   const back = (s: Shape): string => writeShape(by ? { ...s, nodes: s.nodes.map((p) => ({ ...p, x: p.x - by, ...(p.in && { in: { x: p.in.x - by, y: p.in.y } }), ...(p.out && { out: { x: p.out.x - by, y: p.out.y } }) })) } : s);
   const parted: string[] = [], sizes = sizesIn(source.sizes), named = (line: string) => /^(cut +)?(stroke|ring) /.test(line) || sized(line, sizes) !== line.trim().replace(/ +/g, " ");
   let from = 0, loose = 0;

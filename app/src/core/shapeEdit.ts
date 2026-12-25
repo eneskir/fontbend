@@ -4,6 +4,7 @@
  * coordinate it gives is whole.
  */
 import { pointAt } from "./planar";
+import type { Segment } from "./glyf";
 import { edgeOf, inkOf, type Drawn, type Node, type Shape } from "./shapes";
 import type { Pt } from "./svg";
 import type { Tweak } from "./tweak";
@@ -136,12 +137,20 @@ export function oval(ink: Shape["ink"], from: Pt, to: Pt): Shape {
 }
 
 /** The box around the shapes' edges, curves at their real reach; null when there is nothing. */
-export function boxOf(shapes: readonly Shape[]): Box | null {
-  const points = shapes.flatMap((s) => edgeOf(s).flatMap((e) => {
+export const boxOf = (shapes: readonly Shape[]): Box | null => around(shapes.flatMap(edgeOf));
+
+/** The box around the ink the shapes leave: what is cut away takes no room. */
+export function inkBoxOf(shapes: readonly Shape[]): Box | null {
+  const ink = shapes.some((s) => s.ink === "cut") ? inkOf(shapes) : null;
+  return ink ? around(ink.flat()) : boxOf(shapes.filter((s) => s.ink === "add"));
+}
+
+function around(edges: readonly Segment[]): Box | null {
+  const points = edges.flatMap((e) => {
     // A quadratic curve reaches furthest at an end or where it turns back.
     const back = (a: number, c: number | null, b: number) => (c === null || a - 2 * c + b === 0 ? 0 : Math.min(1, Math.max(0, (a - c) / (a - 2 * c + b))));
     return [0, 1, back(e.x0, e.cx, e.x1), back(e.y0, e.cy, e.y1)].map((t) => pointAt(e, t));
-  }));
+  });
   if (!points.length) return null;
   const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
   return { l: n(Math.min(...xs)), b: n(Math.min(...ys)), r: n(Math.max(...xs)), t: n(Math.max(...ys)) };

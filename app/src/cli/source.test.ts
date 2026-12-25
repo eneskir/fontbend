@@ -37,6 +37,11 @@ describe("a font file", () => {
     expect(drawnLetter(s, "ó")!.shapes.length).toBeGreaterThan(1);
   });
 
+  it("gives room to the ink that is left, not to what is cut away", () => {
+    const l = drawnLetter(readSource(file({ letters: { l: { sides: [70, 30], shapes: ["0,0 0,700 300,700 300,0", "cut 100,-10 100,710 310,710 310,-10"] } } })), "l")!;
+    expect([l.shapes[0]!.nodes[0]!.x, l.advance]).toEqual([70, 200]);
+  });
+
   it("gives a letter the room asked for at its sides", () => {
     const l = drawnLetter(readSource(file({ letters: { l: { sides: [70, 30], shapes: [STEM] } } })), "l")!;
     expect([l.shapes[0]!.nodes[0]!.x, l.advance]).toEqual([70, 200]);

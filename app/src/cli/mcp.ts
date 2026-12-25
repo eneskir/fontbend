@@ -1,0 +1,86 @@
+/**
+ * The commands as tools of the Model Context Protocol, for AI programs without a terminal: one JSON-RPC message in,
+ * one out or none. Speaks the version without a handshake (2026-07-28) and those that begin with `initialize`.
+ */
+import { FORMAT, run, type Around } from "./run";
+
+const NOW = "2026-07-28", EARLIER = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const VERSION_KEY = "io.modelcontextprotocol/protocolVersion", SERVER_KEY = "io.modelcontextprotocol/serverInfo";
+/** The list never changes while the program runs. */
+const LASTS = { ttlMs: 3600000, cacheScope: "public" };
+const ABOUT = "Makes fonts. A font is one small JSON file: new, then change and look until it is right, check, make. A person can open the project in Fontbend, drag points, and take brings it back.";
+
+type Kind = "text" | "texts" | "object";
+type Tool = { readonly name: string; readonly description: string; readonly takes: Readonly<Record<string, readonly [Kind, string]>>; readonly needs: readonly string[]; readonly reads?: true; readonly args?: (a: Args) => string[] };
+type Args = Readonly<Record<string, unknown>>;
+
+const FILE = ["text", "the font's file, such as harbor.json"] as const;
+const option = (a: Args, name: string): string[] => (a[name] === undefined ? [] : [`--${name}`, a[name] as string]);
+const TOOLS: readonly Tool[] = [
+  { name: "new", description: "Starts a font: an alphabet of its own (like: plain, narrow, heavy, square, deco) or an open font (an id from fonts). Tells how the file is written.", takes: { file: FILE, like: ["text", "the alphabet to start from"], font: ["text", "or an open font's id"] }, needs: ["file"], args: (a) => [a.file as string, ...option(a, "like"), ...option(a, "font")] },
+  { name: "read", description: "The font's file as it stands, and how it is written.", takes: { file: FILE }, needs: ["file"], reads: true },
+  { name: "letter", description: "Letters as they are drawn now, as text to change and give to change.", takes: { file: FILE, letters: ["text", "such as Rae"] }, needs: ["file", "letters"], reads: true, args: (a) => [a.file as string, a.letters as string] },
+  { name: "change", description: "Changes parts of the file; the rest stays. null takes something away.", takes: { file: FILE, set: ["object", "the same keys as the file: {\"letters\": {\"R\": {...}}, \"alphabet\": {\"stem\": 120}, \"pairs\": {\"AV\": -30}}"] }, needs: ["file", "set"], args: (a) => [a.file as string, JSON.stringify(a.set)] },
+  { name: "look", description: "A picture of the font: letters large with their points, the alphabet, lines of text, small text.", takes: { file: FILE, letters: ["text", "letters to show large, two to four a row"], text: ["texts", "lines to set"], before: ["text", "an earlier file; its letters show in red behind"] }, needs: ["file"], args: (a) => [a.file as string, ...option(a, "letters"), ...option(a, "before"), ...((a.text as string[] | undefined) ?? []).flatMap((t) => ["--text", t])] },
+  { name: "check", description: "What is off, in numbers: strokes, heights, pinched bends, points too many, pairs that stand out.", takes: { file: FILE }, needs: ["file"], reads: true, args: (a) => [a.file as string] },
+  { name: "make", description: "Makes the font (.ttf) and the project (.fontbend) a person opens on fontbend.com.", takes: { file: FILE }, needs: ["file"], args: (a) => [a.file as string] },
+  { name: "take", description: "Brings what a person changed in Fontbend back into the file, and lists it.", takes: { file: FILE, project: ["text", "the .fontbend file they saved"] }, needs: ["file", "project"], args: (a) => [a.file as string, a.project as string] },
+  { name: "fonts", description: "Open fonts to start from, by name or kind (serif, sans, slab, display, mono, handwriting).", takes: { word: ["text", "a part of the name, or a kind"] }, needs: [], reads: true, args: (a) => (a.word === undefined ? [] : [a.word as string]) },
+];
+const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" } };
+const LIST = TOOLS.map(({ name, description, takes, needs, reads }) => ({
+  name, description, annotations: { readOnlyHint: !!reads, destructiveHint: false, openWorldHint: false },
+  inputSchema: { type: "object", properties: Object.fromEntries(Object.entries(takes).map(([k, [kind, says]]) => [k, { ...SCHEMAS[kind], description: says }])), required: needs, additionalProperties: false },
+}));
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const fits: Readonly<Record<Kind, (v: unknown) => boolean>> = { text: (v) => typeof v === "string" && !v.startsWith("--"), texts: (v) => Array.isArray(v) && v.every((t) => typeof t === "string"), object: isObject };
+const SAYS: Readonly<Record<Kind, string>> = { text: "text", texts: "a list of texts", object: "an object" };
+
+/** A file of the folder the server was started for: no way out of it. */
+export function inside(path: string): string {
+  if (!path || /[:\0]/.test(path) || path.split(/[/\\]/).some((part, i) => part === ".." || (part === "" && i === 0))) throw new Error(`${path || "the file"} must be in the folder Fontbend was started for, by its name alone`);
+  return path;
+}
+
+type Content = { readonly type: "text"; readonly text: string } | { readonly type: "image"; readonly data: string; readonly mimeType: string };
+
+async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
+  for (const k of tool.needs) if (a[k] === undefined) throw new Error(`${tool.name} needs "${k}": ${tool.takes[k]![1]}`);
+  for (const [k, v] of Object.entries(a)) {
+    if (!tool.takes[k]) throw new Error(`${tool.name} takes no "${k}"; it takes ${Object.keys(tool.takes).join(", ")}`);
+    if (!fits[tool.takes[k][0]](v)) throw new Error(`"${k}" must be ${SAYS[tool.takes[k][0]]}`);
+  }
+  if (tool.name === "read") return [{ type: "text", text: `${new TextDecoder().decode(await around.read(a.file as string))}\n${FORMAT}` }];
+  const { say, data } = await run([tool.name, ...tool.args!(a)], around);
+  if (tool.name === "new") return [{ type: "text", text: `${say}\n\n${FORMAT}` }];
+  if (tool.name !== "look") return [{ type: "text", text: say }];
+  const picture = await around.read((data as { file: string }).file);
+  let text = "";
+  for (let i = 0; i < picture.length; i += 32768) text += String.fromCharCode(...picture.subarray(i, i + 32768));
+  return [{ type: "text", text: say }, { type: "image", data: btoa(text), mimeType: "image/png" }];
+}
+
+/** Answers one line of the protocol; null where it asks for no answer. */
+export function server(around: Around, version: string): (line: string) => Promise<string | null> {
+  const about = { name: "fontbend", version }, kept: Around = { ...around, read: async (p) => around.read(inside(p)), write: async (p, data) => around.write(inside(p), data), exists: async (p) => around.exists(inside(p)) };
+  return async (line) => {
+    let m: unknown;
+    const answer = (id: unknown, rest: object) => JSON.stringify({ jsonrpc: "2.0", id, ...rest }), wrong = (id: unknown, code: number, message: string, data?: object) => answer(id, { error: { code, message, ...(data && { data }) } });
+    try { m = JSON.parse(line); } catch { return wrong(null, -32700, "Parse error"); }
+    if (!isObject(m) || typeof m.method !== "string") return isObject(m) && ("result" in m || "error" in m) ? null : wrong(null, -32600, "Invalid request");
+    const { id, method } = m, params = isObject(m.params) ? m.params : {}, asked = isObject(params._meta) ? params._meta[VERSION_KEY] : undefined;
+    if (id === undefined) return null;
+    if (asked !== undefined && asked !== NOW) return wrong(id, -32022, "Unsupported protocol version", { supported: [NOW], requested: asked });
+    const reply = (result: object) => answer(id, { result: asked === undefined ? result : { resultType: "complete", ...result, _meta: { [SERVER_KEY]: about } } });
+    if (method === "server/discover") return answer(id, { result: { resultType: "complete", supportedVersions: [NOW], capabilities: { tools: {} }, instructions: ABOUT, ...LASTS, _meta: { [SERVER_KEY]: about } } });
+    if (method === "initialize") return reply({ protocolVersion: EARLIER.includes(params.protocolVersion as string) ? params.protocolVersion : EARLIER[0], capabilities: { tools: {} }, serverInfo: about, instructions: ABOUT });
+    if (method === "ping") return reply({});
+    if (method === "tools/list") return reply({ tools: LIST, ...(asked !== undefined && LASTS) });
+    if (method !== "tools/call") return wrong(id, -32601, `Method not found: ${method}`);
+    const tool = TOOLS.find((t) => t.name === params.name);
+    if (!tool) return wrong(id, -32602, `Unknown tool: ${String(params.name)}`);
+    try { return reply({ content: await called(tool, isObject(params.arguments) ? params.arguments : {}, kept), isError: false }); }
+    catch (e) { return reply({ content: [{ type: "text", text: (e as Error).message }], isError: true }); }
+  };
+}

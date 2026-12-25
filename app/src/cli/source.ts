@@ -62,6 +62,24 @@ export function readSource(text: string): Source {
   return source;
 }
 
+/** `source` with the keys in `text` put in or, where they are null, taken away; `touched` names what changed. */
+export function changed(source: Source, text: string): { readonly source: Source; readonly touched: readonly string[] } {
+  let set: unknown;
+  try { set = JSON.parse(text); } catch (e) { throw new Error(`the change is not JSON: ${(e as Error).message}`); }
+  if (!isObject(set) || !Object.keys(set).length) throw new Error(`write the change with the file's own keys: ${list(KEYS)}`);
+  const next: Record<string, unknown> = { ...source }, touched: string[] = [];
+  for (const [key, value] of Object.entries(set)) {
+    if (!isObject(value)) { if (value === null) delete next[key]; else next[key] = value; touched.push(key); continue; }
+    const inner: Record<string, unknown> = isObject(next[key]) ? { ...next[key] } : {};
+    for (const [k, v] of Object.entries(value)) { if (v === null) delete inner[k]; else inner[k] = v; touched.push(k); }
+    next[key] = inner;
+  }
+  // One start takes the other's place.
+  if (set.font && !set.alphabet) delete next.alphabet;
+  if (set.alphabet && !set.font) { delete next.font; delete next.axes; }
+  return { source: readSource(JSON.stringify(next)), touched };
+}
+
 function numbers(where: string, data: unknown): Record<string, number> {
   if (!isObject(data)) throw new Error(`${where}: write { "name": number }`);
   for (const [k, v] of Object.entries(data)) if (!isNumber(v)) throw new Error(`${where}: "${k}" is no number`);

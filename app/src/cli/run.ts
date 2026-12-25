@@ -11,7 +11,7 @@ import type { Shaper } from "../core/shaper";
 import { check } from "./check";
 import { charsOf, engine } from "./engine";
 import { look } from "./look";
-import { drawnLetter, readSource, writeSource, type Source } from "./source";
+import { changed, drawnLetter, readSource, writeSource, type Source } from "./source";
 
 /** What the commands need of the program around them. */
 export type Around = {
@@ -27,20 +27,23 @@ export type Around = {
 /** What a command answers: a few lines, and the same for a program (`--json`). */
 export type Answer = { readonly say: string; readonly data: unknown };
 
-export const HELP = `fontbend makes a font from a small text file. Look at it, check it, hand it to a person.
+const USAGE = `fontbend makes a font from a small text file. Look at it, check it, hand it to a person.
 
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start a file
   letter <file> <letters>          print letters as they stand, ready to change and put into the file
+  change <file> '{"letters": ...}' puts parts into the file, the rest stays; or edit the file yourself
   look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
                                    a picture: letters large with their points, the alphabet, your lines, small text
   check <file>                     what is off, in numbers
   make <file>                      <file>.ttf, and <file>.fontbend, which a person opens on fontbend.com to drag points
   take <file> <their.fontbend>     brings what they changed back into the file and lists it
   fonts [word]                     open fonts to start from
+  mcp [folder]                     the same as tools for an AI program (Model Context Protocol)
   licenses                         of Fontbend and of HarfBuzz, which is inside
-  --json                           the answer as data
+  --json                           the answer as data`;
 
-The file:
+/** How a font's file is written. */
+export const FORMAT = `The file:
 { "name": "Harbor",
   "alphabet": { "stem": 90, "bar": 78 },
   "parts": { "bowl": ["0,0 0,500 330,500/200 330,0/200", "cut 90,80 90,420 240,420/120 240,80/120"],
@@ -59,6 +62,7 @@ shapes    closed outlines, added or "cut", in order; they may overlap. Corners: 
           Radius curves are round; ~70 after it makes them squarer. A free curve stands between two corners: x,y (x,y x,y) x,y.
           SVG paths (M L H V C Q Z, y up) are read too. @name uses a part or a letter: @name x,y mirror flip.
 pairs     every pair is spaced by itself; numbers here add to that.`;
+export const HELP = `${USAGE}\n\n${FORMAT}`;
 
 /** The most fonts listed. */
 const LISTED = 40;
@@ -86,6 +90,12 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   }
 
   const source = await open(path), app = engine({ fonts: source.font === undefined && source.settings === undefined ? [] : await fonts(), read: around.font, instancer: around.instancer });
+  if (command === "change") {
+    if (!rest[0]) throw new Error(`what changes? fontbend change ${path} '{"alphabet": {"stem": 120}}'`);
+    const { source: next, touched } = changed(source, rest[0]);
+    await around.write(path, writeSource(next));
+    return { say: `${touched.join(", ")} changed in ${path}`, data: { file: path, touched } };
+  }
   if (command === "letter") {
     if (!rest.length) throw new Error(`which letter? fontbend letter ${path} R`);
     const asked = [...rest.join("")], found = await Promise.all(asked.map((c) => app.letter(source, c))), lost = asked.filter((_, i) => !found[i]);
@@ -122,7 +132,7 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   return { say: `${files[0]}, ${Math.round(bytes.length / 1024)} KB\n${files[1]}, which a person opens on fontbend.com to change it`, data: { files, bytes: bytes.length } };
 }
 
-const COMMANDS = ["new", "letter", "look", "check", "make", "take"];
+const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take"];
 
 type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string };
 const ONE = ["like", "font", "letters", "before", "o"];

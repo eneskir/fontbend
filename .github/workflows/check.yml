@@ -52,6 +52,16 @@ jobs:
           python3 tools/check_site_cache.py dist site
           python3 tools/assemble_site.py "$RUNNER_TEMP/site"
 
+      - name: The command line makes a font in an empty folder
+        run: |
+          cd "$(mktemp -d)"
+          fontbend() { node "$GITHUB_WORKSPACE/dist/fontbend.mjs" "$@"; }
+          fontbend new trial.json --like heavy
+          fontbend look trial.json --letters Ra
+          fontbend check trial.json
+          fontbend make trial.json
+          test -s trial.png && test -s trial.ttf && test -s trial.fontbend
+
       # Browsers load web fonts through OpenType Sanitizer; every font Fontbend makes must pass it without a warning.
       - name: Made fonts pass OpenType Sanitizer
         run: |

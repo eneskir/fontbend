@@ -37,6 +37,7 @@ export const HELP = `fontbend makes a font from a small text file. Look at it, c
   make <file>                      <file>.ttf, and <file>.fontbend, which a person opens on fontbend.com to drag points
   take <file> <their.fontbend>     brings what they changed back into the file and lists it
   fonts [word]                     open fonts to start from
+  licenses                         of Fontbend and of HarfBuzz, which is inside
   --json                           the answer as data
 
 The file:
@@ -45,14 +46,14 @@ The file:
   "parts": { "bowl": ["0,0 0,500 330,500/200 330,0/200", "cut 90,80 90,420 240,420/120 240,80/120"],
              "acute": "0,560 70,700 180,700 80,560" },
   "letters": {
-    "b": { "advance": 440, "shapes": ["60,0 60,700 150,700 150,0", "@bowl 60,0"] },
+    "b": { "advance": 440, "shapes": ["60,0 60,740 150,740 150,0", "@bowl 60,0"] },
     "é": { "advance": 480, "shapes": ["@e", "@acute 170,0"] } },
   "pairs": { "AV": -30 } }
 
 alphabet  every letter is made from: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
           Or "font": "inter", "axes": { "wght": 700 } to start from an open font.
-letters   your own drawing, in thousandths of an em, y up, baseline 0, capitals 700. Give "advance", or "sides": [left, right].
+letters   your own drawing, in thousandths of an em, y up: baseline 0, capitals 700, b d f h k l 740. Give "advance", or "sides": [left, right].
           Accented letters follow their base letter by themselves; draw one only to change it.
 shapes    closed outlines, added or "cut", in order; they may overlap. Corners: x,y or x,y/radius or x,y/before,after.
           Radius curves are round; ~70 after it makes them squarer. A free curve stands between two corners: x,y (x,y x,y) x,y.

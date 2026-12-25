@@ -13,4 +13,3 @@ __pycache__/
 !.env.example
 .dev.vars
 dist/
-dist-cli/

@@ -32,6 +32,8 @@ const NOTCH = 75, BEND = 42, BESIDE = 60;
 const RISES = 0.14, ALIKE = 0.5;
 /** The most pairs named. */
 const PAIRS = 12;
+/** Pairs of the rarest letters are named only where they stand out by this much, in thousandths of an em. */
+const RARE = /[jqx]/i, RARELY = 60;
 
 const n = Math.round, middle = (ns: readonly number[]) => [...ns].sort((a, b) => a - b)[ns.length >> 1] ?? 0;
 
@@ -198,7 +200,7 @@ function pairs(font: Uint8Array, shape: Shaper, known: ReadonlyMap<string, Conto
   const chars = [...known.keys()].filter((c) => !FIGURES.includes(c) && c !== "í" && c !== "ı"), both = chars.flatMap((a) => chars.map((b) => a + b)), widths = shape(font, "en", both), own = ownWay(font);
   const room = new Map(both.map((p, i) => { const [a, b] = [...p] as [string, string]; return [p, widths[i]!.width * k - wide.get(a)! - wide.get(b)!]; }));
   const letters = Object.fromEntries(chars.map((c) => [c, { d: outlineOf(known.get(c)!), advance: n(wide.get(c)!) }]));
-  const all = unevenPairs(letters, (a, b) => room.get(a + b) ?? 0, (a, b) => !own(a, b)), shown = all.slice(0, PAIRS);
+  const all = unevenPairs(letters, (a, b) => room.get(a + b) ?? 0, (a, b) => !own(a, b)).filter((u) => !RARE.test(u.pair) || Math.abs(u.move) >= RARELY), shown = all.slice(0, PAIRS);
   if (!all.length) return [];
   return [{ kind: "pair", of: shown.map((u) => u.pair).join(" "), say: `${all.length} pair${all.length > 1 ? "s stand" : " stands"} out; what "pairs" needs to put ${all.length > PAIRS ? "the worst" : "them"} right: ${shown.map((u) => `${u.pair} ${u.move > 0 ? "+" : ""}${u.move}${u.why === "touching" ? " (they touch)" : ""}`).join(", ")}` }];
 }

@@ -4,9 +4,10 @@
  */
 import { t } from "../i18n";
 import type { Axis } from "./axis";
+import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont, Category } from "./catalog";
 import { isItalic } from "./italic";
-import { creditsOf } from "./mixing";
+import { baseFont, creditsOf } from "./mixing";
 import { menuFamily, stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
@@ -55,6 +56,8 @@ export const FAMILY_MAX = 31;
  * `signed` writes "Made with Fontbend" in the description, left out for a font whose license Fontbend doesn't know.
  */
 export type MadeNames = { readonly family: string; readonly style: Style; readonly code: string; readonly signed: boolean; readonly info?: FontInfo; readonly weight?: number; readonly linked?: boolean };
+/** What is part of an alphabet's design, not another style of it, so its name doesn't tell of them. */
+const DESIGN: readonly string[] = ["SERF", "SOFT", "DOTP", "DOTG", "DOTZ", "DOTS"];
 /** How a font of a family download is named beside the others: by its lean and, with `weights`, by its weight. */
 export type Linked = { readonly weights: boolean };
 
@@ -64,7 +67,8 @@ export type Linked = { readonly weights: boolean };
  * `weights`, its weight are its style, and the code holds only what else moved, so apps find the family's bold and italic.
  */
 export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, look: Partial<Look> = {}, info?: FontInfo, weight?: number, linked?: Linked): MadeNames {
-  const spacing = [look.tracking ? `trk${look.tracking}` : "", look.wordSpacing ? `wsp${look.wordSpacing}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
+  const alphabet = baseFont(font).local?.sha256 === BLANK_SHA256;
+  const spacing = alphabet ? [] : [look.tracking ? `trk${look.tracking}` : "", look.wordSpacing ? `wsp${look.wordSpacing}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
   const effect = look.effect ? [`${look.effect.id}${[...look.effect.values, ...(look.effect.colours ?? [])].join("-")}`] : [];
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
   // A font's own italic says so in its code too, so its file never takes the upright's name.
@@ -73,7 +77,7 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   // An opened bold stays one unless its Weight goes under SemiBold; an opened italic always leans.
   const stillBold = !!font.local?.bold && at === 0 && typeof wght === "number" && (wght >= 600 || !axes.some((a) => a.tag === "wght"));
   const named = WEIGHT_NAMES[at], bold = (!!linked && at === 700) || stillBold;
-  const said = linked ? ["slnt", "ital", ...(named ? ["wght"] : [])] : [], rest = Object.fromEntries(Object.entries(settings).filter(([tag]) => !said.includes(tag)));
+  const said = linked ? ["slnt", "ital", ...(named ? ["wght"] : [])] : [], rest = Object.fromEntries(Object.entries(settings).filter(([tag, v]) => !said.includes(tag) && !(alphabet && typeof v === "number" && DESIGN.includes(tag))));
   const code = [named && at !== 400 && !bold ? named : "", settingsCode(axes, rest), own, ...(look.options ?? []), ...spacing, ...effect].filter(Boolean).join(" ");
   return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...((linked || stillBold || font.local?.italic) && { linked: true }), signed: font.local?.license !== "unknown", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
 }

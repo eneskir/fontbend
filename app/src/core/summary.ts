@@ -54,6 +54,8 @@ const ruler = (tag: string, min: number, max: number): Axis => ({ tag, min, defa
 
 /** Pairs named one by one; more are only counted. */
 const PAIRS_NAMED = 6;
+/** The most letters drawn by hand named one by one; more are counted. */
+export const LETTERS_NAMED = 6;
 
 /**
  * A row of what the user moved. The three below are for the history (stepChange): `key` tells the row again when its
@@ -84,7 +86,8 @@ export function valueList(font: CatalogFont, values: Readonly<Record<string, num
   return [...axes, ...own].filter((r) => values[r.tag] !== undefined).map((r) => `${r.label} ${shownValue(r.sign * values[r.tag]! + 0, r.axis, r.unit)}`);
 }
 
-function movedAxes(state: EditorState): Moved[] {
+/** `brief`: many letters drawn by hand are counted, where a list of what differs would name each. */
+function movedAxes(state: EditorState, brief = false): Moved[] {
   const { axes, own } = cards(state.font), moved = (r: { tag: string }) => r.tag in state.settings.axes;
   const row = (r: (typeof axes)[number]) => ({
     label: r.label, from: shownValue(r.axis.default, r.axis, r.unit), to: shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit),
@@ -93,7 +96,7 @@ function movedAxes(state: EditorState): Moved[] {
   const by = new Map<string, string[]>();
   for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
   const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "", key: `mix ${from}` }));
-  const drawn = Object.entries(state.settings.drawings).map(([c, made]) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "", made, name: charName(c) }));
+  const drawings = Object.entries(state.settings.drawings), drawn = brief && drawings.length > LETTERS_NAMED ? [{ label: t("draw.many", { n: drawings.length }), from: null, to: "" }] : drawings.map(([c, made]) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "", made, name: charName(c) }));
   const kerns = Object.entries(state.settings.kerns);
   const kerned = kerns.length > PAIRS_NAMED ? [{ label: t("kern.many", { n: kerns.length }), from: null, to: "", key: "kern", made: state.settings.kerns }]
     : kerns.map(([pair, room]) => ({ label: t("kern.row", { pair, room: num(room) }), from: null, to: "", key: `kern ${pair}`, name: pair }));
@@ -104,7 +107,7 @@ function movedAxes(state: EditorState): Moved[] {
     ...drawn,
     ...tweaked,
     ...kerned,
-    ...(state.settings.pairing.even && (!state.settings.kit || Object.keys(state.settings.drawings).length) ? [{ label: t("kern.even"), from: null, to: "" }] : []),
+    ...(state.settings.pairing.even && (!state.settings.kit || drawings.length) ? [{ label: t("kern.even"), from: null, to: "" }] : []),
     ...(state.settings.living ? [{ label: t("living.title"), from: null, to: state.settings.living.kind === "hand" ? `${state.settings.living.amount}%` : state.font.mixed?.families[state.settings.living.from] ?? state.settings.living.from }] : []),
     ...(state.settings.coding ? [{ label: t("coding.title"), from: null, to: "", made: state.settings.coding }] : []),
     ...SCRIPT_IDS.flatMap((s) => { const from = state.settings.scripts[s]; return from ? [{ label: t(`scripts.${s}`), from: null, to: state.font.mixed?.families[from] ?? from }] : []; }),
@@ -125,7 +128,7 @@ export const hasChanges = (state: EditorState): boolean => movedAxes(state).leng
 
 /** "Weight 400 → 700, Width 100% → 75%, Line height 150%." */
 export function changeList(state: EditorState): string {
-  return movedAxes(state).map((r) => (r.from === null ? `${r.label} ${r.to}`.trim() : `${r.label} ${r.from} → ${r.to}`)).join(", ") + ".";
+  return movedAxes(state, true).map((r) => (r.from === null ? `${r.label} ${r.to}`.trim() : `${r.label} ${r.from} → ${r.to}`)).join(", ") + ".";
 }
 
 /** What one step of the history changed, from `before` to `now`: "Weight 400 → 700", "Font: Inter". */
@@ -149,7 +152,7 @@ const SUMMARY_AT_MOST = 3;
 
 /** "Weight 700, Width 75%": where the moved sliders stand, for a My fonts card; "+2" counts axes past the third. */
 export function settingsSummary(state: EditorState): string {
-  const rows = movedAxes(state).map((r) => `${r.label} ${r.to}`.trim());
+  const rows = movedAxes(state, true).map((r) => `${r.label} ${r.to}`.trim());
   return [...rows.slice(0, SUMMARY_AT_MOST), ...(rows.length > SUMMARY_AT_MOST ? [`+${rows.length - SUMMARY_AT_MOST}`] : [])].join(", ");
 }
 

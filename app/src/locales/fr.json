@@ -376,6 +376,7 @@
   "draw.nothing": "{file} n'a aucune forme pleine.",
   "draw.skipped": "{n} parties sans remplissage (traits, texte, images) ont été laissées de côté.",
   "draw.row": "{char} : votre dessin",
+  "draw.many": "Lettres que tu as dessinées : {n}",
   "draw.copy": "Copier",
   "draw.remove": "Retirer votre dessin de {char}",
   "explore.note": "Neuf surprises avec les mots de l'exemple. Choisissez-en une pour prendre ses valeurs ; les curseurs que « Surprends-moi » garde, ainsi que Empattements et Douceur, restent tels quels.",

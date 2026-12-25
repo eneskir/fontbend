@@ -376,6 +376,7 @@
   "draw.nothing": "{file} não tem formas preenchidas.",
   "draw.skipped": "{n} partes sem preenchimento (linhas, texto, imagens) ficaram de fora.",
   "draw.row": "{char}: seu desenho",
+  "draw.many": "Letras que você desenhou: {n}",
   "draw.copy": "Copiar",
   "draw.remove": "Remover seu desenho de {char}",
   "explore.note": "Nove surpresas com as palavras do exemplo. Escolha uma para usar seus valores; os controles que “Surpreenda-me” mantém, e Serifas e Suavidade, ficam como estão.",

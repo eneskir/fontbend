@@ -376,6 +376,7 @@
   "draw.nothing": "{file} tidak berisi bentuk terisi.",
   "draw.skipped": "{n} bagian tanpa isian (garis, teks, gambar) tidak diambil.",
   "draw.row": "{char}: gambar Anda",
+  "draw.many": "Huruf yang kamu gambar: {n}",
   "draw.copy": "Salin",
   "draw.remove": "Hapus gambar Anda untuk {char}",
   "explore.note": "Sembilan kejutan dengan kata-kata contoh. Pilih satu untuk memakai nilainya; penggeser yang dipertahankan “Kejutkan aku”, serta Serif dan Kelembutan, tetap seperti semula.",

@@ -157,6 +157,10 @@ describe("the family of an alphabet made from numbers", () => {
     expect(offersWeights(own, settings.axes)).toBe(true);
     const names = (choice: Parameters<typeof familyMembers>[2]) => familyMembers(own, settings.axes, choice).map((m) => fileStem(madeNames(m.font, "Mine", m.font.axes, m.settings, {}, undefined, m.weight, m.linked)));
     expect(names({ weights: false, italics: false })).toEqual(["Mine-Regular"]);
+    // Its spacing and corners are the design, as its letters are.
+    const spaced = madeNames(own, "Mine", own.axes, { ...settings.axes, SOFT: 60 }, { tracking: 20, wordSpacing: -60, leading: 140 });
+    expect([spaced.code, fileStem(spaced)]).toEqual(["", "Mine-Regular"]);
+    expect(madeNames(own, "Mine", own.axes, { SOFT: [0, 60] }).code).toBe("SOFT0-60");
     expect(names({ weights: true, italics: false })).toEqual(["Mine-Black", "Mine-Thin", "Mine-Regular", "Mine-Bold"]);
     const members = familyMembers(own, settings.axes, { weights: true, italics: true });
     expect(members[0]!.font).toBe(own);

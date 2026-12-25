@@ -3,7 +3,7 @@
  * on this computer (core/open); a font whose license Fontbend can't tell opens only after the user
  * says they may change it.
  */
-import { BLANK_FAMILY, blankFont } from "../core/blank";
+import { BLANK_FAMILY, BLANK_SHA256, blankFont } from "../core/blank";
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { PROJECT_EXTENSION, readProject, type Project } from "../core/project";
 import { OPEN_MAX, type OpenProblem } from "../core/open";
@@ -87,6 +87,8 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
       const p = readProject(await file.text());
       if (id !== job) return;
       if (!p) return failed({ kind: "broken", why: "not a Fontbend project file" }, file.name);
+      // An alphabet of the user's own stands on the blank one, which has no license to ask about.
+      if (p.link.includes(BLANK_SHA256)) { const font = await addBlank(); if (id === job) { clear(); project(p, font); } return; }
       if (!p.font) { clear(); return project(p, null); }
       return void openFile(new File([p.font.bytes as BlobPart], p.font.fileName), (font) => project(p, font));
     }

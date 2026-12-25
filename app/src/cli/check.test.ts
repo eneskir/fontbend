@@ -6,6 +6,7 @@ import { parseCatalog } from "../core/catalog";
 import { catalogFiles } from "../core/fixtures";
 import { loadInstancer } from "../core/harfbuzz";
 import { KITS } from "../core/kit";
+import { readTables, view } from "../core/sfnt";
 import { loadShaper } from "../core/shaper";
 import { check } from "./check";
 import { engine } from "./engine";
@@ -14,8 +15,9 @@ import { drawnLetter, readSource } from "./source";
 const shaper = loadShaper(initShaper), hb = initWasm({}).then(loadInstancer), file = (id: string) => catalogFiles.find(([name]) => name.startsWith(`${id}.`))![1];
 const app = engine({ fonts: parseCatalog(data).fonts, read: async () => { throw new Error("no file is asked for"); }, instancer: () => hb });
 /** What the check says of an alphabet with these letters drawn into it, one line each. */
-const said = async (rest: object, kinds?: string) => {
+const said = async (rest: object, kinds?: string, em?: number) => {
   const s = readSource(JSON.stringify({ name: "Trial", alphabet: KITS.heavy, ...rest })), { bytes } = await app.make(await app.stateOf(s));
+  if (em) view(readTables(bytes).get("head")!).setUint16(18, em);
   return check(bytes, await shaper, Object.fromEntries(Object.keys(s.letters).map((c) => [c, drawnLetter(s, c)!.shapes]))).filter((f) => !kinds || kinds.includes(f.kind)).map((f) => `${f.kind} ${f.of}: ${f.say}`);
 };
 
@@ -35,6 +37,26 @@ describe("the check of a font", () => {
     expect(height).toBe("height L: its flat top is at 688, short of the capitals' line at 700");
     expect(points).toBe("points T: 13 points draw it, 8 draw the same");
     expect(more).toEqual([]);
+  });
+
+  it("measures in thousandths of an em whatever a font's own em is", async () => {
+    // Half as many units to the em: everything is twice as large.
+    const letters = { I: { sides: [60, 60], shapes: ["0,0 0,700 60,700 60,0"] } }, [one, two] = [await said({ letters }, "stroke"), await said({ letters }, "stroke", 500)];
+    expect(one[0]).toMatch(/^stroke I: its thickest upright stroke is 60,/);
+    expect(two[0]).toMatch(/^stroke I: its thickest upright stroke is 120,/);
+  });
+
+  it("names a bar thicker than the others", async () => {
+    const { stem, bar } = KITS.plain, four = (b: number) => ({ alphabet: KITS.plain, letters: { 4: { sides: [20, 20], shapes: [`stroke ${stem},${bar} 330,0 330,700`, `stroke ${stem},${bar} left ${stem / 2},180 330,700`, `0,150 0,${150 + b} 480,${150 + b} 480,150`] } } });
+    expect(await said(four(bar * 1.6), "stroke")).toEqual([expect.stringMatching(new RegExp(`^stroke 4: its thickest level stroke is ${Math.round(bar * 1.6)}, most others' (${bar}|${bar + 1})$`))]);
+    expect(await said(four(bar), "stroke")).toEqual([]);
+  });
+
+  it("names a shape whose edge crosses itself, and not a stroke that goes over itself", async () => {
+    const drawn = (shape: string) => said({ letters: { J: { sides: [40, 40], shapes: [shape] } } }, "crossed");
+    // The last two corners the wrong way round.
+    expect(await drawn("0,0 0,700 300,0 300,700")).toEqual(["crossed J: the edge of a shape crosses itself at 190,350; look at the points beside it"]);
+    expect(await drawn("stroke 100,80 outside 300,150 300,0/140 0,0/140 0,500/140 300,500/140 300,200 40,200")).toEqual([]);
   });
 
   it("names a waist that bends too sharply, and not one that arrives on long handles", async () => {

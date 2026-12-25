@@ -26,10 +26,10 @@ describe("the commands", () => {
   it("make the file the help shows, and draw it beside an earlier one", async () => {
     const f = folder(), example = HELP.slice(HELP.indexOf("{ \"name\""), HELP.indexOf("\n\nalphabet"));
     await f.put("a.json", example);
-    await f.put("b.json", example.replace("330,500/200", "300,500/200"));
+    await f.put("b.json", example.replace("380,top/190", "360,top/170"));
     expect((await f.run("check", "a.json")).data).toEqual([]);
-    const plain = (await f.run("look", "a.json", "--letters", "bé"), f.files.get("a.png")!);
-    await f.run("look", "a.json", "--letters", "bé", "--before", "b.json");
+    const plain = (await f.run("look", "a.json", "--letters", "né"), f.files.get("a.png")!);
+    await f.run("look", "a.json", "--letters", "né", "--before", "b.json");
     expect(f.files.get("a.png")).not.toEqual(plain);
     expect(HELP.length).toBeLessThan(3072);
   }, 60000);

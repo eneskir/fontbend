@@ -11,6 +11,7 @@ import type { Shaper } from "../core/shaper";
 import { check } from "./check";
 import { charsOf, engine } from "./engine";
 import { look } from "./look";
+import type { Less } from "./shapeText";
 import { changed, drawnLetter, readSource, writeSource, type Source } from "./source";
 
 /** What the commands need of the program around them. */
@@ -30,38 +31,43 @@ export type Answer = { readonly say: string; readonly data: unknown };
 const USAGE = `fontbend makes a font from a small text file. Look at it, check it, hand it to a person.
 
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start a file
-  letter <file> <letters>          print letters as they stand, ready to change and put into the file
-  change <file> '{"letters": ...}' puts parts into the file, the rest stays; or edit the file yourself
+  letter <file> <letters>          letters as they stand, ready to change and put into the file
+  change <file> '{"letters": ...}' puts parts into the file; or edit the file yourself
   look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
-                                   a picture: letters large with their points, the alphabet, your lines, small text
+                                   a picture: letters large with their points (up to all of them), the alphabet, your lines
   check <file>                     what is off, in numbers
   make <file>                      <file>.ttf, and <file>.fontbend, which a person opens on fontbend.com to drag points
   take <file> <their.fontbend>     brings what they changed back into the file and lists it
   fonts [word]                     open fonts to start from
-  mcp [folder]                     the same as tools for an AI program (Model Context Protocol)
-  licenses                         of Fontbend and of HarfBuzz, which is inside
+  mcp [folder]                     the same as tools for an AI program
+  licenses                         of Fontbend and what is inside
   --json                           the answer as data`;
 
 /** How a font's file is written. */
 export const FORMAT = `The file:
-{ "name": "Harbor",
-  "alphabet": { "stem": 90, "bar": 78 },
-  "parts": { "bowl": ["0,0 0,500 330,500/200 330,0/200", "cut 90,80 90,420 240,420/120 240,80/120"],
-             "acute": "0,560 70,700 180,700 80,560" },
+{ "name": "Harbor", "alphabet": { "stem": 90, "bar": 78 },
+  "sizes": { "S": 90, "B": 78, "x": 500, "top": "x+10" },
+  "parts": { "arch": "stroke S,B outside 0,0 0,top/190 380,top/190 380,0" },
   "letters": {
-    "b": { "advance": 440, "shapes": ["60,0 60,740 150,740 150,0", "@bowl 60,0"] },
-    "é": { "advance": 480, "shapes": ["@e", "@acute 170,0"] } },
+    "o": { "sides": [42, 42], "shapes": ["ring S,B 0,-10/215,255 0,top/255,215 430,top/215,255 430,-10/255,215"] },
+    "n": { "sides": [62, 54], "shapes": ["0,0 0,x S,x S,0", "@arch"] },
+    "v": { "advance": 460, "shapes": ["stroke S,B 59,x 229,0", "stroke S,B 399,x 229,0"] } },
   "pairs": { "AV": -30 } }
 
-alphabet  every letter is made from: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
+alphabet  makes every letter you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
           Or "font": "inter", "axes": { "wght": 700 } to start from an open font.
-letters   your own drawing, in thousandths of an em, y up: baseline 0, capitals 700, b d f h k l 740. Give "advance", or "sides": [left, right].
-          Accented letters follow their base letter by themselves; draw one only to change it.
-shapes    closed outlines, added or "cut", in order; they may overlap. Corners: x,y or x,y/radius or x,y/before,after.
-          Radius curves are round; ~70 after it makes them squarer. A free curve stands between two corners: x,y (x,y x,y) x,y.
-          SVG paths (M L H V C Q Z, y up) are read too. @name uses a part or a letter: @name x,y mirror flip.
-pairs     every pair is spaced by itself; numbers here add to that.`;
+sizes     numbers by name, for any number below; sums too: x-B, S*.5+10
+letters   in thousandths of an em, y up: baseline 0, capitals 700, b d h k l 740. "advance", or "sides": room [left, right].
+          á ç ñ and the like follow their base letter by themselves.
+shapes    closed outlines, added or "cut", in order; the font joins those that overlap.
+          Corners: x,y or x,y/radius or x,y/before,after. Radius curves are round; ~70 after it makes them squarer.
+          Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too, y up. @name x,y mirror flip: a part or letter.
+strokes   S thick where upright, B where level, ends cut straight; the inside is worked out.
+          ring S,B ...            the outside of a closed one: O, bowls. ring S,B,12 rounds the corners inside
+          stroke S,B outside ...  the outer edge of one that turns one way: C, J, U, arches
+          stroke S,B ...          the middle of any: S, s, diagonals. Or left, right: the side its ink lies on
+pairs     all are spaced by themselves; numbers here add to that.`;
 export const HELP = `${USAGE}\n\n${FORMAT}`;
 
 /** The most fonts listed. */
@@ -123,7 +129,8 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
     return { say: `${out}, ${pixels.width} x ${pixels.height}`, data: { file: out, width: pixels.width, height: pixels.height } };
   }
   if (command === "check") {
-    const shapes = Object.fromEntries(Object.keys(source.letters).map((c) => [c, drawnLetter(source, c)!.shapes])), found = check(bytes, await around.shaper(), shapes);
+    const tight: Record<string, Parameters<Less>[0][]> = {}, shapes = Object.fromEntries(Object.keys(source.letters).map((c) => [c, drawnLetter(source, c, (corner) => { if (corner.got < corner.asked * 0.9) (tight[c] ??= []).push(corner); })!.shapes]));
+    const found = check(bytes, await around.shaper(), shapes, tight);
     return { say: found.length ? found.map((f) => `${f.kind} ${f.of}: ${f.say}`).join("\n") : "nothing stands out", data: found };
   }
   const files = [`${stem}.ttf`, `${stem}.fontbend`] as const;

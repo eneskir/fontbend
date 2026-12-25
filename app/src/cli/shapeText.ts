@@ -7,9 +7,18 @@
  *   400,700/180,90~62                    its handles reach 62% of the way to the corner; 55 is a circle's; ~62,70 for each side
  *   30,494 (30,279 286,361) 286,146      a curve of any form between two corners, with its two handles
  *   M50 0L50 700C…Z                      an SVG path, y up; read, never written
+ *
+ * Two words in front make strokes (cli/stroke) of the corners; they are read, never written:
+ *
+ *   stroke 108,90 0,700 188,0            ink along this way, 108 thick where it runs upright, 90 where level
+ *   stroke 108,90 outside 0,0 0,500/90 300,500/90 300,0      the way is the outer edge of a stroke that turns
+ *   stroke 108,90 left 0,700 188,0       the way is one edge of it, its ink lies to the left
+ *   ring 108,90 0,0 0,700/300 400,700/300 400,0      the outside of a stroke that runs all round
+ *   ring 108,90,12 …                     12: the radius of corners inside, where a curve is tighter than the stroke is thick
  */
 import type { Node, Shape } from "../core/shapes";
 import type { Pt } from "../core/svg";
+import { ringOf, SIDES, strokeOf, type Side } from "./stroke";
 
 /** How far a curve's handles reach to its corner, in percent, where the text gives nothing else: as in a circle. */
 const ROUND = 55;
@@ -17,18 +26,42 @@ type Corner = Pt & { readonly before: number; readonly after: number; readonly l
 /** The two handles of a curve written out between two corners. */
 type Bend = readonly [Pt, Pt];
 type Open = { -readonly [K in keyof Node]: Node[K] };
+/** Told of a corner whose radius was more than its sides have room for. */
+export type Less = (corner: Pt & { readonly asked: number; readonly got: number }) => void;
 
 const NUMBER = "-?[0-9]*[.]?[0-9]+", CORNER = new RegExp(`^(${NUMBER}),(${NUMBER})(?:/(${NUMBER})(?:,(${NUMBER}))?(?:~(${NUMBER})(?:,(${NUMBER}))?)?)?$`), BEND = new RegExp(`^[(] *(${NUMBER}),(${NUMBER}) +(${NUMBER}),(${NUMBER}) *[)]$`);
+const PEN = new RegExp(`^(${NUMBER})(?:,(${NUMBER})(?:,(${NUMBER}))?)?$`);
 const n = Math.round, whole = (x: number, y: number): Pt => ({ x: n(x), y: n(y) }), same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
 const apart = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y), between = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
+/** A line of text as the shapes it draws; an error says what is wrong with it. `less`: told of each corner that had no room for its radius. */
+export function readShapes(text: string, less?: Less): Shape[] {
+  const m = /^(cut +)?(stroke|ring)( .*)?$/.exec(text.trim().replace(/\s+/g, " "));
+  if (!m) return [readShape(text, less)];
+  const [, cut, word, rest = ""] = m, [thick = "", ...others] = rest.trim().split(" "), size = PEN.exec(thick);
+  if (!size) throw new Error(`write how thick it is after "${word}": ${word} 108,90 for upright and level`);
+  const upright = Number(size[1]), pen = { upright, level: Number(size[2] ?? upright), inside: Number(size[3] ?? 0) }, side = word === "stroke" && SIDES.some((s) => s === others[0]) ? others.shift() as Side : "middle";
+  if (Math.min(upright, pen.level) <= 0) throw new Error("a stroke is thicker than 0");
+  const [corners, bends] = readCorners(others.join(" ")), first = corners[0], last = corners.at(-1);
+  if (!first || !last) throw new Error("it is empty");
+  if (word === "ring") {
+    if (cut) throw new Error('a ring has its hole already; to cut one out write its outside as "cut …"');
+    return ringOf(finished(cornerNodes(corners, bends, false, less)), pen).map((s) => ({ ...s, nodes: finished(s.nodes) }));
+  }
+  const closed = corners.length > 2 && same(first, last);
+  if (cut && closed) throw new Error("only a stroke with two ends can be cut out");
+  if (first.before || first.after || last.before || last.after) throw new Error("the ends of a stroke take no radius");
+  const nodes = closed ? cornerNodes(corners.slice(0, -1), bends.slice(0, -1), false, less) : cornerNodes(corners, bends, true, less);
+  return strokeOf(finished(nodes), pen, side, closed).map((s) => ({ ink: cut ? "cut" : s.ink, nodes: finished(s.nodes) }));
+}
+
 /** A shape's text as its points; an error says what is wrong with it. */
-export function readShape(text: string): Shape {
+export function readShape(text: string, less?: Less): Shape {
   const all = text.trim().replace(/\s+/g, " "), cut = /^cut\b/.test(all), body = cut ? all.slice(3).trim() : all;
   if (!body) throw new Error("it is empty");
-  const nodes = /^m/i.test(body) ? pathNodes(body) : cornerNodes(...readCorners(body));
+  const nodes = /^m/i.test(body) ? pathNodes(body) : cornerNodes(...readCorners(body), false, less);
   if (nodes.length < 2 || (nodes.length < 3 && !nodes.some((p) => p.in || p.out))) throw new Error("it needs at least three points");
-  return { ink: cut ? "cut" : "add", nodes: nodes.map(bare).map(smoothed) };
+  return { ink: cut ? "cut" : "add", nodes: finished(nodes) };
 }
 
 /** The corners, and the curve written out after each, if there is one. */
@@ -53,7 +86,7 @@ function readCorner(text: string): Corner {
 }
 
 /** The corners as points, each rounded one as the two its curve runs between. Curves that would meet on an edge share it. */
-function cornerNodes(corners: readonly Corner[], bends: readonly (Bend | null)[]): Node[] {
+function cornerNodes(corners: readonly Corner[], bends: readonly (Bend | null)[], open = false, less?: Less): Node[] {
   const N = corners.length, at = (i: number) => corners[(i + N) % N]!;
   bends.forEach((b, i) => { if (b && (at(i).after || at(i + 1).before)) throw new Error(`the curve after ${at(i).x},${at(i).y} has to run between two corners without a radius on its side`); });
   // How much the edge after corner `i` has of what the two curves on it ask for.
@@ -65,13 +98,14 @@ function cornerNodes(corners: readonly Corner[], bends: readonly (Bend | null)[]
   };
   corners.forEach((c, i) => {
     const fits = Math.min(share(i - 1), share(i)), before = c.before * fits, after = c.after * fits, arrives = bends[(i - 1 + N) % N]?.[1], leaves = bends[i]?.[0];
+    if (fits < 0.97) less?.({ x: c.x, y: c.y, asked: Math.max(c.before, c.after), got: Math.max(before, after) });
     if (before <= 0 && after <= 0) return add(whole(c.x, c.y), arrives, leaves);
     const start = between(c, at(i - 1), before / (apart(c, at(i - 1)) || 1)), end = between(c, at(i + 1), after / (apart(c, at(i + 1)) || 1));
     const from = between(start, c, c.leaves), to = between(end, c, c.arrives);
     add(whole(start.x, start.y), arrives, whole(from.x, from.y));
     add(whole(end.x, end.y), whole(to.x, to.y), leaves);
   });
-  return closed(out);
+  return open ? out : closed(out);
 }
 
 /** The points without the last where it is the first again, which keeps the curve that arrives there. */
@@ -126,6 +160,8 @@ function smoothed(p: Node): Node {
   const a = { x: p.x - p.in.x, y: p.y - p.in.y }, b = { x: p.out.x - p.x, y: p.out.y - p.y }, l = Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y);
   return l && (a.x * b.x + a.y * b.y) / l > 0.9995 ? { ...p, smooth: true } : p;
 }
+
+const finished = (nodes: readonly Node[]): Node[] => nodes.map(bare).map(smoothed);
 
 /** The shape as text. `loose`: points and handles may come back a unit or two off, for a shorter text of a shape that is still to be changed. */
 export const writeShape = ({ ink, nodes }: Shape, loose = false): string => (ink === "cut" ? "cut " : "") + cornersOf(nodes.map(bare), loose ? 2 : 0);

@@ -9,15 +9,20 @@ import { pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
 import { boxOf } from "../core/shapeEdit";
 import type { Drawn, Node, Shape } from "../core/shapes";
-import { readShape, writeShape } from "./shapeText";
+import { readShapes, writeShape, type Less } from "./shapeText";
+import { sized, sizeOf, sizesIn } from "./sizes";
 
+/** A number, or a sum of numbers and sizes by name. */
+type Size = number | string;
 /** A letter's shapes, each a line of text or "@part x,y mirror flip", and its room: its width, or the room at its two sides. */
-export type LetterText = { readonly advance?: number; readonly sides?: readonly [number, number]; readonly shapes: readonly string[] };
+export type LetterText = { readonly advance?: Size; readonly sides?: readonly [Size, Size]; readonly shapes: readonly string[] };
 export type Source = {
   readonly name: string;
   readonly alphabet?: Kit;
   readonly font?: string;
   readonly axes?: Readonly<Record<string, number>>;
+  /** Numbers that shapes and rooms use by name (cli/sizes), such as a stem's thickness. */
+  readonly sizes?: Readonly<Record<string, Size>>;
   /** Shapes that letters use by name, so a change to one reaches all of them. */
   readonly parts?: Readonly<Record<string, readonly string[]>>;
   readonly letters: Readonly<Record<string, LetterText>>;
@@ -28,7 +33,8 @@ export type Source = {
   readonly settings?: string;
 };
 
-const KEYS = ["name", "alphabet", "font", "axes", "parts", "letters", "pairs", "evenPairs", "settings"], LETTER_KEYS = ["advance", "sides", "shapes"];
+const KEYS = ["name", "alphabet", "font", "axes", "sizes", "parts", "letters", "pairs", "evenPairs", "settings"], LETTER_KEYS = ["advance", "sides", "shapes"];
+const isSize = (v: unknown): v is Size => isNumber(v) || (typeof v === "string" && !!v.trim());
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v), isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const list = (words: readonly string[]) => words.join(", ");
 
@@ -39,7 +45,7 @@ export function readSource(text: string): Source {
   if (!isObject(data)) throw new Error("the file is not a font: it starts with {");
   const odd = Object.keys(data).find((k) => !KEYS.includes(k));
   if (odd) throw new Error(`"${odd}" means nothing here; the file has ${list(KEYS)}`);
-  const { name = "My font", alphabet, font, axes, parts, letters = {}, pairs, evenPairs, settings } = data;
+  const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, pairs, evenPairs, settings } = data;
   if (typeof name !== "string" || !name.trim()) throw new Error("name: write the font's name");
   if (alphabet !== undefined && font !== undefined) throw new Error("start from an alphabet or from a font, not from both");
   if (font !== undefined && typeof font !== "string") throw new Error("font: write the id of a font, as fontbend fonts lists them");
@@ -50,6 +56,7 @@ export function readSource(text: string): Source {
     ...(font === undefined && { alphabet: readAlphabet(alphabet) }),
     ...(font !== undefined && { font }),
     ...(axes !== undefined && { axes: numbers("axes", axes) }),
+    ...(sizes !== undefined && { sizes: readSizes(sizes) }),
     ...(parts !== undefined && { parts: readParts(parts) }),
     letters: readLetters(letters),
     ...(pairs !== undefined && { pairs: numbers("pairs", pairs) }),
@@ -101,6 +108,12 @@ function lines(where: string, data: unknown): string[] {
   return all;
 }
 
+function readSizes(data: unknown): Record<string, Size> {
+  if (!isObject(data) || !Object.values(data).every(isSize)) throw new Error('sizes: write { "stem": 90, "inner": "stem-20" }');
+  sizesIn(data as Record<string, Size>);
+  return data as Record<string, Size>;
+}
+
 function readParts(data: unknown): Record<string, string[]> {
   if (!isObject(data)) throw new Error('parts: write { "bowl": ["…"] }');
   return Object.fromEntries(Object.entries(data).map(([name, shapes]) => {
@@ -117,23 +130,29 @@ function readLetters(data: unknown): Record<string, LetterText> {
     const odd = Object.keys(l).find((k) => !LETTER_KEYS.includes(k)), { advance, sides } = l;
     if (odd) throw new Error(`${c}: "${odd}" means nothing here; a letter has ${list(LETTER_KEYS)}`);
     if ((advance === undefined) === (sides === undefined)) throw new Error(`${c}: give its "advance", or the room at its two "sides" as [left, right]`);
-    if (advance !== undefined && !(isNumber(advance) && advance >= 0)) throw new Error(`${c}: its advance is no width`);
-    if (sides !== undefined && !(Array.isArray(sides) && sides.length === 2 && sides.every(isNumber))) throw new Error(`${c}: write its sides as [left, right]`);
-    return [c, { ...(advance !== undefined ? { advance } : { sides: sides as [number, number] }), shapes: lines(c, l.shapes) }];
+    if (advance !== undefined && !(isSize(advance) && (typeof advance === "string" || advance >= 0))) throw new Error(`${c}: its advance is no width`);
+    if (sides !== undefined && !(Array.isArray(sides) && sides.length === 2 && sides.every(isSize))) throw new Error(`${c}: write its sides as [left, right]`);
+    return [c, { ...(advance !== undefined ? { advance } : { sides: sides as [Size, Size] }), shapes: lines(c, l.shapes) }];
   }));
 }
 
 const moved = (shapes: readonly Shape[], to: (p: { x: number; y: number }) => { x: number; y: number }): Shape[] =>
   shapes.map((s) => ({ ...s, nodes: s.nodes.map((p): Node => ({ ...p, ...to(p), ...(p.in && { in: to(p.in) }), ...(p.out && { out: to(p.out) }) })) }));
 
-/** The shapes in some lines of text, the parts they name put in their place. `within`: the parts being read, for one that names itself. */
-function shapesIn(source: Source, where: string, texts: readonly string[], within: readonly string[] = []): Shape[] {
-  return texts.flatMap((text, i): Shape[] => {
-    const at = `${where}${texts.length > 1 ? `, shape ${i + 1}` : ""}`, use = /^(cut +)?@(\S+)(.*)$/.exec(text.trim());
-    if (!use) { try { return [readShape(text)]; } catch (e) { throw new Error(`${at}: ${(e as Error).message}`); } }
+/** What `make` gives; an error says where it is. */
+function placed<T>(at: string, make: () => T): T {
+  try { return make(); } catch (e) { throw new Error(`${at}: ${(e as Error).message}`); }
+}
+
+/** The shapes in some lines of text, the parts they name put in their place. `within`: the parts being read, for one that names itself; `less`: told of radii without room. */
+function shapesIn(source: Source, where: string, texts: readonly string[], within: readonly string[] = [], less?: Less): Shape[] {
+  const sizes = sizesIn(source.sizes);
+  return texts.flatMap((written, i): Shape[] => {
+    const at = `${where}${texts.length > 1 ? `, shape ${i + 1}` : ""}`, text = placed(at, () => sized(written, sizes)), use = /^(cut +)?@(\S+)(.*)$/.exec(text.trim());
+    if (!use) return placed(at, () => readShapes(text, less));
     const [, cut, name, rest] = use as unknown as [string, string | undefined, string, string], own = source.parts?.[name], letter = own ? undefined : source.letters[name];
     if (within.includes(name)) throw new Error(`${at}: @${name} is made of itself`);
-    const made = own ? shapesIn(source, `part ${name}`, own, [...within, name]) : letter ? shapesIn(source, name, letter.shapes, [...within, name]) : source.alphabet && [...kitLetters(source.alphabet, {}, [name]).values()][0]?.shapes;
+    const made = own ? shapesIn(source, `part ${name}`, own, [...within, name], less) : letter ? shapesIn(source, name, letter.shapes, [...within, name], less) : source.alphabet && [...kitLetters(source.alphabet, {}, [name]).values()][0]?.shapes;
     if (!made) throw new Error(`${at}: there is no part or letter "${name}"`);
     let shapes = [...made];
     if (cut) {
@@ -152,13 +171,13 @@ function shapesIn(source: Source, where: string, texts: readonly string[], withi
   });
 }
 
-/** A letter of the file as it is drawn; undefined where the file has none. */
-export function drawnLetter(source: Source, c: string): Drawn | undefined {
+/** A letter of the file as it is drawn; undefined where the file has none. `less`: told of each radius its corner has no room for. */
+export function drawnLetter(source: Source, c: string, less?: Less): Drawn | undefined {
   const letter = source.letters[c];
   if (!letter) return undefined;
-  const shapes = shapesIn(source, c, letter.shapes, [c]);
-  if (letter.advance !== undefined) return { shapes, advance: Math.round(letter.advance) };
-  const box = boxOf(shapes.filter((s) => s.ink === "add")), [left, right] = letter.sides!;
+  const shapes = shapesIn(source, c, letter.shapes, [c], less), sizes = sizesIn(source.sizes), size = (v: Size) => placed(c, () => sizeOf(v, sizes));
+  if (letter.advance !== undefined) return { shapes, advance: Math.round(size(letter.advance)) };
+  const box = boxOf(shapes.filter((s) => s.ink === "add")), [left, right] = letter.sides!.map(size) as [number, number];
   if (!box) throw new Error(`${c}: it has no ink to give room to`);
   const by = Math.round(left - box.l);
   return { shapes: moved(shapes, (p) => ({ x: p.x + by, y: p.y })), advance: Math.round(box.r + by + right) };
@@ -179,8 +198,9 @@ export function writeSource(s: Source): string {
     s.alphabet && `"alphabet": ${row(s.alphabet)}`,
     s.font !== undefined && `"font": ${q(s.font)}`,
     s.axes && `"axes": ${row(s.axes)}`,
+    s.sizes && `"sizes": ${row(s.sizes)}`,
     s.parts && `"parts": ${block(Object.entries(s.parts).map(([name, all]) => `${q(name)}: ${shapes(all, "    ")}`))}`,
-    `"letters": ${block(Object.entries(s.letters).map(([c, l]) => `${q(c)}: { ${l.advance !== undefined ? `"advance": ${l.advance}` : `"sides": [${l.sides!.join(", ")}]`}, "shapes": ${shapes(l.shapes, "    ")} }`))}`,
+    `"letters": ${block(Object.entries(s.letters).map(([c, l]) => `${q(c)}: { ${l.advance !== undefined ? `"advance": ${q(l.advance)}` : `"sides": [${l.sides!.map(q).join(", ")}]`}, "shapes": ${shapes(l.shapes, "    ")} }`))}`,
     s.pairs && `"pairs": ${block(wide)}`,
     s.evenPairs !== undefined && `"evenPairs": ${s.evenPairs}`,
     s.settings && `"settings": ${q(s.settings)}`,

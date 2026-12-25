@@ -1,6 +1,6 @@
 /**
- * What a trained eye would say first of a font, in numbers: strokes thicker or thinner than their neighbours', letters
- * that miss the line, curves that bend too sharply beside a notch, points a shape doesn't need, a dot that reads as an
+ * What a trained eye would say first of a font, in numbers: strokes thicker or thinner than their neighbours', an edge
+ * that crosses itself, letters that miss the line, curves that bend too sharply beside a notch, points a shape doesn't need, a dot that reads as an
  * accent, pairs that stand out. The limits are what well-made open fonts keep to, so what is told of is worth a look.
  */
 import type { Segment } from "../core/glyf";
@@ -13,7 +13,7 @@ import { edgeOf, outlineOf, type Shape } from "../core/shapes";
 import { ownWay, unevenPairs } from "../core/uneven";
 
 type Contours = NonNullable<Letter["ink"]>;
-export type Finding = { readonly kind: "missing" | "stroke" | "height" | "waist" | "points" | "dot" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
+export type Finding = { readonly kind: "missing" | "crossed" | "stroke" | "height" | "waist" | "radius" | "points" | "dot" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
 
 const CAPITALS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], SMALL = [..."abcdefghijklmnopqrstuvwxyz"], FIGURES = [..."0123456789"], MARKS = [...".,'’-"];
 /** Letters whose upright strokes are thin ones where a font has thick and thin, and those with none. */
@@ -24,6 +24,8 @@ const ROUND = new Set("CGOSQUacegors");
 const WAISTED = ["B", "3", "8"];
 /** How much an upright stroke may differ from those of its group, as a share. */
 const STROKE = 0.16;
+/** How much thicker a level stroke may be, and how long one is in thicknesses; dots are none, and g has many. */
+const LEVEL = 0.35, LONG = 0.6, NO_LEVEL = new Set("gij");
 /** How far a round top may go past the line a flat one stands on, and how far off a flat one may be before it reads as another height, in thousandths of an em. */
 const PAST = 26, ANOTHER = 40;
 /** An inward corner sharper than this, in degrees, is a waist; curves beside it bend no tighter than this radius, within this distance. */
@@ -37,15 +39,13 @@ const RARE = /[jqx]/i, RARELY = 60;
 
 const n = Math.round, middle = (ns: readonly number[]) => [...ns].sort((a, b) => a - b)[ns.length >> 1] ?? 0;
 
-/** Every finding, the missing letters first. `shapes`: how a letter was drawn, for the points it takes. */
-export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<string, readonly Shape[]>> = {}): Finding[] {
+/** Every finding, the missing letters first. `shapes`: how a letter was drawn, for the points it takes; `tight`: its radii that had no room. */
+export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<string, readonly Shape[]>> = {}, tight: Tight = {}): Finding[] {
   const em = view(readTables(font).get("head")!).getUint16(18), k = 1000 / em, letterAt = lettersOf(font);
   const known = new Map<string, Contours>(), wide = new Map<string, number>();
-  for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, scaled(l.ink, k)); wide.set(c, l.advance * k); } }
-  return [...missing(font), ...strokes(known), ...heights(known), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...dot(known), ...points(shapes), ...pairs(font, shape, known, wide, k)];
+  for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
+  return [...missing(font), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...dot(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
 }
-
-const scaled = (ink: Contours, k: number): Contours => (k === 1 ? ink : ink.map((r) => r.map((s) => ({ x0: s.x0 * k, y0: s.y0 * k, x1: s.x1 * k, y1: s.y1 * k, cx: s.cx === null ? null : s.cx * k, cy: s.cy === null ? null : s.cy * k }))));
 
 function missing(font: Uint8Array): Finding[] {
   const f = examine(font).find((f) => f.kind === "letters");
@@ -78,15 +78,15 @@ const boxOf = (ink: Contours) => { const ys = ink.flat().flatMap((s) => (s.cy ==
 /** Where a curve turns back in height, or its start where it does not. */
 const reach = (s: Segment): number => { const c = s.cy!, d = s.y0 - 2 * c + s.y1, t = d ? (s.y0 - c) / d : 0; return t > 0 && t < 1 ? (1 - t) ** 2 * s.y0 + 2 * t * (1 - t) * c + t * t * s.y1 : s.y0; };
 
-/** The thickest upright stroke of a letter; null for one without. */
-function upright(ink: Contours): number | null {
+/** The thickest upright stroke of a letter that is as thick over `long` times its thickness; null for one without. */
+function upright(ink: Contours, long = 1): number | null {
   const { top, low } = boxOf(ink), found: number[] = [];
   for (let i = 2; i < 19; i++) {
     const at = met(ink, low + ((top - low) * i) / 20 + 0.37);
     for (let j = 0; j + 1 < at.length; j += 2) if (Math.abs(at[j]!.lean - at[j + 1]!.lean) < 0.08 && Math.abs(at[j]!.lean) < 0.35) found.push(at[j + 1]!.x - at[j]!.x);
   }
-  // A stroke is as thick over a height longer than that; a line that met a bar is not.
-  return [...found].sort((a, b) => b - a).find((w) => (found.filter((v) => Math.abs(v - w) < w * 0.06).length * (top - low)) / 20 > w) ?? null;
+  // A line that met a bar is as thick for a short way only.
+  return [...found].sort((a, b) => b - a).find((w) => (found.filter((v) => Math.abs(v - w) < w * 0.06).length * (top - low)) / 20 > w * long) ?? null;
 }
 
 function strokes(known: ReadonlyMap<string, Contours>): Finding[] {
@@ -97,6 +97,54 @@ function strokes(known: ReadonlyMap<string, Contours>): Finding[] {
     const usual = middle(all.map(([, w]) => w));
     return all.filter(([, w]) => Math.abs(w - usual) > Math.max(6, usual * STROKE) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest upright stroke is ${n(w)}, most others' ${n(usual)}` }));
   });
+}
+
+/** Level strokes thicker than most: a bar that is thinner is often drawn so, one that is thicker makes a dark spot. */
+function levels(known: ReadonlyMap<string, Contours>): Finding[] {
+  const lying = (ink: Contours): Contours => ink.map((ring) => ring.map((s) => ({ x0: s.y0, y0: s.x0, x1: s.y1, y1: s.x1, cx: s.cy, cy: s.cx })));
+  const groups = [CAPITALS, SMALL, FIGURES].map((group) => group.flatMap((c) => { const w = known.has(c) && !NO_LEVEL.has(c) ? upright(lying(known.get(c)!), LONG) : null; return w === null ? [] : [[c, w] as const]; }));
+  return groups.flatMap((all) => {
+    if (all.length < 4) return [];
+    const usual = middle(all.map(([, w]) => w)), meant = (w: number) => groups.flat().filter(([, v]) => Math.abs(v - w) <= Math.max(1, w * 0.04)).length > 2;
+    return all.filter(([, w]) => w - usual > Math.max(8, usual * LEVEL) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest level stroke is ${n(w)}, most others' ${n(usual)}` }));
+  });
+}
+
+/** Corners drawn with a smaller radius than they were given, by letter. */
+export type Tight = Readonly<Record<string, readonly { readonly x: number; readonly y: number; readonly asked: number; readonly got: number }[]>>;
+const radii = (tight: Tight): Finding[] => Object.entries(tight).map(([c, all]) => ({ kind: "radius", of: c, say: `${all.slice(0, 3).map((t) => `at ${n(t.x)},${n(t.y)} a radius of ${n(t.asked)} has room for ${n(t.got)}`).join("; ")}, as the curves beside it share the edge` }));
+
+/** Drawn shapes whose own edge crosses itself so that a part of it runs the other way round, which a slip in one number makes: the ink there is not what was meant. */
+function crossed(shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
+  return Object.entries(shapes).flatMap(([c, all]): Finding[] => {
+    const at = all.map((s) => crossing(edgeOf(s).flatMap(places))).find((p) => p);
+    return at ? [{ kind: "crossed", of: c, say: `the edge of a shape crosses itself at ${n(at.x)},${n(at.y)}; look at the points beside it` }] : [];
+  });
+}
+
+type Place = { readonly x: number; readonly y: number };
+/** Where a piece of an edge starts, and a few places along it where it is curved. */
+const places = (s: Segment): Place[] => (s.cx === null || s.cy === null ? [{ x: s.x0, y: s.y0 }] : [0, 0.25, 0.5, 0.75].map((t) => ({ x: (1 - t) ** 2 * s.x0 + 2 * t * (1 - t) * s.cx! + t * t * s.x1, y: (1 - t) ** 2 * s.y0 + 2 * t * (1 - t) * s.cy! + t * t * s.y1 })));
+/** How often a closed line runs round a place, below zero for the other way. */
+const around = (line: readonly Place[], p: Place): number => line.reduce((sum, a, i) => {
+  const b = line[(i + 1) % line.length]!, left = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  return sum + (a.y <= p.y && b.y > p.y && left > 0 ? 1 : a.y > p.y && b.y <= p.y && left < 0 ? -1 : 0);
+}, 0);
+/** Where a closed line crosses itself and runs round what lies beside in both ways; a stroke that goes over itself runs round it twice in one. */
+function crossing(line: readonly Place[]): Place | null {
+  const N = line.length, side = (a: Place, b: Place, p: Place) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x), far = 1;
+  for (let i = 0; i < N; i++) for (let j = i + 2; j < N; j++) {
+    if (i === 0 && j === N - 1) continue;
+    const a = line[i]!, b = line[i + 1]!, c = line[j]!, d = line[(j + 1) % N]!, ab = Math.hypot(b.x - a.x, b.y - a.y) || 1, cd = Math.hypot(d.x - c.x, d.y - c.y) || 1;
+    if (Math.max(a.x, b.x) < Math.min(c.x, d.x) || Math.max(c.x, d.x) < Math.min(a.x, b.x) || Math.max(a.y, b.y) < Math.min(c.y, d.y) || Math.max(c.y, d.y) < Math.min(a.y, b.y)) continue;
+    const s = side(a, b, c) / ab, t = side(a, b, d) / ab, u = side(c, d, a) / cd, v = side(c, d, b) / cd;
+    if (s * t < 0 && u * v < 0 && Math.min(Math.max(Math.abs(s), Math.abs(t)), Math.max(Math.abs(u), Math.abs(v))) > far) {
+      const k = u / (u - v), p = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }, one = { x: (b.x - a.x) / ab, y: (b.y - a.y) / ab }, two = { x: (d.x - c.x) / cd, y: (d.y - c.y) / cd };
+      const beside = [1, -1].flatMap((g) => [1, -1].map((h) => around(line, { x: p.x + (one.x * g + two.x * h) * 0.5, y: p.y + (one.y * g + two.y * h) * 0.5 })));
+      if (Math.min(...beside) < 0 && Math.max(...beside) > 0) return p;
+    }
+  }
+  return null;
 }
 
 /** Whether the ink ends level at `y`, in a line with a corner at its end: a round top may be a little flat too. */

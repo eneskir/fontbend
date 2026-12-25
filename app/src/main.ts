@@ -27,7 +27,7 @@ import { drawView } from "./ui/drawView";
 import { letterList } from "./ui/letterList";
 import { letterPanel } from "./ui/letterPanel";
 import { copyLinkButton, sharedLinks } from "./ui/share";
-import { carriedLink, carryOver, languageMenu } from "./ui/language";
+import { carriedLink, carriedStart, carryOver, languageMenu } from "./ui/language";
 import { donorFonts, knowFonts } from "./ui/library";
 import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
@@ -69,7 +69,10 @@ const links = sharedLinks(store, catalog, mine);
 // fonts comes back; all before anything is drawn, so no font is fetched for nothing.
 let first = false;
 const start = () => {
-  if (links.open() || carryOver(store, catalog, mine)) return;
+  if (links.open()) return;
+  // A new language reloads the page: the start screen comes back in it.
+  first = carriedStart();
+  if (carryOver(store, catalog, mine)) return;
   first = mine.count() === 0 && !startSeen();
   mine.openLatest();
 };
@@ -135,7 +138,7 @@ new MutationObserver(gripLabel).observe(tabs.bar, { attributes: true, attributeF
 const adjust = adjustPanel(covered, catalog);
 watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
-const theme = themeMenu(), language = languageMenu(store, mine);
+const theme = themeMenu(), language = languageMenu(store, mine, () => welcome.open());
 // The start screen covers all but the strip, so the page under it takes no keys; a tab of the strip leaves it.
 const welcome = startScreen({
   change: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts", true); },

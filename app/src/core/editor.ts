@@ -110,13 +110,23 @@ export function setTweak(state: EditorState, char: string, tweak: Tweak | null):
 }
 
 /** `char` drawn as `drawing` (core/draw), or back to the font's own with null. */
-export function setDrawing(state: EditorState, char: string, drawing: Drawing | null): EditorState {
-  if (!drawable(char)) return state;
-  const { [char]: old, ...rest } = state.settings.drawings;
-  if (!old && !drawing) return state;
-  const { [char]: _home, ...homes } = state.settings.homes, weight = ownWeight(state);
-  // A letter drawn for the first time belongs to the weight it was drawn beside.
-  return withDrawings(state, drawing ? { ...rest, [char]: drawing } : rest, old && drawing ? state.settings.homes : drawing && weight !== null && weighs(char) ? { ...homes, [char]: weight } : homes);
+export const setDrawing = (state: EditorState, char: string, drawing: Drawing | null): EditorState => setDrawings(state, { [char]: drawing });
+
+/** Several letters at once, each drawn or back to the font's own. */
+export function setDrawings(state: EditorState, change: Readonly<Record<string, Drawing | null>>): EditorState {
+  const drawings = { ...state.settings.drawings }, homes = { ...state.settings.homes }, weight = ownWeight(state);
+  let changed = false;
+  for (const [char, drawing] of Object.entries(change)) {
+    const old = drawings[char];
+    if (!drawable(char) || (!old && !drawing)) continue;
+    changed = true;
+    delete drawings[char];
+    if (drawing) drawings[char] = drawing;
+    if (old && drawing) continue;
+    // A letter drawn for the first time belongs to the weight it was drawn beside.
+    if (drawing && weight !== null && weighs(char)) homes[char] = weight; else delete homes[char];
+  }
+  return changed ? withDrawings(state, drawings, homes) : state;
 }
 
 /** The place on the font's own Weight slider; null without one, as an alphabet of the user's own and a Weight Fontbend draws take every letter along. */
@@ -155,15 +165,22 @@ export function withShapes(state: EditorState, text: string | undefined): Editor
 }
 
 /** The room between the two characters of `pair` (core/kern), held inside its range; null gives the font's own back, and so does 0 unless the pair would follow another. */
-export function setKern(state: EditorState, pair: string, room: number | null): EditorState {
-  const chars = pairChars(pair);
-  if (!chars) return state;
-  const { [pair]: old, ...rest } = state.settings.kerns;
-  const value = room === null ? null : Math.round(Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)));
-  const kept = !!value || (value === 0 && kernRoom(rest, state.settings.pairing.accents, ...chars) !== 0);
-  if ((kept ? value : undefined) === old) return state;
-  const kerns = kept ? { ...rest, [pair]: value } : rest;
-  return { ...state, font: withOwn(state.font, { kerns }), settings: { ...state.settings, kerns } };
+export const setKern = (state: EditorState, pair: string, room: number | null): EditorState => setKerns(state, { [pair]: room });
+
+/** Several pairs at once. */
+export function setKerns(state: EditorState, change: Readonly<Record<string, number | null>>): EditorState {
+  const kerns: Record<string, number> = { ...state.settings.kerns };
+  let changed = false;
+  for (const [pair, room] of Object.entries(change)) {
+    const chars = pairChars(pair), old = kerns[pair];
+    if (!chars) continue;
+    const value = room === null ? null : Math.round(Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)));
+    delete kerns[pair];
+    const kept = !!value || (value === 0 && kernRoom(kerns, state.settings.pairing.accents, ...chars) !== 0);
+    if (kept) kerns[pair] = value!;
+    changed ||= (kept ? value : undefined) !== old;
+  }
+  return changed ? { ...state, font: withOwn(state.font, { kerns }), settings: { ...state.settings, kerns } } : state;
 }
 
 /** Whether pairs hold for accented letters too, and whether every pair is evened out (core/kern). */

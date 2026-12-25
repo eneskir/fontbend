@@ -151,9 +151,9 @@ describe("the parts of a source", () => {
   const p = (x: number, y: number, type: SourcePoint["type"] = null): SourcePoint => ({ x, y, type });
   it("draw a contour from points that name the segment ending at them", () => {
     expect(contourOf([p(0, 0, "line"), p(10, 0), p(10, 10), p(0, 10, "curve")])).toEqual({ start: { x: 0, y: 0 }, segs: [{ a: { x: 10, y: 0 }, b: { x: 10, y: 10 }, to: { x: 0, y: 10 } }, { to: { x: 0, y: 0 } }] });
-    // Two handles in a row have a point of the curve halfway; a contour may have no other.
-    expect(contourOf([p(0, 0), p(10, 0), p(10, 10), p(0, 10)])!.segs.length).toBe(4);
-    expect(contourOf([p(0, 0, "qcurve"), p(10, 0), p(10, 10)])).toEqual({ start: { x: 0, y: 0 }, segs: [{ c: { x: 10, y: 0 }, to: { x: 10, y: 5 } }, { c: { x: 10, y: 10 }, to: { x: 0, y: 0 } }] });
+    // Two handles in a row have a point of the curve halfway, which stays unwritten; a contour may have no other, and then starts at one.
+    expect(contourOf([p(0, 0), p(10, 0), p(10, 10), p(0, 10)])).toEqual({ start: { x: 0, y: 5 }, segs: [{ c: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }], to: { x: 0, y: 5 } }] });
+    expect(contourOf([p(0, 0, "qcurve"), p(10, 0), p(10, 10)])).toEqual({ start: { x: 0, y: 0 }, segs: [{ c: [{ x: 10, y: 0 }, { x: 10, y: 10 }], to: { x: 0, y: 0 } }] });
     expect(contourOf([p(5, 5, "move")])).toBeNull();
     expect(contourOf([p(0, 0, "move"), p(10, 0, "line"), p(10, 10, "line")])!.segs.length).toBe(2);
   });

@@ -41,17 +41,17 @@ type Made = { points: Point[]; ends: number[]; parts: { gid: number; dx: number;
 
 const mapped = (d: Drawn, [a, b, c, e, x, y]: SourcePart["m"]): Drawn => {
   const at = (p: Pt) => ({ x: a * p.x + c * p.y + x, y: b * p.x + e * p.y + y });
-  return { start: at(d.start), segs: d.segs.map((s) => ("a" in s ? { a: at(s.a), b: at(s.b), to: at(s.to) } : "c" in s ? { c: at(s.c), to: at(s.to) } : { to: at(s.to) })) };
+  return { start: at(d.start), segs: d.segs.map((s) => ("a" in s ? { a: at(s.a), b: at(s.b), to: at(s.to) } : "c" in s ? { c: s.c.map(at), to: at(s.to) } : { to: at(s.to) })) };
 };
 /** The same contour the other way round, starting where it did. */
 const turned = (d: Drawn): Drawn => {
   const from = [d.start, ...d.segs.map((s) => s.to)], last = from.at(-1)!;
-  const segs = d.segs.map((s, i): Drawn["segs"][number] => ("a" in s ? { a: s.b, b: s.a, to: from[i]! } : "c" in s ? { c: s.c, to: from[i]! } : { to: from[i]! })).reverse();
+  const segs = d.segs.map((s, i): Drawn["segs"][number] => ("a" in s ? { a: s.b, b: s.a, to: from[i]! } : "c" in s ? { c: [...s.c].reverse(), to: from[i]! } : { to: from[i]! })).reverse();
   return { start: last, segs };
 };
 /** Twice the area inside, by the points alone: above zero for a contour that runs counter-clockwise. */
 const turn = (d: Drawn): number => {
-  const all = [d.start, ...d.segs.flatMap((s) => ("a" in s ? [s.a, s.b, s.to] : "c" in s ? [s.c, s.to] : [s.to]))];
+  const all = [d.start, ...d.segs.flatMap((s) => ("a" in s ? [s.a, s.b, s.to] : "c" in s ? [...s.c, s.to] : [s.to]))];
   return all.reduce((sum, p, i) => { const q = all[(i + 1) % all.length]!; return sum + p.x * q.y - q.x * p.y; }, 0);
 };
 

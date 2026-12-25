@@ -6,6 +6,7 @@
 import { BLANK_CHARS } from "./blank";
 import type { Drawing, Drawings } from "./draw";
 import { kitAccents, kitLatin, type Accent } from "./kitLatin";
+import { withOwnAccents } from "./ownAccents";
 import { kitSigns } from "./kitSigns";
 import { moveNodes, rectangle } from "./shapeEdit";
 import { drawnOutline, shapesOf, type Drawn, type Node, type Shape } from "./shapes";
@@ -432,7 +433,7 @@ export const kitLetters = (kit: Kit, own: Drawings = {}, chars: Iterable<string>
  * only have the same nodes in the same order. A mark wider than its letter has its room here, as in `kitDrawings`.
  */
 export function kitMaster(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): ReadonlyMap<string, Drawn> {
-  const accents = accentsOf(kit), wanted = [...chars].filter((c) => !own[c]), apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
+  const accents = withOwnAccents(accentsOf(kit), own), wanted = [...chars].filter((c) => !own[c]), apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
   const whole = drawn(kit, own, new Set(wanted.map((c) => apart(c)?.base ?? c)));
   return new Map(wanted.flatMap((c): [string, Drawn][] => {
     const a = apart(c), letter = whole.get(a?.base ?? c);
@@ -443,12 +444,13 @@ export function kitMaster(kit: Kit, own: Drawings = {}, chars: Iterable<string> 
 }
 
 function drawn(kit: Kit, own: Drawings, chars: Iterable<string>): ReadonlyMap<string, Drawn> {
-  const table = letters(kit), accents = accentsOf(kit), beside = roomOf(kit);
+  const table = letters(kit), accents = withOwnAccents(accentsOf(kit), own), beside = roomOf(kit);
   return new Map([...chars].flatMap((c): [string, Drawn][] => {
     const accent = accents.get(c), drawing = own[accent?.base ?? ""], base = drawing && drawnOf(drawing);
     if (accent && base && base.shapes.length) return [[c, { ...base, shapes: [...base.shapes, ...accent.draw(...reach(base.shapes))] }]];
     if (!table[c]) return [];
-    const { shapes, advance } = place(table[c](), beside);
+    const { shapes, advance } = place(table[accent?.own ? accent.base : c]!(), beside);
+    if (accent?.own) return [[c, { shapes: [...shapes, ...accent.draw(...reach(shapes))], advance }]];
     return [[c, { shapes, advance }]];
   }));
 }
@@ -469,7 +471,7 @@ export const drawnOf = (d: Drawing): Drawn | null => (d.shapes ? { shapes: d.sha
 
 /** The alphabet as drawings (core/draw), without the letters in `own`. */
 export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): Drawings {
-  const wanted = [...chars].filter((c) => !own[c]), accents = accentsOf(kit), out: Record<string, Drawing> = {};
+  const wanted = [...chars].filter((c) => !own[c]), accents = withOwnAccents(accentsOf(kit), own), out: Record<string, Drawing> = {};
   // An accent clear of its letter is drawn once and set beside the letter's finished outline, which is most of the work saved.
   const apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
   const whole = kitLetters(kit, own, new Set(wanted.flatMap((c) => { const a = apart(c); return a ? [a.base] : [c]; })));

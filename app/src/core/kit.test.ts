@@ -85,6 +85,22 @@ test("a letter drawn by hand is left out, and its accented letters are made from
   expect(drawn.Ç).toEqual(kitDrawings(KIT).Ç);
 });
 
+test("an accent drawn by hand stands on every letter that wears it, over their middle and higher on a capital", () => {
+  const box = (l: number, b: number, r: number, t: number) => `M${l} ${b}L${l} ${t}L${r} ${t}L${r} ${b}Z`, plain = kitDrawings(KIT);
+  const drawn = kitDrawings(KIT, { "¨": { d: box(10, 640, 90, 700) + box(150, 640, 230, 700), advance: 240 }, "¸": { d: box(0, -180, 100, 5), advance: 100 } });
+  const ys = (c: string) => [...drawn[c]!.d.matchAll(/-?[0-9.]+ (-?[0-9.]+)/g)].map((m) => Number(m[1]));
+  expect(Math.max(...ys("ö"))).toBe(700);
+  expect(drawn.ö!.advance).toBe(plain.ö!.advance);
+  expect(drawn.ö!.d.startsWith(drawn.o!.d)).toBe(true);
+  expect(Math.max(...ys("Ö")) - 700).toBeGreaterThan(80);
+  for (const c of "şŞç") expect(Math.min(...ys(c)), c).toBe(-180);
+  for (const c of "éģņoO") expect(drawn[c], c).toEqual(plain[c]);
+  const own = { o: { d: box(50, 0, 250, 500), advance: 300 }, "¨": { d: box(0, 600, 100, 650), advance: 100 } };
+  const marked = drawnOutline(kitLetters(KIT, own, "ö").get("ö")!);
+  expect(marked).toEqual(kitDrawings(KIT, own).ö);
+  expect(new Set([...marked!.d.split("Z")[1]!.matchAll(/(-?[0-9.]+) (-?[0-9.]+)/g)].map((m) => `${m[1]},${m[2]}`))).toEqual(new Set(["100,600", "100,650", "200,600", "200,650"]));
+});
+
 test("the numbers as text, and nothing else", () => {
   for (const kit of Object.values(KITS)) expect(readKit(kitText(kit))).toEqual(kit);
   for (const bad of ["", "90", "90,78,100,100,500,100,0", "90,78,100,100,500,100,0,100,1", "9,78,100,100,500,100,0,100", "90,78,100,100,900,100,0,100", "90,78,100,100,500,100,-1,100", "90,78,100,100,5e2,100,0,100"]) expect(readKit(bad), bad).toBeNull();

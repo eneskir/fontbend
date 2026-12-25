@@ -7,7 +7,7 @@
 import { drawable } from "../core/draw";
 import { pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
-import { boxOf } from "../core/shapeEdit";
+import { boxOf, inkBoxOf } from "../core/shapeEdit";
 import type { Drawn, Node, Shape } from "../core/shapes";
 import { readShapes, writeShape, type Less } from "./shapeText";
 import { sized, sizeOf, sizesIn } from "./sizes";
@@ -182,7 +182,7 @@ export function drawnLetter(source: Source, c: string, less?: Less): Drawn | und
   const shapes = shapesIn(source, c, letter.shapes, [c], less), sizes = sizesIn(source.sizes), size = (v: Size) => placed(c, () => sizeOf(v, sizes));
   const wide = (advance: number) => { if (advance < 0) throw new Error(`${c}: its width comes to ${Math.round(advance)}`); return Math.round(advance); };
   if (letter.advance !== undefined) return { shapes, advance: wide(size(letter.advance)) };
-  const box = boxOf(shapes.filter((s) => s.ink === "add")), [left, right] = letter.sides!.map(size) as [number, number];
+  const box = inkBoxOf(shapes), [left, right] = letter.sides!.map(size) as [number, number];
   if (!box) throw new Error(`${c}: it has no ink to give room to`);
   const by = Math.round(left - box.l);
   return { shapes: moved(shapes, (p) => ({ x: p.x + by, y: p.y })), advance: wide(box.r + by + right) };

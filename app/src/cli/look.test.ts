@@ -20,6 +20,13 @@ describe("a picture of a font", () => {
     expect(large.lines.length).toBe(3);
   });
 
+  it("shows a whole alphabet large in little more room than a few letters", () => {
+    const high = (letters: string) => look(shape, inter, { letters: [...letters] }).pixels.height - look(shape, inter, {}).pixels.height;
+    expect(high("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")).toBeLessThan(high("AB") * 2);
+    // Letters that go below the line keep clear of the row after them.
+    expect(high("gggg")).toBeGreaterThan(high("nnnn") + 20);
+  });
+
   it("marks the points a letter was drawn with", () => {
     const l = shapesOf({ d: "M100 0L100 700L500 700L500 0Z", advance: 600 })!, blue = (p: ReturnType<typeof look>["pixels"]) => { let n = 0; for (let y = 0; y < 700; y++) for (let x = 0; x < p.width; x++) { const [r, g, b] = p.at(x, y); if (b > r + 80 && b >= g) n++; } return n; };
     expect(blue(look(shape, inter, { letters: ["H"], shapes: () => l.shapes }).pixels)).toBeGreaterThan(4 * 16); // four points, each a ring some pixels wide

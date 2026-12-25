@@ -39,6 +39,7 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
   const drawn = (gid: number) => { let l = known.get(gid); if (!l) { const o = outline(t, gid); known.set(gid, l = o ? segments(o) : []); } return l; };
   const was = before && readTables(before), wasEm = was ? view(was.get("head")!).getUint16(18) : em, wasMap = was && glyphMap(was.get("cmap")!);
   const earlier = (c: string): Segment[][] => { const gid = wasMap?.get(c.codePointAt(0)!), o = gid === undefined ? null : outline(was!, gid); return o ? segments(o) : []; };
+  const map = glyphMap(t.get("cmap")!), drawnOf = (c: string): Segment[][] => { const gid = map.get(c.codePointAt(0)!); return gid === undefined ? [] : drawn(gid); };
   const width = (line: string) => shape(font, "en", [line])[0]!.width / em;
   const fit = (line: string, most: number) => Math.min(most, (WIDE - 2 * EDGE) / (width(line) || 1));
   // What is drawn is put down first, so the picture is made as high as it needs.
@@ -51,9 +52,11 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
   const row = (line: string, size: number) => { y += up * size; set(line, size); y += down * size + 6; };
 
   const high = (at: number) => (os2.byteLength > at + 1 ? Math.round((os2.getInt16(at) / em) * 1000) : 0), lines = [...new Set([0, high(86), high(88)])];
-  for (let from = 0; from < letters.length; from += 4) {
-    const some = letters.slice(from, from + 4), cell = (WIDE - 2 * EDGE) / Math.min(4, Math.max(2, letters.length)), size = Math.min(620, cell * 1.05), k = size / 1000;
-    y += up * size;
+  // Few letters stand large, many smaller, so that a whole alphabet still fits in one picture.
+  const beside = letters.length > 24 ? 10 : letters.length > 8 ? 6 : letters.length > 6 ? 4 : Math.max(2, letters.length), cell = (WIDE - 2 * EDGE) / beside, size = Math.min(620, cell * 1.05), k = size / 1000;
+  for (let from = 0; from < letters.length; from += beside) {
+    const some = letters.slice(from, from + beside), ends = some.flatMap((c) => [[c, em, drawnOf(c)] as const, [c, wasEm, earlier(c)] as const]).flatMap(([, of, ink]) => ink.flat().map((s) => (s.y0 / of) * 1000));
+    y += Math.max(...lines, ...ends) * k + 28;
     const base = y;
     marks.push((p) => { for (const l of lines) p.stroke(EDGE / 2, base - l * k, WIDE - EDGE / 2, base - l * k, 1, LINE); });
     some.forEach((c, i) => {
@@ -75,7 +78,7 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
         }
       });
     });
-    y += down * size + 10;
+    y += Math.max(0, -Math.min(0, ...ends)) * k + 12;
   }
   for (const line of ALPHABET) row(line, fit(line, 84));
   y += 16;

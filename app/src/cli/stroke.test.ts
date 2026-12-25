@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { Node, Shape } from "../core/shapes";
+import type { Pt } from "../core/svg";
+import { readShapes, writeShape } from "./shapeText";
+
+const text = (line: string) => readShapes(line).map((s) => writeShape(s));
+const cubic = (a: Node, b: Node, t: number): Pt => { const u = 1 - t, p = a.out ?? a, q = b.in ?? b, k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const; return { x: k[0] * a.x + k[1] * p.x + k[2] * q.x + k[3] * b.x, y: k[0] * a.y + k[1] * p.y + k[2] * q.y + k[3] * b.y }; };
+/** Places along an edge. */
+const along = ({ nodes }: Shape, steps = 40): Pt[] => nodes.flatMap((a, i) => Array.from({ length: steps }, (_, k) => cubic(a, nodes[(i + 1) % nodes.length]!, k / steps)));
+/** The thinnest and the thickest a ring is: from each place on its inner edge the shortest way out. */
+function thickness([outer, inner]: Shape[]): { readonly least: number; readonly most: number } {
+  const edge = along(outer!, 300), ways = along(inner!).map((p) => Math.min(...edge.map((q) => Math.hypot(q.x - p.x, q.y - p.y))));
+  return { least: Math.min(...ways), most: Math.max(...ways) };
+}
+
+describe("a stroke", () => {
+  it("stands upright and lies level with ends cut straight", () => {
+    expect(text("stroke 100,80 50,0 50,700")).toEqual(["0,0 0,700 100,700 100,0"]);
+    expect(text("stroke 100,80 0,40 300,40")).toEqual(["0,80 300,80 300,0 0,0"]);
+    expect(text("stroke 100,80 right 0,0 0,700")).toEqual(["0,0 0,700 100,700 100,0"]);
+    expect(text("stroke 100,80 left 100,0 100,700")).toEqual(["0,0 0,700 100,700 100,0"]);
+    expect(text("cut stroke 20 50,0 50,700")).toEqual(["cut 40,0 40,700 60,700 60,0"]);
+  });
+
+  it("ends level on a slope, as thick across as upright and level strokes are between them", () => {
+    const [{ nodes }] = readShapes("stroke 100,80 100,700 300,0") as [Shape];
+    expect(nodes.map((p) => p.y).sort((a, b) => a - b)).toEqual([0, 0, 700, 700]);
+    const wide = Math.abs(nodes[0]!.x - nodes.at(-1)!.x), across = wide * Math.cos(Math.atan2(200, 700));
+    expect(across).toBeGreaterThan(97);
+    expect(across).toBeLessThan(100);
+  });
+
+  it("turns a corner and a curve", () => {
+    expect(text("stroke 100,80 right 0,0 0,500 300,500 300,0")).toEqual(["0,0 0,500 300,500 300,0 200,0 200,420 100,420 100,0"]);
+    // An arch: the inside follows at 100 beside and 80 below.
+    expect(text("stroke 100,80 right 0,0 0,500/200 300,500/200 300,0")).toEqual([expect.stringMatching(/^0,0 0,500\/150 300,500\/150 300,0 200,0 200,420\/70,50(~5[0-9])? 100,420\/50,70(~5[0-9])? 100,0$/)]);
+  });
+
+  it("runs along its outside whichever way round it is written", () => {
+    expect(text("stroke 100,80 outside 0,0 0,500/200 300,500/200 300,0")).toEqual(text("stroke 100,80 right 0,0 0,500/200 300,500/200 300,0"));
+    expect(text("stroke 100,80 outside 300,0 300,500/200 0,500/200 0,0")).toEqual(text("stroke 100,80 left 300,0 300,500/200 0,500/200 0,0"));
+    expect(() => readShapes("stroke 100,80 outside 300,500 0,500/99 0,250/99 300,250/99 300,0/99 0,0")).toThrow("it turns both ways");
+    expect(() => readShapes("stroke 100,80 outside 0,0 0,500")).toThrow("a straight stroke has no outside");
+  });
+
+  it("is a ring where it comes back to where it starts", () => {
+    const [outer, inner] = readShapes("stroke 40 200,0 400,0 400,400 0,400 0,0 200,0");
+    expect(outer!.ink + inner!.ink).toBe("addcut");
+    expect(outer!.nodes.length).toBe(5);
+  });
+
+  it("keeps a spine that bends one way and then the other as thick on its slope", () => {
+    const [{ nodes }] = readShapes("stroke 100,90 60,520 (60,380 420,330) 420,180") as [Shape], half = nodes.length / 2, shape = (all: Node[]): Shape => ({ ink: "add", nodes: all });
+    // The two edges without the ends that close them.
+    const left = along(shape(nodes.slice(0, half)), 400).slice(0, -400), right = along(shape(nodes.slice(half)), 40).slice(0, -40);
+    const ways = right.slice(4, -4).map((p) => Math.min(...left.map((q) => Math.hypot(q.x - p.x, q.y - p.y))));
+    expect(Math.min(...ways)).toBeGreaterThan(88);
+    expect(Math.max(...ways)).toBeLessThan(102);
+  });
+});
+
+describe("a ring", () => {
+  it.each([
+    ["a round letter", "ring 108,90 0,-12/255,176 352,-12/176,255 352,712/255,176 0,712/176,255"],
+    ["a squarer one", "ring 120,102 0,-10/198,222~62 396,-10/222,198~62 396,710/198,222~62 0,710/222,198~62"],
+    ["a hull, sharper above than below", "ring 108,90 0,700/230,170 352,700/170,230 352,-12/292,176 0,-12/176,292"],
+    ["a thin one", "ring 24,20 0,0/200 400,0/200 400,400/200 0,400/200"],
+  ])("keeps %s even all round", (_, line) => {
+    const [, s, b] = /ring ([0-9]+),([0-9]+)/.exec(line)!;
+    const { least, most } = thickness(readShapes(line));
+    expect(least).toBeGreaterThan(Number(b) - 2);
+    expect(most).toBeLessThan(Number(s) + 2);
+  });
+
+  it("has a corner inside where the curve is tighter than the stroke is thick, or a small curve where one is asked for", () => {
+    const inside = (line: string) => text(line)[1];
+    expect(inside("ring 108,90 0,0 0,700/68 352,700/68 352,0")).toBe("cut 108,90 108,610 244,610 244,90");
+    expect(inside("ring 108,90,12 0,0 0,700/68 352,700/68 352,0")).toMatch(/^cut 108,90 108,610\/12(~5[0-9])? 244,610\/12(~5[0-9])? 244,90$/);
+  });
+
+  it("tells of radii that had no room", () => {
+    const less: unknown[] = [];
+    readShapes("ring 40 0,0/200 300,0/200 300,600/90 0,600/90", (corner) => less.push(corner));
+    expect(less).toEqual([{ x: 0, y: 0, asked: 200, got: 150 }, { x: 300, y: 0, asked: 200, got: 150 }]);
+  });
+
+  it("says what is wrong with it", () => {
+    expect(() => readShapes("ring 180,90 0,0 0,700 352,700 352,0")).toThrow(/thick/);
+    expect(() => readShapes("ring 0,0 0,700 352,700 352,0")).toThrow(/thicker than 0/);
+    expect(() => readShapes("stroke x 0,0 0,700")).toThrow('write how thick it is after "stroke"');
+    expect(() => readShapes("cut ring 40 0,0 0,700 352,700 352,0")).toThrow("a ring has its hole already");
+  });
+});

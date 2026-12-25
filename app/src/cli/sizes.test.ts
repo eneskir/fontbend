@@ -1,0 +1,25 @@
+import { expect, it } from "vitest";
+import { sized, sizeOf, sizesIn } from "./sizes";
+import { drawnLetter, readSource, writeSource } from "./source";
+
+it("reads sums of numbers and sizes", () => {
+  const sizes = sizesIn({ S: 108, B: 90, x: 520, inner: "x-B*2" });
+  expect(["S", "x-B", "-S", "x*.5+S", "2*S-B-10", "inner", "S*-1"].map((t) => sizeOf(t, sizes))).toEqual([108, 430, -108, 368, 116, 340, -108]);
+  expect(sized("ring S,B,12 0,0/S*2,x 300,x/68~62 (S,2 3,B+1) @S", sizes)).toBe("ring 108,90,12 0,0/216,520 300,520/68~62 (108,2 3,91) @S");
+  expect(sized("cut M0 0L10 0V5Z", sizes)).toBe("cut M0 0L10 0V5Z");
+});
+
+it("says which name or sum it can't read", () => {
+  expect(() => sized("0,y 10,10 20,0", sizesIn({ x: 1 }))).toThrow('there is no size "y"');
+  expect(() => sizeOf("4/2", sizesIn())).toThrow('"4/2" is no number');
+  expect(() => sizesIn({ a: "b", b: 1 })).toThrow('sizes: a: there is no size "b"');
+  expect(() => sizesIn({ cut: 3 })).toThrow('"cut" can\'t be a name');
+  expect(() => readSource('{ "sizes": { "S": 100 }, "letters": { "I": { "sides": ["S*.5", "T"], "shapes": ["stroke S 0,0 0,700"] } } }')).toThrow('I: there is no size "T"');
+});
+
+it("draws a letter with them, and the file keeps their names", () => {
+  const text = '{ "name": "Trial", "sizes": { "S": 100, "side": "S*.5" }, "letters": { "I": { "sides": ["side", "side-10"], "shapes": ["stroke S,80 0,0 0,700"] } } }', source = readSource(text);
+  expect(drawnLetter(source, "I")).toMatchObject({ advance: 190, shapes: [{ nodes: [{ x: 50, y: 0 }, { x: 50, y: 700 }, { x: 150, y: 700 }, { x: 150, y: 0 }] }] });
+  expect(readSource(writeSource(source))).toEqual(source);
+  expect(writeSource(source)).toContain('"I": { "sides": ["side", "side-10"], "shapes": ["stroke S,80 0,0 0,700"] }');
+});

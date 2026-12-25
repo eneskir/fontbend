@@ -197,14 +197,22 @@ export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font
   const gvar = tables.get("gvar");
   if (gvar) out.set("gvar", widenGvar(gvar, 0, new Map(), new Map([...replaced.keys()].map((g) => [g, [] as Written[]])), total));
   out.delete("HVAR");
-  // Windows cuts off ink past these two; the line height comes from other fields.
+  // Apps on a Mac cut off ink past the line itself. A font with a gap between its lines gives all of it to letters that
+  // pass them, a quarter of it below unless they need it otherwise, so the lines stay as far apart. Accents come first.
+  const h = view(hheaOut), over = Math.max(0, Math.ceil(top) - h.getInt16(4)), under = Math.max(0, Math.ceil(-foot) + h.getInt16(6)), gap = over || under ? Math.max(0, h.getInt16(8)) : 0;
+  const down = Math.min(gap - Math.min(gap, over), Math.max(Math.round(gap / 4), under)), up = gap - down;
+  const roomier = (w: DataView, at: number) => { w.setInt16(at, w.getInt16(at) + up); w.setInt16(at + 2, w.getInt16(at + 2) - down); w.setInt16(at + 4, w.getInt16(at + 4) - up - down); };
+  const same = (w: DataView) => [0, 2, 4].every((i) => w.getInt16(68 + i) === h.getInt16(4 + i));
+  // Windows cuts off ink past these two.
   const os2 = out.get("OS/2") ?? tables.get("OS/2");
   if (os2 && os2.length >= 78) {
     const o = os2.slice(), w = view(o);
+    if (same(w)) roomier(w, 68);
     w.setUint16(74, Math.max(w.getUint16(74), Math.ceil(top)));
     w.setUint16(76, Math.max(w.getUint16(76), Math.ceil(-foot)));
     out.set("OS/2", o);
   }
+  roomier(h, 4);
   return { font: writeFont(font, out), gids };
 }
 

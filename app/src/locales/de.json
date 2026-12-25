@@ -390,6 +390,7 @@
   "kern.accents": "Buchstaben mit Akzent folgen",
   "kern.even": "Alle Paare ausgleichen",
   "kern.evenNote": "Die Datei dieser Schrift enthält keine Paarabstände. Fontbend kann den Raum zwischen je zwei Buchstaben messen und für dich einstellen.",
+  "kern.evenKit": "Die Abstände der alphabeteigenen Paare stellt Fontbend ein. Zwei von dir gezeichnete Buchstaben stehen so, wie du sie gezeichnet hast; Fontbend kann auch ihren Abstand für dich einstellen.",
   "kern.find": "Unruhige Paare finden",
   "kern.finding": "Paare werden gemessen…",
   "kern.found": "Auffällige Paare: {n}",

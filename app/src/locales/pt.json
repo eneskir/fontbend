@@ -390,6 +390,7 @@
   "kern.accents": "Letras acentuadas acompanham",
   "kern.even": "Equilibrar todos os pares",
   "kern.evenNote": "O arquivo desta fonte não traz espaço entre pares. O Fontbend pode medir o espaço entre cada duas letras e ajustá-lo para você.",
+  "kern.evenKit": "O Fontbend ajusta o espaço dos pares do próprio alfabeto. Duas letras desenhadas por você ficam como você as desenhou; o Fontbend também pode ajustar o espaço delas para você.",
   "kern.find": "Encontrar pares desiguais",
   "kern.finding": "Medindo os pares…",
   "kern.found": "Pares que chamam a atenção: {n}",

@@ -390,6 +390,7 @@
   "kern.accents": "Accented letters follow",
   "kern.even": "Even out every pair",
   "kern.evenNote": "This font’s file has no pair spacing. Fontbend can measure the room between every two letters and set it for you.",
+  "kern.evenKit": "Fontbend sets the room of the alphabet’s own pairs. Two letters you drew stand as far apart as you drew them; Fontbend can set their room for you too.",
   "kern.find": "Find uneven pairs",
   "kern.finding": "Measuring the pairs…",
   "kern.found": "Pairs that stand out: {n}",

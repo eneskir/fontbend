@@ -114,10 +114,10 @@ export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}
   return writeFont(font, out);
 }
 
-/** The pairs of an alphabet (core/evenPairs) at the other weights of its family, for the font of `withWeights`. */
-export async function otherPairs(kit: Kit, own: Drawings = {}): Promise<OtherPairs> {
+/** The pairs of an alphabet (core/evenPairs) at the other weights of its family, for the font of `withWeights`; `every`: those of two letters drawn by hand too. */
+export async function otherPairs(kit: Kit, own: Drawings = {}, every = false): Promise<OtherPairs> {
   const others = FAMILY_WEIGHTS.filter((w) => w !== kitWeight(kit)), pairs: Kerns[] = [], spans = spansOf(kit), kin = kitKin(own);
-  for (const w of others) { const yours = ownAt(kit, own, w); pairs.push(evenPairs({ ...kitDrawings(kitAt(kit, w), yours), ...yours }, kin, own)); await turn(); }
+  for (const w of others) { const yours = ownAt(kit, own, w); pairs.push(evenPairs({ ...kitDrawings(kitAt(kit, w), yours), ...yours }, kin, every ? {} : own)); await turn(); }
   return { regions: others.map((w) => [spans[FAMILY_WEIGHTS.indexOf(w)]!]), pairs };
 }
 

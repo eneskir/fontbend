@@ -20,8 +20,8 @@ export type Letters = (char: string, values: Readonly<Record<string, number>>) =
 /** `clean`: overlapping parts joined into one edge; left as they are they come much faster, for measuring only. */
 export function lettersOf(font: Uint8Array, clean = true): Letters {
   const tables = readTables(font), gvar = tables.get("gvar"), cmap = tables.get("cmap"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), head = tables.get("head");
-  if (!gvar || !cmap || !hhea || !hmtx || !head || !tables.has("fvar")) return () => null;
-  const map = glyphMap(cmap), coordsAt = normalizer(tables), k = 1000 / view(head).getUint16(18);
+  if (!cmap || !hhea || !hmtx || !head || !tables.has("glyf")) return () => null;
+  const map = glyphMap(cmap), coordsAt = tables.has("fvar") ? normalizer(tables) : () => [], k = 1000 / view(head).getUint16(18);
   const read = new Map<number, ReturnType<typeof flatten>>(), gsub = tables.get("GSUB"), subs = gsub ? readGsub(gsub) : EMPTY;
   const glyphOf = (key: string): number | undefined => {
     if (!joins(key)) return map.get(key.codePointAt(0)!);
@@ -32,7 +32,7 @@ export function lettersOf(font: Uint8Array, clean = true): Letters {
   return (char, values) => {
     const g = glyphOf(char);
     if (g === undefined) return null;
-    if (!read.has(g)) read.set(g, flatten(tables, gvar, g));
+    if (!read.has(g)) read.set(g, flatten(tables, gvar ?? null, g));
     const flat = read.get(g);
     if (!flat) return null;
     const coords = coordsAt(values), glyph = outlineAt(flat.glyph, flat.tuples, coords), n = glyph.points.length;

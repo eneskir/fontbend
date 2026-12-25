@@ -371,12 +371,13 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   let evenFor: object | null = null;
   const syncPairing = () => {
-    const { font, settings: { kerns, pairing, kit } } = store.get(), base = baseFont(font);
+    const { font, settings: { kerns, pairing, kit, drawings } } = store.get(), base = baseFont(font);
     kernAccents.box.checked = pairing.accents;
     kernAccents.row.hidden = !Object.keys(kerns).length;
     kernEven.box.checked = pairing.even;
     const show = (on: boolean) => { kernEven.row.hidden = kernEvenNote.hidden = !on; };
-    if (kit) { evenFor = null; show(false); return; }
+    kernEvenNote.textContent = t(kit ? "kern.evenKit" : "kern.evenNote");
+    if (kit) { evenFor = null; show(!!Object.keys(drawings).length); return; }
     if (evenFor === base) return;
     evenFor = base;
     show(false);

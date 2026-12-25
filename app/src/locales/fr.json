@@ -390,6 +390,7 @@
   "kern.accents": "Les lettres accentuées suivent",
   "kern.even": "Équilibrer toutes les paires",
   "kern.evenNote": "Le fichier de cette police n’a pas d’espace entre paires. Fontbend peut mesurer l’espace entre chaque paire de lettres et le régler pour toi.",
+  "kern.evenKit": "Fontbend règle l’espace des paires propres à l’alphabet. Deux lettres dessinées par toi restent comme tu les as dessinées ; Fontbend peut aussi régler leur espace pour toi.",
   "kern.find": "Trouver les paires irrégulières",
   "kern.finding": "Mesure des paires…",
   "kern.found": "Paires qui ressortent : {n}",

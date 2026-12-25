@@ -64,8 +64,8 @@ const NONE: Own = { kit: null, tweaks: {}, drawings: {}, kerns: {}, pairing: PAI
 export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFont[], own: Own = NONE): CatalogFont {
   const { kit, tweaks, drawings, kerns, pairing, living, coding } = own, weights = !!kit && !!own.weights, fill = !kit && !!own.fill, figures = !!own.figures, oneWidth = !!own.oneWidth, scripts: Scripts = (!kit && own.scripts) || {}, added = scriptsText(scripts);
   const text = mixText(mix), changed = tweakText(tweaks), drawn = Object.keys(drawings).length ? drawingsKey(drawings) : "", homes = (!kit && own.homes) || {}, home = homesText(homes, drawings), kerned = kernText(kerns);
-  // An alphabet made from numbers has even pairs already.
-  const reach = (kerned && pairing.accents ? "a" : "") + (pairing.even && !kit ? "e" : "");
+  // An alphabet made from numbers has even pairs already, but for those of two letters drawn by hand.
+  const reach = (kerned && pairing.accents ? "a" : "") + (pairing.even && (!kit || drawn) ? "e" : "");
   if (!text && !kit && !changed && !drawn && !kerned && !reach && !living && !coding && !fill && !figures && !oneWidth && !added) return base;
   const id = `${base.id}~${text}${kit ? `~a${kitText(kit)}` : ""}${changed ? `~${changed}` : ""}${drawn ? `~d${drawn}` : ""}${home ? `~h${home}` : ""}${kerned ? `~k${kerned}` : ""}${reach ? `~g${reach}` : ""}${living ? `~l${livingText(living)}` : ""}${coding ? `~c${codingText(coding)}` : ""}${fill ? "~f" : ""}${figures ? "~t" : ""}${oneWidth ? "~o" : ""}${added ? `~s${added}` : ""}${weights ? "~w" : ""}`, path = `mix:${id}`;
   const { firstLook: _drawsOldLetters, ...rest } = base;

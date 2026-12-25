@@ -491,6 +491,7 @@
   "picture.save": "Baixar PNG",
   "picture.saveSvg": "Baixar SVG",
   "picture.svgMissing": "Um SVG só pode conter letras que a fonte tem.",
+  "download.skip": "Ir para o botão de baixar",
   "name.rename": "Renomear “{name}”",
   "download.fontName": "Nome da fonte",
   "download.info": "Dados da fonte",

@@ -491,6 +491,7 @@
   "picture.save": "PNG herunterladen",
   "picture.saveSvg": "SVG herunterladen",
   "picture.svgMissing": "Eine SVG kann nur Buchstaben enthalten, die die Schrift hat.",
+  "download.skip": "Zur Download-Schaltfläche springen",
   "name.rename": "„{name}“ umbenennen",
   "download.fontName": "Name der Schrift",
   "download.info": "Schriftangaben",

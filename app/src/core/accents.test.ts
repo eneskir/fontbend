@@ -44,6 +44,16 @@ describe("Accented letters", () => {
     expect(at(font, "ç").points.length).not.toBe(cedilla.points.length);
   });
 
+  it("ď ľ Ľ ť wear a tick beside them and ņ a comma, not the caron and the cedilla of other letters", () => {
+    const own = file("montagu-slab"), BAR = fitOutline('<svg viewBox="0 0 2 10"><path d="M0 0H2V10H0Z"/></svg>', 700)!.outline;
+    const followed = followAccents(drawLetters(own, { l: BAR, n: BAR }), new Set(["l", "n"])), extra = (c: string, base: string) => at(followed, c).points.slice(at(followed, base).points.length);
+    const tick = extra("ľ", "l"), l = at(followed, "l").points;
+    expect(Math.min(...tick.map((p) => p.x))).toBeGreaterThan(Math.max(...l.map((p) => p.x)));
+    expect(top(tick)).toBe(top(l));
+    expect(top(extra("ņ", "n"))).toBeLessThan(0);
+    expect(extra("ņ", "n").length).toBe(at(own, String.fromCodePoint(0x326)).points.length);
+  });
+
   it("an accent above rides on a changed capital's top and centre as the weight moves", () => {
     const font = tweakLetters(file("science-gothic"), { O: { size: 130, width: 100, up: 0, left: 0, right: 0 } });
     const followed = followAccents(font, new Set(["O"])), max = wghtMax(followed)!;

@@ -1,7 +1,7 @@
 import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
 import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, menuName, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
-import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, weightsOf, type FamilyChoice } from "../core/family";
+import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, ownRegular, weightsOf, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import type { LineFiles } from "../core/lines";
 import { PARTS_FOLDER, partFile, specimenHtml, standIns, webCss, webFormat, type StandIn, type WebFace } from "../core/webcode";
@@ -397,8 +397,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
       const s = store.get(), look = lookOf(s.settings), out: { name: string; font: Uint8Array }[] = [];
       // The font as it is comes first in the list and has pages of its own.
       for (const m of everyMember().slice(1)) {
-        const weight = m.weight ?? m.settings.wght ?? m.font.axes.find((a) => a.tag === "wght")?.default, names = madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, undefined, m.weight, m.linked);
-        const style = [typeof weight === "number" ? WEIGHT_NAMES[weight] : null, leans(names.style) ? "Italic" : null].filter(Boolean).join(" ") || "Regular";
+        const weight = m.settings.wght ?? m.weight ?? m.font.axes.find((a) => a.tag === "wght")?.default, names = madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, undefined, m.weight, m.linked);
+        const style = [typeof weight === "number" ? WEIGHT_NAMES[m.weight ?? weight] : null, leans(names.style) ? "Italic" : null].filter(Boolean).join(" ") || "Regular";
         out.push({ name: `${style}${typeof weight === "number" ? ` ${Math.round(weight)}` : ""}`, font: (await makeFont(m.font, m.settings, look, names, "text", text)).bytes });
         if (m.font !== s.font) forgetFont(m.font);
       }
@@ -544,7 +544,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     // The user's own weight may stand in Word's list under a name of its own, beside the family that has the bold.
     const linkedNow = fonts === 1 ? null : buttonFamily(all.map((m) => madeNames(s.font, s.name ?? "", source().axes, m.settings, lookOf(s.settings), fontInfo(info), m.weight, m.linked)));
     familyLinked.hidden = !linkedNow;
-    if (linkedNow) familyLinked.textContent = t(linkedNow.bold && linkedNow.lean ? "download.familyLinked" : linkedNow.bold ? "download.linkedBold" : "download.linkedItalic", { name: linkedNow.name });
+    if (linkedNow) familyLinked.textContent = [family.weights && !weightsRow.el.hidden && ownRegular(source().axes, downloadAxes()) !== null ? t("download.ownRegular") : "", t(linkedNow.bold && linkedNow.lean ? "download.familyLinked" : linkedNow.bold ? "download.linkedBold" : "download.linkedItalic", { name: linkedNow.name })].filter(Boolean).join(" ");
     wordHelp.textContent = t("download.use.word", { name: menuName(names) });
     familyDrawn.hidden = fonts === 1 || !Object.keys(s.settings.drawings).some((c) => followsWeight(s, c) === false);
   };

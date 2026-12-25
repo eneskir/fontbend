@@ -528,6 +528,7 @@
   "download.weightNames": "İnce|Ekstra hafif|Hafif|Normal|Orta|Yarı kalın|Kalın|Ekstra kalın|Çok kalın",
   "download.familyItalics": "İtalikleri de",
   "download.familyDrawn": "Kalınlığı izlemesini kapattığın harfler her kalınlıkta aynı kalır.",
+  "download.ownRegular": "Seçtiğin kalınlık bu ailenin Normal'i olur.",
   "download.familyLinked": "Hepsini birlikte kurunca Word'ün K ve T düğmeleri “{name}” için gerçek kalın ve italiği kullanır.",
   "download.linkedBold": "Hepsini birlikte kurunca Word'ün K düğmesi “{name}” için gerçek kalını kullanır.",
   "download.linkedItalic": "Hepsini birlikte kurunca Word'ün T düğmesi “{name}” için gerçek italiği kullanır.",

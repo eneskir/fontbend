@@ -376,6 +376,7 @@
   "draw.nothing": "{file} enthält keine gefüllten Formen.",
   "draw.skipped": "{n} Teile ohne Füllung (Linien, Text, Bilder) wurden ausgelassen.",
   "draw.row": "{char}: deine Zeichnung",
+  "draw.many": "Von dir gezeichnete Buchstaben: {n}",
   "draw.copy": "Kopieren",
   "draw.remove": "Deine Zeichnung für {char} entfernen",
   "explore.note": "Neun Überraschungen in den Wörtern des Beispiels. Wähle eine, um ihre Werte zu übernehmen; die Regler, die „Überrasch mich“ festhält, sowie Serifen und Weichheit bleiben, wie sie sind.",

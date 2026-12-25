@@ -376,6 +376,7 @@
   "draw.nothing": "{file} içinde çizilecek dolu şekil yok.",
   "draw.skipped": "Dolgusu olmayan {n} parça (çizgi, yazı, görsel) alınmadı.",
   "draw.row": "{char}: senin çizimin",
+  "draw.many": "Çizdiğin harf: {n}",
   "draw.copy": "Kopyala",
   "draw.remove": "{char} için çizimini kaldır",
   "explore.note": "Örneğin sözcükleriyle dokuz sürpriz. Birini seçince ayarları gelir; «Şaşırt»ın sabit tuttuğu sürgüler, Tırnaklar ve Yumuşaklık olduğu gibi kalır.",

@@ -2,6 +2,7 @@ import { DOTG, DOTP, DOTS, DOTZ } from "../core/axis";
 import type { Catalog } from "../core/catalog";
 import { applyStart, startOf, startsFor, type StartId } from "../core/starts";
 import { linkText } from "../core/link";
+import { LETTERS_NAMED } from "../core/summary";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
@@ -469,9 +470,10 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       onclick: () => { drawChar.value = c; pickSvg(); },
     }, c)));
   };
+  let allDrawn = false;
   const buildDrawings = () => {
-    const drawings = store.get().settings.drawings;
-    drawList.replaceChildren(...Object.keys(drawings).map((c) => {
+    const drawn = Object.keys(store.get().settings.drawings), few = allDrawn || drawn.length <= LETTERS_NAMED ? drawn : drawn.slice(0, LETTERS_NAMED);
+    drawList.replaceChildren(...few.map((c) => {
       const symbol = c.codePointAt(0)! >= PRIVATE_USE && c.codePointAt(0)! <= PRIVATE_USE_END;
       // No sample: the interface font has no glyph for a symbol slot, only the made font does.
       return h("div", { class: "mix-row draw-row" },
@@ -479,7 +481,10 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
         ...(symbol ? [h("button", { class: "text-button", type: "button", onclick: () => void navigator.clipboard.writeText(c).catch(() => undefined) }, t("draw.copy"))] : []),
         h("button", { class: "icon-button", type: "button", "aria-label": t("draw.remove", { char: charName(c) }), onclick: () => store.update((st) => setDrawing(st, c, null)) },
           h("span", { class: "icon icon-close", "aria-hidden": "true" })));
-    }));
+    }), ...(few === drawn ? [] : [h("button", { class: "text-button", type: "button", onclick: () => {
+      allDrawn = true; buildDrawings();
+      drawList.children[LETTERS_NAMED]?.querySelector("button")?.focus();
+    } }, t("fonts.showAll", { n: drawn.length }))]));
   };
   const drawBox = h("div", { class: "mixing drawing" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("draw.title"))),

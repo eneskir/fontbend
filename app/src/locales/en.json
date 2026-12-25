@@ -376,6 +376,7 @@
   "draw.nothing": "{file} has no filled shapes to draw.",
   "draw.skipped": "{n} parts without fill (lines, text, images) were left out.",
   "draw.row": "{char}: your drawing",
+  "draw.many": "Letters you drew: {n}",
   "draw.copy": "Copy",
   "draw.remove": "Remove your drawing of {char}",
   "explore.note": "Nine variations of your sample. Pick one to use its values. Serifs, Softness and the sliders you keep in “Surprise me” stay as they are.",

@@ -376,6 +376,7 @@
   "draw.nothing": "{file} no tiene formas rellenas.",
   "draw.skipped": "Se dejaron fuera {n} partes sin relleno (líneas, texto, imágenes).",
   "draw.row": "{char}: tu dibujo",
+  "draw.many": "Letras que dibujaste: {n}",
   "draw.copy": "Copiar",
   "draw.remove": "Quitar tu dibujo de {char}",
   "explore.note": "Nueve sorpresas con las palabras de la muestra. Elige una para tomar sus valores; los controles que «Sorpréndeme» mantiene, y Serifas y Suavidad, quedan como están.",

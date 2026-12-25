@@ -17,6 +17,9 @@ import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
 import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
 
+/** The first row of the list of samples. */
+const OWN = "own";
+
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 /** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
 export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void; readonly closeDraw: () => void } {
@@ -24,7 +27,19 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   let fellBack: SampleId | null = null;
   // The characters of the font on show, once read.
   let chars: ReadonlySet<number> | null = null;
-  const sampleSelect = h("select", { class: "select", "aria-label": t("preview.sampleLabel"), onchange: () => { fellBack = null; store.update((s) => ({ ...s, sample: sampleSelect.value as SampleId, text: null })); } },
+  // The user's own text, which the list brings back after a sample.
+  let ownText: string | null = store.get().text;
+  const sampleSelect = h("select", { class: "select", "aria-label": t("preview.sampleLabel"), onchange: () => {
+    fellBack = null;
+    // The line fills only while nobody types in it, and Safari leaves the cursor there when the list is pressed.
+    main.blur();
+    if (sampleSelect.value !== OWN) return store.update((s) => ({ ...s, sample: sampleSelect.value as SampleId, text: null }));
+    // What the user typed last, else the line as it is, picked whole so the first key replaces it.
+    store.update((s) => ({ ...s, text: ownText ?? lineText() }));
+    main.focus();
+    getSelection()?.selectAllChildren(main);
+  } },
+    h("option", { value: OWN }, t("sample.own")),
     ...SAMPLE_IDS.map((id) => h("option", { value: id }, t(`sample.${id}`))));
   const sizeSelect = h("select", { class: "select", "aria-label": t("preview.size"), onchange: () => store.update((s) => ({ ...s, size: Number(sizeSelect.value) })) },
     ...SIZES.map((px) => h("option", { value: px }, t("preview.px", { n: px }))));
@@ -398,7 +413,8 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     source.hidden = !SAMPLES[s.sample].source;
     // The language picks the font's own Turkish rules (dotted i, fi without the ligature).
     sample.lang = SAMPLES[s.sample].lang;
-    sampleSelect.value = s.sample;
+    if (s.text !== null) ownText = s.text;
+    sampleSelect.value = s.text === null ? s.sample : OWN;
     if (view === "usage") fillUsage();
     fillCompare();
   };

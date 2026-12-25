@@ -129,6 +129,7 @@
   "preview.noDraw": "Fontbend bu değişikliği bu fontta çizemedi. Örnek, fontu bu değişiklik olmadan gösteriyor.",
   "preview.loadFailed": "{family} yüklenemedi. İnternet bağlantını denetleyip yeniden dene.",
   "preview.sampleFallback": "{family} fontunda {sample} örneğin harfleri yok, bu yüzden İngilizce örnek gösteriliyor.",
+  "sample.own": "Kendi metnin",
   "sample.pangram": "Pangram",
   "sample.turkish": "Türkçe",
   "sample.spanish": "İspanyolca",

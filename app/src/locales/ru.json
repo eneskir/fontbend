@@ -129,6 +129,7 @@
   "preview.noDraw": "Fontbend не смог нарисовать это изменение для {family}, поэтому образец показан без него.",
   "preview.loadFailed": "{family} не загрузился. Проверьте подключение и повторите.",
   "preview.sampleFallback": "В {family} нет букв для образца «{sample}», поэтому показан английский.",
+  "sample.own": "Свой текст",
   "sample.pangram": "Панграмма",
   "sample.turkish": "Турецкий",
   "sample.spanish": "Испанский",

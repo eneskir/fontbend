@@ -129,6 +129,7 @@
   "preview.noDraw": "Fontbend tidak bisa menggambar perubahan ini untuk {family}, jadi contoh menampilkannya tanpa perubahan itu.",
   "preview.loadFailed": "{family} tidak termuat. Periksa koneksimu lalu coba lagi.",
   "preview.sampleFallback": "{family} tidak punya huruf untuk contoh {sample}, jadi contoh bahasa Inggris yang ditampilkan.",
+  "sample.own": "Teksmu sendiri",
   "sample.pangram": "Pangram",
   "sample.turkish": "Turki",
   "sample.spanish": "Spanyol",

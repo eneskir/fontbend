@@ -41,7 +41,20 @@ Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor; Windows i
 
 ## Yapay zekâ ajanları ve diğer araçlar için
 
-fontbend.com kökünde iki dosya sunar: `/llms.txt` ve `/catalog.json`. İkisi de her derlemede depodaki `app/src/catalog.json` ile `app/src/library.json`'dan üretilir.
+Bir yapay zekâ ya da betik, siteyi açmadan font yapabilir. [fontbend.mjs](https://fontbend.com/fontbend.mjs) Node.js 22 ve üstünde çalışan tek dosyadır, kurulum istemez:
+
+```sh
+node fontbend.mjs new liman.json --like narrow
+node fontbend.mjs look liman.json --letters Hag
+node fontbend.mjs check liman.json
+node fontbend.mjs make liman.json
+```
+
+`liman.json` fontun kaynağıdır. Sekiz sayıyla kurulan bir alfabeden ya da açık bir fonttan başlar. Yapay zekâ kendi harflerini aynı dosyada, birkaç satır yazıyla bunun üstüne çizer. `look` fontun resmini çıkarır, `check` aksayan yerleri sayılarla söyler, `make` fontu ve Fontbend projesini kaydeder. Projeyi fontbend.com'da açıp noktaları sürükleyebilir ve kaydedebilirsin. `take` bu değişiklikleri `liman.json` dosyasına geri alır ve listeler.
+
+`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar.
+
+fontbend.com kökünde `/llms.txt` ve `/catalog.json` dosyalarını da sunar. İkisi de her derlemede depodaki `app/src/catalog.json` ile `app/src/library.json`'dan üretilir.
 
 - `llms.txt`: Fontbend'in ne olduğu, her fontun hangi işe yaradığı, eksenleri ve denemek için bir ayar bağlantısı.
 - `catalog.json`: her font ve eksenleri, `schemaVersion` 1. Alanları [README.md](README.md) dosyasında anlatılıyor (İngilizce).

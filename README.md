@@ -41,7 +41,20 @@ Fontbend runs at [fontbend.com](https://fontbend.com) and is in the Microsoft St
 
 ## For AI agents and other tools
 
-fontbend.com serves two files at its root: `/llms.txt` and `/catalog.json`. Every build makes both from the repository's `app/src/catalog.json` and `app/src/library.json`, so they are not copies of them.
+An AI or a script can make a font without opening the site. [fontbend.mjs](https://fontbend.com/fontbend.mjs) is one file for Node.js 22 or later, with nothing to install:
+
+```sh
+node fontbend.mjs new harbor.json --like narrow
+node fontbend.mjs look harbor.json --letters Hag
+node fontbend.mjs check harbor.json
+node fontbend.mjs make harbor.json
+```
+
+`harbor.json` is the font's source. It starts from an alphabet set by eight numbers, or from an open font. The AI then draws its own letters over it, each as a few lines of text in the same file. `look` draws a picture of the font. `check` names what is off, in numbers. `make` writes the font and a Fontbend project. A person can open the project on fontbend.com, drag points and save it. `take` then brings those changes back into `harbor.json` and lists them.
+
+`node fontbend.mjs help` explains every command and how letters are written. `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol.
+
+fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every build makes both from the repository's `app/src/catalog.json` and `app/src/library.json`, so they are not copies of them.
 
 - `llms.txt`: what Fontbend is, what each of 20 fonts suits, its axes and a settings link to try it, then the ids of the others.
 - `catalog.json`: every font with its axes, at `schemaVersion` 1. The version goes up when a field changes meaning or is removed.

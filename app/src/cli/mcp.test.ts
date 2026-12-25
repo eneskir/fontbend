@@ -22,7 +22,7 @@ describe("the tools", () => {
     expect((await c.ask("initialize", { protocolVersion: "1999-01-01" })).result.protocolVersion).toBe("2025-11-25");
     expect(await c.answer('{"jsonrpc":"2.0","method":"notifications/initialized"}')).toBeNull();
     const { tools } = (await c.ask("tools/list")).result;
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(["new", "read", "letter", "change", "look", "check", "make", "take", "fonts"]);
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(["help", "new", "read", "letter", "change", "look", "check", "make", "take", "fonts"]);
     // About four characters a token: the list stays under 1,500 of them.
     expect(JSON.stringify(tools).length).toBeLessThan(6000);
   });

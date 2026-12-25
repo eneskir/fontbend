@@ -81,6 +81,9 @@ export const SAMPLES = {
 export type SampleId = keyof typeof SAMPLES;
 export const SAMPLE_IDS = Object.keys(SAMPLES) as SampleId[];
 
+/** The user's own text, or the sample's line, with its line breaks as spaces. */
+export const oneLine = (s: { readonly text: string | null; readonly sample: SampleId }): string => (s.text ?? SAMPLES[s.sample].line).replace(/\s*\n\s*/g, " ").trimEnd();
+
 /** The sample each interface language opens on, so its own letters show first. */
 export const LANG_SAMPLE: Readonly<Record<Lang, SampleId>> = {
   en: "pangram", tr: "turkish", de: "german", es: "spanish", fr: "french", id: "indonesian", pt: "portuguese", ru: "russian",

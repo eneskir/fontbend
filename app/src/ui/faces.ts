@@ -273,10 +273,15 @@ export const releaseFont = (font: CatalogFont) => {
 /** The characters the font draws, from its cmap. */
 export const fontChars = (font: CatalogFont) =>
   once(charSets, font.id, () => fontBytes(font.files.upright).then((b) => {
-    const cmap = readTables(b).get("cmap");
+    const tables = readTables(b), cmap = tables.get("cmap");
     if (!cmap) throw new Error(`no cmap in ${font.id}`);
+    glyphCounts.set(font.id, view(tables.get("maxp")!).getUint16(4));
     return codePoints(cmap);
   }));
+
+/** How many glyphs the font has, those Fontbend added too once fontChars has read it; until then its own file's. */
+const glyphCounts = new Map<string, number>();
+export const glyphCount = (font: CatalogFont): number => glyphCounts.get(font.id) ?? font.glyphs;
 
 /** Whether the font has pair spacing. */
 export const fontPaired = (font: CatalogFont) => fontBytes(font.files.upright).then(hasPairs);

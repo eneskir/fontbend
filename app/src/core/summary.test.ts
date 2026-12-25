@@ -3,10 +3,10 @@ import { useLang } from "../i18n";
 import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { setAxis, setLeading, setTracking, startEditing } from "./editor";
+import { setAxis, setDrawing, setKern, setLeading, setMix, setTracking, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
-import { breakNotice, breakText, changeList, hasChanges, measuredLabels, settingsSummary, stemWidth, stepChange } from "./summary";
+import { breakNotice, breakText, changeList, hasChanges, measuredLabels, settingsSummary, stemWidth, stepChange, valueList } from "./summary";
 import { variableGlyph } from "./variation";
 
 const H = 0x48;
@@ -43,6 +43,22 @@ describe("what changed", () => {
     expect(stepChange(a, startEditing(interFont))).toBe("Font: Inter");
   });
 
+  // Persona round 25.12: a letter drawn was listed as «Font: Bricolage Grotesque», as if the font had been chosen again.
+  it("names the letter a history step drew, mixed in or spaced, not the font it is in", () => {
+    const plain = startEditing(robotoFlex), shape = (x: number) => ({ d: `M0 0L${x} 0L${x} 700Z`, advance: 500 });
+    const drawn = setDrawing(plain, "K", shape(100)), again = setDrawing(drawn, "K", shape(200));
+    expect(stepChange(plain, drawn)).toBe("K: your drawing");
+    expect(stepChange(drawn, again)).toBe("K: your drawing");
+    expect(stepChange(again, plain)).toBe("K: original");
+    expect(stepChange(drawn, startEditing(interFont))).toBe("Font: Inter");
+    const one = setMix(plain, "a", "inter", fonts);
+    expect(stepChange(plain, one)).not.toContain("Font:");
+    expect(stepChange(one, setMix(one, "b", "inter", fonts))).not.toContain("original");
+    const near = setKern(plain, "AV", -20);
+    expect(stepChange(near, setKern(near, "AV", -30))).toBe("AV: -30");
+    expect(stepChange(near, plain)).toBe("AV: original");
+  });
+
   // Persona round 4, #5: "Overall 3% wider" while the Width slider said -25%.
   it("lists every moved slider as its card shows it, so the two never disagree", () => {
     expect(changeList(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Weight 400 → 700, Width 100% → 75%.");
@@ -56,6 +72,7 @@ describe("what changed", () => {
 
   it("shows Slant leaning right as positive, as its slider does", () => {
     expect(changeList(moved(robotoFlex, { slnt: -5 }))).toBe("Slant 0° → 5°.");
+    expect(valueList(robotoFlex, { slnt: -5, wdth: 75, YTUC: 700 })).toEqual(["Width 75%", "Slant 5°", "Uppercase height 700"]);
   });
 
   it("puts the big sliders first, then the font's own axes in the font's order", () => {

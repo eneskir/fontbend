@@ -3,7 +3,8 @@
  * one letter turned into shapes with as few points as its form needs, at its corners and its furthest points, as
  * type is drawn. The same goes for the edge of a brush's stroke (core/brush).
  */
-import { along, turn, type Curve } from "./fit";
+import { arrives, fewest, leaves, meantStraight, nodesOn, single, type Piece } from "./fewest";
+import { along, turn } from "./fit";
 import { trace, type Gray } from "./handwriting";
 import type { Node, Shape } from "./shapes";
 import type { Pt } from "./svg";
@@ -167,7 +168,7 @@ export function shapesIn(ink: Ink, which: readonly number[], place: Place): Shap
   const holds = (ring: readonly Pt[], p: Pt) => ring.reduce((on, a, i) => { const b = ring[(i + 1) % ring.length]!; return (a.y > p.y) !== (b.y > p.y) && p.x < a.x + ((p.y - a.y) * (b.x - a.x)) / (b.y - a.y) ? !on : on; }, false);
   const whole = rings.map((ring) => ({ ring, area: area(ring) })).filter((q) => q.area > DUST * place.k ** 2).sort((a, b) => b.area - a.area);
   const size = place.k * Math.max(box.r - box.l, box.b - box.t);
-  return whole.map(({ ring }, i) => ({ ink: whole.slice(0, i).filter((q) => holds(q.ring, ring[0]!)).length % 2 ? "cut" : "add", nodes: nodesOf(ring, { grain: place.k, size }) }));
+  return whole.map(({ ring }, i) => ({ ink: whole.slice(0, i).filter((q) => holds(q.ring, ring[0]!)).length % 2 ? "cut" : "add", nodes: nodesOf(ring, { grain: place.k, size, loose: LOOSE * size }) }));
 }
 
 /** The field with each value shared among its neighbours, so that a picture of hard pixels has a calm edge. */
@@ -179,8 +180,10 @@ function smoothed(values: Float32Array, W: number, H: number): Float32Array {
 // The edge.
 
 /** `grain`: how rough the edge is, as a pixel's size; `size`: the letter's, against which a stretch is short or long; both in thousandths of an em. */
-type Edge = { readonly grain: number; readonly size: number; /** Over what length an edge turns at a corner. */ readonly span?: number };
+type Edge = { readonly grain: number; readonly size: number; /** Over what length an edge turns at a corner. */ readonly span?: number; /** How far a curve may lie from the edge to do with fewer points. */ readonly loose: number };
 
+/** A traced curve may lie this share of its letter's size from the ink: bumps of the paper and the hand lie nearer. */
+export const LOOSE = 0.005;
 /** A turn sharper than this over the span is a corner, in radians. */
 const SHARP = 0.62;
 
@@ -227,7 +230,7 @@ function cornersOf(ring: readonly Pt[], k: number, span: number): Map<number, Pt
 }
 
 /** A stretch of the edge with a point at each end, the way it leaves the first and reaches the last, where they are known. */
-type Run = { readonly points: readonly Pt[]; readonly out: Pt | null; readonly back: Pt | null; readonly straight?: boolean };
+type Run = { readonly points: readonly Pt[]; readonly out: Pt | null; readonly back: Pt | null; readonly straight?: boolean; readonly corner: boolean };
 
 const isStraight = (points: readonly Pt[], within: number) => { const a = points[0]!, b = points.at(-1)!, way = unit(minus(b, a)); return far(a, b) > 0 && points.every((p) => Math.abs(beside(p, a, way)) <= within); };
 
@@ -240,8 +243,8 @@ function straights(points: readonly Pt[], within: number, size: number): [number
     for (let step = 1; step;) {
       if (to + step < n && isStraight(points.slice(from, to + step + 1), within)) { to += step; step *= 2; } else step >>= 1;
     }
-    const long = far(points[from]!, points[to]!), way = unit(minus(points[to]!, points[from]!)), level = Math.min(Math.abs(way.x), Math.abs(way.y)) < 0.03;
-    if (long > (level ? 0.12 : 0.22) * size) { found.push([from, to]); from = to; } else from += Math.max(1, (to - from) >> 2);
+    const long = far(points[from]!, points[to]!), way = unit(minus(points[to]!, points[from]!));
+    if (meantStraight(long, way, size)) { found.push([from, to]); from = to; } else from += Math.max(1, (to - from) >> 2);
   }
   return found;
 }
@@ -270,19 +273,36 @@ function furthest(points: readonly Pt[], by: number): number[] {
 }
 
 /** One curve along the places, or more where one would stray. */
-function curves({ points, out, back, straight }: Run, within: number, reach: number): Curve[] {
-  const a = points[0]!, d = points.at(-1)!, n = points.length;
-  if (straight || n < 4 || isStraight(points, within)) return [{ from: a, out: null, in: null, to: d }];
+function curves({ points, out, back, straight, corner }: Run, within: number, reach: number): Piece[] {
+  const a = points[0]!, d = points.at(-1)!, n = points.length, line: Piece = { points, corner, curve: { from: a, out: null, in: null, to: d } };
+  if (straight || n < 4 || isStraight(points, within)) return [line];
   const way = (from: number, to: number) => unit(minus(points[Math.min(n - 1, Math.max(0, to))]!, points[Math.min(n - 1, Math.max(0, from))]!));
   const start = out ?? way(0, reach), end = back ?? way(n - 1 - reach, n - 1), { curve, off } = along(points.slice(1, -1), a, start, d, end);
-  if (curve && (off <= within || n < 2 * reach + 2)) return [curve];
-  if (n < 2 * reach + 2) return [{ from: a, out: null, in: null, to: d }];
+  if (curve && (off <= within || n < 2 * reach + 2)) return [{ points, corner, curve }];
+  if (n < 2 * reach + 2) return [line];
   const middle = n >> 1, on = way(middle - reach, middle + reach);
-  return [...curves({ points: points.slice(0, middle + 1), out: start, back: on }, within, reach), ...curves({ points: points.slice(middle), out: on, back: end }, within, reach)];
+  return [...curves({ points: points.slice(0, middle + 1), out: start, back: on, corner }, within, reach), ...curves({ points: points.slice(middle), out: on, back: end, corner: false }, within, reach)];
+}
+
+/** The pieces with the handles on both sides of a point in one line, but for the corners: a traced edge turns smoothly there. */
+function smoothedOut(pieces: readonly Piece[], loose: number): Piece[] {
+  const ways = pieces.map(({ corner, curve }, i) => {
+    const before = pieces.at(i - 1)!.curve;
+    if (corner || (!before.out && !curve.out)) return null;
+    const way = !before.out ? arrives(before) : !curve.out ? leaves(curve) : unit(plus(arrives(before), leaves(curve)));
+    // At a furthest place the handles lie level or upright.
+    return Math.abs(way.x) < 0.06 ? { x: 0, y: Math.sign(way.y) } : Math.abs(way.y) < 0.06 ? { x: Math.sign(way.x), y: 0 } : way;
+  });
+  return pieces.map((piece, i) => {
+    const out = ways[i], back = ways[(i + 1) % ways.length];
+    if (!piece.curve.out || (!out && !back)) return piece;
+    const one = single(piece.points, [out ?? leaves(piece.curve)], [back ?? arrives(piece.curve)], 1.2 * loose);
+    return one?.curve.out ? { ...piece, curve: one.curve } : piece;
+  });
 }
 
 /** The points of a shape along a closed line of places: a corner where it turns at once, one at each furthest place, and as few more as its curves need. */
-export function nodesOf(ring: readonly Pt[], { grain, size, span = Math.max(3.5 * grain, 0.012 * size) }: Edge): Node[] {
+export function nodesOf(ring: readonly Pt[], { grain, size, span = Math.max(3.5 * grain, 0.012 * size), loose }: Edge): Node[] {
   const step = Math.max(span / 5, 0.5), places = calm(even(ring, step)), k = Math.max(2, Math.round(span / step)), within = Math.min(3, Math.max(1.1 * grain, 1.2)), n = places.length;
   const corners = cornersOf(places, k, span), marks = [...corners.keys()].sort((a, b) => a - b);
   // A ring without corners starts at its top.
@@ -297,7 +317,7 @@ export function nodesOf(ring: readonly Pt[], { grain, size, span = Math.max(3.5 
       line[0] = corners.get(from)!;
       line[line.length - 1] = corners.get(to)!;
     }
-    if (isStraight(line, within)) return [{ points: line, out: null, back: null, straight: true }];
+    if (isStraight(line, within)) return [{ points: line, out: null, back: null, straight: true, corner: marks.length > 0 }];
     // A straight stretch that starts or ends beside a corner reaches it.
     const last = line.length - 1, flat = straights(line, within / 2, size).map(([a, b]): [number, number] => [marks.length && a <= k ? 0 : a, marks.length && b >= last - k ? last : b]), inFlat = (i: number) => flat.some(([a, b]) => i >= a && i <= b);
     const bends = furthest(line, Math.max(1.5 * grain, 1.5)).filter((i) => i > 1 && i < line.length - 2 && !inFlat(i));
@@ -308,20 +328,8 @@ export function nodesOf(ring: readonly Pt[], { grain, size, span = Math.max(3.5 
     if (!marks.length) { ways.set(0, { x: Math.sign(line[Math.min(3, line.length - 1)]!.x - line.at(-4)!.x) || 1, y: 0 }); ways.set(line.length - 1, ways.get(0)!); }
     for (const i of kept) if (!firm.has(i)) { const v = minus(line[Math.min(line.length - 1, i + 3)]!, line[Math.max(0, i - 3)]!); ways.set(i, Math.abs(v.x) > Math.abs(v.y) ? { x: Math.sign(v.x), y: 0 } : { x: 0, y: Math.sign(v.y) }); }
     for (const [a, b] of flat) { const way = unit(minus(line[b]!, line[a]!)); for (const i of [a, b]) if (i || !marks.length) if (i !== line.length - 1 || !marks.length) ways.set(i, way); }
-    return kept.slice(1).map((b, j) => { const a = kept[j]!; return { points: line.slice(a, b + 1), out: ways.get(a) ?? null, back: ways.get(b) ?? null, ...(flat.some(([p, q]) => p === a && q === b) && { straight: true }) }; });
+    return kept.slice(1).map((b, j) => { const a = kept[j]!; return { points: line.slice(a, b + 1), corner: a === 0 && marks.length > 0, out: ways.get(a) ?? null, back: ways.get(b) ?? null, ...(flat.some(([p, q]) => p === a && q === b) && { straight: true }) }; });
   });
-  const all = runs.flatMap((run) => curves(run, within, k)), whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
-  const joined = all.filter((c) => far(whole(c.from), whole(c.to)) > 0);
-  // A point on the straight between its neighbours is none.
-  for (let i = 0; i < joined.length && joined.length > 3; i++) {
-    const a = joined.at(i - 1)!, b = joined[i]!;
-    if (a.out || a.in || b.out || b.in || !isStraight([a.from, b.from, b.to], within / 2)) continue;
-    joined[(i || joined.length) - 1] = { ...a, to: b.to };
-    joined.splice(i--, 1);
-  }
-  return joined.map(({ from, out }, i): Node => {
-    const before = joined.at(i - 1)!, next = joined[i]!, a = before.in ?? before.from, b = out ?? next.to;
-    const smooth = (before.in || out) && turn(minus(from, a), minus(b, from)) < 0.12;
-    return { ...whole(from), ...(before.in && { in: whole(before.in) }), ...(out && { out: whole(out) }), ...(smooth && { smooth: true }) };
-  });
+  const pieces = runs.flatMap((run) => curves(run, within, k)), all = smoothedOut(fewest(pieces, { loose, size, grain }), loose).map((p) => p.curve), whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  return nodesOn(all.filter((c) => far(whole(c.from), whole(c.to)) > 0), 0.12);
 }

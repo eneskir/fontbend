@@ -116,7 +116,7 @@ export type Kin = ReadonlyMap<string, string>;
  * The pairs of `letters` that need to move, and by how much; the room beside a straight stem is the measure. A letter
  * in `kin` shares its base's pairs, and is in the answer only where its accent would run into the letter beside it.
  */
-export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin = new Map()): Kerns {
+export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin = new Map(), yours: Drawings = {}): Kerns {
   const measure = STEMS.map((c) => letters[c]).find((o) => o?.d);
   if (!measure) return {};
   const sides = Object.entries(letters).filter(([c, o]) => o.d && PAIRED.test(c)).map(([c, o]) => [c, edges(o)] as const);
@@ -124,7 +124,7 @@ export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin =
   const usual = roomOf(edges(measure));
   const out: Record<string, number> = {};
   for (const [a, A, one] of all) for (const [b, B, two] of all) {
-    if ((one >= 0 && two >= 0 ? one !== two : NUMBER.test(a + b))) continue;
+    if ((one >= 0 && two >= 0 ? one !== two : NUMBER.test(a + b)) || (yours[a] && yours[b])) continue;
     const move = evened(A, B, usual);
     if (Math.abs(move) >= SEEN) out[a + b] = move;
   }
@@ -220,12 +220,12 @@ export function followedIn(font: Uint8Array, kerns: Kerns): Kerns {
 export type KitPairs = { readonly pairs: Kerns; readonly kin: Kin };
 
 let last: { readonly kit: string; readonly own: Drawings; readonly made: KitPairs } | null = null;
-/** The pairs of an alphabet made from numbers, the letters drawn by hand among them; the last answer is kept. `letters`: its drawings, where they are at hand. */
+/** The pairs of an alphabet made from numbers, the letters drawn by hand among them, but not two of those side by side, as their room is the user's own; the last answer is kept. `letters`: its drawings, where they are at hand. */
 export function kitPairs(kit: Kit, own: Drawings, letters?: Drawings): KitPairs {
   const key = kitText(kit);
   if (last?.kit !== key || last.own !== own) {
     const kin = kitKin(own);
-    last = { kit: key, own, made: { kin, pairs: evenPairs(letters ?? { ...kitDrawings(kit, own), ...own }, kin) } };
+    last = { kit: key, own, made: { kin, pairs: evenPairs(letters ?? { ...kitDrawings(kit, own), ...own }, kin, own) } };
   }
   return last.made;
 }

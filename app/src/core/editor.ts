@@ -16,7 +16,7 @@ import { FORMATS, type FontSettings } from "./settings";
 import { readShapes } from "./shapes";
 import { LEADING, TRACKING } from "./spacing";
 import { SUBSET_TEXT_MAX, type Subset } from "./subsets";
-import { SAMPLES, type SampleId } from "./samples";
+import { oneLine, type SampleId } from "./samples";
 
 /** The one owner of what the editor shows; every view is derived from it. */
 export type EditorState = {
@@ -30,6 +30,16 @@ export type EditorState = {
   /** The name the user gave the font they are making; null keeps the suggestion. */
   readonly name: string | null;
 };
+
+/**
+ * The letters a small picture of the font shows: the usual ones, or, for an alphabet drawn from nothing that lacks one
+ * of them, the first of those it has, as the others are empty boxes.
+ */
+export function pictured({ font, settings }: EditorState, usual: string): string {
+  if (baseFont(font).local?.sha256 !== BLANK_SHA256 || settings.kit) return usual;
+  const has = [...new Set([...Object.keys(settings.drawings), ...Object.keys(settings.mix)])].filter((c) => MIXABLE.test(c));
+  return has.length === 0 || [...usual].every((c) => has.includes(c)) ? usual : has.slice(0, [...usual].length).join("");
+}
 
 export function startEditing(font: CatalogFont, sample: SampleId = "pangram"): EditorState {
   return { font, settings: freshSettings(font), sample, text: null, size: null, name: null };
@@ -231,7 +241,7 @@ export function setFormat(state: EditorState, format: Format, on: boolean): Edit
 /** A text set starts from the preview's first line, the text the user is looking at. */
 export function setSubset(state: EditorState, subset: Subset): EditorState {
   if (state.settings.subset === subset) return state;
-  const subsetText = subset === "text" ? [...(state.text ?? SAMPLES[state.sample].line)].slice(0, SUBSET_TEXT_MAX).join("") : "";
+  const subsetText = subset === "text" ? [...oneLine(state)].slice(0, SUBSET_TEXT_MAX).join("") : "";
   return { ...state, settings: { ...state.settings, subset, subsetText } };
 }
 

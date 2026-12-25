@@ -2,9 +2,10 @@
  * A brush's stroke as a shape: the edge of the ink a round nib leaves along the way it went, wider where it was
  * pressed harder. The stroke stays one contour where it crosses itself, so that what lies under its loop is kept.
  */
+import { SLIGHT } from "./fewest";
 import { oval } from "./shapeEdit";
 import type { Node, Shape } from "./shapes";
-import { nodesOf } from "./trace";
+import { LOOSE, nodesOf } from "./trace";
 import type { Pt } from "./svg";
 
 /** Where the nib was, and how wide it was there against its set width. */
@@ -69,12 +70,19 @@ function unlooped(side: readonly Pt[], ahead: number): Pt[] {
   return out;
 }
 
-/** `nodes` with a half circle in place of the straight line from `a` to `b`; null where that line is not one of theirs. */
+/** `nodes` with a half circle in place of the straight line from `a` to `b`, a point at each side it reaches furthest; null where that line is not one of theirs. */
 function capped(nodes: readonly Node[] | null, a: Pt, b: Pt, middle: Pt, { at, half }: { readonly at: number; readonly half: number }): Node[] | null {
   const i = nodes?.findIndex((p) => far(p, a) < 2) ?? -1, from = nodes?.[i], to = nodes?.[(i + 1) % nodes.length];
   if (!nodes || !from || !to || from.out || to.in || far(to, b) >= 2) return null;
-  const x = Math.cos(at), y = Math.sin(at), arm = 0.5523 * half, whole = (px: number, py: number): Pt => ({ x: Math.round(px), y: Math.round(py) }), tip = { x: middle.x + half * x, y: middle.y + half * y };
-  const round: Node[] = [{ ...from, out: whole(from.x + arm * x, from.y + arm * y), smooth: true }, { ...whole(tip.x, tip.y), in: whole(tip.x - arm * y, tip.y + arm * x), out: whole(tip.x + arm * y, tip.y - arm * x), smooth: true }, { ...to, in: whole(to.x + arm * x, to.y + arm * y), smooth: true }];
+  // Clockwise from one side of the way to the other; a side the end nearly points to is its own furthest place.
+  const start = at + Math.PI / 2, end = at - Math.PI / 2, near = Math.acos(1 - Math.min(1, SLIGHT / half)), sides = [];
+  for (let k = Math.floor((start - near) / (Math.PI / 2)); k * (Math.PI / 2) >= end + near; k--) sides.push(k * (Math.PI / 2));
+  const angles = [start, ...sides, end], on = (angle: number): Pt => ({ x: middle.x + half * Math.cos(angle), y: middle.y + half * Math.sin(angle) }), whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  const round = angles.map((angle, k): Node => {
+    const last = angles.length - 1, p = k === 0 ? from : k === last ? to : whole(on(angle));
+    const arm = (other: number | undefined, way: number) => { const by = (4 / 3) * Math.tan(Math.abs(angle - other!) / 4) * half * way; return whole({ x: p.x + by * Math.sin(angle), y: p.y - by * Math.cos(angle) }); };
+    return { ...p, ...(k > 0 && { in: arm(angles[k - 1], -1) }), ...(k < last && { out: arm(angles[k + 1], 1) }), smooth: true };
+  });
   // The ring starts anew at the end, so that no place in it is cut in two.
   return [...round, ...[...nodes.slice(i + 2), ...nodes.slice(0, i)].slice(i + 2 > nodes.length ? 1 : 0)];
 }
@@ -93,7 +101,7 @@ export function strokeShape(touches: readonly Touch[], width: number, ink: Shape
   const cap = (i: number, from: number) => Array.from({ length: 15 }, (_, k) => off(i, from - ((k + 1) * Math.PI) / 16));
   const ahead = Math.ceil((2 * width) / step), left = unlooped(way.map((_, i) => off(i, Math.PI / 2)), ahead), right = unlooped(way.map((_, i) => off(n - 1 - i, -Math.PI / 2)), ahead);
   const xs = way.map((p) => p.x), ys = way.map((p) => p.y), size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) + width;
-  const edge = { grain: 1, size, span: Math.max(3, Math.min(12, width / 6)) };
+  const edge = { grain: 1, size, loose: Math.max(1.5, LOOSE * size), span: Math.max(3, Math.min(12, width / 6)) };
   // The sides with flat ends first: a round end of three points then takes the place of each.
   const flat = nodesOf([...left, ...right], edge), end = capped(capped(flat, left.at(-1)!, right[0]!, way[n - 1]!, ends[n - 1]!), right.at(-1)!, left[0]!, way[0]!, { ...ends[0]!, at: ends[0]!.at + Math.PI });
   const nodes = end ?? nodesOf([...left, ...cap(n - 1, Math.PI / 2), ...right, ...cap(0, -Math.PI / 2)], edge);

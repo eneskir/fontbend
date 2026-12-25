@@ -1,11 +1,11 @@
 /**
  * My fonts in the drawer: the fonts the user changed in this browser (core/recent), each "Ag" drawn
- * in its own settings over a line saying where its sliders stand. A font joins the list the first time it changes; clicking one brings it back,
+ * in its own settings over a line saying where its sliders stand. A font joins the list the first time it changes or is saved to a file; clicking one brings it back,
  * and the latest opens again when Fontbend does. New font below the list starts another, from the
  * font list or from a file.
  */
 import type { Catalog } from "../core/catalog";
-import { axisValue, featureSettings, movesDrawn, variationSettings, type EditorState } from "../core/editor";
+import { axisValue, featureSettings, movesDrawn, pictured, variationSettings, type EditorState } from "../core/editor";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
 import { baseFont } from "../core/mixing";
@@ -55,6 +55,8 @@ export type MyFonts = {
   openFor(sha256: string): boolean;
   /** The next change starts a new entry instead of updating the one being edited. */
   detach(): void;
+  /** Lists the font on screen as it is, changed or not: it was saved to a file, so it is the user's work. */
+  keep(): void;
   /** The entry being edited, if any, and opening one by id; for the page to come back as it was after a reload. */
   currentId(): string | null;
   openId(id: string): boolean;
@@ -115,13 +117,15 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (baseFont(now.font) !== baseFont(before.font)) setCurrent(null);
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
-    if (!hasChanges(now)) return;
+    if (hasChanges(now)) add(now);
+  });
+  const add = (now: EditorState) => {
     current ??= crypto.randomUUID();
     const file = now.font.local?.fileName, shapes = shapesText(now.settings.drawings);
     list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(save, SAVE_AFTER);
-  });
+  };
   window.addEventListener("pagehide", save);
   // Another tab wrote its list.
   window.addEventListener("storage", (e) => {
@@ -134,7 +138,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const date = new Intl.DateTimeFormat(currentLang(), { day: "numeric", month: "short" });
 
   const item = (e: RecentEntry, s: EditorState) => {
-    const sample = h("span", { class: "mine-sample", "aria-hidden": "true" }, "Ag");
+    const letters = pictured(s, "Ag"), sample = h("span", { class: "mine-sample", "aria-hidden": "true" }, letters);
     sample.style.fontFamily = `"${previewFamily(s.font)}"`;
     sample.style.fontVariationSettings = variationSettings(s);
     sample.style.fontFeatureSettings = featureSettings(s);
@@ -151,12 +155,12 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     }, () => {});
     // The font on screen has its effect drawn already (ui/preview.ts), another's is drawn for these two letters.
     if (s.settings.effect && e.id === current) sample.style.fontFamily = `var(--fx, "fb-none"), ${sample.style.fontFamily}`;
-    else if (s.settings.effect) effectThumb(s, "Ag", e.link).then((family) => { sample.style.fontFamily = `"${family}"`; sample.style.transform = ""; }, () => {});
+    else if (s.settings.effect) effectThumb(s, letters, e.link).then((family) => { sample.style.fontFamily = `"${family}"`; sample.style.transform = ""; }, () => {});
     // Hidden until its font arrives, so a fallback is never shown as the user's font.
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
     return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
       sample,
-      h("span", { class: "mine-summary" }, settingsSummary(s)),
+      h("span", { class: "mine-summary" }, settingsSummary(s) || t("preview.asDesigned", { family: s.font.family })),
       ...(breakNotice(s) ? [h("span", { class: "mine-breaks" }, t("mine.breaks"))] : []),
       h("span", { class: "mine-meta" }, h("span", {}, nameOf(e, s)), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
   };
@@ -259,6 +263,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
     openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
     detach() { setCurrent(null); },
+    keep() { if (!current) { add(store.get()); render(); } },
     full: () => full,
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,

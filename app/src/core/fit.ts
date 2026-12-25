@@ -13,8 +13,6 @@ export type Curve = { readonly from: Pt; readonly out: Pt | null; readonly in: P
 const TOLERANCE = 1;
 /** Edges that meet at a sharper angle than this, in radians, form a corner. */
 export const CORNER = 0.05;
-/** An edge this near to level or upright, in radians, has reached its furthest point there. */
-const LEVEL = 0.02;
 
 const minus = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y });
 const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
@@ -77,19 +75,4 @@ export function along(points: readonly Pt[], a: Pt, out: Pt, d: Pt, back: Pt): {
     if (worst < TOLERANCE / 4) break;
   }
   return { curve: best, off };
-}
-
-/** The closed contour as lines and as few cubic curves as follow it. */
-export function fewer(contour: readonly Segment[]): Curve[] {
-  const n = contour.length, level = (p: Pt) => Math.min(Math.abs(p.x), Math.abs(p.y)) < LEVEL;
-  // A new curve starts at a corner, beside a line and at a furthest point.
-  const starts = contour.flatMap((s, i) => {
-    const before = contour[(i + n - 1) % n]!;
-    return s.cx === null || before.cx === null || turn(arrives(before), leaves(s)) >= CORNER || level(leaves(s)) ? [i] : [];
-  });
-  if (!starts.length) starts.push(0);
-  return starts.flatMap((from, k) => {
-    const to = starts[(k + 1) % starts.length]!, length = (to - from + n) % n || n;
-    return fitted(Array.from({ length }, (_, i) => contour[(from + i) % n]!));
-  });
 }

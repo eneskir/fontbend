@@ -9,7 +9,7 @@ import type { AxisSetting } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { CatalogFont } from "./catalog";
 import type { Linked } from "./download";
-import { italicFont } from "./italic";
+import { isItalic, italicFont } from "./italic";
 import { FAMILY_WEIGHTS, kitAt, kitWeight, ownAt } from "./kitWeights";
 import { withBase, withOwn } from "./mixing";
 
@@ -111,12 +111,19 @@ export function familyMembers(font: CatalogFont, settings: Settings, choice: Fam
 }
 
 function membersOf(font: CatalogFont, settings: Settings, choice: FamilyChoice): Member[] {
-  const offers = familyOffers(font.axes, settings), italics = choice.italics && offers.italics && !font.italicOf, kit = font.mixed?.kit;
+  const offers = familyOffers(font.axes, settings), italics = choice.italics && offers.italics && !isItalic(font), kit = font.mixed?.kit;
   if (kit && choice.weights && !font.mixed?.weights) {
     const own = kitWeight(kit), slopes = familySettings(font.axes, settings, { weights: false, italics });
     return [own, ...FAMILY_WEIGHTS.filter((w) => w !== own)].flatMap((weight) => slopes.map((s) => ({ font: weight === own ? font : withOwn(font, { kit: kitAt(kit, weight), drawings: ownAt(kit, font.mixed!.drawings, weight) }), settings: s, weight })));
   }
   return familySettings(font.axes, settings, { weights: choice.weights && offers.weights, italics }).map((s, i) => (i === 0 ? { font, settings: s } : familyMember(font, s)));
+}
+
+/** The weights a family download holds beside the user's own: the four of the family, each held inside the font's own range. */
+export function weightsOf(font: CatalogFont, settings: Settings): number[] {
+  if (font.mixed?.kit && !font.mixed.weights) return [...FAMILY_WEIGHTS];
+  const wght = font.axes.find((a) => a.tag === "wght");
+  return wght && familyOffers(font.axes, settings).weights ? [...new Set(FAMILY_WEIGHTS.map((w) => Math.min(wght.max, Math.max(wght.min, w))))] : [];
 }
 
 /** Whether the download can hold more weights: a font with a Weight slider, or an alphabet made from numbers. */

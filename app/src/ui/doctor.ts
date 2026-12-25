@@ -7,6 +7,7 @@ import type { CatalogFont } from "../core/catalog";
 import { canFix, examine, type Finding } from "../core/doctor";
 import { featureSettings, setFill, setLevel, setPairing, type EditorState } from "../core/editor";
 import { baseFont } from "../core/mixing";
+import { LANGUAGE_LETTERS } from "../core/subsets";
 import { currentLang, listText, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
@@ -60,7 +61,9 @@ export function fontCheck(store: Store, back: () => void) {
 
   /** The missing letters, in the font itself once it has them. */
   const letters = (s: EditorState, f: Extract<Finding, { kind: "letters" }>) => {
-    const seen = f.missing.filter((c) => /[^\s\u00ad]/u.test(c)), el = h("p", { class: "check-sample" }, seen.slice(0, SHOWN).join(" ") + (seen.length > SHOWN ? " …" : ""));
+    const mine = LANGUAGE_LETTERS[currentLang()]?.letters ?? [], all = f.missing.filter((c) => /[^\s\u00ad]/u.test(c));
+    // A long list is cut, so the letters of the reader's own language come first in it.
+    const seen = [...all.filter((c) => mine.includes(c)), ...all.filter((c) => !mine.includes(c))], el = h("p", { class: "check-sample" }, seen.slice(0, SHOWN).join(" ") + (seen.length > SHOWN ? " …" : ""));
     if (s.settings.fill) {
       el.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
       el.style.fontVariationSettings = drawnSettings(s);
@@ -78,9 +81,9 @@ export function fontCheck(store: Store, back: () => void) {
     if (id !== asked) return;
     now = seen ?? [];
     details.disabled = !now.length;
-    const left = now.filter((f) => canFix(f) && !isFixed(s, f)).length;
-    summary.textContent = !seen ? t("doctor.failed") : left ? t("doctor.count", { n: left }) : now.some((f) => isFixed(s, f)) ? t("doctor.fixed") : t("doctor.good");
-    all.hidden = left < 2;
+    const left = now.filter((f) => canFix(f) && !isFixed(s, f));
+    summary.textContent = !seen ? t("doctor.failed") : left.length ? t("doctor.toFix", { faults: left.map((f) => words(f).title).join(", ") }) : now.some((f) => isFixed(s, f)) ? t("doctor.fixed") : t("doctor.good");
+    all.hidden = left.length < 2;
     // The button pressed is drawn again; the keyboard stays on it.
     const held = [...faults.querySelectorAll("button")].findIndex((b) => b === document.activeElement);
     faults.replaceChildren(...now.map((f) => {

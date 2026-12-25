@@ -51,7 +51,7 @@ describe("Characters", () => {
   it("keeps everything Western European keeps and the Turkish letters in Western European and Turkish", () => {
     const turkish = make("western-turkish");
     expect([...chars(western)].filter((c) => !chars(turkish).has(c))).toEqual([]);
-    expect(has(turkish, "ğĞıİşŞçöüðþý€")).toEqual(Array(13).fill(true));
+    expect(has(turkish, "ğĞıİşŞçöüðþý€₺")).toEqual(Array(14).fill(true));
     expect(checksumOk(turkish)).toBe(true);
   });
 

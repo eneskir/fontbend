@@ -39,3 +39,15 @@ export function listStep(key: string, i: number, n: number): number | null {
   if (key === "End") return n - 1;
   return null;
 }
+
+/** The text of an editable line: a line break the browser wrote as an element is one in the text too. */
+export function typedText(el: Node): string {
+  if (!el.textContent) return "";
+  let text = "";
+  for (const node of el.childNodes) {
+    if (node.nodeName === "BR") text += "\n";
+    else if (node.nodeType === 3) text += node.nodeValue ?? "";
+    else text += (text && /^(DIV|P)$/.test(node.nodeName) ? "\n" : "") + typedText(node);
+  }
+  return text;
+}

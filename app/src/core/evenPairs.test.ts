@@ -40,6 +40,10 @@ test("a letter drawn by hand is paired as it is drawn, and the user's own pairs 
   expect(kitPairs(KIT, {}).pairs.AV).toBeLessThan(0);
   expect(kitPairs(KIT, own).pairs.AA).toBeUndefined();
   expect(kitPairs(KIT, own)).toBe(kitPairs({ ...KIT }, own));
+  // Two letters drawn by hand stand as far apart as they were drawn.
+  const both = { A: { d: box(0, 0, 80, 700), advance: 80 }, V: { d: box(0, 0, 80, 700), advance: 80 } };
+  expect(["AV", "VA", "AA"].map((p) => kitPairs(KIT, both).pairs[p])).toEqual([undefined, undefined, undefined]);
+  expect(kitPairs(KIT, both).pairs.AW).toBeGreaterThan(0);
   const made = { pairs: { AV: -50, To: -90, Tö: -40 }, kin: new Map([["ö", "o"], ["ó", "o"], ["Á", "A"]]) };
   expect("To Tö Tó ÁV AV xy".split(" ").map((p) => pairRoom(made, { AV: 10, xy: 5 }, p[0]!, p[1]!))).toEqual([-90, -40, -90, -50, -40, 5]);
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
+import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
 import { KIT } from "./kit";
 import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
@@ -170,5 +170,9 @@ describe("the Weight a drawn letter was drawn at", () => {
     expect([drawn, made].map((s) => [s.settings.homes, followsWeight(s, "l")])).toEqual([[{}, null], [{}, null]]);
     expect(drawn.font.axes.map((a) => [a.tag, a.default, !!a.synthetic])).toEqual([["wght", 400, true]]);
     expect(setDrawing(startEditing(blank), "?", L).font.axes).toEqual([]);
+    // Its small pictures show the letters it has, not empty boxes.
+    const three = setDrawing(setDrawing(setDrawing(drawn, "A", L), "?", L), "g", L);
+    expect([startEditing(blank), drawn, made, startEditing(inter)].map((s) => pictured(s, "Ag"))).toEqual(["Ag", "l", "Ag", "Ag"]);
+    expect([pictured(three, "Ag"), [...pictured(three, "Agra")].sort().join("")]).toEqual(["Ag", "Agl"]);
   });
 });

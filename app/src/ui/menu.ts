@@ -19,6 +19,16 @@ export function menuButton(id: string, label: string, buttonContent: readonly (N
     menu.style.bottom = up ? `${window.innerHeight - r.top + gap}px` : "auto";
     menu.style.maxHeight = `${Math.max(0, up ? above : below)}px`;
   });
-  menu.addEventListener("toggle", (e) => button.setAttribute("aria-expanded", String((e as ToggleEvent).newState === "open")));
+  menu.addEventListener("toggle", (e) => {
+    const open = (e as ToggleEvent).newState === "open";
+    button.setAttribute("aria-expanded", String(open));
+    // The keyboard starts on the choice made, so the arrow keys work from the first press.
+    if (open) (menu.querySelector<HTMLElement>("input:checked") ?? menu.querySelector<HTMLElement>("input, button, a"))?.focus({ preventScroll: true });
+  });
+  // Going on with Tab leaves the menu, so it doesn't stay open over what has the keyboard then.
+  menu.addEventListener("focusout", (e) => {
+    const to = e.relatedTarget as Node | null;
+    if (to && !menu.contains(to) && !button.contains(to)) menu.hidePopover();
+  });
   return h("div", { class: "foot-item" }, button, menu);
 }

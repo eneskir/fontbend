@@ -143,6 +143,8 @@ export function createDesk(store: Store) {
       make();
     }
     if (now.settings.homes !== before.settings.homes) { make(); tell("shapes"); }
+    // Another alphabet under the drawn letters: the accented ones that follow them come from it, not from the old one.
+    if (now.settings.kit !== before.settings.kit) { made = null; make(); }
     refresh();
     const same = own && plain(now) === own.font;
     if (same && now.settings.axes !== before.settings.axes) return settle();

@@ -1,7 +1,7 @@
 import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
-import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, type FamilyChoice } from "../core/family";
+import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, menuName, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, weightsOf, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import type { LineFiles } from "../core/lines";
 import { PARTS_FOLDER, partFile, specimenHtml, standIns, webCss, webFormat, type StandIn, type WebFace } from "../core/webcode";
@@ -12,7 +12,7 @@ import { PROJECT_EXTENSION, writeProject } from "../core/project";
 import { linkText } from "../core/link";
 import { baseFont, creditsOf } from "../core/mixing";
 import { scriptChars } from "../core/scripts";
-import { uprightFont } from "../core/italic";
+import { isItalic, uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { featureSettings, followsWeight, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
@@ -24,13 +24,14 @@ import { LANGUAGE_LETTERS, SUBSETS, SUBSET_TEXT_MAX, droppedLetters, keepingSubs
 import { breakNotice, breakText } from "../core/summary";
 import { makeZip } from "../core/zip";
 import type { Store } from "../store";
-import { currentLang, num, t, tn, type Key } from "../i18n";
+import { currentLang, listText, num, t, tn, type Key } from "../i18n";
 import { h, tabArrows } from "./dom";
+import { fontChoices } from "./fontChoices";
 import { picturePanel } from "./picture";
 import { sheetPanel } from "./sheet";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
-import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, sampleFamilies, startedLoad } from "./faces";
+import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, glyphCount, sampleFamilies, startedLoad } from "./faces";
 import { MakeError, convertFont, cutFont, lineFiles, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -57,20 +58,17 @@ type MadeFont = {
 };
 type Made = { fonts: MadeFont[]; license: Uint8Array | null; stands: StandIn[]; /** The fonts of single lines made of these, by file name. */ lines: Map<string, LineFiles> };
 
-// Whether the download holds the weights and italics too, kept in this browser for every font.
-const FAMILY_KEY = "fontbend.family";
-const savedFamily = (): FamilyChoice => {
-  try {
-    const v = JSON.parse(localStorage.getItem(FAMILY_KEY) ?? "{}") as Partial<Record<keyof FamilyChoice, unknown>>;
-    return { weights: v.weights === true, italics: v.italics === true };
-  } catch { return { weights: false, italics: false }; }
-};
+// Whether the download holds the weights and italics too, kept in this browser for each font.
+const familyChoices = () => fontChoices<FamilyChoice>("fontbend.family", (stored) => {
+  const { weights, italics } = (stored ?? {}) as Partial<Record<keyof FamilyChoice, unknown>>;
+  return { weights: weights === true, italics: italics === true };
+});
 
 // Whether the WOFF2 comes in parts by language, kept in this browser for every font.
 const SPLIT_KEY = "fontbend.split";
 
-// The font's own axes a download keeps as sliders, by tag, kept in this browser for every font.
-const VARIABLE_KEY = "fontbend.variable";
+// The font's own axes a download keeps as sliders, by tag, kept in this browser for each font.
+const sliderChoices = () => fontChoices<readonly string[]>("fontbend.variable", (stored) => (Array.isArray(stored) ? stored.filter((x): x is string => typeof x === "string") : []));
 
 /** What the family's weights are called in the PDF, as fonts name them everywhere. */
 const WEIGHT_NAMES: Readonly<Record<number, string>> = { 100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
@@ -116,7 +114,7 @@ const fontInfo = (t: InfoText): FontInfo => ({
 const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
 
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
-export function download(store: Store, catalog: Catalog): { button: HTMLElement; panel: HTMLElement; openFaults: () => void } {
+export function download(store: Store, catalog: Catalog, saved: () => void): { button: HTMLElement; panel: HTMLElement; openFaults: () => void } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
@@ -161,28 +159,38 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   lineRow.el.append(lineSample);
   // What the SIL license allows, for a font that has it.
   const licenseLine = h("p", { class: "meta license-line" }, t("download.licenseLine"));
-  let family = savedFamily();
-  const familyRow = (key: keyof FamilyChoice, label: Key) => {
+  // What a font's download holds beside the font itself, by its upright's id: its family, its own axes kept as sliders, by tag
+  // (core/family), and the range each spans in the file until the page closes, the whole axis when none is set.
+  const families = familyChoices(), sliders = sliderChoices(), rangesOf = new Map<string, Record<string, readonly [number, number]>>();
+  let choicesFor = "", family: FamilyChoice = { weights: false, italics: false }, kept = new Set<string>(), ranges: Record<string, readonly [number, number]> = {};
+  /** Brings the choices made for the font on show. */
+  const readChoices = () => {
+    const id = uprightFont(baseFont(store.get().font)).id;
+    if (id === choicesFor) return;
+    choicesFor = id;
+    family = families.of(id);
+    kept = new Set(sliders.of(id));
+    rangesOf.set(id, ranges = rangesOf.get(id) ?? {});
+  };
+  readChoices();
+  const familyRow = (key: keyof FamilyChoice, label?: Key) => {
     const box = h("input", { type: "checkbox", class: "check", onchange: () => {
       family = { ...family, [key]: box.checked };
-      try { localStorage.setItem(FAMILY_KEY, JSON.stringify(family)); } catch { /* kept until the page closes */ }
+      families.set(choicesFor, family);
       show();
       if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
     } }) as HTMLInputElement;
-    box.checked = family[key];
-    return { box, el: h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, t(label))) };
+    const name = h("span", { class: "option-name" }, label ? t(label) : "");
+    return { box, name, el: h("label", { class: "option-row" }, box, name) };
   };
-  const weightsRow = familyRow("weights", "download.familyWeights"), italicsRow = familyRow("italics", "download.familyItalics");
-  const familyCount = h("p", { class: "meta" }), familyLinked = h("p", { class: "meta", hidden: true }, t("download.familyLinked")), familyDrawn = h("p", { class: "meta", hidden: true }, t("download.familyDrawn"));
+  const wordHelp = h("li", {});
+  const weightsRow = familyRow("weights"), italicsRow = familyRow("italics", "download.familyItalics");
+  const familyCount = h("p", { class: "meta" }), familyLinked = h("p", { class: "meta", hidden: true }), familyDrawn = h("p", { class: "meta", hidden: true }, t("download.familyDrawn"));
   const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("div", { class: "option-list" }, weightsRow.el, italicsRow.el), familyCount, familyLinked, familyDrawn);
-  // The font's own axes kept as sliders in the file, by tag, kept in this browser for every font (core/family).
-  const kept = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(VARIABLE_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })());
   const variableList = h("div", { class: "option-list" });
   const variableHint = h("p", { class: "meta" });
   const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableHint, variableList);
   let variableFor: CatalogFont | null = null;
-  // The range each kept axis spans in the file, by tag, until the page closes; the whole axis when none is set.
-  const ranges: Record<string, readonly [number, number]> = {};
   const remake = () => { show(); if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); } };
   const fillVariable = (font: CatalogFont) => {
     if (variableFor === font) return;
@@ -192,7 +200,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     variableList.replaceChildren(...offers.map((a) => {
       const box = h("input", { type: "checkbox", class: "check", checked: kept.has(a.tag), onchange: () => {
         if (box.checked) kept.add(a.tag); else kept.delete(a.tag);
-        try { localStorage.setItem(VARIABLE_KEY, JSON.stringify([...kept])); } catch { /* kept until the page closes */ }
+        sliders.set(choicesFor, [...kept]);
         span.hidden = !box.checked;
         remake();
       } }) as HTMLInputElement;
@@ -214,7 +222,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   /** The axis settings the download is made at: the sliders', with the axes kept as sliders over their ranges; an effect keeps none (core/effects). */
   const downloadAxes = () => { const s = store.get(); return s.settings.effect ? s.settings.axes : keptVariable(source().axes, s.settings.axes, kept, ranges); };
   /** The font the download is made from: the user's own, or an alphabet's with every weight when Weight is kept as a slider. */
-  const source = () => { const s = store.get(), all = slidingFont(s.font); return all !== s.font && kept.has("wght") && !s.settings.effect ? all : s.font; };
+  const source = () => { readChoices(); const s = store.get(), all = slidingFont(s.font); return all !== s.font && kept.has("wght") && !s.settings.effect ? all : s.font; };
   /** The user's own value on each axis; an alphabet's Weight is the one its strokes are at. */
   const ownAxes = () => { const s = store.get(), from = source(); return from === s.font ? s.settings.axes : { wght: from.axes[0]!.default, ...s.settings.axes }; };
   /** Each font the download holds, the user's own first. */
@@ -341,7 +349,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
       moreFormats,
       // Where the files go next, per program, for a first-time user (persona round 20.12).
       h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")),
-        h("ul", { class: "meta" }, ...(["word", "mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
+        h("ul", { class: "meta" }, wordHelp, ...(["mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
       licenseLine,
       copyCss, cssView, saveProject,
       h("p", { class: "meta" }, t("download.projectHint"))),
@@ -463,6 +471,9 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
 
   const show = () => {
     const s = store.get();
+    readChoices();
+    weightsRow.box.checked = family.weights;
+    italicsRow.box.checked = family.italics;
     fillVariable(s.font);
     variableList.hidden = !!s.settings.effect;
     variableHint.textContent = t(s.settings.effect ? "download.variableEffect" : "download.variableHint");
@@ -502,7 +513,7 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     const count = (broken ? 1 : 0) + dropped.length;
     problems.hidden = count === 0;
     saveText.textContent = count > 0 ? tn("download.zipProblems", count) : t("download.zip");
-    subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, s.font.glyphs); });
+    subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, glyphCount(s.font)); });
     subsetSelect.value = s.settings.subset;
     subsetTextField.hidden = s.settings.subset !== "text";
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
@@ -522,12 +533,19 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
     }
     const offers = familyOffers(source().axes, downloadAxes());
     weightsRow.el.hidden = !offersWeights(source(), downloadAxes());
-    // A font drawn from its own italic is the italic already.
-    italicsRow.el.hidden = !offers.italics || !!s.font.italicOf;
+    // A font drawn from its own italic is the italic already, and so is an opened one.
+    italicsRow.el.hidden = !offers.italics || isItalic(s.font);
     familyField.hidden = weightsRow.el.hidden && italicsRow.el.hidden;
     const fonts = familyField.hidden ? 1 : all.length;
-    familyCount.hidden = familyLinked.hidden = fonts === 1;
+    familyCount.hidden = fonts === 1;
     familyCount.textContent = tn("download.familyCount", fonts);
+    const inList = t("download.weightNames").split("|");
+    weightsRow.name.textContent = t("download.familyWeights", { names: listText(weightsOf(source(), downloadAxes()).map((w) => inList[w / 100 - 1] ?? String(w))) });
+    // The user's own weight may stand in Word's list under a name of its own, beside the family that has the bold.
+    const linkedNow = fonts === 1 ? null : buttonFamily(all.map((m) => madeNames(s.font, s.name ?? "", source().axes, m.settings, lookOf(s.settings), fontInfo(info), m.weight, m.linked)));
+    familyLinked.hidden = !linkedNow;
+    if (linkedNow) familyLinked.textContent = t(linkedNow.bold && linkedNow.lean ? "download.familyLinked" : linkedNow.bold ? "download.linkedBold" : "download.linkedItalic", { name: linkedNow.name });
+    wordHelp.textContent = t("download.use.word", { name: menuName(names) });
     familyDrawn.hidden = fonts === 1 || !Object.keys(s.settings.drawings).some((c) => followsWeight(s, c) === false);
   };
 
@@ -708,11 +726,18 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   }
 
   const saveBlob = (blob: Blob, name: string) => {
+    saved();
     const a = h("a", { href: URL.createObjectURL(blob), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  const saveZip = () => { if (zip && names) saveBlob(zip, `${fileStem(names)}.zip`); };
+  const saveZip = () => {
+    if (!zip || !names) return;
+    saveBlob(zip, `${fileStem(names)}.zip`);
+    // What a font was downloaded with stays its choice, also where it came from the font before.
+    families.set(choicesFor, family);
+    sliders.set(choicesFor, [...kept]);
+  };
   async function saveTtfOnly() {
     if (!made || !names) return;
     const bytes = await makeZip(downloadFiles(made.fonts.map((f) => ({ names: f.names, ttf: f.file })), made.license));
@@ -724,10 +749,21 @@ export function download(store: Store, catalog: Catalog): { button: HTMLElement;
   panel.addEventListener("toggle", (e) => {
     const open = (e as ToggleEvent).newState === "open";
     button.setAttribute("aria-expanded", String(open));
+    tallest = 0;
+    panel.style.removeProperty("--tallest");
     if (open) { show(); void faults.update(); const now = side(); if (now) now.show(); else void make(); }
     else { clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true; }
   });
   button.setAttribute("aria-expanded", "false");
+  // The window stays as tall as it has been while open: with a shorter picture or tab its foot moved up from under the
+  // pointer, and the next press fell outside and closed it.
+  let tallest = 0;
+  new ResizeObserver(() => {
+    const now = panel.offsetHeight;
+    if (now <= tallest) return;
+    tallest = now;
+    panel.style.setProperty("--tallest", `${now}px`);
+  }).observe(panel);
 
   store.subscribe((now, before) => {
     const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;

@@ -106,7 +106,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
     fade.set(Math.round(backdrop.opacity * 100));
     lean.set(Math.round((backdrop.place.a * 1800) / Math.PI) / 10);
     reset.hidden = !drawn;
-    another.hidden = !desk.another || (desk.blank && !shapes.length);
+    another.hidden = !desk.ready || !desk.another || (desk.blank && !shapes.length);
     note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : drawn ? (desk.home ? t("desk.yoursAt", { weight: num(desk.home) }) : t("desk.yours")) : t("desk.fonts");
     note.hidden = !note.textContent;
     follows.hidden = desk.follows === null;

@@ -6,7 +6,7 @@ import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, spacingStyle, type EditorState } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, pictured, spacingStyle, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { TEXT } from "../core/colour";
@@ -544,7 +544,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     let family: string | null = null;
     const plain = () => { letters.style.fontFamily = `${family ? `"${family}", ` : ""}${sampleFamilies(store.get().font)}`; };
     const face = id && effectFace((f) => { family = f; plain(); });
-    return { id, tile, plain, letters, draw: (s: EditorState) => face?.({ state: setEffect(s, TILE[id!]), text: "Agra" }) };
+    return { id, tile, plain, letters, draw: (s: EditorState) => face?.({ state: setEffect(s, TILE[id!]), text: pictured(s, "Agra") }) };
   });
   effectGrid.append(...effectTiles.map(({ tile }) => tile));
   let effectRulers: { of: string; list: Slider[] } | null = null;
@@ -590,6 +590,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     for (const { id, tile, plain, letters } of effectTiles) {
       tile.setAttribute("aria-pressed", String(id === (effect?.id ?? null)));
       plain();
+      letters.textContent = pictured(s, "Agra");
       letters.style.fontVariationSettings = drawnSettings(s);
       letters.style.fontFeatureSettings = featureSettings(s);
     }
@@ -632,7 +633,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   // «Compare with original» at the end of the names, beside the thumb that moves the slider.
   // On a phone the other settings sit far below in the page; the strip ends in a way to them (persona round 20.12).
   const more = h("button", { class: "foot-button slider-more", type: "button",
-    onclick: () => document.querySelector(".panel .section")?.scrollIntoView({ block: "start", behavior: "smooth" }) }, t("adjust.more"));
+    onclick: () => panel.querySelector(".section:not([hidden])")?.scrollIntoView({ block: "start", behavior: "smooth" }) }, t("adjust.more"));
   const tabRow = h("div", { class: "slider-tab-row" }, names, more, compareButton(store));
   // `picked`: the user chose it, so the arrow keys move it from then on.
   const choose = (tag: string, picked = false) => {

@@ -52,6 +52,25 @@ describe("a font file the user opened", () => {
     expect(unknown.signed).toBe(false);
     expect(downloadFiles([{ names: unknown, ttf: one }], null).map((f) => f.name)).toEqual([`${fileStem(unknown)}.ttf`]);
   });
+  it("keeps the style it already is: a bold italic is saved as one", () => {
+    const axes = [{ tag: "wght", min: 100, default: 700, max: 900, synthetic: "weight" }] as unknown as typeof roboto;
+    const own = (style: object) => ({ ...font, family: "Sample", local: { sha256: "ab".repeat(32), fileName: "Sample.ttf", license: "ofl", ...style } }) as CatalogFont;
+    const named = (style: object, at: Record<string, number> = {}, linked?: { weights: boolean }) => {
+      const names = madeNames(own(style), "Mine", axes, at, {}, undefined, undefined, linked);
+      return [names.style, fileStem(names)];
+    };
+    expect(named({ bold: true, italic: true })).toEqual(["Bold Italic", "Mine-BoldItalic"]);
+    expect(named({ bold: true })).toEqual(["Bold", "Mine-Bold"]);
+    expect(named({ italic: true })).toEqual(["Italic", "Mine-Italic"]);
+    expect(named({})).toEqual(["Regular", "Mine-Regular"]);
+    // Its settings are said too, so the four styles of one family do not take each other's file name.
+    expect(named({ bold: true, italic: true }, { wght: 800 })).toEqual(["Bold Italic", "Mine-wght800BoldItalic"]);
+    expect(named({ bold: true }, { wght: 400 })).toEqual(["Regular", "Mine-wght400"]);
+    // In a family with every weight, the weight says it.
+    expect(named({ bold: true, italic: true }, { wght: 400 }, { weights: true })).toEqual(["Italic", "Mine-Italic"]);
+    expect(named({ bold: true }, {}, { weights: true })).toEqual(["Bold", "Mine-Bold"]);
+    expect(named({ bold: true }, {}, { weights: false })).toEqual(["Bold", "Mine-Bold"]);
+  });
   it("goes with OFL.txt whatever its own license is once letters of an OFL font are in it", () => {
     const mixed = { ...opened("unknown"), mixed: { families: { fraunces: "Fraunces" }, credits: { fraunces: "Copyright 2018 The Fraunces Project Authors" } } } as unknown as CatalogFont;
     expect([font, opened("ofl"), opened("reserved"), opened("unknown"), mixed].map(isOfl)).toEqual([true, true, true, false, true]);

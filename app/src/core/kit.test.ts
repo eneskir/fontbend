@@ -5,7 +5,8 @@ import { parseCatalog } from "./catalog";
 import { resetAxes, setDrawing, setKit, startEditing } from "./editor";
 import { linkText, openLink } from "./link";
 import { openedFont, readFontFile } from "./open";
-import { drawnOutline } from "./shapes";
+import { pointAt } from "./planar";
+import { drawnOutline, inkOf } from "./shapes";
 import { KIT, KITS, KIT_CHARS, KIT_PARTS, KIT_RANGE, kitDrawings, kitLetters, kitText, readKit, type Kit } from "./kit";
 
 /** The ink's box, from the outline's own points. */
@@ -83,6 +84,19 @@ test("a letter drawn by hand is left out, and its accented letters are made from
   expect(drawn.ç!.d).not.toBe(kitDrawings(KIT).ç!.d);
   expect(drawnOutline(kitLetters(KIT, own, "ç").get("ç")!)).toEqual(drawn.ç);
   expect(drawn.Ç).toEqual(kitDrawings(KIT).Ç);
+});
+
+test("the space under an arch is highest near its middle, and the arch leaves its stem below the stem's top", () => {
+  for (const kit of [KIT, { ...KIT, stem: 34, bar: 30 }, { ...KIT, stem: 118, bar: 98, width: 62 }, { ...KIT, stem: 190, bar: 140, width: 90 }, { ...KIT, stem: 110, width: 150 }]) {
+    const ink = inkOf(kitLetters(kit, {}, "n").get("n")!.shapes)!, left = Math.min(...ink.flat().map((s) => s.x0)) + kit.stem, right = Math.max(...ink.flat().map((s) => s.x0)) - kit.stem;
+    /** The edges the upright line at `x` crosses above the middle, from below. */
+    const edges = (x: number) => ink.flat().flatMap((s) => Array.from({ length: 41 }, (_, i) => pointAt(s, i / 40))).filter((p) => Math.abs(p.x - x) < 3 && p.y > 250).map((p) => p.y).sort((a, b) => a - b);
+    const free = right - left, at = Array.from({ length: 19 }, (_, i) => left + (free * (i + 1)) / 20), under = at.map((x) => edges(x)[0] ?? 0), high = Math.max(...under);
+    const level = at.filter((_, i) => under[i]! > high - 1.5), middle = ((level[0]! + level.at(-1)!) / 2 - left) / free;
+    expect(middle, kitText(kit)).toBeGreaterThan(0.41);
+    expect(middle, kitText(kit)).toBeLessThan(0.6);
+    expect(Math.max(...edges(left + 4)), kitText(kit)).toBeLessThan(kit.small);
+  }
 });
 
 test("the numbers as text, and nothing else", () => {

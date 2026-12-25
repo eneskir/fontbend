@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import data from "../catalog.json";
 import { parseCatalog, type FontFile } from "../core/catalog";
 import { catalogFiles } from "../core/fixtures";
-import { setAxis, setDrawing, setKern, setKit, setPairing, type EditorState } from "../core/editor";
+import { setAxis, setDrawing, setKern, setKit, setPairing, setWordSpacing, type EditorState } from "../core/editor";
 import { loadInstancer, type Instancer } from "../core/harfbuzz";
 import { drawnOf, KITS } from "../core/kit";
+import { lettersOf } from "../core/letters";
 import { drawnOutline } from "../core/shapes";
 import { charsOf, engine, pathIn } from "./engine";
 import { readSource, writeSource, type Source } from "./source";
@@ -107,6 +108,16 @@ describe("what a person changed on the page", () => {
     const more = await back(own, (x) => { const l = drawnOf(x.settings.drawings["b"]!)!, shapes = [...l.shapes, l.shapes[0]!]; return setDrawing(x, "b", { ...drawnOutline({ ...l, shapes })!, shapes }); });
     expect(more.source.letters.b!.shapes.slice(0, 2)).toEqual(own.letters.b!.shapes);
     expect(more.source.letters.b!.shapes.length).toBe(3);
+  });
+
+  it("has the space between words as wide as the file says, and theirs once they changed it", async () => {
+    const s = source({ alphabet: KITS.narrow, sizes: { x: 480 }, space: "x*.5" }), state = await app.stateOf(s), width = async (of: EditorState) => lettersOf((await app.make(of)).bytes)(" ", {})!.advance;
+    expect(await width(state)).toBe(240);
+    expect((await back(s, (x) => x)).changes).toEqual([]);
+    const { changes, source: theirs } = await back(s, (x) => setWordSpacing(x, x.settings.wordSpacing + 25));
+    expect([changes, theirs.space]).toEqual([["space: 240 -> 265"], 265]);
+    expect(await width(await app.stateOf(theirs))).toBe(265);
+    await expect(app.stateOf(source({ alphabet: KITS.narrow, space: 2000 }))).rejects.toThrow(/^space: it is 2000; in this font it goes from [0-9]+ to [0-9]+$/);
   });
 
   it("says where a stroke or a size by name became plain points, and keeps the words of all they left alone", async () => {

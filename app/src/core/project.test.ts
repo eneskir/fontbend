@@ -27,6 +27,9 @@ describe("project files", () => {
     expect(opened.settings.drawings.l!.shapes).toBeUndefined();
     expect(withShapes(opened, p.shapes).settings).toEqual(state.settings);
     expect(withShapes(opened, p.shapes).font.id).toBe(state.font.id);
+    // The font is made from the shapes, not taken from the one the link alone made first.
+    expect(opened.font.mixed!.drawings.l!.shapes).toBeUndefined();
+    expect(withShapes(opened, p.shapes).font.mixed!.drawings.l!.shapes).toEqual(shapes);
   });
 
   it("carry the user's own font file byte for byte", () => {

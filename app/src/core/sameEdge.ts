@@ -5,6 +5,7 @@
  * weight is there a point where its neighbours meet.
  */
 import type { Segment } from "./glyf";
+import { handles, part, piecesFor, withoutKinks } from "./quads";
 import { inkOf, type Drawn, type Shape } from "./shapes";
 import type { Pt } from "./svg";
 
@@ -29,11 +30,6 @@ const sidesOf = (shapes: readonly Shape[]): Side[] => shapes.flatMap((s, i) => s
 }));
 
 const mix = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-/** The part of a cubic from `a` to `b` of its way; backwards when `b` comes first. */
-function part([p0, p1, p2, p3]: Side["p"], a: number, b: number): Side["p"] {
-  const blossom = (r: number, s: number, t: number) => { const q0 = mix(p0, p1, r), q1 = mix(p1, p2, r), q2 = mix(p2, p3, r); return mix(mix(q0, q1, s), mix(q1, q2, s), t); };
-  return [blossom(a, a, a), blossom(a, a, b), blossom(a, b, b), blossom(b, b, b)];
-}
 const place = ({ curve, p: [a, b, c, d] }: Side, t: number): Pt => {
   const u = 1 - t, q = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const;
   return curve ? { x: q[0] * a.x + q[1] * b.x + q[2] * c.x + q[3] * d.x, y: q[0] * a.y + q[1] * b.y + q[2] * c.y + q[3] * d.y } : mix(a, d, t);
@@ -103,9 +99,6 @@ function seats(order: readonly number[], ids: readonly number[]): number[] {
   for (const id of [...ids].reverse()) { k = order.lastIndexOf(id, k - 1); if (k < 0) return []; out.unshift(k); }
   return out;
 }
-
-/** How many quadratics draw a cubic closely enough. */
-const pieces = ([a, b, c, d]: Side["p"]) => Math.ceil(Math.cbrt((Math.sqrt(3) / 36) * Math.hypot(d.x - 3 * c.x + 3 * b.x - a.x, d.y - 3 * c.y + 3 * b.y - a.y) / TOLERANCE));
 
 /** A closed sliver where two strokes only just meet: nothing to see, and not there at other weights. */
 const sliver = (c: readonly Segment[]) => Math.abs(c.reduce((n, s) => n + s.x0 * s.y1 - s.x1 * s.y0, 0)) < 2 * c.reduce((n, s) => n + Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0);
@@ -182,19 +175,12 @@ function sameEdge(traced: readonly Traced[]): Omit<Weights, "advances"> | null {
     order.forEach((_, k) => {
       const here = drawnRows.map((r) => r[k]!), curve = here.some((s) => s.side?.curve);
       const drawn = here.map((s): Side["p"] => (s.side && s.a !== s.b ? part(s.side.p, s.a, s.b) : [s.from, s.from, s.from, s.from]));
-      const count = curve ? Math.max(1, ...drawn.map(pieces)) : 0;
-      here.forEach((s, w) => {
-        at[w]!.push(s.from);
-        for (let i = 0; i < count; i++) {
-          const [a, b, c, d] = part(drawn[w]!, i / count, (i + 1) / count);
-          at[w]!.push({ x: (3 * (b.x + c.x) - a.x - d.x) / 4, y: (3 * (b.y + c.y) - a.y - d.y) / 4 });
-          if (i < count - 1) at[w]!.push(d);
-        }
-      });
-      on.push(true);
-      for (let i = 0; i < count; i++) { on.push(false); if (i < count - 1) on.push(true); }
+      const count = curve ? piecesFor(drawn, TOLERANCE) : 0;
+      // The pieces go over into each other in the middle of their handles, at every weight: TrueType puts those points in by itself.
+      here.forEach((s, w) => at[w]!.push(s.from, ...(count ? handles(drawn[w]!, count) : [])));
+      on.push(true, ...new Array<boolean>(count).fill(false));
     });
     ends.push(on.length - 1);
   }
-  return { on, ends, at: at.map((ps) => ps.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))) };
+  return withoutKinks({ on, ends, at: at.map((ps) => ps.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))) });
 }

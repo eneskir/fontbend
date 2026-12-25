@@ -15,6 +15,7 @@ import { readTables, view, writeFont } from "./sfnt";
 import { formOf, withForms } from "./forms";
 import { joins, keyText, readKey, withJoins } from "./ligatures";
 import { shapesText, type Shape } from "./shapes";
+import { smooth } from "./quads";
 import { readOutline, type Outline } from "./svg";
 import { encodeSimple } from "./transform";
 import { variantOf, withVariants } from "./variants";
@@ -181,7 +182,7 @@ export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font
   let top = 0, foot = 0;
   for (const c of chars) {
     const outline = readOutline(drawings[c]!.d, em)!;
-    const data = encodeSimple({ points: outline.points, ends: outline.ends }, true);
+    const data = encodeSimple(smooth(outline.points, outline.ends, em / 1000), true);
     const g = gids.get(c)!;
     for (const { y } of outline.points) { top = Math.max(top, y); foot = Math.min(foot, y); }
     replaced.set(g, { data, lsb: view(data).getInt16(2) });

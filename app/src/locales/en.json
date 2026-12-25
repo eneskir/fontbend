@@ -491,6 +491,7 @@
   "picture.save": "Download PNG",
   "picture.saveSvg": "Download SVG",
   "picture.svgMissing": "An SVG can hold only letters the font has.",
+  "name.rename": "Rename “{name}”",
   "download.fontName": "Font name",
   "download.info": "Font details",
   "download.infoNote": "Optional. The original copyright and the OFL stay; your name is added beside them. This browser remembers what you type.",

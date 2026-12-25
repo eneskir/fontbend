@@ -491,6 +491,7 @@
   "picture.save": "Télécharger le PNG",
   "picture.saveSvg": "Télécharger le SVG",
   "picture.svgMissing": "Un SVG ne peut contenir que les lettres présentes dans la police.",
+  "name.rename": "Renommer « {name} »",
   "download.fontName": "Nom de la police",
   "download.info": "Informations de la police",
   "download.infoNote": "Facultatif. Le copyright d'origine et l'OFL restent ; ton nom s'ajoute à côté. Ce navigateur garde ce que tu écris.",

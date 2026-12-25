@@ -4,12 +4,12 @@ import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
 import { selectFont, setKit, startEditing, withShapes } from "./core/editor";
 import { KIT } from "./core/kit";
-import { madeNames } from "./core/download";
 import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
 import { skipLink, watchKeys } from "./ui/keys";
 import { h } from "./ui/dom";
 import { leftToFix } from "./ui/doctor";
+import { docName } from "./ui/docName";
 import { download } from "./ui/download";
 import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
@@ -80,17 +80,6 @@ if (mine.uses(BLANK_SHA256) || [location.href, ...pageLink()].some((link) => lin
 else start();
 leavePage(store, mine);
 
-// The same name the Download panel writes into the font; a phone shows only the font's (or the given) name, as
-// «My Roboto Flex» did not fit (design S8 V5), and the whole name stays in the title.
-const fullName = h("span", { class: "doc-name-full" }), shortName = h("span", { class: "doc-name-short", "aria-hidden": "true" });
-const docName = h("h1", { class: "doc-name" }, fullName, shortName);
-const name = () => {
-  const s = store.get(), family = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes).family;
-  fullName.textContent = docName.title = family;
-  shortName.textContent = s.name?.trim() ? family : s.font.family;
-};
-name();
-store.subscribe((now, before) => { if (now.font !== before.font || now.name !== before.name) name(); });
 const dl = download(store, catalog, mine.keep);
 
 const list = fontList(store, catalog, () => opener.choose()), fonts = list.el;
@@ -177,7 +166,7 @@ for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
 // controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.
 // Undo and Redo sit over the panel, beside sharing and Download, leaving the canvas's part of the bar to the sample's controls.
 const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, steps.undo, steps.redo), copyLinkButton(store), dl.button);
-const bar = h("header", { class: "app-bar" }, grip, docName, toolbar, barEnd);
+const bar = h("header", { class: "app-bar" }, grip, docName(store), toolbar, barEnd);
 compactBar(bar);
 // On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.
 const tabsEnd = () => document.documentElement.style.setProperty("--tabs-end", `${Math.round(tabs.bar.getBoundingClientRect().bottom + scrollY)}px`);

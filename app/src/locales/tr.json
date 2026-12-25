@@ -491,6 +491,7 @@
   "picture.save": "PNG indir",
   "picture.saveSvg": "SVG indir",
   "picture.svgMissing": "SVG yalnızca fontta olan harfleri taşıyabilir.",
+  "name.rename": "“{name}” adını değiştir",
   "download.fontName": "Font adı",
   "download.info": "Font bilgileri",
   "download.infoNote": "İsteğe bağlı. Asıl fontun telif satırı ve OFL lisansı kalır; senin adın yanlarına eklenir. Yazdıklarını bu tarayıcı hatırlar.",

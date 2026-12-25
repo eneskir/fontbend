@@ -528,6 +528,7 @@
   "download.weightNames": "Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black",
   "download.familyItalics": "Juga miring",
   "download.familyDrawn": "Huruf yang tidak mengikuti ketebalan tetap sama di setiap ketebalan.",
+  "download.ownRegular": "Ketebalan pilihanmu menjadi Regular keluarga ini.",
   "download.familyLinked": "Pasang bersama, lalu tombol B dan I di Word memakai huruf tebal dan miring asli “{name}”.",
   "download.linkedBold": "Pasang bersama, lalu tombol B di Word memakai huruf tebal asli “{name}”.",
   "download.linkedItalic": "Pasang bersama, lalu tombol I di Word memakai huruf miring asli “{name}”.",

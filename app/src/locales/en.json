@@ -528,6 +528,7 @@
   "download.weightNames": "Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black",
   "download.familyItalics": "Italics too",
   "download.familyDrawn": "Letters you set not to follow Weight stay the same in every weight.",
+  "download.ownRegular": "Your Weight is this family's Regular.",
   "download.familyLinked": "Install them together, and the B and I buttons in Word give “{name}” its real bold and italic.",
   "download.linkedBold": "Install them together, and the B button in Word gives “{name}” its real bold.",
   "download.linkedItalic": "Install them together, and the I button in Word gives “{name}” its real italic.",

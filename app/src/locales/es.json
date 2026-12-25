@@ -528,6 +528,7 @@
   "download.weightNames": "Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black",
   "download.familyItalics": "También cursivas",
   "download.familyDrawn": "Las letras que no siguen el peso quedan iguales en todos los pesos.",
+  "download.ownRegular": "Tu Peso es la Regular de esta familia.",
   "download.familyLinked": "Instálalas juntas y los botones N y K de Word usan la negrita y la cursiva reales de «{name}».",
   "download.linkedBold": "Instálalas juntas y el botón N de Word usa la negrita real de «{name}».",
   "download.linkedItalic": "Instálalas juntas y el botón K de Word usa la cursiva real de «{name}».",

@@ -1,6 +1,6 @@
 /**
  * A family download: the font as made, then the same settings at Thin, Regular, Bold and Black,
- * each upright and leaning when italics are asked for. The members are named as one family by
+ * each upright and leaning when italics are asked for. A Weight of the user's own takes the Regular's place. The members are named as one family by
  * weight and lean, its Regular, Italic, Bold and Bold Italic linked, so the B and I buttons of
  * Word and other apps use them; what else was moved is in every member's name (core/download).
  */
@@ -38,6 +38,24 @@ export function familyOffers(axes: readonly Axis[], settings: Settings): FamilyC
   return { weights: !!wght && wght.min < wght.max && typeof (settings.wght ?? wght.default) === "number", italics: slopes(axes, settings) !== null };
 }
 
+/** The weights of a family inside the font's own range. */
+const heldWeights = (wght: Axis): number[] => [...new Set(FAMILY_WEIGHTS.map((w) => Math.min(wght.max, Math.max(wght.min, w))))];
+
+/**
+ * The user's own Weight when the family has it as its Regular, so the B button finds the bold of the very font they
+ * made: any weight under SemiBold that is not one of the family's already, where the font reaches Bold. Any other stays beside the family.
+ */
+export function ownRegular(axes: readonly Axis[], settings: Settings): number | null {
+  const wght = axes.find((a) => a.tag === "wght"), own = settings.wght ?? wght?.default;
+  return wght && wght.max >= 700 && typeof own === "number" && own < 600 && !heldWeights(wght).includes(own) ? own : null;
+}
+
+/** The family's weights beside the Regular's place, which the user's own may have taken. */
+function familyWeights(wght: Axis, own: number | null): number[] {
+  const regular = Math.min(wght.max, Math.max(wght.min, 400));
+  return heldWeights(wght).map((w) => (own !== null && w === regular ? own : w));
+}
+
 /**
  * The settings of each font the download holds, the user's own first; a member that would carry
  * the same name as an earlier one (core/settingsCode) is the same font and goes.
@@ -45,7 +63,7 @@ export function familyOffers(axes: readonly Axis[], settings: Settings): FamilyC
 export function familySettings(axes: readonly Axis[], settings: Settings, choice: FamilyChoice): Settings[] {
   const offers = familyOffers(axes, settings);
   const wght = axes.find((a) => a.tag === "wght");
-  const weights = choice.weights && offers.weights && wght ? FAMILY_WEIGHTS.map((w) => Math.min(wght.max, Math.max(wght.min, w))) : [null];
+  const weights = choice.weights && offers.weights && wght ? familyWeights(wght, ownRegular(axes, settings)) : [null];
   const slope = choice.italics ? slopes(axes, settings) : null;
   const leans = slope ? [slope.upright, slope.lean] : [{}];
   const all = [settings, ...weights.flatMap((w) => leans.map((l) => ({ ...settings, ...(w === null ? {} : { wght: w }), ...l })))];
@@ -101,7 +119,7 @@ export function familyMember(font: CatalogFont, settings: Readonly<Record<string
   return { font: withBase(font, italic), settings: rest };
 }
 
-/** One font of a download. `weight`: the family weight an alphabet made from numbers is drawn at, when its family is asked for. `linked`: how it is named in a download of more than one (core/download). */
+/** One font of a download. `weight`: the family weight it goes by, for an alphabet made from numbers and for a Weight of the user's own that is the family's Regular. `linked`: how it is named in a download of more than one (core/download). */
 export type Member = { readonly font: CatalogFont; readonly settings: Settings; readonly weight?: number; readonly linked?: Linked };
 
 /** The fonts a download holds, the user's own first. */
@@ -116,14 +134,19 @@ function membersOf(font: CatalogFont, settings: Settings, choice: FamilyChoice):
     const own = kitWeight(kit), slopes = familySettings(font.axes, settings, { weights: false, italics });
     return [own, ...FAMILY_WEIGHTS.filter((w) => w !== own)].flatMap((weight) => slopes.map((s) => ({ font: weight === own ? font : withOwn(font, { kit: kitAt(kit, weight), drawings: ownAt(kit, font.mixed!.drawings, weight) }), settings: s, weight })));
   }
-  return familySettings(font.axes, settings, { weights: choice.weights && offers.weights, italics }).map((s, i) => (i === 0 ? { font, settings: s } : familyMember(font, s)));
+  const weights = choice.weights && offers.weights, own = weights ? ownRegular(font.axes, settings) : null;
+  return familySettings(font.axes, settings, { weights, italics }).map((s, i) => ({
+    ...(i === 0 ? { font, settings: s } : familyMember(font, s)),
+    ...(own !== null && (s.wght ?? own) === own ? { weight: 400 } : {}),
+  }));
 }
 
 /** The weights a family download holds beside the user's own: the four of the family, each held inside the font's own range. */
 export function weightsOf(font: CatalogFont, settings: Settings): number[] {
   if (font.mixed?.kit && !font.mixed.weights) return [...FAMILY_WEIGHTS];
   const wght = font.axes.find((a) => a.tag === "wght");
-  return wght && familyOffers(font.axes, settings).weights ? [...new Set(FAMILY_WEIGHTS.map((w) => Math.min(wght.max, Math.max(wght.min, w))))] : [];
+  const own = ownRegular(font.axes, settings);
+  return wght && familyOffers(font.axes, settings).weights ? familyWeights(wght, own).filter((w) => w !== own) : [];
 }
 
 /** Whether the download can hold more weights: a font with a Weight slider, or an alphabet made from numbers. */

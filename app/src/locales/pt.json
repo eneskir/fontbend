@@ -528,6 +528,7 @@
   "download.weightNames": "Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black",
   "download.familyItalics": "Também itálicos",
   "download.familyDrawn": "As letras que não seguem o peso ficam iguais em todos os pesos.",
+  "download.ownRegular": "Seu Peso é a Regular desta família.",
   "download.familyLinked": "Instale todas juntas, e os botões N e I do Word usam o negrito e o itálico reais de “{name}”.",
   "download.linkedBold": "Instale todas juntas, e o botão N do Word usa o negrito real de “{name}”.",
   "download.linkedItalic": "Instale todas juntas, e o botão I do Word usa o itálico real de “{name}”.",

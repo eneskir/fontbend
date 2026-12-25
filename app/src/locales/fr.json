@@ -528,6 +528,7 @@
   "download.weightNames": "Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black",
   "download.familyItalics": "Aussi les italiques",
   "download.familyDrawn": "Les lettres qui ne suivent pas la graisse restent les mêmes dans toutes les graisses.",
+  "download.ownRegular": "Ta Graisse devient la Regular de cette famille.",
   "download.familyLinked": "Installe-les ensemble : les boutons G et I de Word utilisent alors le vrai gras et le vrai italique de « {name} ».",
   "download.linkedBold": "Installe-les ensemble : le bouton G de Word utilise alors le vrai gras de « {name} ».",
   "download.linkedItalic": "Installe-les ensemble : le bouton I de Word utilise alors le vrai italique de « {name} ».",

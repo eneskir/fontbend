@@ -3,7 +3,7 @@ import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { buttonFamily, fileStem, madeNames, menuName } from "./download";
 import type { Axis } from "./axis";
-import { familyMembers, familyOffers, familySettings, keptVariable, offersWeights, slidingFont, variableOffers, weightsOf } from "./family";
+import { familyMembers, familyOffers, familySettings, keptVariable, offersWeights, slidingFont, ownRegular, variableOffers, weightsOf } from "./family";
 import { FAMILY_WEIGHTS, kitAt, kitWeight } from "./kitWeights";
 import { BLANK_SHA256, blankFont } from "./blank";
 import { setKit, startEditing } from "./editor";
@@ -41,9 +41,23 @@ describe("keptVariable", () => {
 
 describe("family download", () => {
   it("adds Thin, Regular, Bold and Black after the font as made, each named by its weight", () => {
-    expect(stems("inter", { wght: 550 }, { weights: true, italics: false })).toEqual([
-      "Firstname-wght550", "Firstname-wght100", "Firstname-Regular", "Firstname-wght700", "Firstname-wght900",
+    expect(stems("inter", { wght: 650 }, { weights: true, italics: false })).toEqual([
+      "Firstname-wght650", "Firstname-wght100", "Firstname-Regular", "Firstname-wght700", "Firstname-wght900",
     ]);
+  });
+
+  it("puts a Weight of the user's own in the Regular's place, so the bold beside it is its own", () => {
+    const at = (id: string, wght: number) => familySettings(font(id).axes, { wght }, { weights: true, italics: false }).map((s) => s.wght);
+    expect(at("inter", 515)).toEqual([515, 100, 700, 900]);
+    expect(at("inter", 350)).toEqual([350, 100, 700, 900]);
+    // One of the family's own, and one as heavy as its bold, leave the Regular where it is.
+    expect(at("inter", 700)).toEqual([700, 100, 400, 900]);
+    expect(at("inter", 600)).toEqual([600, 100, 400, 700, 900]);
+    const inter = font("inter"), to = (max: number) => ownRegular(inter.axes.map((a) => (a.tag === "wght" ? { ...a, max } : a)), { wght: 515 });
+    expect(to(900)).toBe(515);
+    // Without a bold to go with it there is nothing to gain.
+    expect(to(650)).toBeNull();
+    expect(ownRegular(inter.axes, { wght: [300, 700] })).toBeNull();
   });
 
   it("keeps the font's other settings on every member", () => {
@@ -76,7 +90,10 @@ describe("family download", () => {
       ["Bold", "", "Firstname-Bold"], ["Bold Italic", "", "Firstname-BoldItalic"], ["Regular", "Black", "Firstname-Black"], ["Italic", "Black", "Firstname-BlackItalic"],
     ]);
     // A setting of the user's own is on every member, so it is in every name.
-    expect(named({ wght: 550, opsz: 20 }, { weights: true, italics: false }).map((n) => n[2])).toEqual(["Firstname-wght550opsz20", "Firstname-Thinopsz20", "Firstname-opsz20", "Firstname-opsz20Bold", "Firstname-Blackopsz20"]);
+    expect(named({ wght: 550, opsz: 20 }, { weights: true, italics: false }).map((n) => n[2])).toEqual(["Firstname-opsz20", "Firstname-Thinopsz20", "Firstname-opsz20Bold", "Firstname-Blackopsz20"]);
+    // The user's own weight is the family's Regular, upright and leaning; one too heavy for it keeps its number.
+    expect(named({ wght: 550 }, { weights: true, italics: true }).map((n) => n[2])).toEqual(["Firstname-Regular", "Firstname-Thin", "Firstname-ThinItalic", "Firstname-Italic", "Firstname-Bold", "Firstname-BoldItalic", "Firstname-Black", "Firstname-BlackItalic"]);
+    expect(named({ wght: 650 }, { weights: true, italics: false }).map((n) => n[2])).toEqual(["Firstname-wght650", "Firstname-Thin", "Firstname-Regular", "Firstname-Bold", "Firstname-Black"]);
     // Without the weights the user's own weight stays in the name, upright and leaning.
     expect(named({ wght: 700 }, { weights: false, italics: true }).map((n) => n.slice(0, 2))).toEqual([["Regular", "wght700"], ["Italic", "wght700"]]);
     // One font alone keeps the name it always had.
@@ -87,7 +104,10 @@ describe("family download", () => {
     const { axes } = font("inter"), all = (settings: Parameters<typeof familyMembers>[1], choice: Parameters<typeof familyMembers>[2]) =>
       buttonFamily(familyMembers(font("inter"), settings, choice).map((m) => madeNames(m.font, "Firstname", axes, m.settings, {}, undefined, m.weight, m.linked)));
     expect(all({ wght: 515 }, { weights: true, italics: false })).toEqual({ name: "Firstname", bold: true, lean: false });
-    expect(menuName(madeNames(font("inter"), "Firstname", axes, { wght: 515 }, {}, undefined, undefined, { weights: true }))).toBe("Firstname wght515");
+    const own = familyMembers(font("inter"), { wght: 515 }, { weights: true, italics: false })[0]!;
+    expect(menuName(madeNames(own.font, "Firstname", axes, own.settings, {}, undefined, own.weight, own.linked))).toBe("Firstname");
+    expect(own.weight).toBe(400);
+    expect(all({ wght: 650 }, { weights: true, italics: false })).toEqual({ name: "Firstname", bold: true, lean: false });
     expect(all({}, { weights: true, italics: true })).toEqual({ name: "Firstname", bold: true, lean: true });
     expect(all({ wght: 515 }, { weights: false, italics: true })).toEqual({ name: "Firstname wght515", bold: false, lean: true });
     expect(all({ wght: 515 }, { weights: false, italics: false })).toBeNull();
@@ -98,6 +118,7 @@ describe("family download", () => {
     expect(held(100, 900)).toEqual([100, 400, 700, 900]);
     expect(held(400, 700)).toEqual([400, 700]);
     expect(held(200, 400)).toEqual([200, 400]);
+    expect(weightsOf(font("inter"), { wght: 515 })).toEqual([100, 700, 900]);
   });
 
   it("leans as far as the font's own Slant goes, or as the user already leans", () => {

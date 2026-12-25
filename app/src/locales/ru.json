@@ -528,6 +528,7 @@
   "download.weightNames": "Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black",
   "download.familyItalics": "Также курсив",
   "download.familyDrawn": "Буквы, которые не следуют за насыщенностью, одинаковы во всех начертаниях.",
+  "download.ownRegular": "Выбранная насыщенность становится Regular этого семейства.",
   "download.familyLinked": "Установите их вместе, и кнопки Ж и К в Word возьмут настоящие полужирный и курсив шрифта «{name}».",
   "download.linkedBold": "Установите их вместе, и кнопка Ж в Word возьмёт настоящий полужирный шрифта «{name}».",
   "download.linkedItalic": "Установите их вместе, и кнопка К в Word возьмёт настоящий курсив шрифта «{name}».",

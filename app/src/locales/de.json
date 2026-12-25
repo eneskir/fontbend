@@ -528,6 +528,7 @@
   "download.weightNames": "Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black",
   "download.familyItalics": "Auch kursiv",
   "download.familyDrawn": "Buchstaben, die der Stärke nicht folgen sollen, bleiben in jeder Stärke gleich.",
+  "download.ownRegular": "Deine Stärke wird die Regular dieser Familie.",
   "download.familyLinked": "Zusammen installiert nutzen F und K in Word für „{name}“ die echte fette und kursive Schrift.",
   "download.linkedBold": "Zusammen installiert nutzt F in Word für „{name}“ die echte fette Schrift.",
   "download.linkedItalic": "Zusammen installiert nutzt K in Word für „{name}“ die echte kursive Schrift.",

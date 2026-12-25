@@ -30,17 +30,18 @@ export type Answer = { readonly say: string; readonly data: unknown };
 
 const USAGE = `fontbend makes a font from a small text file.
 
+  help drawing                     good fonts in numbers: read first
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start a file
-  letter <file> <letters>          letters as they stand, to change and put into the file
+  letter <file> <letters>          letters as they stand, to change
   change <file> '{"letters": ...}' puts these into the file; or edit it yourself
   look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
-                                   a picture: letters large with the points you wrote, the alphabet, your lines
+                                   a picture: letters large with their points, the alphabet, your lines
   check <file>                     what is off, in numbers
-  make <file>                      <file>.ttf for any program, and <file>.fontbend, which a person opens on fontbend.com to change
-  take <file> <their.fontbend>     brings what they changed back into the file and lists it
+  make <file>                      <file>.ttf, and <file>.fontbend, which a person opens and changes on fontbend.com
+  take <file> <their.fontbend>     brings back what they changed and lists it
   fonts [word]                     open fonts to start from
   mcp [folder]                     the same as tools for an AI
-  licenses                         of Fontbend and what is inside
+  licenses                         of all that is inside
   --json                           the answer as data`;
 
 /** How a font's file is written. */
@@ -69,6 +70,27 @@ strokes   S thick where upright, B where level, ends cut level or upright; the i
           stroke S,B outside ...  the outer edge of one that turns one way: C, J, U, arches
           stroke S,B ...          the middle of any: S, s, diagonals. Or left, right: the side its ink lies on
 pairs     all are spaced by themselves; numbers here add to that. space: how wide it is`;
+/** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
+export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most of them lie.
+
+start     Say in one sentence what every letter shares, and keep that shape in "parts". Draw n o H O first and look at them as words:
+          look <file> --text "noon HOHO onion". Then b d p q h m u r from n and o, C G Q D from O, E F L T P R B from H; a e g s S and figures last.
+          The idea belongs in eight letters or more. Where it hurts a letter, leave it out there.
+strokes   Level strokes are thinner than upright ones: 85 % (78-94). The bar of 4 and the foot of 2 are level strokes too.
+          The sides of O and o are 102 % of a straight stem, capitals' stems 102 % of small letters'. Where slanted strokes meet, as in V W M, thin
+          them towards the point or cut a notch, or it turns into a dark spot.
+heights   Round letters go 10-12 past the line. x stands at 75 % of the capitals (70-79).
+widths    Of the ink. Beside H: O 112 %, B 96, S 93, E 83. D is 90 % of O. Beside n: o 107 %, a 98, s 91, t 75. e is 96 % of o. 0 is 84 % of O.
+room      "sides" of a straight stem: about half its thickness. A round side takes two thirds of that, V and A a quarter or none.
+          n's two sides together are two thirds of the room inside n: wider letters need more room between them.
+alike     6 9 8 0, D O, u v must differ at a glance. The bowl of 6 reaches 63 % of its height (61-66) and its arm ends open;
+          the upper opening of 8 is 86 % as wide as the lower; D has square corners at its stem; v is pointed, u is not.
+inside    An opening under 45 fills in on a small or distant sign: a e s first. Thin the level strokes there before you widen the letter.
+          Soft curves outside want soft ones inside. An inner corner is sharp only where the idea says so.
+curves    A point stands at the left, right, top and foot of a curve and nowhere else. A curve reaches a straight line without a bend in it.
+accents   They are lighter than the letter and stand about 50 clear of it (35-70). The tail of ç and ş hangs from the middle.
+look      Look at each letter large, then at words at 18 pixels: a letter that is darker, lighter or wider than its neighbours shows there.
+          check names slips. It does not say whether a letter is beautiful.`;
 export const HELP = `${USAGE}\n\n${FORMAT}`;
 
 /** The most fonts listed. */
@@ -80,7 +102,7 @@ const fonts = () => every ??= import("../library.json").then(({ default: library
 
 export async function run(args: readonly string[], around: Around): Promise<Answer> {
   const { words, options } = parted(args), [command = "help", path, ...rest] = words;
-  if (command === "help") return { say: HELP, data: { help: HELP } };
+  if (command === "help") { const say = path === "drawing" ? DRAWING : HELP; return { say, data: { help: say } }; }
   const open = async (file: string) => readSource(new TextDecoder().decode(await around.read(file)));
   if (command === "fonts") return listed((path ?? "").toLowerCase());
   if (!COMMANDS.includes(command)) throw new Error(`there is no "${command}"; it knows ${COMMANDS.join(", ")}, fonts and help`);

@@ -8,7 +8,7 @@ const NOW = "2026-07-28", EARLIER = ["2025-11-25", "2025-06-18", "2025-03-26", "
 const VERSION_KEY = "io.modelcontextprotocol/protocolVersion", SERVER_KEY = "io.modelcontextprotocol/serverInfo";
 /** The list never changes while the program runs. */
 const LASTS = { ttlMs: 3600000, cacheScope: "public" };
-const ABOUT = "Makes fonts. A font is one small JSON file: new, then change and look until it is right, check, make. A person can open the project in Fontbend, drag points, and take brings it back.";
+const ABOUT = "Makes fonts. A font is one small JSON file: help first, new, then change and look until it is right, check, make. A person can open the project in Fontbend, drag points, and take brings it back.";
 
 type Kind = "text" | "texts" | "object";
 type Tool = { readonly name: string; readonly description: string; readonly takes: Readonly<Record<string, readonly [Kind, string]>>; readonly needs: readonly string[]; readonly reads?: true; readonly args?: (a: Args) => string[] };
@@ -17,6 +17,7 @@ type Args = Readonly<Record<string, unknown>>;
 const FILE = ["text", "the font's file, such as harbor.json"] as const;
 const option = (a: Args, name: string): string[] => (a[name] === undefined ? [] : [`--${name}`, a[name] as string]);
 const TOOLS: readonly Tool[] = [
+  { name: "help", description: "How good letters are drawn, in numbers: strokes, widths, room, what to look at. Read it before you draw.", takes: {}, needs: [], reads: true, args: () => ["drawing"] },
   { name: "new", description: "Starts a font: an alphabet of its own (like: plain, narrow, heavy, square, deco) or an open font (an id from fonts). Tells how the file is written.", takes: { file: FILE, like: ["text", "the alphabet to start from"], font: ["text", "or an open font's id"] }, needs: ["file"], args: (a) => [a.file as string, ...option(a, "like"), ...option(a, "font")] },
   { name: "read", description: "The font's file as it stands, and how it is written.", takes: { file: FILE }, needs: ["file"], reads: true },
   { name: "letter", description: "Letters as they are drawn now, as text to change and give to change.", takes: { file: FILE, letters: ["text", "such as Rae"] }, needs: ["file", "letters"], reads: true, args: (a) => [a.file as string, a.letters as string] },

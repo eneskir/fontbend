@@ -34,6 +34,13 @@ describe("the commands", () => {
     expect(HELP.length).toBeLessThan(3072);
   }, 60000);
 
+  it("tell how good letters are drawn", async () => {
+    const f = folder(), { say } = await f.run("help", "drawing");
+    expect(say).toMatch(/^Drawing letters[.]/);
+    expect(say.length).toBeLessThan(3072);
+    expect((await f.run("help")).say).toContain("help drawing");
+  });
+
   it("list open fonts and start from one", async () => {
     const f = folder(), { data, say } = await f.run("fonts", "slab");
     expect(say).toMatch(/^[a-z-]+ {2}slab {2}wght/m);

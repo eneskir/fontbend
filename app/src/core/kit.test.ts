@@ -127,6 +127,17 @@ test("the joined outlines of Y, Q, 2, 6 and 9 have the pieces the letter has, an
   }
 });
 
+test("4's slanted stroke starts at the end of its bar", () => {
+  for (const kit of [...Object.values(KITS), { ...KIT, stem: 34, bar: 30 }]) {
+    const four = kitLetters(kit, {}, "4").get("4")!, ink = inkOf(four.shapes)!, edges = ink.flat(), left = Math.min(...edges.map((s) => s.x0));
+    expect(ink.length, kitText(kit)).toBe(2);
+    // Two corners at the left end: the bar's foot and its top, where the slanted stroke begins.
+    const end = edges.filter((s) => s.x0 === left);
+    expect(end.length, kitText(kit)).toBe(2);
+    expect(edges.some((s) => (s.x0 === left) !== (s.x1 === left) && Math.abs(s.y1 - s.y0) > 300), kitText(kit)).toBe(true);
+  }
+});
+
 test("a thick stroke runs into a thin one without a step in S, s and &", () => {
   for (const kit of [KITS.deco, { ...KIT, stem: 150, second: 40 }]) for (const [char, letter] of kitLetters(kit, {}, "Ss&")) {
     const edges = inkOf(letter.shapes)!.flat(), xs = edges.map((s) => s.x0), left = Math.min(...xs) + kit.stem, right = left + 0.55 * (Math.max(...xs) - left);

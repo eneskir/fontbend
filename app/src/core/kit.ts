@@ -391,7 +391,7 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
     1: () => { const l = Math.max(S * 0.7, inside * 0.52), f = H * 0.95; return letter([box(l, 0, l + S, CAP), poly("add", [0, CAP - l * 0.55 - f], [0, CAP - l * 0.55], [l, CAP], [l + S * 0.5, CAP], [l + S * 0.5, CAP - f])], "open", "flat"); },
     2: () => letter(two(), "round", "open"),
     3: () => letter(treble(), "round"),
-    4: () => { const w = F * 1.06, y = CAP * 0.2, l = w - S2 - inside * 0.2, d = lean(l * 0.8, CAP - y, S); return letter([slant(d / 2, y + 1, l + S2 - d / 2, CAP, d), box(0, y, w, y + H), box(l, 0, l + S2, CAP)], "slant", "open"); },
+    4: () => { const w = F * 1.06, y = CAP * 0.2, l = w - S2 - inside * 0.2, d = lean(l * 0.8, CAP - y - H, S); return letter([poly("add", [0, y], [0, y + H], [l + S2 - d, CAP], [l + S2, CAP], [d, y + H], [w, y + H], [w, y]), box(l, 0, l + S2, CAP)], "slant", "open"); },
     5: () => letter(five(), "round"),
     6: () => letter(six(), "round"),
     7: () => { const w = F * 0.96, d = lean(w * 0.55, CAP - H, S); return letter([box(0, CAP - H, w, CAP), slant(w * 0.18 + d / 2, 0, w - d / 2, CAP - H + 1, d)], "open", "slant"); },

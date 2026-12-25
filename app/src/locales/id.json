@@ -580,6 +580,7 @@
   "build.builderFailed": "Pembuat font tidak termuat. Periksa koneksimu lalu coba lagi.",
   "build.licenseFailed": "File lisensi tidak termuat. Periksa koneksimu lalu coba lagi.",
   "build.stretchFailed": "Fontbend tidak bisa merentangkan font ini melewati rentangnya. Kembalikan nilainya ke dalam rentang untuk mengunduh.",
+  "build.tooLarge": "Font ini terlalu besar untuk penggeser sebanyak ini. Hapus satu centang di bawah “Simpan sebagai penggeser”, lalu coba lagi.",
   "build.stopped": "Pembuat font berhenti. Coba lagi.",
   "build.other": "Ada sesuatu di font ini yang membuat Fontbend tidak bisa membuat filenya. Coba lagi, atau coba nilai lain.",
 

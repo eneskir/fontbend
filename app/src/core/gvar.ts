@@ -147,6 +147,59 @@ export function widenGvar(gvar: Uint8Array, extra: number, added: ReadonlyMap<nu
   return out;
 }
 
+/** The part of one axis a font keeps, in F2Dot14: a place is the same twice. */
+export type Reach = readonly [number, number];
+
+/**
+ * The table without the tuples that change nothing anywhere in `kept` (one reach per axis), the rest copied as it is:
+ * what a font of fewer sliders needs of a large one. The same table where every tuple counts.
+ */
+export function withinReach(gvar: Uint8Array, kept: readonly Reach[]): Uint8Array {
+  const v = view(gvar), axes = v.getUint16(4), glyphs = v.getUint16(12), long = (v.getUint16(14) & 1) === 1, dataAt = v.getUint32(16), sharedAt = v.getUint32(8);
+  const offset = (g: number): number => (long ? v.getUint32(20 + g * 4) : v.getUint16(20 + g * 2) * 2);
+  /** Whether a tuple, whose peak and region stand at these places, counts anywhere in reach (core/variation `scalar`). */
+  const counts = (peak: number, region: number | null) => kept.every(([from, to], k) => {
+    const p = v.getInt16(peak + k * 2);
+    if (p === 0 || (from <= p && p <= to)) return true;
+    const lo = region === null ? Math.min(p, 0) : v.getInt16(region + k * 2), hi = region === null ? Math.max(p, 0) : v.getInt16(region + (axes + k) * 2);
+    return lo > p || p > hi || (lo < 0 && hi > 0) || (to < p ? to > lo : from < hi);
+  });
+  const parts: Uint8Array[][] = [];
+  let dropped = false;
+  for (let g = 0; g < glyphs; g++) {
+    const from = dataAt + offset(g), to = dataAt + offset(g + 1);
+    if (from === to) { parts.push([]); continue; }
+    const counted = v.getUint16(from), count = counted & 0x0fff, headers: Uint8Array[] = [], bodies: Uint8Array[] = [];
+    let at = from + 4, body = from + v.getUint16(from + 2);
+    const points = gvar.subarray(body, body + (counted & SHARED_POINTS ? pointsLength(gvar, body) : 0));
+    body += points.length;
+    for (let t = 0; t < count; t++) {
+      const size = v.getUint16(at), index = v.getUint16(at + 2), own = index & EMBEDDED_PEAK, start = at + 4 + (own ? axes * 2 : 0), next = start + (index & INTERMEDIATE ? axes * 4 : 0);
+      if (counts(own ? at + 4 : sharedAt + (index & 0x0fff) * axes * 2, index & INTERMEDIATE ? start : null)) { headers.push(gvar.subarray(at, next)); bodies.push(gvar.subarray(body, body + size)); }
+      at = next;
+      body += size;
+    }
+    if (headers.length === count) { parts.push([gvar.subarray(from, to)]); continue; }
+    dropped = true;
+    if (!headers.length) { parts.push([]); continue; }
+    const start = 4 + headers.reduce((n, h) => n + h.length, 0), words = new Uint8Array(4);
+    view(words).setUint16(0, (counted & 0xf000) | headers.length);
+    view(words).setUint16(2, start);
+    const pieces = [words, ...headers, points, ...bodies];
+    parts.push(pieces.reduce((n, p) => n + p.length, 0) & 1 ? [...pieces, new Uint8Array(1)] : pieces);
+  }
+  if (!dropped) return gvar;
+  const tuples = v.getUint16(6) * axes * 2, tuplesAt = 20 + (glyphs + 1) * 4, header = tuplesAt + tuples;
+  const out = new Uint8Array(header + parts.reduce((n, all) => n + all.reduce((m, p) => m + p.length, 0), 0)), w = view(out);
+  out.set(gvar.subarray(0, 14));
+  w.setUint32(8, tuplesAt); w.setUint16(14, 1); w.setUint32(16, header);
+  out.set(gvar.subarray(sharedAt, sharedAt + tuples), tuplesAt);
+  let at = 0;
+  parts.forEach((pieces, g) => { w.setUint32(20 + g * 4, at); for (const p of pieces) { out.set(p, header + at); at += p.length; } });
+  w.setUint32(20 + glyphs * 4, at);
+  return out;
+}
+
 /** Packed point numbers; null (every point) is a count of 0. */
 function encodePoints(points: readonly number[] | null): number[] {
   if (!points) return [0];

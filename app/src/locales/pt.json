@@ -580,6 +580,7 @@
   "build.builderFailed": "O gerador de fontes não carregou. Verifique sua conexão e tente de novo.",
   "build.licenseFailed": "O arquivo de licença não carregou. Verifique sua conexão e tente de novo.",
   "build.stretchFailed": "O Fontbend não conseguiu esticar esta fonte além do intervalo dela. Traga os valores de volta para dentro dele para baixar.",
+  "build.tooLarge": "Esta fonte é grande demais para tantos controles. Desmarque um em “Manter como controles” e tente de novo.",
   "build.stopped": "O gerador de fontes parou. Tente de novo.",
   "build.other": "Algo nesta fonte impediu o Fontbend de criar o arquivo. Tente de novo ou use outros valores.",
 

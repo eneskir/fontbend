@@ -4,6 +4,8 @@ import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
 import { recursive } from "./fixtures";
+import { lettersOf } from "./letters";
+import { readTables } from "./sfnt";
 import { loadInstancer } from "./harfbuzz";
 import type { AxisSetting } from "./settings";
 import data from "../catalog.json";
@@ -18,4 +20,15 @@ it("makes the largest font after another one, the same as it makes it first", as
   const make = await maker();
   make(whole, names);
   expect(make(large, names).bytes).toEqual((await maker())(large, names).bytes);
+}, 60_000);
+
+it("keeps what a large font's sliders do to its letters", async () => {
+  const font = parseCatalog(data).fonts.find((f) => f.id === "recursive")!, names = { family: "Test Fontbend", style: "Regular" as const };
+  const make = fontMaker(await loadInstancer(await initWasm({})), { original: recursive, category: font.category, axes: font.axes });
+  const n = (font: Uint8Array, values: Record<string, number>) => JSON.stringify(lettersOf(font)("n", values)!.ink);
+  const alone = make({ wght: [300, 1000] }, names).bytes, all = make({ MONO: [0, 1], CASL: [0, 1], wght: [300, 1000], slnt: [-15, 0], CRSV: [0, 1] }, names).bytes;
+  for (const sliding of [alone, all]) {
+    expect(readTables(sliding).has("gvar")).toBe(true);
+    for (const wght of [300, 1000]) expect(n(sliding, { wght })).toBe(n(make({ wght }, names).bytes, {}));
+  }
 }, 60_000);

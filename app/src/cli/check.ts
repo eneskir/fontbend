@@ -13,7 +13,7 @@ import { edgeOf, outlineOf, type Shape } from "../core/shapes";
 import { ownWay, unevenPairs } from "../core/uneven";
 
 type Contours = NonNullable<Letter["ink"]>;
-export type Finding = { readonly kind: "missing" | "crossed" | "stroke" | "height" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
+export type Finding = { readonly kind: "missing" | "crossed" | "stroke" | "height" | "arch" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
 
 const CAPITALS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], SMALL = [..."abcdefghijklmnopqrstuvwxyz"], FIGURES = [..."0123456789"], MARKS = [...".,'’-"];
 /** Letters whose upright strokes are thin ones where a font has thick and thin, and those with none. */
@@ -34,6 +34,8 @@ const NOTCH = 75, BEND = 42, BESIDE = 60;
 const RISES = 0.14, ALIKE = 0.5;
 /** The most ink that letters and figures easily read for each other share in good fonts, regular to bold, and how much more in heavier ones. */
 const MIXED = { "06": 0.89, "08": 0.845, "09": 0.88, "68": 0.845, "89": 0.815, DO: 0.91, uv: 0.72 }, HEAVY = 180, HEAVIER = 0.045;
+/** Where the space under an arch may be highest, as shares of its width from the stem the arch grows out of. */
+const PEAK = [0.4, 0.75] as const;
 /** The most pairs named. */
 const PAIRS = 12;
 /** Pairs of the rarest letters are named only where they stand out by this much, in thousandths of an em. */
@@ -46,7 +48,7 @@ export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<s
   const em = view(readTables(font).get("head")!).getUint16(18), k = 1000 / em, letterAt = lettersOf(font);
   const known = new Map<string, Contours>(), wide = new Map<string, number>();
   for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
-  return [...missing(font), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
+  return [...missing(font), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
 }
 
 function missing(font: Uint8Array): Finding[] {
@@ -101,9 +103,32 @@ function strokes(known: ReadonlyMap<string, Contours>): Finding[] {
   });
 }
 
+/** The letter with its height and its width in each other's place. */
+const lying = (ink: Contours): Contours => ink.map((ring) => ring.map((s) => ({ x0: s.y0, y0: s.x0, x1: s.y1, y1: s.x1, cx: s.cy, cy: s.cx })));
+
+/** Where the space between the two stems of n, h or u is highest: a share of its width from the stem its arch grows out of; null for another form, for one thick and one thin stem, and where a notch is cut at the stem. */
+export function peak(c: string, ink: Contours): number | null {
+  const { top, low } = boxOf(ink), sides = met(ink, low + (c === "h" ? 0.3 : 0.45) * (top - low)), turned = lying(ink);
+  if (sides.length !== 4) return null;
+  const one = sides[1]!.x - sides[0]!.x, two = sides[3]!.x - sides[2]!.x;
+  if (Math.min(one, two) < 0.6 * Math.max(one, two)) return null;
+  const l = sides[1]!.x, free = sides[2]!.x - l, at = Array.from({ length: 39 }, (_, i) => { const edges = met(turned, l + (free * (i + 1)) / 40 + 0.01).map((p) => p.x); return c === "u" ? -(edges.at(-1) ?? 0) : edges[0] ?? 0; });
+  if (c === "u") at.reverse();
+  const most = Math.max(...at);
+  if (most - Math.max(...at.slice(8)) > 4) return null;
+  const level = at.flatMap((y, i) => (y > most - 1.5 ? [(i + 1) / 40] : []));
+  return (level[0]! + level.at(-1)!) / 2;
+}
+
+/** An arch whose inside has a corner at the stem and a curve at the other side: the letter leans. */
+function arch(c: string, ink: Contours): Finding[] {
+  const at = peak(c, ink);
+  if (at === null || (at >= PEAK[0] && at <= PEAK[1])) return [];
+  return [{ kind: "arch", of: c, say: `the space inside is ${c === "u" ? "deepest" : "highest"} at ${n(at * 100)} % of its width from the stem its arch grows out of, in good fonts at 48 to 64; the shape "arch" does that` }];
+}
+
 /** Level strokes thicker than most: a bar that is thinner is often drawn so, one that is thicker makes a dark spot. */
 function levels(known: ReadonlyMap<string, Contours>): Finding[] {
-  const lying = (ink: Contours): Contours => ink.map((ring) => ring.map((s) => ({ x0: s.y0, y0: s.x0, x1: s.y1, y1: s.x1, cx: s.cy, cy: s.cx })));
   const groups = [CAPITALS, SMALL, FIGURES].map((group) => group.flatMap((c) => { const w = known.has(c) && !NO_LEVEL.has(c) ? upright(lying(known.get(c)!), LONG) : null; return w === null ? [] : [[c, w] as const]; }));
   return groups.flatMap((all) => {
     if (all.length < 4) return [];

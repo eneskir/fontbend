@@ -5,6 +5,7 @@
  */
 import { BLANK_CHARS } from "./blank";
 import type { Drawing, Drawings } from "./draw";
+import { branching, INNER, meeting, within, type Rounding } from "./joins";
 import { kitAccents, kitLatin, type Accent } from "./kitLatin";
 import { withOwnAccents } from "./ownAccents";
 import { kitSigns } from "./kitSigns";
@@ -130,24 +131,12 @@ function tools(kit: Kit) {
 
   // Rounding of a corner on a box of w by h: as wide as half the box, and no taller than it is wide.
   const bend = (w: number, h: number) => { const ry = Math.min(h / 2, round * w * 0.56); return { rx: Math.min(round * w / 2, ry * 1.3), ry }; };
-  /** Rounding on the side of a letter that runs into a stem `w` wide: tight enough that the curve is still there where the stem begins. */
-  const meeting = ({ rx, ry }: { rx: number; ry: number }, w: number, bar: number) => { const u = 1 - Math.min(1, 0.45 * bar / Math.max(1, ry)); return { rx: Math.min(rx, w / (1 - Math.sqrt(1 - u * u))), ry }; };
   /** How deep a notch reaches into a stroke that leaves a stem `w` wide: a share of the ink there, which is less than the bar where the outside has begun to curve down. */
   const deep = (w: number) => { const { rx, ry } = meeting(bend(N, X + 2 * over), w, H), in0 = Math.max(0, rx - w) / Math.max(1, rx); return kit.notch / 100 * 0.72 * (H - ry * (1 - Math.sqrt(1 - in0 * in0))); };
   /** One that cuts through a rounded corner would leave a tooth of ink, so with notches the inside's corner at the stem is square. */
   const notched = Math.min(deep(S), deep(S2)) >= 4;
-  /**
-   * How a rounded stroke branches out of a stem `w` wide: its outside starts further in, so it leaves the stem's edge a
-   * little below the top, and its inside is rounded there nearly as on its other side. Null where a notch does that work
-   * or the rounding ends within the stem. `by`: how far in its corner moves.
-   */
-  const branch = ({ rx, ry }: { rx: number; ry: number }, w: number, bar: number) => {
-    const free = rx - w, drop = over + 0.38 * bar * round;
-    if (kit.notch || free < 6 || drop >= ry) return null;
-    const by = Math.max(0, Math.min(w - 6, rx - free / Math.sqrt(1 - (1 - drop / ry) ** 2)));
-    return { rx: rx - by, ry, by };
-  };
-  const within = (r: number, thick: number, most: number) => Math.max(0, Math.min(most, Math.max(r - thick, r * 0.3)));
+  /** How a rounded stroke leaves a stem `w` wide; null where a notch does that work. */
+  const branch = (r: Rounding, w: number, bar: number) => (kit.notch ? null : branching(r, w, over + 0.38 * bar * round));
 
   /**
    * A stroke along level and upright lines through `path`, given by the middle of each line, its corners rounded:
@@ -174,7 +163,7 @@ function tools(kit: Kit) {
       const box = bend(free(level ? i - 1 : i + 1, w), free(level ? i + 1 : i - 1, t)), square = sharp.includes(i);
       const rx = square ? 0 : box.rx, ry = square ? 0 : Math.min(box.ry, tall / 2, rx * 1.12);
       if (join.includes(i)) { const inside = turn > 0 ? l : r; inside.x -= HIDDEN * Math.sign(inside.x - x); }
-      const forked = join.includes(i) ? branch({ rx, ry }, v, h) : null, tight = forked ? 1 : join.includes(i) ? (notched ? 0 : 0.45) : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight * (forked ? 0.8 : 1) };
+      const forked = join.includes(i) ? branch({ rx, ry }, v, h) : null, tight = forked ? 1 : join.includes(i) ? (notched ? 0 : 0.45) : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight * (forked ? INNER : 1) };
       const outer = forked ?? (join.includes(i) ? meeting({ rx, ry }, v, h) : { rx, ry });
       if (forked) { const outside = turn > 0 ? r : l; outside.x += forked.by * Math.sign(x - outside.x); }
       left.push({ ...l, ...(turn > 0 ? inner : outer) });
@@ -189,7 +178,7 @@ function tools(kit: Kit) {
     const forked = join && branch({ rx, ry }, join === "left" ? wl : wr, bar), ol = l + (join === "left" && forked ? forked.by : 0), or = r - (join === "right" && forked ? forked.by : 0);
     const o = (side: "left" | "right") => (flat === side ? {} : join === side ? (forked ?? meeting({ rx, ry }, side === "left" ? wl : wr, bar)) : { rx, ry });
     const iw = (r - l - wl - wr) / 2, ih = (t - b) / 2 - bar;
-    const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side && !forked ? (notched ? 0 : 0.5) : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k * (join === side && forked ? 0.8 : 1) }; };
+    const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side && !forked ? (notched ? 0 : 0.5) : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k * (join === side && forked ? INNER : 1) }; };
     const il = l + wl - (join === "left" && !foot ? HIDDEN : 0), ir = r - wr + (join === "right" ? HIDDEN : 0);
     return [
       contour([foot ? { x: l, y: b, rx, ry } : { x: ol, y: b, ...o("left") }, { x: ol, y: t, ...o("left") }, { x: or, y: t, ...o("right") }, { x: or, y: b, ...o("right") }]),

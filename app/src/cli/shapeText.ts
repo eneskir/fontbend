@@ -8,16 +8,18 @@
  *   30,494 (30,279 286,361) 286,146      a curve of any form between two corners, with its two handles
  *   M50 0L50 700C…Z                      an SVG path, y up; read, never written
  *
- * Two words in front make strokes (cli/stroke) of the corners; they are read, never written:
+ * A word in front makes strokes (cli/stroke, and cli/arch for arch and bowl) of the corners; they are read, never written:
  *
  *   stroke 108,90 0,700 188,0            ink along this way, 108 thick where it runs upright, 90 where level
  *   stroke 108,90 outside 0,0 0,500/90 300,500/90 300,0      the way is the outer edge of a stroke that turns
  *   stroke 108,90 left 0,700 188,0       the way is one edge of it, its ink lies to the left
  *   ring 108,90 0,0 0,700/300 400,700/300 400,0      the outside of a stroke that runs all round
  *   ring 108,90,12 …                     12: the radius of corners inside, where a curve is tighter than the stroke is thick
+ *   arch 108,90 0,0 380,510              n's arch, from the foot of its stem to the far corner; bowl is that of b
  */
 import type { Node, Shape } from "../core/shapes";
 import type { Pt } from "../core/svg";
+import { grown } from "./arch";
 import { ringOf, SIDES, strokeOf, type Side } from "./stroke";
 
 /** How far a curve's handles reach to its corner, in percent, where the text gives nothing else: as in a circle. */
@@ -38,7 +40,7 @@ const apart = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y), between = (a: 
 
 /** A line of text as the shapes it draws; an error says what is wrong with it. `less`: told of each corner that had no room for its radius. */
 export function readShapes(text: string, less?: Less): Shape[] {
-  const m = /^(cut +)?(stroke|ring)( .*)?$/.exec(text.trim().replace(/\s+/g, " "));
+  const m = /^(cut +)?(stroke|ring|arch|bowl)( .*)?$/.exec(text.trim().replace(/\s+/g, " "));
   if (!m) return [readShape(text, less)];
   const [, cut, word, rest = ""] = m, [thick = "", ...others] = rest.trim().split(" "), size = PEN.exec(thick);
   if (!size) throw new Error(`write how thick it is after "${word}": ${word} 108,90 for upright and level`);
@@ -47,6 +49,12 @@ export function readShapes(text: string, less?: Less): Shape[] {
   if (Number(size[3] ?? 0) < 0) throw new Error("the radius of the corners inside is 0 or more");
   const [corners, bends] = readCorners(others.join(" ")), first = corners[0], last = corners.at(-1);
   if (!first || !last) throw new Error("it is empty");
+  if (word === "arch" || word === "bowl") {
+    if (cut) throw new Error(`${/^[aeiou]/.test(word) ? "an" : "a"} ${word} can't be cut out; write its outline as "cut …"`);
+    if (corners.length !== 2 || bends.some((b) => b)) throw new Error(`${word} takes two corners: the foot of its stem, then the far side at the top, as in ${word} 90,78 0,0 380,510`);
+    if (first.before || first.after) throw new Error(`only the second corner of ${word} takes a radius`);
+    return grown(word, pen, first, last, less).map((contour, i) => ({ ink: i ? "cut" : "add", nodes: finished(cornerNodes(contour.map((c) => ({ ...c, leaves: last.leaves, arrives: last.arrives })), contour.map(() => null))) }));
+  }
   if (word === "ring") {
     if (cut) throw new Error('a ring has its hole already; to cut one out write its outside as "cut …"');
     return ringOf(cornerNodes(corners, bends, false, less, exact), pen, corners).map((s) => ({ ...s, nodes: finished(s.nodes) }));

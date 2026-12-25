@@ -30,6 +30,26 @@ describe("a stroke", () => {
     expect(across).toBeLessThan(100);
   });
 
+  it("grows an arch and a bowl out of a stem, the same on either side of it", () => {
+    const at = (line: string, x: number) => readShapes(line).map(({ ink, nodes }) => ({ ink, nodes: nodes.map((p) => (x ? x - p.x : p.x) + "," + p.y).sort() }));
+    const arch = readShapes("arch 100,80 0,0 380,510")[0]!, tops = arch.nodes.filter((p) => p.y === 510), inside = arch.nodes.filter((p) => p.y === 430);
+    // It leaves the stem's edge below its top, and the space under it is highest near the middle.
+    expect(Math.min(...tops.map((p) => p.x))).toBeGreaterThan(130);
+    expect((Math.min(...inside.map((p) => p.x)) + Math.max(...inside.map((p) => p.x))) / 2).toBeCloseTo(190, -1.3);
+    expect(at("bowl 100,80 430,-10 0,510", 430)).toEqual(at("bowl 100,80 0,-10 430,510", 0));
+    expect(readShapes("bowl 100,80 0,-10 430,510").map((s) => s.ink)).toEqual(["add", "cut"]);
+    // The radius is that of the far corner: along the top, then down the side.
+    expect(readShapes("arch 100,80 0,0 380,510/150,240")[0]!.nodes).toEqual(expect.arrayContaining([expect.objectContaining({ x: 230, y: 510 }), expect.objectContaining({ x: 380, y: 270 })]));
+    const less: object[] = [];
+    readShapes("arch 100,80 0,0 380,510/250,200", (corner) => less.push(corner));
+    expect(less).toEqual([{ x: 380, y: 510, asked: 250, got: 190 }]);
+    expect(() => readShapes("arch 100,80 0,0 0,510 380,510")).toThrow("arch takes two corners");
+    expect(() => readShapes("arch 100,80 0,0 190,510")).toThrow("the arch is 190 wide, which leaves no space between two strokes of 100");
+    expect(() => readShapes("bowl 100,80 0,0 400,150")).toThrow("the bowl is 150 high");
+    expect(() => readShapes("arch 100,80 0,0/90 380,510")).toThrow("only the second corner of arch takes a radius");
+    expect(() => readShapes("cut arch 100,80 0,0 380,510")).toThrow("an arch can't be cut out");
+  });
+
   it("turns a corner and a curve", () => {
     expect(text("stroke 100,80 right 0,0 0,500 300,500 300,0")).toEqual(["0,0 0,500 300,500 300,0 200,0 200,420 100,420 100,0"]);
     // An arch: the inside follows at 100 beside and 80 below.

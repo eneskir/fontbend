@@ -8,7 +8,7 @@ import { fontMaker } from "../core/build";
 import type { CatalogFont, FontFile } from "../core/catalog";
 import { codingChars } from "../core/coding";
 import { withDrawings } from "../core/colour";
-import { fileStem, madeNames } from "../core/download";
+import { fileStem, madeNames, menuName } from "../core/download";
 import { setAxis, setDrawings, setKerns, setKit, setPairing, setWordSpacing, startEditing, withShapes, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
@@ -39,6 +39,11 @@ export type Around = {
 };
 export type Engine = ReturnType<typeof engine>;
 
+/** What a project says that no one has saved on the page: the page writes it without this line. */
+const MADE = '\n  "madeBy": "fontbend make",';
+/** Whether a person saved this project, so that it may hold their work. */
+export const savedByHand = (project: string): boolean => !project.startsWith(`{${MADE}`) && readProject(project) !== null;
+
 /** The link's keys that the font file has a place of its own for. */
 const PLACED = ["v", "f", "kit", "dr", "kn", "kg", "wsp"];
 
@@ -60,6 +65,7 @@ export function engine({ fonts, read, instancer }: Around) {
     for (const [tag, value] of Object.entries(source.axes ?? {})) {
       const axis = font.axes.find((a) => a.tag === tag);
       if (!axis) throw new Error(`axes: ${font.family} has no ${tag}; it has ${font.axes.map((a) => `${a.tag} ${a.min}-${a.max}`).join(", ")}`);
+      if (value < axis.min || value > axis.max) throw new Error(`axes: ${tag} is ${value}; in ${font.family} it goes from ${axis.min} to ${axis.max}`);
       state = setAxis(state, tag, value);
     }
     state = setDrawings(state, Object.fromEntries(Object.keys(source.letters).map((c) => {
@@ -96,16 +102,16 @@ export function engine({ fonts, read, instancer }: Around) {
     state.font.mixed ? assemble(state.font, inPlace(fileOf, fonts)) : (await fileOf(state.font.files.upright)).slice();
 
   /** The font file as the page's Download window makes it, and the name it goes by. */
-  async function make(state: EditorState): Promise<{ readonly bytes: Uint8Array; readonly stem: string }> {
+  async function make(state: EditorState): Promise<{ readonly bytes: Uint8Array; readonly stem: string; /** What Word and Windows list it as. */ readonly menu: string }> {
     const { font, settings: s } = state, look = lookOf(s), names = madeNames(font, state.name ?? "", font.axes, s.axes, look);
     const drawn = Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {});
     const { bytes } = fontMaker(await instancer(), { original: await assembled(state), axes: font.axes, category: font.category })(s.axes, names, s.subset, look, s.subsetText, drawn);
-    return { bytes: withDrawings(bytes), stem: fileStem(names) };
+    return { bytes: withDrawings(bytes), stem: fileStem(names), menu: menuName(names) };
   }
 
   /** The project a person opens on the page. */
   const projectOf = async (state: EditorState): Promise<string> =>
-    writeProject(state, linkText(state), state.font.local ? { fileName: `${BLANK_FAMILY}.ttf`, bytes: (await blankOf()).bytes } : null);
+    writeProject(state, linkText(state), state.font.local ? { fileName: `${BLANK_FAMILY}.ttf`, bytes: (await blankOf()).bytes } : null).replace("{", `{${MADE}`);
 
   /** The state a project holds. */
   async function openProject(text: string): Promise<EditorState> {
@@ -144,6 +150,31 @@ const numbersOf = (state: EditorState): Record<string, number> => Object.fromEnt
 export type Taken = { readonly source: Source; readonly changes: readonly string[] };
 
 const sameShape = (a: Shape, b: Shape) => writeShape(a) === writeShape(b);
+const shifted = (s: Shape, by: number): Shape => (by ? { ...s, nodes: s.nodes.map((p) => ({ ...p, x: p.x + by, ...(p.in && { in: { x: p.in.x + by, y: p.in.y } }), ...(p.out && { out: { x: p.out.x + by, y: p.out.y } }) })) } : s);
+
+/**
+ * `made` with each letter written with another one (@o) still as it stands on their page: a page's letter is a drawing of
+ * its own, so their change to o is not one to q. Such a line is written out where the letter it names is another now.
+ */
+function apart(source: Source, made: Source, mine: EditorState, theirs: EditorState, changes: string[]): Source {
+  const letters: Record<string, LetterText> = { ...made.letters };
+  for (const [c, text] of Object.entries(letters)) {
+    const is = theirs.settings.drawings[c], own = is && drawnOf(is), was = mine.settings.drawings[c], before = was && drawnOf(was);
+    if (!own?.shapes.length || !text.shapes.some((line) => /^(cut +)?@/.test(line))) continue;
+    const read = (from: Source, lines: readonly string[]) => { try { return drawnLetter({ ...from, letters: { ...from.letters, [c]: { advance: 0, shapes: lines } } }, c)!.shapes; } catch { return null; } };
+    // Lines of a letter with room at its sides stand where they were written.
+    const by = text.sides && before ? before.shapes[0]!.nodes[0]!.x - read(source, source.letters[c]!.shapes)![0]!.nodes[0]!.x : 0;
+    let from = 0;
+    const lines = text.shapes.flatMap((line) => {
+      const now = read(made, [line]), page = own.shapes.slice(from, from += (read(source, [line]) ?? now ?? []).length).map((s) => shifted(s, -by));
+      return now?.length === page.length && now.every((s, i) => sameShape(s, page[i]!)) ? [line] : page.map((s) => writeShape(s));
+    });
+    if (lines.join() === text.shapes.join()) continue;
+    letters[c] = { ...text, shapes: lines };
+    changes.push(`${c}: written out as it stands, for a letter it was made of has changed`);
+  }
+  return { ...made, letters };
+}
 
 /** The font file with what a person changed on the page, `theirs`, in it, and what that was. What they left alone stays as it is written. `spaces`: how wide the space was and is, where either says so. */
 function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: readonly [number, number] | null): Taken {
@@ -187,7 +218,7 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
     if (slider && typeof value === "number") axes[k] = value; else if (q.get(k) !== null) settings.set(k, q.get(k)!);
   }
   const { alphabet: _a, axes: _x, pairs: _p, evenPairs: _e, settings: _s, letters: _l, space: _w, name: _n, ...kept } = source;
-  return { changes, source: {
+  return { changes, source: apart(source, {
     ...kept, name,
     ...(alphabet && { alphabet }),
     ...((source.axes || Object.keys(axes).length > 0) && { axes }),
@@ -196,7 +227,7 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
     ...((source.pairs || Object.keys(pairs).length > 0) && { pairs }),
     ...((source.evenPairs !== undefined || b.pairing.even !== evenByDefault(source)) && { evenPairs: b.pairing.even }),
     ...(settings.size > 0 && { settings: settings.toString() }),
-  } };
+  }, mine, theirs, changes) };
 }
 
 /** What differs between a letter and the same letter later, in a few words. */
@@ -224,7 +255,7 @@ function again(source: Source, c: string, before: Drawn, after: Drawn): { readon
   const text = source.letters[c]!, plain = (shapes: readonly string[]) => drawnLetter({ ...source, letters: { ...source.letters, [c]: { advance: 0, shapes } } }, c)!.shapes;
   // Lines of a letter with room at its sides stand where they were written, so its ink moves back there.
   const box = text.sides && inkBoxOf(after.shapes), by = box ? before.shapes[0]!.nodes[0]!.x - plain(text.shapes)[0]!.nodes[0]!.x : 0;
-  const back = (s: Shape): string => writeShape(by ? { ...s, nodes: s.nodes.map((p) => ({ ...p, x: p.x - by, ...(p.in && { in: { x: p.in.x - by, y: p.in.y } }), ...(p.out && { out: { x: p.out.x - by, y: p.out.y } }) })) } : s);
+  const back = (s: Shape): string => writeShape(shifted(s, -by));
   const parted: string[] = [], sizes = sizesIn(source.sizes), named = (line: string) => /^(cut +)?(stroke|ring) /.test(line) || sized(line, sizes) !== line.trim().replace(/ +/g, " ");
   let from = 0, loose = 0;
   const shapes = text.shapes.flatMap((line) => {

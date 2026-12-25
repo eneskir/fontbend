@@ -53,5 +53,7 @@ export function sizesIn(data: Readonly<Record<string, number | string>> = {}): S
 export function sized(line: string, sizes: Sizes): string {
   // An SVG path's letters are commands.
   if (/^(cut +)?m *-?[0-9.]/i.test(line.trim())) return line;
+  const half = /(?:^|[ ,(])([^ ,(]*[A-Za-z_][^ ,(/]*)[/]([2-4])(?=[ ,]|$)/.exec(line);
+  if (half) throw new Error(`"${half[1]}/${half[2]}" is a corner at ${half[1]} with a radius of ${half[2]}; a part of ${half[1]} is ${half[1]}*${{ 2: ".5", 3: ".333", 4: ".25" }[half[2] as "2" | "3" | "4"]}`);
   return line.trim().split(/ +/).map((word) => (WORDS.includes(word) || /^@/.test(word) ? word : word.replace(/[^,/~()]+/g, (part) => (/^-?[0-9.]+$/.test(part) || !SUM.test(part) ? part : String(Math.round(sizeOf(part, sizes) * 1000) / 1000))))).join(" ");
 }

@@ -13,7 +13,7 @@ import { edgeOf, outlineOf, type Shape } from "../core/shapes";
 import { ownWay, unevenPairs } from "../core/uneven";
 
 type Contours = NonNullable<Letter["ink"]>;
-export type Finding = { readonly kind: "missing" | "undrawn" | "crossed" | "stroke" | "height" | "arch" | "step" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
+export type Finding = { readonly kind: "missing" | "undrawn" | "crossed" | "place" | "stroke" | "height" | "accent" | "arch" | "step" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
 
 const CAPITALS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], SMALL = [..."abcdefghijklmnopqrstuvwxyz"], FIGURES = [..."0123456789"], MARKS = [...".,'’-"];
 /** Letters whose upright strokes are thin ones where a font has thick and thin, and those with none. */
@@ -28,6 +28,8 @@ const STROKE = 0.16;
 const LEVEL = 0.35, NO_LEVEL = new Set("gij");
 /** How far a round top may go past the line a flat one stands on, and how far off a flat one may be before it reads as another height, in thousandths of an em. */
 const PAST = 26, ANOTHER = 40;
+/** The share of a letter's ink that may lie outside its width; the hooks of f and j do. */
+const OUTSIDE = 0.45;
 /** An inward corner sharper than this, in degrees, is a waist; curves beside it bend no tighter than this radius, within this distance. */
 const NOTCH = 75, BEND = 42, BESIDE = 60;
 /** A dot whose top rises by more than this share of its width is no level one; an accent is as good as the same shape when both share this much. */
@@ -45,12 +47,12 @@ const RARE = /[jqx]/i, RARELY = 60;
 
 const n = Math.round, middle = (ns: readonly number[]) => [...ns].sort((a, b) => a - b)[ns.length >> 1] ?? 0;
 
-/** Every finding, the missing letters first. `shapes`: how a letter was drawn, for the points it takes; `tight`: its radii that had no room. */
-export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<string, readonly Shape[]>> = {}, tight: Tight = {}): Finding[] {
+/** Every finding, the missing letters first. `shapes`: how a letter was drawn, for the points it takes; `tight`: its radii that had no room; `own`: letters that follow no other one. */
+export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<string, readonly Shape[]>> = {}, tight: Tight = {}, own: readonly string[] = []): Finding[] {
   const em = view(readTables(font).get("head")!).getUint16(18), k = 1000 / em, letterAt = lettersOf(font);
   const known = new Map<string, Contours>(), wide = new Map<string, number>();
   for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
-  return [...missing(font), ...undrawn(shapes), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
+  return [...missing(font), ...undrawn(shapes, own), ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
 }
 
 function missing(font: Uint8Array): Finding[] {
@@ -61,9 +63,14 @@ function missing(font: Uint8Array): Finding[] {
 }
 
 /** Letters and figures left as the font or alphabet it was started from has them, where most were drawn anew. */
-function undrawn(shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
+function undrawn(shapes: Readonly<Record<string, readonly Shape[]>>, own: readonly string[]): Finding[] {
   const all = [...CAPITALS, ...SMALL, ...FIGURES], left = all.filter((c) => !shapes[c]);
-  return left.length && left.length < all.length / 2 ? [{ kind: "undrawn", of: left.join(""), say: "you drew most letters and figures, these come as they are from what you started with; see that they fit beside yours" }] : [];
+  if (left.length >= all.length / 2) return [];
+  const rare = own.filter((c) => !shapes[c]);
+  return [
+    ...(left.length ? [{ kind: "undrawn" as const, of: left.join(""), say: "you drew most letters and figures, these come as they are from what you started with; see that they fit beside yours" }] : []),
+    ...(rare.length ? [{ kind: "undrawn" as const, of: rare.join(""), say: "letters of other languages that follow none of yours and come as they are from what you started with" }] : []),
+  ];
 }
 
 type Met = { readonly x: number; /** How far the edge moves sideways for each unit up. */ readonly lean: number };
@@ -89,6 +96,23 @@ function met(ink: Contours, y: number): Met[] {
 const boxOf = (ink: Contours) => { const ys = ink.flat().flatMap((s) => (s.cy === null ? [s.y0] : [s.y0, s.y1, reach(s)])); return { top: Math.max(...ys), low: Math.min(...ys) }; };
 /** Where a curve turns back in height, or its start where it does not. */
 const reach = (s: Segment): number => { const c = s.cy!, d = s.y0 - 2 * c + s.y1, t = d ? (s.y0 - c) / d : 0; return t > 0 && t < 1 ? (1 - t) ** 2 * s.y0 + 2 * t * (1 - t) * c + t * t * s.y1 : s.y0; };
+
+/** Drawn letters whose ink lies for a good part outside the room they take. */
+function outside(known: ReadonlyMap<string, Contours>, wide: ReadonlyMap<string, number>, shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
+  return [...known].flatMap(([c, ink]): Finding[] => {
+    const xs = ink.flat().map((s) => s.x0), l = Math.min(...xs), r = Math.max(...xs), room = wide.get(c)!, out = Math.max(0, -l) + Math.max(0, r - room);
+    return shapes[c] && out > (r - l) * OUTSIDE ? [{ kind: "place", of: c, say: `its ink goes from ${n(l)} to ${n(r)} and its width from 0 to ${n(room)}, so it stands in the letter beside it` }] : [];
+  });
+}
+
+/** Accents drawn alone that stand in the small letters instead of over them. */
+function signs(known: ReadonlyMap<string, Contours>, shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
+  const small = line(known, [..."xzvwyuimnr"]);
+  return small === null ? [] : [..."`´ˆ˜¯˘˙¨˚˝ˇ"].flatMap((c): Finding[] => {
+    const low = shapes[c]?.length ? boxOf(shapes[c]!.filter((s) => s.ink === "add").map(edgeOf)).low : Infinity;
+    return low < small ? [{ kind: "accent", of: c, say: `it starts at ${n(low)}, inside the small letters, which are ${small} high; draw it where it stands over one, from about ${small + 50}` }] : [];
+  });
+}
 
 /** The thickest upright stroke of a letter that is as thick for as long as it is wide, `whole`: without a break; null for one without. */
 function upright(ink: Contours, whole = false): number | null {
@@ -210,7 +234,7 @@ function line(known: ReadonlyMap<string, Contours>, chars: readonly string[]): n
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-function heights(known: ReadonlyMap<string, Contours>): Finding[] {
+function heights(known: ReadonlyMap<string, Contours>, shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
   const out: Finding[] = [], small = line(known, [..."xzvwyuimnr"]), cap = line(known, CAPITALS), tall = line(known, [..."lkhbd"]);
   for (const [group, at0, name] of [[CAPITALS.filter((c) => c !== "Q" && c !== "J"), cap, "the capitals' line"], [[..."acemnorsuvwxz"], small, "the small letters' line"], [[..."bhkl"], tall, "the tall letters' line"]] as const) {
     if (at0 === null) continue;
@@ -219,8 +243,14 @@ function heights(known: ReadonlyMap<string, Contours>): Finding[] {
       if (!ink) continue;
       const { top: t, low } = boxOf(ink);
       for (const [at, by, end] of [[t, t - at0, "top"], [low, -low, "foot"]] as const) {
-        if (by > ANOTHER || by < -ANOTHER || Math.abs(by) < 2) continue;
+        if (Math.abs(by) < 2) continue;
         const flat = !ROUND.has(c) && flatAt(ink, at), to = end === "top" ? `${name} at ${at0}` : "the baseline at 0";
+        if (Math.abs(by) > ANOTHER) {
+          // A height that three letters or more share was meant.
+          const like = group.filter((o) => known.has(o) && Math.abs(boxOf(known.get(o)!)[end === "top" ? "top" : "low"] - at) <= PAST).length;
+          if (shapes[c] && like < 3) out.push({ kind: "height", of: c, say: `its ${end} is at ${n(at)}, far from ${to}` });
+          continue;
+        }
         if (flat && Math.abs(by) > 3) out.push({ kind: "height", of: c, say: `its flat ${end} is at ${n(at)}, ${by > 0 ? "past" : "short of"} ${to}` });
         else if (!flat && by > PAST) out.push({ kind: "height", of: c, say: `its round ${end} is at ${n(at)}; that is ${n(by)} past ${to}, where 8 to 15 is usual` });
         else if (!flat && by < -3) out.push({ kind: "height", of: c, say: `its round ${end} is at ${n(at)}, short of ${to}; a round one goes 8 to 15 past, or it looks small` });

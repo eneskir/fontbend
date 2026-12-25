@@ -63,4 +63,40 @@ describe("the commands", () => {
     await expect(f.run("letter", "a.json", "Ж")).rejects.toThrow("the font has no Ж");
     await expect(f.run("check", "none.json")).rejects.toThrow("none.json can't be read");
   }, 60000);
+
+  it("keep the font's own file and what a person saved in their project", async () => {
+    const f = folder();
+    for (const name of ["a.ttf", "a.fontbend", "a.png"]) await expect(f.run("new", name)).rejects.toThrow("ends in .json");
+    await f.run("new", "a.json");
+    await expect(f.run("look", "a.json", "-o", "a.json")).rejects.toThrow("ends in .png");
+    await f.run("make", "a.json");
+    expect((await f.run("make", "a.json")).data).not.toHaveProperty("kept");
+    // The page writes a project without the line that says who made it.
+    const { madeBy, ...saved } = JSON.parse(f.text("a.fontbend"));
+    expect(madeBy).toBe("fontbend make");
+    await f.put("a.fontbend", JSON.stringify({ ...saved, name: "Theirs" }));
+    const { say } = await f.run("make", "a.json");
+    expect(say).toContain("a-theirs.fontbend");
+    expect(JSON.parse(f.text("a-theirs.fontbend")).name).toBe("Theirs");
+    expect((await f.run("take", "a.json", "a-theirs.fontbend")).say).toContain("name: A -> Theirs");
+  }, 60000);
+
+  it("take every sign as a letter to ask for, and say what a font lacks or can't do", async () => {
+    const f = folder();
+    await f.run("new", "a.json");
+    expect((await f.run("letter", "a.json", "-a")).data).toMatchObject({ "-": {}, a: {} });
+    await expect(f.run("letter", "a.json", "")).rejects.toThrow("which letter?");
+    await expect(f.run("look", "a.json", "--text", "漢 a")).rejects.toThrow("the font has no 漢");
+    await expect(f.run("new", "b.json", "--like", "heavy", "--font", "inter")).rejects.toThrow("not from both");
+    await expect(f.run("change", "a.json", '{"zz": null}')).rejects.toThrow('no "zz"');
+    await expect(f.run("change", "a.json", '{"letters": {"R": null}}')).rejects.toThrow('letters: there is no "R"');
+  }, 60000);
+
+  it("keep the space through a change and tell the name programs show", async () => {
+    const f = folder();
+    await f.put("a.json", JSON.stringify({ name: "A", font: "inter", space: 300, letters: {} }));
+    await f.run("change", "a.json", '{"name": "B"}');
+    expect(JSON.parse(f.text("a.json"))).toMatchObject({ name: "B", space: 300 });
+    expect((await f.run("make", "a.json")).say).toMatch(/listed in programs as "B wsp[0-9]+"/);
+  }, 60000);
 });

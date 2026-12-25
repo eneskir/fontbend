@@ -60,4 +60,14 @@ describe("a font file", () => {
     expect(fails({ glyphs: {} })).toContain('"glyphs" means nothing here');
     expect(() => readSource("{ name: 1 }")).toThrow("not JSON");
   });
+
+  it("says where a number is out of what a font holds, or means something else", () => {
+    const read = (l: object, more: object = {}) => () => readSource(JSON.stringify({ name: "A", letters: { l }, ...more }));
+    expect(read({ advance: 300, shapes: ["0,0 0,50000 90,50000 90,0"] })).toThrow("0,50000 is too far away");
+    expect(read({ advance: 70000, shapes: ["0,0 0,500 90,500 90,0"] })).toThrow("the widest is 5000");
+    expect(read({ advance: 90, shapes: ["0,h/2 90,h/2 90,0 0,0"] }, { sizes: { h: 500 } })).toThrow("h*.5");
+    expect(read({ advance: 90, shapes: ["0,h/40 90,h/40 90,0 0,0"] }, { sizes: { h: 500 } })).not.toThrow();
+    expect(read({ advance: 90, shapes: ["@constructor"] })).toThrow('no part or letter "constructor"');
+    expect(read({ advance: 90, shapes: ["0,0 0,500 90,500 90,0"] }, { pairs: { AV: -900 } })).toThrow("from -300 to 300");
+  });
 });

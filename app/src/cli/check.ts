@@ -13,7 +13,7 @@ import { edgeOf, outlineOf, type Shape } from "../core/shapes";
 import { ownWay, unevenPairs } from "../core/uneven";
 
 type Contours = NonNullable<Letter["ink"]>;
-export type Finding = { readonly kind: "missing" | "crossed" | "stroke" | "height" | "arch" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
+export type Finding = { readonly kind: "missing" | "undrawn" | "crossed" | "stroke" | "height" | "arch" | "step" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
 
 const CAPITALS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], SMALL = [..."abcdefghijklmnopqrstuvwxyz"], FIGURES = [..."0123456789"], MARKS = [...".,'’-"];
 /** Letters whose upright strokes are thin ones where a font has thick and thin, and those with none. */
@@ -36,6 +36,8 @@ const RISES = 0.14, ALIKE = 0.5;
 const MIXED = { "06": 0.89, "08": 0.845, "09": 0.88, "68": 0.845, "89": 0.815, DO: 0.91, uv: 0.72 }, HEAVY = 180, HEAVIER = 0.045;
 /** Where the space under an arch may be highest, as shares of its width from the stem the arch grows out of. */
 const PEAK = [0.4, 0.75] as const;
+/** A step in an edge is an edge this long at most, in thousandths of an em, across two that run the same way within this many degrees. */
+const STEP = [1.5, 16] as const, SAME_WAY = 25;
 /** The most pairs named. */
 const PAIRS = 12;
 /** Pairs of the rarest letters are named only where they stand out by this much, in thousandths of an em. */
@@ -48,7 +50,7 @@ export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<s
   const em = view(readTables(font).get("head")!).getUint16(18), k = 1000 / em, letterAt = lettersOf(font);
   const known = new Map<string, Contours>(), wide = new Map<string, number>();
   for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
-  return [...missing(font), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
+  return [...missing(font), ...undrawn(shapes), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
 }
 
 function missing(font: Uint8Array): Finding[] {
@@ -56,6 +58,12 @@ function missing(font: Uint8Array): Finding[] {
   if (f?.kind !== "letters") return [];
   const all = [...f.missing, ...f.never], shown = all.slice(0, 40).join("");
   return [{ kind: "missing", of: shown, say: `${all.length === 1 ? "this character is" : `these ${all.length > shown.length ? `and ${all.length - shown.length} more ` : ""}characters are`} not in the font${f.languages.length ? `; needed for ${f.languages.slice(0, 6).join(", ")}${f.languages.length > 6 ? ` and ${f.languages.length - 6} more` : ""}` : ""}` }];
+}
+
+/** Letters and figures left as the font or alphabet it was started from has them, where most were drawn anew. */
+function undrawn(shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
+  const all = [...CAPITALS, ...SMALL, ...FIGURES], left = all.filter((c) => !shapes[c]);
+  return left.length && left.length < all.length / 2 ? [{ kind: "undrawn", of: left.join(""), say: "you drew most letters and figures, these come as they are from what you started with; see that they fit beside yours" }] : [];
 }
 
 type Met = { readonly x: number; /** How far the edge moves sideways for each unit up. */ readonly lean: number };
@@ -125,6 +133,19 @@ function arch(c: string, ink: Contours): Finding[] {
   const at = peak(c, ink);
   if (at === null || (at >= PEAK[0] && at <= PEAK[1])) return [];
   return [{ kind: "arch", of: c, say: `the space inside is ${c === "u" ? "deepest" : "highest"} at ${n(at * 100)} % of its width from the stem its arch grows out of, in good fonts at 48 to 64; the shape "arch" does that` }];
+}
+
+/** Where an edge jumps sideways and runs on: two shapes that were meant to meet, a few units apart. */
+export function step(ink: Contours): Place | null {
+  for (const ring of ink) for (const [i, s] of ring.entries()) {
+    const long = Math.hypot(s.x1 - s.x0, s.y1 - s.y0), p = ring.at(i - 1)!, q = ring[(i + 1) % ring.length]!;
+    if (s.cx !== null || long < STEP[0] || long > STEP[1] || ring.length < 5) continue;
+    const way = (x: number, y: number) => (Math.atan2(y, x) * 180) / Math.PI, apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+    const before = way(p.x1 - (p.cx ?? p.x0), p.y1 - (p.cy ?? p.y0)), after = way((q.cx ?? q.x1) - q.x0, (q.cy ?? q.y1) - q.y0), here = way(s.x1 - s.x0, s.y1 - s.y0);
+    const size = (e: Segment) => Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
+    if (apart(before, after) < SAME_WAY && apart(here, before) > 40 && apart(here, before) < 140 && Math.min(size(p), size(q)) > STEP[1]) return { x: s.x0, y: s.y0 };
+  }
+  return null;
 }
 
 /** Level strokes thicker than most: a bar that is thinner is often drawn so, one that is thicker makes a dark spot. */

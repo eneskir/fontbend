@@ -28,18 +28,18 @@ export type Around = {
 /** What a command answers: a few lines, and the same for a program (`--json`). */
 export type Answer = { readonly say: string; readonly data: unknown };
 
-const USAGE = `fontbend makes a font from a small text file. Look at it, check it, hand it to a person.
+const USAGE = `fontbend makes a font from a small text file.
 
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start a file
-  letter <file> <letters>          letters as they stand, ready to change and put into the file
-  change <file> '{"letters": ...}' puts parts into the file; or edit the file yourself
+  letter <file> <letters>          letters as they stand, to change and put into the file
+  change <file> '{"letters": ...}' puts these into the file; or edit it yourself
   look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
-                                   a picture: letters large with their points (up to all of them), the alphabet, your lines
+                                   a picture: letters large with the points you wrote, the alphabet, your lines
   check <file>                     what is off, in numbers
-  make <file>                      <file>.ttf, and <file>.fontbend, which a person opens on fontbend.com to drag points
+  make <file>                      <file>.ttf for any program, and <file>.fontbend, which a person opens on fontbend.com to change
   take <file> <their.fontbend>     brings what they changed back into the file and lists it
   fonts [word]                     open fonts to start from
-  mcp [folder]                     the same as tools for an AI program
+  mcp [folder]                     the same as tools for an AI
   licenses                         of Fontbend and what is inside
   --json                           the answer as data`;
 
@@ -52,22 +52,23 @@ export const FORMAT = `The file:
     "o": { "sides": [42, 42], "shapes": ["ring S,B 0,-10/215,255 0,top/255,215 430,top/215,255 430,-10/255,215"] },
     "n": { "sides": [62, 54], "shapes": ["0,0 0,x S,x S,0", "@arch"] },
     "v": { "advance": 460, "shapes": ["stroke S,B 59,x 229,0", "stroke S,B 399,x 229,0"] } },
-  "pairs": { "AV": -30 } }
+  "space": 240, "pairs": { "AV": -30 } }
 
 alphabet  makes every letter you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
           Or "font": "inter", "axes": { "wght": 700 } to start from an open font.
-sizes     numbers by name, for any number below; sums too: x-B, S*.5+10
+sizes     numbers by name, for any number in a letter; sums too: x-B, S*.5+10
 letters   in thousandths of an em, y up: baseline 0, capitals 700, b d h k l 740. "advance", or "sides": room [left, right].
           á ç ñ and the like follow their base letter by themselves.
 shapes    closed outlines, added or "cut", in order; the font joins those that overlap.
-          Corners: x,y or x,y/radius or x,y/before,after. Radius curves are round; ~70 after it makes them squarer.
-          Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too, y up. @name x,y mirror flip: a part or letter.
-strokes   S thick where upright, B where level, ends cut straight; the inside is worked out.
+          Corners: x,y or x,y/radius, or x,y/90,200: 90 back along the edge before it, 200 on along the next; ~70 after it: squarer.
+          Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too, y up.
+          @name x,y mirror flip: a part or letter, moved, turned over where it stands.
+strokes   S thick where upright, B where level, ends cut level or upright; the inside is worked out.
           ring S,B ...            the outside of a closed one: O, bowls. ring S,B,12 rounds the corners inside
           stroke S,B outside ...  the outer edge of one that turns one way: C, J, U, arches
           stroke S,B ...          the middle of any: S, s, diagonals. Or left, right: the side its ink lies on
-pairs     all are spaced by themselves; numbers here add to that.`;
+pairs     all are spaced by themselves; numbers here add to that. space: how wide it is`;
 export const HELP = `${USAGE}\n\n${FORMAT}`;
 
 /** The most fonts listed. */

@@ -9,7 +9,7 @@ import type { CatalogFont, FontFile } from "../core/catalog";
 import { codingChars } from "../core/coding";
 import { withDrawings } from "../core/colour";
 import { fileStem, madeNames } from "../core/download";
-import { setAxis, setDrawings, setKerns, setKit, setPairing, startEditing, withShapes, type EditorState } from "../core/editor";
+import { setAxis, setDrawings, setKerns, setKit, setPairing, setWordSpacing, startEditing, withShapes, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
 import type { Instancer } from "../core/harfbuzz";
@@ -22,6 +22,7 @@ import { scriptChars } from "../core/scripts";
 import { readTables } from "../core/sfnt";
 import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "../core/shapes";
 import { lookOf } from "../core/settings";
+import { inColumns, WORD_SPACING } from "../core/spacing";
 import { boxOf } from "../core/shapeEdit";
 import { drawnLetter, letterText, type LetterText, type Source } from "./source";
 import { sized, sizeOf, sizesIn } from "./sizes";
@@ -39,7 +40,7 @@ export type Around = {
 export type Engine = ReturnType<typeof engine>;
 
 /** The link's keys that the font file has a place of its own for. */
-const PLACED = ["v", "f", "kit", "dr", "kn", "kg"];
+const PLACED = ["v", "f", "kit", "dr", "kn", "kg", "wsp"];
 
 export function engine({ fonts, read, instancer }: Around) {
   let blank: Promise<{ readonly font: CatalogFont; readonly bytes: Uint8Array }> | null = null;
@@ -78,8 +79,17 @@ export function engine({ fonts, read, instancer }: Around) {
       if (opened.kind !== "shared") throw new Error(`settings: ${opened.kind === "damaged" ? opened.reason : opened.kind === "older" ? `${opened.skipped.join(", ")} can't be read` : "they can't be read"}`);
       state = withShapes(whole, shapesText(state.settings.drawings));
     }
+    if (source.space !== undefined) {
+      const own = await spaceOf(state), asked = Math.round(sizeOf(source.space, sizesIn(source.sizes))), most = own + WORD_SPACING.max, least = Math.max(0, own + WORD_SPACING.min);
+      if (inColumns(readTables(await assembled(state)))) throw new Error("space: every letter of this font is as wide as the next, and so is its space");
+      if (asked < least || asked > most) throw new Error(`space: it is ${asked}; in this font it goes from ${least} to ${most}`);
+      state = setWordSpacing(state, asked - own);
+    }
     return { ...state, name: source.name };
   }
+
+  /** How wide the font's own space is, in thousandths of an em. */
+  const spaceOf = async (state: EditorState): Promise<number> => Math.round(lettersOf(await assembled(state))(" ", numbersOf(state))?.advance ?? 0);
 
   /** The font, letters of its own and all, before its axes are set. */
   const assembled = async (state: EditorState): Promise<Uint8Array<ArrayBuffer>> =>
@@ -115,7 +125,14 @@ export function engine({ fonts, read, instancer }: Around) {
     return found && found.ink.length ? letterText(shapesFrom(found), true) : null;
   }
 
-  return { stateOf, make, projectOf, openProject, letter, take: async (source: Source, project: string) => taken(source, await stateOf(source), await openProject(project)) };
+  /** The font file with what a person changed in its project. */
+  async function take(source: Source, project: string): Promise<Taken> {
+    const mine = await stateOf(source), theirs = await openProject(project), { wordSpacing: was } = mine.settings, { wordSpacing: is } = theirs.settings;
+    const spaces = source.space === undefined && !is ? null : [(await spaceOf(mine)) + was, (await spaceOf(theirs)) + is] as const;
+    return taken(source, mine, theirs, spaces);
+  }
+
+  return { stateOf, make, projectOf, openProject, letter, take };
 }
 
 /** An alphabet of one's own has no pairs but Fontbend's; an open font brings its own. */
@@ -128,8 +145,8 @@ export type Taken = { readonly source: Source; readonly changes: readonly string
 
 const sameShape = (a: Shape, b: Shape) => writeShape(a) === writeShape(b);
 
-/** The font file with what a person changed on the page, `theirs`, in it, and what that was. What they left alone stays as it is written. */
-function taken(source: Source, mine: EditorState, theirs: EditorState): Taken {
+/** The font file with what a person changed on the page, `theirs`, in it, and what that was. What they left alone stays as it is written. `spaces`: how wide the space was and is, where either says so. */
+function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: readonly [number, number] | null): Taken {
   const changes: string[] = [], a = mine.settings, b = theirs.settings;
   if (JSON.stringify(a.source) !== JSON.stringify(b.source)) throw new Error("the project started from another font than this file");
   const said = (what: string, was: unknown, is: unknown) => { changes.push(`${what}: ${was ?? "none"} -> ${is ?? "none"}`); };
@@ -157,6 +174,9 @@ function taken(source: Source, mine: EditorState, theirs: EditorState): Taken {
   }
   if (a.pairing.even !== b.pairing.even) said("evenPairs", a.pairing.even, b.pairing.even);
 
+  if (spaces && spaces[0] !== spaces[1]) said("space", ...spaces);
+  const space = !spaces ? undefined : spaces[0] === spaces[1] ? source.space : spaces[1];
+
   // The rest is told as the link writes it, sliders by their axis.
   const p = new URLSearchParams(linkText(mine)), q = new URLSearchParams(linkText(theirs)), axes: Record<string, number> = { ...source.axes }, settings = new URLSearchParams(source.settings);
   for (const k of new Set([...p.keys(), ...q.keys()])) {
@@ -166,12 +186,13 @@ function taken(source: Source, mine: EditorState, theirs: EditorState): Taken {
     delete axes[k]; settings.delete(k);
     if (slider && typeof value === "number") axes[k] = value; else if (q.get(k) !== null) settings.set(k, q.get(k)!);
   }
-  const { alphabet: _a, axes: _x, pairs: _p, evenPairs: _e, settings: _s, letters: _l, name: _n, ...kept } = source;
+  const { alphabet: _a, axes: _x, pairs: _p, evenPairs: _e, settings: _s, letters: _l, space: _w, name: _n, ...kept } = source;
   return { changes, source: {
     ...kept, name,
     ...(alphabet && { alphabet }),
     ...((source.axes || Object.keys(axes).length > 0) && { axes }),
     letters,
+    ...(space !== undefined && { space }),
     ...((source.pairs || Object.keys(pairs).length > 0) && { pairs }),
     ...((source.evenPairs !== undefined || b.pairing.even !== evenByDefault(source)) && { evenPairs: b.pairing.even }),
     ...(settings.size > 0 && { settings: settings.toString() }),

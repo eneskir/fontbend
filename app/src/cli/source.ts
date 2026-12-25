@@ -26,6 +26,8 @@ export type Source = {
   /** Shapes that letters use by name, so a change to one reaches all of them. */
   readonly parts?: Readonly<Record<string, readonly string[]>>;
   readonly letters: Readonly<Record<string, LetterText>>;
+  /** How wide the space between words is, in thousandths of an em; the font's own unless this says so. */
+  readonly space?: Size;
   readonly pairs?: Readonly<Record<string, number>>;
   /** Whether Fontbend sets the room of every pair; on unless this says no. */
   readonly evenPairs?: boolean;
@@ -33,7 +35,7 @@ export type Source = {
   readonly settings?: string;
 };
 
-const KEYS = ["name", "alphabet", "font", "axes", "sizes", "parts", "letters", "pairs", "evenPairs", "settings"], LETTER_KEYS = ["advance", "sides", "shapes"];
+const KEYS = ["name", "alphabet", "font", "axes", "sizes", "parts", "letters", "space", "pairs", "evenPairs", "settings"], LETTER_KEYS = ["advance", "sides", "shapes"];
 const isSize = (v: unknown): v is Size => isNumber(v) || (typeof v === "string" && !!v.trim());
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v), isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const list = (words: readonly string[]) => words.join(", ");
@@ -45,11 +47,12 @@ export function readSource(text: string): Source {
   if (!isObject(data)) throw new Error("the file is not a font: it starts with {");
   const odd = Object.keys(data).find((k) => !KEYS.includes(k));
   if (odd) throw new Error(`"${odd}" means nothing here; the file has ${list(KEYS)}`);
-  const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, pairs, evenPairs, settings } = data;
+  const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, space, pairs, evenPairs, settings } = data;
   if (typeof name !== "string" || !name.trim()) throw new Error("name: write the font's name");
   if (alphabet !== undefined && font !== undefined) throw new Error("start from an alphabet or from a font, not from both");
   if (font !== undefined && typeof font !== "string") throw new Error("font: write the id of a font, as fontbend fonts lists them");
   if (settings !== undefined && typeof settings !== "string") throw new Error("settings: write them as in a share link");
+  if (space !== undefined && !isSize(space)) throw new Error("space: write how wide it is, such as 240");
   if (evenPairs !== undefined && typeof evenPairs !== "boolean") throw new Error("evenPairs: true or false");
   const source: Source = {
     name,
@@ -59,6 +62,7 @@ export function readSource(text: string): Source {
     ...(sizes !== undefined && { sizes: readSizes(sizes) }),
     ...(parts !== undefined && { parts: readParts(parts) }),
     letters: readLetters(letters),
+    ...(space !== undefined && { space }),
     ...(pairs !== undefined && { pairs: numbers("pairs", pairs) }),
     ...(evenPairs !== undefined && { evenPairs }),
     ...(settings !== undefined && { settings }),

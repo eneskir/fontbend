@@ -1,26 +1,7 @@
-import initShaper from "harfbuzzjs/dist/harfbuzz.wasm?init";
-import initSubset from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { describe, expect, it } from "vitest";
-import { catalogFiles } from "../core/fixtures";
-import { loadInstancer } from "../core/harfbuzz";
-import { loadShaper } from "../core/shaper";
 import { charsOf } from "./engine";
-import { HELP, run, type Around } from "./run";
-
-/** A folder in memory, with the commands run in it. */
-function folder() {
-  const files = new Map<string, Uint8Array>();
-  const around: Around = {
-    read: async (path) => { const b = files.get(path); if (!b) throw new Error(`${path} can't be read`); return b; },
-    write: async (path, data) => void files.set(path, typeof data === "string" ? new TextEncoder().encode(data) : data),
-    exists: async (path) => files.has(path),
-    font: async (file) => catalogFiles.find(([name]) => file.path.endsWith(`/${name}`))![1],
-    deflate: (bytes) => bytes,
-    instancer: () => initSubset({}).then(loadInstancer),
-    shaper: () => loadShaper(initShaper),
-  };
-  return { files, text: (path: string) => new TextDecoder().decode(files.get(path)), put: (path: string, text: string) => around.write(path, text), run: (...args: string[]) => run(args, around) };
-}
+import { folder } from "./folder.fixture";
+import { HELP } from "./run";
 
 describe("the commands", () => {
   it("take a font from nothing to one a person has changed", async () => {

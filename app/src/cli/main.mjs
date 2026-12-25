@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { deflateSync } from "node:zlib";
 import shaperWasm from "harfbuzzjs/dist/harfbuzz.wasm?url&inline";
 import subsetWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
@@ -11,9 +12,10 @@ import own from "../../../LICENSE?raw";
 import harfbuzz from "../../public/licenses/harfbuzz.txt?raw";
 import { loadInstancer } from "../core/harfbuzz";
 import { loadShaper } from "../core/shaper";
+import { server } from "./mcp";
 import { run } from "./run";
 
-const SITE = "https://fontbend.com/", KEPT = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "fontbend");
+const VERSION = "1.0.0", SITE = "https://fontbend.com/", KEPT = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "fontbend");
 const wasm = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
 
 /** A font file from the site, checked against the hash in its name, and kept for the next time. */
@@ -32,17 +34,27 @@ async function font({ path }) {
   return bytes;
 }
 
+/** The commands' files stand in `folder`. */
+const around = (folder) => ({
+  read: async (path) => { try { return new Uint8Array(await readFile(resolve(folder, path))); } catch { throw new Error(`${path} can't be read`); } },
+  write: (path, data) => writeFile(resolve(folder, path), data),
+  exists: (path) => stat(resolve(folder, path)).then(() => true, () => false),
+  font,
+  deflate: (bytes) => deflateSync(bytes),
+  instancer: () => loadInstancer(wasm(subsetWasm)),
+  shaper: () => loadShaper(async (imports) => (await WebAssembly.instantiate(wasm(shaperWasm), imports)).instance),
+});
+
 const args = process.argv.slice(2), json = args.includes("--json");
-try {
-  const { say, data } = args[0] === "licenses" ? { say: `${own}\n${harfbuzz}`, data: [own, harfbuzz] } : await run(args, {
-    read: async (path) => { try { return new Uint8Array(await readFile(path)); } catch { throw new Error(`${path} can't be read`); } },
-    write: (path, data) => writeFile(path, data),
-    exists: (path) => stat(path).then(() => true, () => false),
-    font,
-    deflate: (bytes) => deflateSync(bytes),
-    instancer: () => loadInstancer(wasm(subsetWasm)),
-    shaper: () => loadShaper(async (imports) => (await WebAssembly.instantiate(wasm(shaperWasm), imports)).instance),
-  });
+if (args[0] === "mcp") {
+  const answer = server(around(args[1] ?? "."), VERSION);
+  // One after the other: two tools never write the same file at once.
+  for await (const line of createInterface({ input: process.stdin })) {
+    const out = line.trim() && await answer(line);
+    if (out) process.stdout.write(`${out}\n`);
+  }
+} else try {
+  const { say, data } = args[0] === "licenses" ? { say: `${own}\n${harfbuzz}`, data: [own, harfbuzz] } : await run(args, around("."));
   console.log(json ? JSON.stringify(data) : say);
 } catch (e) {
   console[json ? "log" : "error"](json ? JSON.stringify({ error: e.message }) : `fontbend: ${e.message}`);

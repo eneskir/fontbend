@@ -15,7 +15,7 @@ import { sharpen } from "./sharpen";
 import { applySpacing, inColumns, ONE_WIDTH, wordShare } from "./spacing";
 import type { Look } from "./settings";
 import type { Category } from "./catalog";
-import type { Instancer } from "./harfbuzz";
+import { TooLarge, type Instancer } from "./harfbuzz";
 import { leans, pruneStat, writeNames, writeRevision, writeStyleBits, type FontInfo, type Style } from "./names";
 import { drawAxes } from "./previewFont";
 import type { AxisSetting } from "./settings";
@@ -26,7 +26,7 @@ import { mergeStacked } from "./stacked";
 import { slant, transformFont, type Shear } from "./transform";
 import { fixTurkish } from "./turkish";
 
-export type BuildErrorCode = "FONT_DAMAGED" | "STRETCH_FAILED" | "INSTANCE_FAILED" | "SYNTHETIC_RANGE" | "EFFECT_RANGE";
+export type BuildErrorCode = "FONT_DAMAGED" | "STRETCH_FAILED" | "INSTANCE_FAILED" | "SYNTHETIC_RANGE" | "EFFECT_RANGE" | "TOO_LARGE";
 
 export class BuildError extends Error {
   readonly code: BuildErrorCode;
@@ -104,6 +104,7 @@ function attempt<T>(step: () => T): T {
   try {
     return step();
   } catch (err) {
+    if (err instanceof TooLarge) throw new BuildError("TOO_LARGE", "This font is too large to keep all these sliders. Keep one fewer.");
     throw new BuildError("INSTANCE_FAILED", `The font could not be made with these settings (${err instanceof Error ? err.message : String(err)}).`);
   }
 }

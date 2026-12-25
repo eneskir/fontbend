@@ -580,6 +580,7 @@
   "build.builderFailed": "El generador de fuentes no se cargó. Revisa tu conexión y vuelve a intentarlo.",
   "build.licenseFailed": "El archivo de licencia no se cargó. Revisa tu conexión y vuelve a intentarlo.",
   "build.stretchFailed": "Fontbend no pudo estirar esta fuente fuera de su rango. Devuelve los valores a su rango para descargarla.",
+  "build.tooLarge": "Esta fuente es demasiado grande para tantos controles. Desmarca uno en «Mantener como controles» y vuelve a intentarlo.",
   "build.stopped": "El generador de fuentes se detuvo. Vuelve a intentarlo.",
   "build.other": "Algo en esta fuente impidió que Fontbend creara el archivo. Vuelve a intentarlo o prueba otros valores.",
 

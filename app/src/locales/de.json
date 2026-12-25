@@ -580,6 +580,7 @@
   "build.builderFailed": "Der Schriftgenerator wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
   "build.licenseFailed": "Die Lizenzdatei wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
   "build.stretchFailed": "Fontbend konnte diese Schrift nicht über ihren Bereich hinaus dehnen. Hol die Werte zurück in den Bereich, um sie herunterzuladen.",
+  "build.tooLarge": "Diese Schrift ist zu groß für so viele Regler. Entferne unter „Als Regler behalten“ ein Häkchen und versuche es erneut.",
   "build.stopped": "Der Schriftgenerator wurde angehalten. Versuche es erneut.",
   "build.other": "Etwas in dieser Schrift hat Fontbend daran gehindert, die Datei zu erstellen. Versuche es erneut oder mit anderen Werten.",
 

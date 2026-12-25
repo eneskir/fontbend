@@ -2,6 +2,9 @@
  * The instancer: HarfBuzz's subset build (harfbuzzjs `harfbuzz-subset.wasm`), called through
  * its raw exports. It pins axes to values (a static font) or narrows them (still variable).
  */
+import { withinReach, type Reach } from "./gvar";
+import { readTables, writeFont } from "./sfnt";
+import { axisRanges, normalizer } from "./variation";
 
 type Exports = {
   memory: WebAssembly.Memory;
@@ -35,6 +38,12 @@ const NO_PRUNE_UNICODE_RANGES = 0x100;
 
 const tagNumber = (t: string) => ((t.charCodeAt(0) << 24) | (t.charCodeAt(1) << 16) | (t.charCodeAt(2) << 8) | t.charCodeAt(3)) >>> 0;
 
+/** Thrown where HarfBuzz has no room for a font's sliders; it would leave them in a font whose letters don't move. */
+export class TooLarge extends Error {}
+
+/** One axis from end to end, and none of it. */
+const WHOLE: Reach = [-16384, 16384], STILL: Reach = [0, 0];
+
 export type Instancer = {
   /**
    * Pins `pins` to values and narrows `ranges`; axes in neither keep their default. With
@@ -62,7 +71,8 @@ export async function loadInstancer(wasm: BufferSource | WebAssembly.Instance): 
   const start = first.slice(0, used);
 
   return {
-    instance(font, pins, ranges = {}, characters = null, glyphs = []) {
+    instance(whole, pins, ranges = {}, characters = null, glyphs = []) {
+      const font = needed(whole, pins, ranges);
       memory().fill(0).set(start);
       const ptr = hb.malloc(font.length);
       if (!ptr) throw new Error("HarfBuzz has no room for the font");
@@ -94,7 +104,26 @@ export async function loadInstancer(wasm: BufferSource | WebAssembly.Instance): 
       const outBlob = hb.hb_face_reference_blob(out);
       const at = hb.hb_blob_get_data(outBlob, 0), length = hb.hb_blob_get_length(outBlob);
       if (!length) throw new Error("HarfBuzz made an empty font");
-      return memory().slice(at, at + length);
+      const made = memory().slice(at, at + length);
+      if (standsStill(made, font, ranges)) throw new TooLarge("HarfBuzz has no room for these sliders");
+      return made;
     },
   };
+}
+
+/** The font without the variations that the kept part of its axes never reaches: HarfBuzz unpacks them all at once, and its memory is too small for a large font's. */
+function needed(font: Uint8Array, pins: Readonly<Record<string, number>>, ranges: Readonly<Record<string, readonly [number, number]>>): Uint8Array {
+  const tables = readTables(font), gvar = tables.get("gvar"), axes = axisRanges(tables);
+  if (!gvar || !axes.length) return font;
+  const place = normalizer(tables), [low, high] = [0, 1].map((end) => place(Object.fromEntries(axes.map(({ tag, def }) => [tag, ranges[tag]?.[end] ?? pins[tag] ?? def])))) as [number[], number[]];
+  // HarfBuzz may round a place to the unit beside it; the default is exact.
+  const less = withinReach(gvar, axes.map((_, k): Reach => [low[k]! && low[k]! - 1, high[k]! && high[k]! + 1]));
+  return less === gvar ? font : writeFont(font, tables.set("gvar", less));
+}
+
+/** Whether a font kept its sliders and lost what they do to its letters. */
+function standsStill(made: Uint8Array, font: Uint8Array, ranges: Readonly<Record<string, readonly [number, number]>>): boolean {
+  if (!Object.keys(ranges).length || readTables(made).has("gvar")) return false;
+  const tables = readTables(font), gvar = tables.get("gvar");
+  return !!gvar && withinReach(gvar, axisRanges(tables).map(({ tag }) => (ranges[tag] ? STILL : WHOLE))) !== gvar;
 }

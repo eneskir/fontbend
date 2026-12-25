@@ -580,6 +580,7 @@
   "build.builderFailed": "Le générateur de polices ne s’est pas chargé. Vérifie ta connexion et réessaie.",
   "build.licenseFailed": "Le fichier de licence ne s’est pas chargé. Vérifie ta connexion et réessaie.",
   "build.stretchFailed": "Fontbend n’a pas pu étirer cette police au-delà de sa plage. Ramène les valeurs dans la plage pour la télécharger.",
+  "build.tooLarge": "Cette police est trop volumineuse pour autant de curseurs. Décoche-en un sous « Garder en curseurs » et réessaie.",
   "build.stopped": "Le générateur de polices s’est arrêté. Réessaie.",
   "build.other": "Quelque chose dans cette police a empêché Fontbend de créer le fichier. Réessaie, ou essaie d’autres valeurs.",
 

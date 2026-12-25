@@ -41,6 +41,7 @@ function failText(e: MakeError, family: string): string {
   if (e.code === "FONT_FAILED") return t("build.fontFailed", { family });
   if (e.code === "LICENSE_FAILED") return t("build.licenseFailed");
   if (e.code === "STRETCH_FAILED") return t("build.stretchFailed");
+  if (e.code === "TOO_LARGE") return t("build.tooLarge");
   if (e.code === "WORKER_STOPPED") return t("build.stopped");
   if (e.code === "NETWORK" || e.code === "WASM_FAILED" || e.code === "LOAD_FAILED" || e.code.startsWith("HTTP_")) return t("build.builderFailed");
   return t("build.other");

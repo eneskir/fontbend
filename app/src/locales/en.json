@@ -580,6 +580,7 @@
   "build.builderFailed": "The font builder didn't load. Check your connection and try again.",
   "build.licenseFailed": "The license file didn't load. Check your connection and try again.",
   "build.stretchFailed": "Fontbend couldn't stretch this font past its own range. Bring the values back inside it to download.",
+  "build.tooLarge": "This font is too large to keep this many sliders. Untick one under “Keep as sliders” and try again.",
   "build.stopped": "The font builder stopped. Try again.",
   "build.other": "Something in this font stopped Fontbend from making the file. Try again, or try other values.",
 

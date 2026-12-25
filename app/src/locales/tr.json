@@ -580,6 +580,7 @@
   "build.builderFailed": "Font yapıcı yüklenemedi. İnternet bağlantını denetleyip yeniden dene.",
   "build.licenseFailed": "Lisans dosyası yüklenemedi. İnternet bağlantını denetleyip yeniden dene.",
   "build.stretchFailed": "Fontbend bu fontu kendi aralığının dışına esnetemedi. İndirmek için değerleri aralığın içine geri getir.",
+  "build.tooLarge": "Bu font bu kadar çok sürgü için fazla büyük. “Sürgü olarak tut” altında birinin işaretini kaldırıp yeniden dene.",
   "build.stopped": "Font yapıcı durdu. Yeniden dene.",
   "build.other": "Bu fonttaki bir şey Fontbend'in dosyayı hazırlamasını engelledi. Yeniden dene ya da başka değerler dene.",
 

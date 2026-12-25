@@ -1,7 +1,7 @@
 /**
  * What a trained eye would say first of a font, in numbers: strokes thicker or thinner than their neighbours', an edge
  * that crosses itself, letters that miss the line, curves that bend too sharply beside a notch, points a shape doesn't need, a dot that reads as an
- * accent, pairs that stand out. The limits are what well-made open fonts keep to, so what is told of is worth a look.
+ * accent, letters and figures hard to tell apart, pairs that stand out. The limits are what well-made open fonts keep to, so what is told of is worth a look.
  */
 import type { Segment } from "../core/glyf";
 import { fewer } from "../core/fewest";
@@ -13,7 +13,7 @@ import { edgeOf, outlineOf, type Shape } from "../core/shapes";
 import { ownWay, unevenPairs } from "../core/uneven";
 
 type Contours = NonNullable<Letter["ink"]>;
-export type Finding = { readonly kind: "missing" | "crossed" | "stroke" | "height" | "waist" | "radius" | "points" | "dot" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
+export type Finding = { readonly kind: "missing" | "crossed" | "stroke" | "height" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
 
 const CAPITALS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], SMALL = [..."abcdefghijklmnopqrstuvwxyz"], FIGURES = [..."0123456789"], MARKS = [...".,'’-"];
 /** Letters whose upright strokes are thin ones where a font has thick and thin, and those with none. */
@@ -32,6 +32,8 @@ const PAST = 26, ANOTHER = 40;
 const NOTCH = 75, BEND = 42, BESIDE = 60;
 /** A dot whose top rises by more than this share of its width is no level one; an accent is as good as the same shape when both share this much. */
 const RISES = 0.14, ALIKE = 0.5;
+/** The most ink that letters and figures easily read for each other share in good fonts, regular to bold, and how much more in heavier ones. */
+const MIXED = { "06": 0.89, "08": 0.845, "09": 0.88, "68": 0.845, "89": 0.815, DO: 0.91, uv: 0.72 }, HEAVY = 180, HEAVIER = 0.045;
 /** The most pairs named. */
 const PAIRS = 12;
 /** Pairs of the rarest letters are named only where they stand out by this much, in thousandths of an em. */
@@ -44,7 +46,7 @@ export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<s
   const em = view(readTables(font).get("head")!).getUint16(18), k = 1000 / em, letterAt = lettersOf(font);
   const known = new Map<string, Contours>(), wide = new Map<string, number>();
   for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
-  return [...missing(font), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...dot(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
+  return [...missing(font), ...crossed(shapes), ...strokes(known), ...levels(known), ...heights(known), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
 }
 
 function missing(font: Uint8Array): Finding[] {
@@ -220,10 +222,8 @@ function dot(known: ReadonlyMap<string, Contours>): Finding[] {
   // A level, a round and a pointed dot are no accent, whatever they share with one.
   const tops = i.flat().filter((s) => s.cx === null && Math.abs(s.x1 - s.x0) > 25).map((s) => (s.y1 - s.y0) / (s.x1 - s.x0));
   if (!tops.some((r) => r > RISES) || tops.some((r) => r < -RISES)) return [];
-  const a = grid(i), b = grid(acute);
-  let both = 0, either = 0;
-  for (const at of new Set([...a, ...b])) { either++; if (a.has(at) && b.has(at)) both++; }
-  return both / either > ALIKE ? [{ kind: "dot", of: "i", say: `its dot rises like the accent of í and shares ${n((both / either) * 100)}% of its shape, so i may be read as í; make the dot level or round, or the accent steeper and longer` }] : [];
+  const both = shared(grid(i), grid(acute));
+  return both > ALIKE ? [{ kind: "dot", of: "i", say: `its dot rises like the accent of í and shares ${n(both * 100)}% of its shape, so i may be read as í; make the dot level or round, or the accent steeper and longer` }] : [];
 }
 
 /** The places ten units apart that some ink covers, measured from the ink's middle. */
@@ -234,6 +234,21 @@ function grid(ink: Contours): Set<string> {
     for (let q = 0; q + 1 < at.length; q += 2) for (let i = Math.ceil((at[q]!.x - mx) / 10); mx + i * 10 <= at[q + 1]!.x; i++) out.add(`${i} ${j}`);
   }
   return out;
+}
+
+/** How much of what either covers both cover. */
+function shared(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  let both = 0;
+  for (const at of a) if (b.has(at)) both++;
+  return both / (a.size + b.size - both);
+}
+
+function alike(known: ReadonlyMap<string, Contours>): Finding[] {
+  const covers = new Map([..."0689DOuv"].flatMap((c) => (known.has(c) ? [[c, grid(known.get(c)!)] as const] : []))), heavy = known.has("n") && (upright(known.get("n")!) ?? 0) > HEAVY;
+  return Object.entries(MIXED).flatMap(([pair, most]): Finding[] => {
+    const a = covers.get(pair[0]!), b = covers.get(pair[1]!), limit = heavy ? most + HEAVIER : most, both = a && b ? shared(a, b) : 0;
+    return both > limit ? [{ kind: "alike", of: pair, say: `laid over each other they share ${n(both * 100)}% of their ink, where good fonts stay under ${n(limit * 100)}%, so they are easily mixed up when small: make one narrower, or open or bend it more` }] : [];
+  });
 }
 
 /** Letters drawn with more points than the same shape takes. */

@@ -144,8 +144,9 @@ function taken(source: Source, mine: EditorState, theirs: EditorState): Taken {
     if (!after) { changes.push(`${c}: their drawing is gone`); delete letters[c]; continue; }
     const news = before && before.shapes.length ? changed(before, after) : ["drawn by them"];
     if (!news.length) continue;
-    changes.push(`${c}: ${news.join(", ")}`);
-    letters[c] = before ? again(source, c, before, after) : letterText(after);
+    const own = before && again(source, c, before, after);
+    letters[c] = own?.text ?? letterText(after);
+    changes.push(`${c}: ${news.join(", ")}${own?.parted.length ? `; ${own.parted.join(", ")} is its own drawing here now, other letters keep the shared one` : ""}`);
   }
 
   const pairs: Record<string, number> = { ...source.pairs };
@@ -192,17 +193,25 @@ function changed(before: Drawn, after: Drawn): string[] {
   return news;
 }
 
-/** A changed letter as the file writes it: a shape they left alone keeps its words, a part they changed becomes the letter's own drawing. */
-function again(source: Source, c: string, before: Drawn, after: Drawn): LetterText {
-  const text = source.letters[c]!, lines = text.shapes.length === before.shapes.length && !text.shapes.some((t) => t.includes("@"));
-  const shapes = before.shapes.length === after.shapes.length && before.shapes.every((s, i) => sameShape(s, after.shapes[i]!)) ? text.shapes
-    : after.shapes.map((s, i) => (lines && before.shapes[i] && sameShape(before.shapes[i]!, s) ? text.shapes[i]! : writeShape(s)));
-  // Lines kept from a letter with room at its sides stand where they were written, so its ink moves back there.
-  const box = text.sides && boxOf(after.shapes.filter((s) => s.ink === "add"));
-  if (!box) return { advance: after.advance, shapes };
-  const own = drawnLetter({ ...source, letters: { ...source.letters, [c]: { advance: 0, shapes: text.shapes } } }, c)!, by = before.shapes[0]!.nodes[0]!.x - own.shapes[0]!.nodes[0]!.x;
-  const back = (s: Shape): Shape => ({ ...s, nodes: s.nodes.map((p) => ({ ...p, x: p.x - by, ...(p.in && { in: { x: p.in.x - by, y: p.in.y } }), ...(p.out && { out: { x: p.out.x - by, y: p.out.y } }) })) });
-  return { sides: [box.l, after.advance - box.r], shapes: shapes === text.shapes ? shapes : after.shapes.map((s, i) => (lines && before.shapes[i] && sameShape(before.shapes[i]!, s) ? text.shapes[i]! : writeShape(back(s)))) };
+/**
+ * A changed letter as the file writes it. A line whose shapes they left alone keeps its words, so a part that letters
+ * share stays shared; one they changed becomes the letter's own drawing, and `parted` names the parts that did.
+ */
+function again(source: Source, c: string, before: Drawn, after: Drawn): { readonly text: LetterText; readonly parted: readonly string[] } {
+  const text = source.letters[c]!, plain = (shapes: readonly string[]) => drawnLetter({ ...source, letters: { ...source.letters, [c]: { advance: 0, shapes } } }, c)!.shapes;
+  // Lines of a letter with room at its sides stand where they were written, so its ink moves back there.
+  const box = text.sides && boxOf(after.shapes.filter((s) => s.ink === "add")), by = box ? before.shapes[0]!.nodes[0]!.x - plain(text.shapes)[0]!.nodes[0]!.x : 0;
+  const back = (s: Shape): string => writeShape(by ? { ...s, nodes: s.nodes.map((p) => ({ ...p, x: p.x - by, ...(p.in && { in: { x: p.in.x - by, y: p.in.y } }), ...(p.out && { out: { x: p.out.x - by, y: p.out.y } }) })) } : s);
+  const parted: string[] = [];
+  let from = 0;
+  const shapes = text.shapes.flatMap((line) => {
+    const was = before.shapes.slice(from, from += plain([line]).length), is = after.shapes.slice(from - was.length, from);
+    if (was.length === is.length && was.every((s, i) => sameShape(s, is[i]!))) return [line];
+    if (line.startsWith("@")) parted.push(line.split(" ")[0]!);
+    return is.map(back);
+  });
+  shapes.push(...after.shapes.slice(from).map(back));
+  return { text: box ? { sides: [box.l, after.advance - box.r], shapes } : { advance: after.advance, shapes }, parted };
 }
 
 /** The characters a font has, and the outline of one, for whoever checks it. */

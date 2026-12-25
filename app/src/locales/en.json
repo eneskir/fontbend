@@ -412,6 +412,7 @@
   "tweak.row": "{char} changed",
   "tweak.remove": "Undo the changes to {char}",
   "adjust.tracking": "Letter spacing",
+  "adjust.wordSpacing": "Word spacing",
   "adjust.leading": "Line height",
   "option.smcp": "Small capitals",
   "option.set": "Set {n}",

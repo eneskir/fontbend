@@ -1,14 +1,17 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
+import { blankFont } from "./blank";
 import { fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
 import { madeNames } from "./download";
-import { catalogFiles, checksumOk, shaper } from "./fixtures";
+import { catalogFiles, checksumOk, places, shaper } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
+import { oneWidth } from "./oneWidth";
+import { keepOptions, letterOptions } from "./options";
 import { decodeSettings, encodeSettings, type FontSettings } from "./settings";
-import { readTables, view } from "./sfnt";
-import { applySpacing, capTop, fontLeading } from "./spacing";
+import { readTables, view, writeFont } from "./sfnt";
+import { applySpacing, capTop, fontLeading, inColumns, TRACKING, WORD_SPACING } from "./spacing";
 import data from "../catalog.json";
 
 const TEXT = "Hamburgefonstiv 0123 x\u0301 ÇŞİ";
@@ -47,6 +50,94 @@ describe("letter spacing", () => {
   });
 });
 
+describe("word spacing", () => {
+  const { fonts } = parseCatalog(data);
+  const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
+  const emOf = (font: Uint8Array) => view(readTables(font).get("head")!).getUint16(18);
+  const makerOf = (id: string, original = file(id)) => { const { category, axes } = fonts.find((f) => f.id === id)!; return fontMaker(hb, { original, category, axes }); };
+  /** The font's own file, every slider in it, with its spacing written in; `options` made the default first, as the maker does. */
+  const spaced = (font: Uint8Array, tracking: number, words: number, options: readonly string[] = []) => {
+    const tables = new Map(readTables(font)), gsub = options.length && keepOptions(tables.get("GSUB")!, options);
+    if (gsub) tables.set("GSUB", gsub);
+    applySpacing(tables, tracking, null, false, words);
+    return writeFont(font, tables);
+  };
+  /** The advances of a text's glyphs, the font standing `at` a place on its sliders. */
+  const rooms = async (font: Uint8Array, text: string, at = {}) => (await shaper(font, at))(text, "en").split(" ").map((g) => Number(g.split("@")[1]!.split(",")[0]));
+  const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const SPACES = "n n\u{A0}n";
+
+  it("widens the space and the one that keeps two words together, and nothing else, in a variable download too", async () => {
+    const line = `${TEXT}\u{A0}x`, add = Math.round(0.12 * upm);
+    for (const settings of [{}, { wght: [400, 700] as [number, number] }]) {
+      const before = await rooms(make(settings, names).bytes, line);
+      for (const by of [add, -add]) {
+        const made = make(settings, names, "all", { wordSpacing: Math.sign(by) * 120 }).bytes, after = await rooms(made, line);
+        expect(after.map((a, i) => a - before[i]!).filter((d) => d !== 0)).toEqual([...line].filter((c) => c === " " || c === "\u{A0}").map(() => by));
+        expect(checksumOk(made)).toBe(true);
+      }
+    }
+  });
+
+  it("takes out the whole-pixel widths of an old font, which would win over the new ones", () => {
+    for (const [tracking, words] of [[20, 0], [0, 20]] as const) {
+      const tables = new Map(readTables(original)).set("hdmx", new Uint8Array(8));
+      applySpacing(tables, tracking, null, false, words);
+      expect(tables.has("hdmx")).toBe(false);
+    }
+  });
+
+  it("leaves the font as it was at 0", () => {
+    for (const settings of [{}, { wght: [400, 700] as [number, number] }]) expect(same(make(settings, names, "all", { wordSpacing: 0 }).bytes, make(settings, names).bytes)).toBe(true);
+  });
+
+  it("adds to what letter spacing gives in every font of the list, wherever its sliders stand and with every letter option on", async () => {
+    for (const { id } of fonts) {
+      const font = file(id), options = letterOptions(font).map((o) => o.tag), add = Math.round(0.2 * emOf(font));
+      if (id === "sono" || inColumns(readTables(font))) continue;
+      for (const on of [[], options]) {
+        const plain = spaced(font, 30, 0, on), made = spaced(font, 30, 200, on);
+        // Recursive's space takes less on the way to letters of one width, as told below.
+        for (const at of id === "recursive" ? [{}] : places(font, 1)) {
+          const before = await rooms(plain, SPACES, at), after = await rooms(made, SPACES, at);
+          expect(after.map((a, i) => a - before[i]!), `${id} ${on.length} ${JSON.stringify(at)}`).toEqual([0, add, 0, add, 0]);
+        }
+      }
+    }
+  }, 60_000);
+
+  it("never gives a space less than no room, at any place the sliders reach", async () => {
+    // Roboto Flex's space is 244 thousandths of an em wide as it comes, and 52 at the narrowest of its places.
+    const font = file("roboto-flex"), corners = [8, 144].flatMap((opsz) => [100, 1000].flatMap((wght) => [25, 151].map((wdth) => ({ opsz, wght, wdth }))));
+    const least = async (made: Uint8Array) => Math.min(...(await Promise.all([{}, ...corners].map((at) => rooms(made, " ", at)))).flat());
+    expect(await least(font)).toBeGreaterThan(0);
+    expect(await least(spaced(font, 0, WORD_SPACING.min))).toBe(0);
+    // Inter's is 184 at its narrowest, where the least of both spacings would take 250.
+    expect(await rooms(make({ opsz: 32 }, names, "all", { tracking: TRACKING.min, wordSpacing: WORD_SPACING.min }).bytes, " ")).toEqual([0]);
+  });
+
+  it("leaves the space as wide as every letter in a font for code, one cut to a few characters too", () => {
+    const look = { wordSpacing: 200 }, code = makerOf("jetbrains-mono"), cell = oneWidth(file("nunito")), alike = makerOf("nunito", cell);
+    expect([file("jetbrains-mono"), file("martian-mono"), cell, file("nunito"), blankFont()].map((f) => inColumns(readTables(f)))).toEqual([true, true, true, false, false]);
+    expect(same(code({}, names, "all", look).bytes, code({}, names).bytes)).toBe(true);
+    expect(same(code({}, names, "text", look, "no").bytes, code({}, names, "text", {}, "no").bytes)).toBe(true);
+    expect(same(alike({}, names, "all", look).bytes, alike({}, names).bytes)).toBe(true);
+  }, 60_000);
+
+  it("goes away as an axis brings the letters to one width, pinned or kept as a slider", async () => {
+    for (const id of ["recursive", "sono"]) {
+      const font = file(id), pin = makerOf(id), made = spaced(font, 0, 200), add = 0.2 * emOf(font);
+      expect(checksumOk(made)).toBe(true);
+      for (const [MONO, share] of [[0, 1], [0.5, 0.5], [1, 0]] as const) {
+        const before = await rooms(font, SPACES, { MONO }), want = before.map((a, i) => (i % 2 ? a + add * share : a));
+        for (const after of [await rooms(made, SPACES, { MONO }), await rooms(pin({ MONO }, names, "all", { wordSpacing: 200 }).bytes, SPACES)])
+          expect(after.every((a, i) => Math.abs(a - want[i]!) <= 1), `${id} at ${MONO}: ${after} for ${want}`).toBe(true);
+      }
+      expect(new Set(await rooms(made, "iW m", { MONO: 1 })).size, id).toBe(1);
+    }
+  }, 60_000);
+});
+
 describe("line height", () => {
   it("puts capitals in the middle of the line, as tall on Windows as on a Mac, in a font that had neither", () => {
     const tables = new Map(readTables(original)), hhea = tables.get("hhea")!.slice(), os2 = tables.get("OS/2")!.slice();
@@ -79,21 +170,21 @@ describe("line height", () => {
 });
 
 describe("spacing in links and names", () => {
-  const base: FontSettings = { schemaVersion: 1, source: { kind: "catalog", id: "inter" }, axes: {}, options: [], tracking: 20, leading: 140, mix: {}, italic: false, kit: null, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: { accents: true, even: false }, living: null, coding: null, fill: false, figures: false, oneWidth: false, scripts: {}, level: false, effect: null, subset: "all", subsetText: "", formats: ["ttf"] };
+  const base: FontSettings = { schemaVersion: 1, source: { kind: "catalog", id: "inter" }, axes: {}, options: [], tracking: 20, wordSpacing: -30, leading: 140, mix: {}, italic: false, kit: null, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: { accents: true, even: false }, living: null, coding: null, fill: false, figures: false, oneWidth: false, scripts: {}, level: false, effect: null, subset: "all", subsetText: "", formats: ["ttf"] };
 
   it("round-trips through a link", () => {
-    expect(encodeSettings(base)).toBe("v=1&f=inter&trk=20&lh=140&sub=all&out=ttf");
+    expect(encodeSettings(base)).toBe("v=1&f=inter&trk=20&wsp=-30&lh=140&sub=all&out=ttf");
     expect(decodeSettings(encodeSettings(base))).toEqual({ ok: true, settings: base });
-    expect(decodeSettings("v=1&f=inter&sub=all&out=ttf")).toMatchObject({ ok: true, settings: { tracking: 0, leading: null } });
+    expect(decodeSettings("v=1&f=inter&sub=all&out=ttf")).toMatchObject({ ok: true, settings: { tracking: 0, wordSpacing: 0, leading: null } });
   });
 
   it("refuses values it would not write", () => {
-    for (const bad of ["trk=0", "trk=301", "trk=1.5", "lh=79", "lh=1.4", "lh="]) {
+    for (const bad of ["trk=0", "trk=301", "trk=1.5", "wsp=0", "wsp=-151", "wsp=451", "wsp=2.5", "wsp=", "lh=79", "lh=1.4", "lh="]) {
       expect(decodeSettings(`v=1&f=inter&${bad}&sub=all&out=ttf`).ok).toBe(false);
     }
   });
 
   it("lists them after the axes in the font's name", () => {
-    expect(madeNames(inter, "", inter.axes, { wght: 700 }, { tracking: 20, leading: 140 }).code).toBe("wght700 trk20 lh140");
+    expect(madeNames(inter, "", inter.axes, { wght: 700 }, { tracking: 20, wordSpacing: -30, leading: 140 }).code).toBe("wght700 trk20 wsp-30 lh140");
   });
 });

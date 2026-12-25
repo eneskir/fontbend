@@ -412,6 +412,7 @@
   "tweak.row": "{char} modifiée",
   "tweak.remove": "Annuler les changements de {char}",
   "adjust.tracking": "Espacement des lettres",
+  "adjust.wordSpacing": "Espacement des mots",
   "adjust.leading": "Hauteur de ligne",
   "option.smcp": "Petites capitales",
   "option.set": "Jeu {n}",

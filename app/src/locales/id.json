@@ -412,6 +412,7 @@
   "tweak.row": "{char} diubah",
   "tweak.remove": "Batalkan perubahan pada {char}",
   "adjust.tracking": "Spasi huruf",
+  "adjust.wordSpacing": "Spasi kata",
   "adjust.leading": "Tinggi baris",
   "option.smcp": "Kapital kecil",
   "option.set": "Set {n}",

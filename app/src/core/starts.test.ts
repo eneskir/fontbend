@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import { parseCatalog } from "./catalog";
-import { axisValue, setAxis, setOption, startEditing } from "./editor";
+import { axisValue, setAxis, setOption, setWordSpacing, startEditing } from "./editor";
 import { applyStart, startOf, startsFor, START_IDS } from "./starts";
 import { breakNotice } from "./summary";
 
@@ -41,7 +41,7 @@ describe("ready starts", () => {
     const s = applyStart(before, "headline");
     expect(s.settings.axes).toEqual({ DOTZ: 150, wght: 850, wdth: 92, opsz: 72 });
     expect(s.settings.options).toEqual(["ss01"]);
-    expect(applyStart(applyStart(before, "reading"), "headline").settings).toEqual(s.settings);
+    expect(applyStart(setWordSpacing(applyStart(before, "reading"), 60), "headline").settings).toEqual(s.settings);
   });
 
   it("knows which start is on, until a slider moves", () => {
@@ -49,5 +49,6 @@ describe("ready starts", () => {
     expect(startOf(fresh)).toBeNull();
     for (const id of startsFor(fresh)) expect(startOf(applyStart(fresh, id))).toBe(id);
     expect(startOf(setAxis(applyStart(fresh, "headline"), "wght", 500))).toBeNull();
+    expect(startOf(setWordSpacing(applyStart(fresh, "headline"), 60))).toBeNull();
   });
 });

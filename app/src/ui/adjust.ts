@@ -7,7 +7,7 @@ import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, featureSettings, pictured, spacingStyle, type EditorState } from "../core/editor";
+import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, setWordSpacing, featureSettings, pictured, spacingStyle, wordSpacingShare, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { TEXT } from "../core/colour";
@@ -18,7 +18,7 @@ import { heightsOf } from "../core/metrics";
 import { NO_TWEAK, TWEAK_RANGE, type Tweak } from "../core/tweak";
 import { MIXABLE, baseFont, withOwn } from "../core/mixing";
 import { uprightFont } from "../core/italic";
-import { LEADING, TRACKING, fontLeading } from "../core/spacing";
+import { LEADING, TRACKING, WORD_SPACING, fontLeading, inColumns } from "../core/spacing";
 import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
 import { figureOffer } from "../core/figures";
@@ -241,7 +241,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const spacingBox = h("div", { class: "spacing", hidden: true },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.spacing"))),
     h("p", { class: "meta options-note" }, t("adjust.spacingNote")), spacingList, figuresRow, oneWidthRow);
-  let spacing: { tracking: Slider; leading: Slider; own: number } | null = null;
+  let spacing: { tracking: Slider; words: Slider; leading: Slider; own: number; columns: boolean } | null = null;
   let spacingFor: object | null = null;
   const buildSpacing = () => {
     const font = store.get().font;
@@ -259,15 +259,17 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       figuresRow.hidden = !way || !!font.mixed?.oneWidth;
       oneWidthRow.hidden = !one;
     });
-    fontBytes(font.files.upright).then((b) => fontLeading(readTables(b)), () => null).then((own) => {
+    fontBytes(font.files.upright).then(readTables).then((tables) => ({ own: fontLeading(tables), columns: inColumns(tables) }), () => ({ own: null, columns: false })).then(({ own, columns }) => {
       if (store.get().font !== font || own === null) return;
       const ruler = (tag: string, min: number, def: number, max: number) => ({ tag, min, default: def, max, synthetic: "drawn" as const });
       const tracking = slider({ label: t("adjust.tracking"), axis: ruler("trk", TRACKING.min, 0, TRACKING.max), showRange: true,
         onInput: (v) => store.update((s) => setTracking(s, v)) });
+      const words = slider({ label: t("adjust.wordSpacing"), axis: ruler("wsp", WORD_SPACING.min, 0, WORD_SPACING.max), showRange: true,
+        onInput: (v) => store.update((s) => setWordSpacing(s, v)) });
       const leading = slider({ label: t("adjust.leading"), axis: ruler("lh", Math.min(LEADING.min, own), own, Math.max(LEADING.max, own)), unit: "%", showRange: true,
         onInput: (v) => store.update((s) => setLeading(s, v, own)) });
-      spacing = { tracking, leading, own };
-      spacingList.append(tracking.el, leading.el);
+      spacing = { tracking, words, leading, own, columns };
+      spacingList.append(tracking.el, words.el, leading.el);
       spacingBox.hidden = false;
       sync();
     });
@@ -694,12 +696,16 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     const state = store.get();
     syncStarts();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
-    const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, leading, pairing, living, coding, figures, oneWidth, scripts, effect, italic } = state.settings;
-    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options, scripts].some((all) => Object.keys(all).length) && tracking === 0 && leading === null && !pairing.even && !living && !coding && !figures && !oneWidth && !effect && !italic;
+    const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, wordSpacing, leading, pairing, living, coding, figures, oneWidth, scripts, effect, italic } = state.settings;
+    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options, scripts].some((all) => Object.keys(all).length) && tracking === 0 && wordSpacing === 0 && leading === null && !pairing.even && !living && !coding && !figures && !oneWidth && !effect && !italic;
     syncEffects();
     figuresBox.checked = figuresOn(state);
     oneWidthBox.checked = state.settings.oneWidth;
-    if (spacing) { spacing.tracking.set(state.settings.tracking); spacing.leading.set(state.settings.leading ?? spacing.own); }
+    if (spacing) {
+      spacing.tracking.set(tracking); spacing.words.set(wordSpacing); spacing.leading.set(leading ?? spacing.own);
+      // Where every letter has one width the space keeps it too.
+      spacing.words.el.hidden = wordSpacingShare(state, spacing.columns) === 0;
+    }
     const family = sampleFamilies(state.font), axes = drawnSettings(state);
     for (const { tag, box, letters } of optionRows) {
       box.checked = state.settings.options.includes(tag);

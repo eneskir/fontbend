@@ -649,13 +649,13 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* Words stay whole, as the font draws them; a word wider than the stage scrolls it sideways.
    Stated outright: an editable line breaks words by default. */
 /* Spacing in em is set on each line, so it follows that line's size rather than the sample's. */
-.line, .paragraph { letter-spacing: var(--tracking, normal); }
+.line, .paragraph { letter-spacing: var(--tracking, normal); word-spacing: var(--word-spacing, normal); }
 .line { line-height: var(--leading, 1.2); overflow-wrap: normal; }
 .line.is-main { white-space: pre-wrap; font-size: var(--size); line-height: var(--leading, 1.1); padding-bottom: 16px; font-variation-settings: var(--axes-moving, var(--axes)); }
 /* Held «Compare with original» (ui/compare.ts): the sample at the font's original values; the measure keeps the user's. */
 :root[data-original] .sample, :root[data-original] .sample .line.is-main { font-variation-settings: var(--original); font-feature-settings: normal; }
 :root[data-original] .sample { font-family: var(--family), sans-serif; }
-:root[data-original] .sample :is(.line, .paragraph) { letter-spacing: normal; }
+:root[data-original] .sample :is(.line, .paragraph) { letter-spacing: normal; word-spacing: normal; }
 .line.is-main:focus-visible { outline-offset: 8px; background: var(--surface); box-shadow: 0 0 0 8px var(--surface), 0 0 2px 9px color-mix(in srgb, var(--ink) 70%, transparent); }
 .icon-sliders { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.25'%3E%3Cpath d='M2 5h6m3.5 0H14M2 11h1.5M7 11h7'/%3E%3Ccircle cx='9.75' cy='5' r='1.75'/%3E%3Ccircle cx='5.25' cy='11' r='1.75'/%3E%3C/g%3E%3C/svg%3E") center / 16px no-repeat; }
 .icon-draw { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.5 13.5 3.6 9.6 10.8 2.4l2.8 2.8-7.2 7.2zM9 4.2 11.8 7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
@@ -771,7 +771,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .usage { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 300px)); gap: 16px; align-items: start; }
 .use-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); }
 .use-card figcaption { font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; font-feature-settings: normal; letter-spacing: normal; }
-.use-card :is(p, span) { letter-spacing: var(--tracking, normal); overflow-wrap: anywhere; }
+.use-card :is(p, span) { letter-spacing: var(--tracking, normal); word-spacing: var(--word-spacing, normal); overflow-wrap: anywhere; }
 .use-poster { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; aspect-ratio: 3 / 4; padding: 16px; background: var(--ink); color: var(--paper); }
 .use-card .use-poster-word { font-size: 72px; line-height: 0.95; white-space: nowrap; overflow-wrap: normal; }
 .use-poster-line { font-size: 14px; line-height: var(--leading, 1.3); }
@@ -785,7 +785,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .compare { container-type: inline-size; }
 .compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .compare-cell { min-width: 0; padding: 0 0 24px 24px; }
-.compare-cell.is-original { padding: 0 24px 24px 0; border-right: 1px solid var(--line); font-family: var(--original-family), sans-serif; font-variation-settings: var(--original-axes); font-feature-settings: normal; --tracking: normal; --leading: initial; }
+.compare-cell.is-original { padding: 0 24px 24px 0; border-right: 1px solid var(--line); font-family: var(--original-family), sans-serif; font-variation-settings: var(--original-axes); font-feature-settings: normal; --tracking: normal; --word-spacing: normal; --leading: initial; }
 .compare-grid.is-waiting .is-original .line { visibility: hidden; }
 .compare-cell .line.is-large { font-size: var(--size); line-height: var(--leading, 1.1); }
 .compare-label { padding-bottom: 8px; font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; font-feature-settings: normal; }

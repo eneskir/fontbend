@@ -15,7 +15,7 @@ import { h, typedText } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
-import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, StretchError, stretchedFamily } from "./faces";
+import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, standsInColumns, StretchError, stretchedFamily } from "./faces";
 
 /** The first row of the list of samples. */
 const OWN = "own";
@@ -435,8 +435,9 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   const fillAxes = (now: boolean) => {
     const axes = drawnSettings(store.get());
     sample.style.setProperty("--features", featureSettings(store.get()));
-    const { letterSpacing, lineHeight } = spacingStyle(store.get());
+    const { letterSpacing, wordSpacing, lineHeight } = spacingStyle(store.get(), standsInColumns(store.get().font));
     sample.style.setProperty("--tracking", letterSpacing);
+    sample.style.setProperty("--word-spacing", wordSpacing);
     if (lineHeight) sample.style.setProperty("--leading", lineHeight);
     else sample.style.removeProperty("--leading");
     clearTimeout(rest);
@@ -566,6 +567,8 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
         chars = c;
         fitSample();
         fillGlyphs();
+        // Only now is it known whether the font's space keeps its width.
+        if (store.get().settings.wordSpacing) fillAxes(true);
       }, () => { /* unread: the sample stays as it is */ });
       // The shipped font shows at once; the stretched one, which can also draw values past the
       // font's own range and Width and Slant the font lacks, takes its place when ready (0.7 s

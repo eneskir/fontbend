@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, sizeFor, startEditing, variationSettings, withoutDrawn } from "./editor";
+import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, variationSettings, withoutDrawn } from "./editor";
 import { KIT } from "./kit";
 import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
@@ -82,6 +82,21 @@ describe("editor state", () => {
   it("resets every axis", () => {
     const s = setAxis(setAxis(startEditing(fraunces), "wght", 640), "SOFT", 50);
     expect(resetAxes(s).settings.axes).toEqual({});
+  });
+
+  it("holds word spacing in its range, whole, and takes it back with the rest", () => {
+    const s = startEditing(inter), at = (v: number) => setWordSpacing(s, v).settings.wordSpacing;
+    expect([at(80.4), at(-9999), at(9999)]).toEqual([80, -150, 450]);
+    expect(setWordSpacing(s, 0)).toBe(s);
+    expect(resetAxes(setWordSpacing(s, 80)).settings.wordSpacing).toBe(0);
+  });
+
+  it("shows on the page the word spacing the made font will have", () => {
+    const words = (s: Parameters<typeof spacingStyle>[0], columns = false) => spacingStyle(setWordSpacing(s, 80), columns).wordSpacing, recursive = startEditing(fonts.find((f) => f.id === "recursive")!);
+    expect(spacingStyle(startEditing(inter)).wordSpacing).toBe("normal");
+    expect([words(startEditing(inter)), words(startEditing(inter), true)]).toEqual(["0.08em", "normal"]);
+    // Less on the way to letters of one width, and none there.
+    expect([0, 0.5, 1].map((MONO) => words(setAxis(recursive, "MONO", MONO)))).toEqual(["0.08em", "0.04em", "normal"]);
   });
 
   it("names every axis in font-variation-settings, the added ones too", () => {

@@ -3,7 +3,7 @@ import { useLang } from "../i18n";
 import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { setAxis, setDrawing, setKern, setLeading, setMix, setTracking, startEditing } from "./editor";
+import { setAxis, setDrawing, setKern, setLeading, setMix, setTracking, setWordSpacing, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, settingsSummary, stemWidth, stepChange, valueList } from "./summary";
@@ -89,11 +89,12 @@ describe("what changed", () => {
   });
 
   it("names the dots, spacing and line height, which are not the font's axes, and says nothing when only the dots box moved", () => {
-    const s = setLeading(setTracking(moved(interFont, { wght: 700, DOTG: 150, DOTZ: 160 }), 40), 150, 121);
-    expect(changeList(s)).toBe("Weight 400 → 700, Dot height 0 → 150, Dot size 100% → 160%, Letter spacing 0 → 40, Line height 150%.");
+    const s = setLeading(setWordSpacing(setTracking(moved(interFont, { wght: 700, DOTG: 150, DOTZ: 160 }), 40), -60), 150, 121);
+    expect(changeList(s)).toBe("Weight 400 → 700, Dot height 0 → 150, Dot size 100% → 160%, Letter spacing 0 → 40, Word spacing 0 → -60, Line height 150%.");
     expect(hasChanges(startEditing(interFont))).toBe(false);
     expect(hasChanges(moved(interFont, { DOTP: 0 }))).toBe(false);
     expect(hasChanges(setTracking(startEditing(interFont), -20))).toBe(true);
+    expect(hasChanges(setWordSpacing(startEditing(interFont), 20))).toBe(true);
   });
 
   it("says it in Turkish as the Turkish cards do: percent sign first", () => {

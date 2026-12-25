@@ -44,7 +44,7 @@ export function applyStart(state: EditorState, id: StartId): EditorState {
   const kept = Object.fromEntries(Object.entries(state.settings.axes).filter(([tag]) => !moved.has(tag)));
   const stretched = state.font.axes.some((a) => a.tag === "wdth" && a.synthetic) ? start.stretch : undefined;
   const values: Record<string, number> = { ...start.axes, ...(stretched && { wght: stretched.wght }) };
-  const fresh: EditorState = { ...state, settings: { ...state.settings, axes: kept, tracking: stretched?.tracking ?? start.tracking ?? 0, leading: start.leading ?? null } };
+  const fresh: EditorState = { ...state, settings: { ...state.settings, axes: kept, tracking: stretched?.tracking ?? start.tracking ?? 0, wordSpacing: 0, leading: start.leading ?? null } };
   return state.font.axes.reduce((s, a) => {
     const v = values[a.tag];
     return v === undefined || (a.tag === "wdth" && a.synthetic && !start.stretch) ? s : setAxis(s, a.tag, inside(a, v));
@@ -63,5 +63,5 @@ export const startsFor = (state: EditorState): StartId[] => START_IDS.filter((id
 /** The start whose values the sliders and spacing stand at, or null. */
 export const startOf = (state: EditorState): StartId | null => startsFor(state).find((id) => {
   const a = applyStart(state, id).settings, b = state.settings, tags = Object.keys(a.axes);
-  return a.tracking === b.tracking && a.leading === b.leading && tags.length === Object.keys(b.axes).length && tags.every((tag) => a.axes[tag] === b.axes[tag]);
+  return a.tracking === b.tracking && a.wordSpacing === b.wordSpacing && a.leading === b.leading && tags.length === Object.keys(b.axes).length && tags.every((tag) => a.axes[tag] === b.axes[tag]);
 }) ?? null;

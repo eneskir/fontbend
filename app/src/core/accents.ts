@@ -68,13 +68,17 @@ export function takenChars(font: Uint8Array, mix: Readonly<Record<string, string
     if (part !== undefined) { out.set(code, byGlyph.get(part)!); continue; }
     // One the font drew whole, built again by followAccents.
     const a = accentOf(c), base = a && map.get(a.base.codePointAt(0)!);
-    if (a && base !== undefined && base !== null && byGlyph.has(base) && map.has(a.mark)) out.set(code, byGlyph.get(base)!);
+    if (a && base !== undefined && base !== null && byGlyph.has(base) && map.has(signOf(c, a.mark))) out.set(code, byGlyph.get(base)!);
   }
   return out;
 }
 
+/** Letters whose caron is a tick beside them. */
+const TICKED = "ďťľĽ", TICK = 0x2019;
 /** Letters whose caron or cedilla is another sign than the one over other letters. */
-const OTHER_SIGN = `ďťľĽ${WITH_COMMA}`;
+const OTHER_SIGN = `${TICKED}${WITH_COMMA}`;
+/** The sign that a letter wears: a comma where Unicode says cedilla, turned over ģ. */
+const signOf = (c: string, mark: number): number => (TICKED.includes(c) ? TICK : c === "ģ" ? 0x312 : WITH_COMMA.includes(c) ? 0x326 : mark);
 
 /**
  * `font` with the accented letters of the `changed` letters that don't follow them built again; `kept` are left as they are.
@@ -104,7 +108,7 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
   for (const code of map.keys()) {
     const c = String.fromCodePoint(code), a = accentOf(c), sign = a && !OTHER_SIGN.includes(c) ? SIGN[a.mark]?.[0] : undefined, own = sign !== undefined && changed.has(sign);
     if (!a || kept.has(c) || !(changed.has(a.base) || own)) continue;
-    const g = gid(c), b = gid(a.base), m = own ? gid(sign) : map.get(a.mark);
+    const g = gid(c), b = gid(a.base), m = own ? gid(sign) : map.get(signOf(c, a.mark)), ticked = TICKED.includes(c);
     if (g === undefined || b === undefined || m === undefined || replaced.has(g)) continue;
     if (!still.has(a.base)) still.set(a.base, inPlace(a.base, b));
     if (!own && uses(tables, g).has(b) && still.get(a.base)) continue;
@@ -113,14 +117,17 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
     const nb = base.glyph.points.length, nm = mark.glyph.points.length;
     const xs = (p: Glyph) => p.points.map((q) => q.x), ys = (p: Glyph) => p.points.map((q) => q.y);
     const left = base.glyph.points.reduce((k, p, i, all) => (p.x < all[k]!.x ? i : k), 0);
-    const right = base.glyph.points.reduce((k, p, i, all) => (p.x > all[k]!.x ? i : k), 0);
     const top = base.glyph.points.reduce((k, p, i, all) => (p.y > all[k]!.y ? i : k), 0);
-    const below = BELOW.has(a.mark);
+    // A tick stands beside the stem of d, l and L, and clear of the bar of t.
+    const beside = c === "ť" ? -Infinity : base.glyph.points[top]!.y - (Math.max(...ys(mark.glyph)) - Math.min(...ys(mark.glyph)));
+    const right = base.glyph.points.reduce((k, p, i, all) => (p.x > all[k]!.x && (!ticked || p.y >= beside) ? i : k), ticked ? top : 0);
+    const below = BELOW.has(a.mark) && c !== "ģ";
     const markMid = (Math.min(...xs(mark.glyph)) + Math.max(...xs(mark.glyph))) / 2;
-    const dx = Math.round(a.mark === OGONEK ? Math.max(...xs(base.glyph)) - Math.max(...xs(mark.glyph))
+    const em = view(tables.get("head")!).getUint16(18), tall = c === "ť" ? flatten(tables, gvar, gid("l") ?? b)?.glyph.points ?? [] : [];
+    const dx = Math.round(ticked ? base.glyph.points[right]!.x + em * (c === "Ľ" ? 0.09 : 0.042) - Math.min(...xs(mark.glyph)) : a.mark === OGONEK ? Math.max(...xs(base.glyph)) - Math.max(...xs(mark.glyph))
       : (base.glyph.points[left]!.x + base.glyph.points[right]!.x) / 2 - markMid);
     // An accent of the user's own stands over a small letter where they drew it.
-    const dy = below || (own && Math.max(...ys(base.glyph)) < xHeight * 1.15) ? 0 : Math.round(Math.max(...ys(base.glyph)) - (xHeight || Math.max(...ys(base.glyph))));
+    const dy = ticked ? Math.round(Math.max(...ys(base.glyph), ...tall.map((p) => p.y)) - Math.max(...ys(mark.glyph))) : below || (own && Math.max(...ys(base.glyph)) < xHeight * 1.15) ? 0 : Math.round(Math.max(...ys(base.glyph)) - (xHeight || Math.max(...ys(base.glyph))));
     const glyph: Glyph = {
       points: [...base.glyph.points, ...mark.glyph.points.map((p) => ({ x: p.x + dx, y: p.y + dy, on: p.on }))],
       ends: [...base.glyph.ends, ...mark.glyph.ends.map((e) => e + nb)],
@@ -129,7 +136,7 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
     tuples.set(g, [
       // The letter's variations, the accent carried along with the letter's centre (an ogonek with its right) and top.
       ...base.tuples.map((t) => {
-        const ax = Math.round(a.mark === OGONEK ? t.dx[right]! : (t.dx[left]! + t.dx[right]!) / 2), ay = below ? 0 : t.dy[top]!;
+        const ax = Math.round(ticked || a.mark === OGONEK ? t.dx[right]! : (t.dx[left]! + t.dx[right]!) / 2), ay = below ? 0 : t.dy[top]!;
         return { peak: t.peak, start: t.start, end: t.end, points: null, dx: [...t.dx.slice(0, nb), ...Array<number>(nm).fill(ax), ...t.dx.slice(nb)], dy: [...t.dy.slice(0, nb), ...Array<number>(nm).fill(ay), ...t.dy.slice(nb)] };
       }),
       // The accent's own, with the letter's metrics left alone.
@@ -137,7 +144,8 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
     ]);
     const data = encodeSimple(glyph, true);
     replaced.set(g, { data, lsb: view(data).getInt16(2) });
-    advances.set(g, view(hmtx).getUint16(advanceOffset(hhea, b)));
+    const advance = view(hmtx).getUint16(advanceOffset(hhea, b));
+    advances.set(g, ticked ? Math.max(advance, Math.round(Math.max(...xs(mark.glyph)) + dx + em * 0.02)) : advance);
   }
   if (!replaced.size) return font;
   const out = new Map(tables);

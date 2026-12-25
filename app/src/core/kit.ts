@@ -134,6 +134,17 @@ function tools(kit: Kit) {
   const deep = (w: number) => { const { rx, ry } = meeting(bend(N, X + 2 * over), w, H), in0 = Math.max(0, rx - w) / Math.max(1, rx); return kit.notch / 100 * 0.72 * (H - ry * (1 - Math.sqrt(1 - in0 * in0))); };
   /** One that cuts through a rounded corner would leave a tooth of ink, so with notches the inside's corner at the stem is square. */
   const notched = Math.min(deep(S), deep(S2)) >= 4;
+  /**
+   * How a rounded stroke branches out of a stem `w` wide: its outside starts further in, so it leaves the stem's edge a
+   * little below the top, and its inside is rounded there nearly as on its other side. Null where a notch does that work
+   * or the rounding ends within the stem. `by`: how far in its corner moves.
+   */
+  const branch = ({ rx, ry }: { rx: number; ry: number }, w: number, bar: number) => {
+    const free = rx - w, drop = over + 0.38 * bar * round;
+    if (kit.notch || free < 6 || drop >= ry) return null;
+    const by = Math.max(0, Math.min(w - 6, rx - free / Math.sqrt(1 - (1 - drop / ry) ** 2)));
+    return { rx: rx - by, ry, by };
+  };
   const within = (r: number, thick: number, most: number) => Math.max(0, Math.min(most, Math.max(r - thick, r * 0.3)));
 
   /**
@@ -160,7 +171,9 @@ function tools(kit: Kit) {
       const box = bend(free(level ? i - 1 : i + 1, w), free(level ? i + 1 : i - 1, t)), square = sharp.includes(i);
       const rx = square ? 0 : box.rx, ry = square ? 0 : Math.min(box.ry, tall / 2, rx * 1.12);
       if (join.includes(i)) { const inside = turn > 0 ? l : r; inside.x -= HIDDEN * Math.sign(inside.x - x); }
-      const tight = join.includes(i) ? (notched ? 0 : 0.45) : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight }, outer = join.includes(i) ? meeting({ rx, ry }, v, h) : { rx, ry };
+      const forked = join.includes(i) ? branch({ rx, ry }, v, h) : null, tight = forked ? 1 : join.includes(i) ? (notched ? 0 : 0.45) : 1, inner = { rx: within(rx, v, w - v) * tight, ry: within(ry, h, t - h) * tight * (forked ? 0.8 : 1) };
+      const outer = forked ?? (join.includes(i) ? meeting({ rx, ry }, v, h) : { rx, ry });
+      if (forked) { const outside = turn > 0 ? r : l; outside.x += forked.by * Math.sign(x - outside.x); }
       left.push({ ...l, ...(turn > 0 ? inner : outer) });
       right.push({ ...r, ...(turn > 0 ? outer : inner) });
     });
@@ -170,12 +183,13 @@ function tools(kit: Kit) {
   /** A closed bowl: its outside, and the space in it. `join`: the side hidden in a stem. */
   const bowl = (l: number, b: number, r: number, t: number, { bar = H, up, join = null, flat = null }: { bar?: number; up?: number; join?: "left" | "right" | null; flat?: "left" | null } = {}): [Shape, Shape] => {
     const { rx, ry } = bend(r - l, t - b), wl = up ?? S, wr = up ?? S2;
-    const o = (side: "left" | "right") => (flat === side ? {} : join === side ? meeting({ rx, ry }, side === "left" ? wl : wr, bar) : { rx, ry });
+    const forked = join && branch({ rx, ry }, join === "left" ? wl : wr, bar), ol = l + (join === "left" && forked ? forked.by : 0), or = r - (join === "right" && forked ? forked.by : 0);
+    const o = (side: "left" | "right") => (flat === side ? {} : join === side ? (forked ?? meeting({ rx, ry }, side === "left" ? wl : wr, bar)) : { rx, ry });
     const iw = (r - l - wl - wr) / 2, ih = (t - b) / 2 - bar;
-    const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side ? (notched ? 0 : 0.5) : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k }; };
+    const i = (side: "left" | "right") => { const k = flat === side ? 0.3 : join === side && !forked ? (notched ? 0 : 0.5) : 1; return { rx: within(rx, side === "left" ? wl : wr, iw) * k, ry: within(ry, bar, ih) * k * (join === side && forked ? 0.8 : 1) }; };
     const il = l + wl - (join === "left" ? HIDDEN : 0), ir = r - wr + (join === "right" ? HIDDEN : 0);
     return [
-      contour([{ x: l, y: b, ...o("left") }, { x: l, y: t, ...o("left") }, { x: r, y: t, ...o("right") }, { x: r, y: b, ...o("right") }]),
+      contour([{ x: ol, y: b, ...o("left") }, { x: ol, y: t, ...o("left") }, { x: or, y: t, ...o("right") }, { x: or, y: b, ...o("right") }]),
       contour([{ x: il, y: b + bar, ...i("left") }, { x: il, y: t - bar, ...i("left") }, { x: ir, y: t - bar, ...i("right") }, { x: ir, y: b + bar, ...i("right") }], "cut"),
     ];
   };
@@ -321,7 +335,7 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
     ı: () => letter([box(0, 0, S, X)], "flat"),
     k: () => letter(kay(S + inside * 1.02 + S2 * 0.5, TALL, X), "flat", "slant"),
     l: () => letter([box(0, 0, S, TALL)], "flat"),
-    m: () => { const one = S + inside * 0.9 + S2, two = one - S2; return letter([...arch(0, one), ...arch(two, S2 + inside * 0.9 + S2, S2 - 0.01), box(0, 0, S, X), box(one - Math.min(8, S2), 0, one, notched ? top - H + deep(S2) : X * 0.5)], "flat"); },
+    m: () => { const one = S + inside * 0.9 + S2, two = one - S2; return letter([...arch(0, one), ...arch(two, S2 + inside * 0.9 + S2, S2 - 0.01), box(0, 0, S, X), box(one - Math.min(8, S2), 0, one, notched ? top - H + deep(S2) : Math.max(X * 0.5, top - H * 1.25))], "flat"); },
     n: () => letter([...arch(0, N), box(0, 0, S, X)], "flat"),
     o: () => letter(bowl(0, -over, O, top), "round"),
     p: () => letter(stemmed(0, LOW, X, "left"), "flat", "round"),

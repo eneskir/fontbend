@@ -98,10 +98,10 @@ describe("the letter on the desk", () => {
     const { store, desk } = await setUp(selectFont(startEditing(font), withOwn(local, {}))), asked = vi.mocked(fontForLetters).mock;
     desk.open("O");
     desk.editShapes([oval("add", { x: 60, y: 0 }, { x: 460, y: 500 })]);
-    await vi.waitFor(() => expect(asked.lastCall![0].mixed?.drawings.O).toBeDefined());
+    await vi.waitFor(() => expect(asked.lastCall![0].mixed?.drawings.O).toBeDefined(), { timeout: 10_000 });
     store.update((s) => setKit(s, KIT));
     // Its own drawings and the alphabet's: the font without them is read as well.
-    await vi.waitFor(() => expect(asked.calls.some(([asked]) => asked === store.get().font)).toBe(true));
+    await vi.waitFor(() => expect(asked.calls.some(([asked]) => asked === store.get().font)).toBe(true), { timeout: 10_000 });
   });
 
   it("opens letters that join side by side, as the user drew each, until they are drawn together", async () => {

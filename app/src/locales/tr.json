@@ -390,6 +390,7 @@
   "kern.accents": "Aksanlı harfler de izlesin",
   "kern.even": "Bütün çiftleri eşitle",
   "kern.evenNote": "Bu fontun dosyasında harf çifti aralığı yok. Fontbend her iki harfin arasını ölçüp senin için ayarlayabilir.",
+  "kern.evenKit": "Alfabenin kendi çiftlerinin aralığını Fontbend ayarlar. Senin çizdiğin iki harf ise çizdiğin gibi durur; Fontbend onların arasını da senin için ayarlayabilir.",
   "kern.find": "Düzensiz çiftleri bul",
   "kern.finding": "Çiftler ölçülüyor…",
   "kern.found": "Göze batan çift: {n}",

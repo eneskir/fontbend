@@ -4,13 +4,14 @@ import { assemble, donorFile, inPlace } from "./assemble";
 import { blankFont, BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont, type FontFile } from "./catalog";
 import { glyphMap } from "./cmap";
-import { setDrawing, setKern, setKit, setMix, setOneWidth, startEditing, type EditorState } from "./editor";
+import { setDrawing, setKern, setKit, setMix, setOneWidth, setPairing, startEditing, type EditorState } from "./editor";
 import { catalogFiles } from "./fixtures";
 import { glyphPath } from "./glyphPath";
 import { KITS } from "./kit";
 import { openedFont, readFontFile } from "./open";
 import { advances } from "./otf";
 import { readTables } from "./sfnt";
+import { kernRows } from "./ufo";
 
 const fonts = parseCatalog(data).fonts, font = (id: string) => fonts.find((f) => f.id === id)!;
 const fileOf = (path: string) => catalogFiles.find(([name]) => path.endsWith(`/${name}`))![1];
@@ -38,6 +39,11 @@ describe("a font put together without a page", () => {
     expect([..."AaĞğİı7&"].every((c) => f.has(c) && f.path(c))).toBe(true);
     expect(f.t.has("GPOS")).toBe(true);
     expect((await made(setKit(start, KITS.heavy))).advance("n")).not.toBe(f.advance("n"));
+
+    // Two letters drawn by hand stand as they were drawn, or evenly where that is asked for.
+    const tight = { d: "M0 0L0 700L80 700L80 0Z", advance: 80 }, drawn = setDrawing(setDrawing(setKit(start, KITS.narrow), "A", tight), "V", tight);
+    const room = async (s: EditorState) => { const a = await made(s), gid = (c: string) => glyphMap(a.t.get("cmap")!).get(c.codePointAt(0)!)!; return kernRows(a.t.get("GPOS"), advances(a.t).length).get(gid("A"))?.[gid("V")] ?? 0; };
+    expect([await room(drawn), await room(setPairing(drawn, { even: true })) > 0]).toEqual([0, true]);
   });
 
   it("sets every letter in one width", async () => {

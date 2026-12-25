@@ -237,7 +237,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     // The letters that show are enough to know how the pairs reach and how even they are.
     const drawn = (c: string) => { const o = desk.look(c); return o?.d && !o.empty ? o : null; };
     const chars = [...new Set([STEMS.find(drawn) ?? "", ...rows.flatMap(([row]) => [...row])])], letters = Object.fromEntries(chars.flatMap((c) => { const o = c && drawn(c); return o ? [[c, o]] : []; })), kin = accentKin(chars);
-    const pairs = kit ? kitPairs(kit, drawings) : pairing.even ? { kin, pairs: evenPairs(letters, kin) } : null, own = pairing.accents ? followed(kerns, chars, (c) => letters[c] ?? null) : kerns;
+    const pairs = kit ? kitPairs(kit, drawings, undefined, pairing.even) : pairing.even ? { kin, pairs: evenPairs(letters, kin) } : null, own = pairing.accents ? followed(kerns, chars, (c) => letters[c] ?? null) : kerns;
     for (const [row, size, y, cls] of rows) {
       const k = size / 1000;
       let x = 32, last = "";

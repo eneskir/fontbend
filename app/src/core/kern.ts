@@ -21,7 +21,7 @@ const GPOS_EXTENSION = 9, PAIR = 2, X_ADVANCE = 4;
 export type Pairing = {
   /** A pair of plain letters holds for their accented letters too: AV for ÁV and ÀV. */
   readonly accents: boolean;
-  /** Every pair is evened out from the letters' own shapes, for a font without pair spacing (core/evenPairs). */
+  /** Every pair is evened out from the letters' own shapes, for a font without pair spacing and for letters drawn by hand in an alphabet (core/evenPairs). */
   readonly even: boolean;
 };
 export const PAIRING: Pairing = { accents: true, even: false };

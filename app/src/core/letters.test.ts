@@ -4,6 +4,7 @@ import { fewer } from "./fewest";
 import { lettersOf } from "./letters";
 import { pointAt, type Contours } from "./planar";
 import { boxOf } from "./shapeEdit";
+import { readTables, writeFont } from "./sfnt";
 import { edgeOf, inkOf, shapesFrom } from "./shapes";
 
 const area = (contours: Contours) => Math.abs(contours.flat().reduce((n, s) => n + (s.x0 * s.y1 - s.x1 * s.y0) / 2, 0));
@@ -27,6 +28,13 @@ describe("a font's letters", () => {
     expect(heavy.advance).not.toBe(light.advance);
     expect(at("é", {})!.ink).toHaveLength(3);
     expect(at("漢", {})).toBeNull();
+  });
+
+  it("are read in a font without variations too", () => {
+    const tables = readTables(inter);
+    for (const tag of ["fvar", "gvar", "avar", "HVAR", "MVAR", "STAT"]) tables.delete(tag);
+    const plain = lettersOf(writeFont(inter, tables)), at = lettersOf(inter);
+    for (const c of "Hgé") expect(plain(c, {}), c).toEqual(at(c, {}));
   });
 
   it("are as wide as the font says", () => {

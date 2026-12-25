@@ -104,7 +104,7 @@ function movedAxes(state: EditorState): Moved[] {
     ...drawn,
     ...tweaked,
     ...kerned,
-    ...(state.settings.pairing.even && !state.settings.kit ? [{ label: t("kern.even"), from: null, to: "" }] : []),
+    ...(state.settings.pairing.even && (!state.settings.kit || Object.keys(state.settings.drawings).length) ? [{ label: t("kern.even"), from: null, to: "" }] : []),
     ...(state.settings.living ? [{ label: t("living.title"), from: null, to: state.settings.living.kind === "hand" ? `${state.settings.living.amount}%` : state.font.mixed?.families[state.settings.living.from] ?? state.settings.living.from }] : []),
     ...(state.settings.coding ? [{ label: t("coding.title"), from: null, to: "", made: state.settings.coding }] : []),
     ...SCRIPT_IDS.flatMap((s) => { const from = state.settings.scripts[s]; return from ? [{ label: t(`scripts.${s}`), from: null, to: state.font.mixed?.families[from] ?? from }] : []; }),

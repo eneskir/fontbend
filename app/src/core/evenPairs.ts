@@ -219,13 +219,13 @@ export function followedIn(font: Uint8Array, kerns: Kerns): Kerns {
 /** An alphabet's pairs, and the letters that share another's. */
 export type KitPairs = { readonly pairs: Kerns; readonly kin: Kin };
 
-let last: { readonly kit: string; readonly own: Drawings; readonly made: KitPairs } | null = null;
-/** The pairs of an alphabet made from numbers, the letters drawn by hand among them, but not two of those side by side, as their room is the user's own; the last answer is kept. `letters`: its drawings, where they are at hand. */
-export function kitPairs(kit: Kit, own: Drawings, letters?: Drawings): KitPairs {
+let last: { readonly kit: string; readonly own: Drawings; readonly every: boolean; readonly made: KitPairs } | null = null;
+/** The pairs of an alphabet made from numbers, the letters drawn by hand among them, but two of those side by side only with `every`, as their room is the user's own; the last answer is kept. `letters`: its drawings, where they are at hand. */
+export function kitPairs(kit: Kit, own: Drawings, letters?: Drawings, every = false): KitPairs {
   const key = kitText(kit);
-  if (last?.kit !== key || last.own !== own) {
+  if (last?.kit !== key || last.own !== own || last.every !== every) {
     const kin = kitKin(own);
-    last = { kit: key, own, made: { kin, pairs: evenPairs(letters ?? { ...kitDrawings(kit, own), ...own }, kin, own) } };
+    last = { kit: key, own, every, made: { kin, pairs: evenPairs(letters ?? { ...kitDrawings(kit, own), ...own }, kin, every ? {} : own) } };
   }
   return last.made;
 }

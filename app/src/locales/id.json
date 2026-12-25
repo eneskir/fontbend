@@ -390,6 +390,7 @@
   "kern.accents": "Huruf beraksen ikut",
   "kern.even": "Ratakan semua pasangan",
   "kern.evenNote": "File font ini tidak punya jarak pasangan. Fontbend bisa mengukur ruang di antara setiap dua huruf dan mengaturnya untukmu.",
+  "kern.evenKit": "Fontbend mengatur jarak pasangan milik alfabet ini. Dua huruf yang kamu gambar tetap berjarak seperti yang kamu gambar; Fontbend juga bisa mengatur jaraknya untukmu.",
   "kern.find": "Cari pasangan yang tidak rata",
   "kern.finding": "Mengukur pasangan…",
   "kern.found": "Pasangan yang mencolok: {n}",

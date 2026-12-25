@@ -13,8 +13,8 @@ const MAX_DEPTH = 8;
 /** Points before rounding, and tuples listing every point and the 4 phantoms. */
 type Flat = { points: Point[]; ends: number[]; tuples: Tuple[] };
 
-/** The glyph flattened, coordinates and deltas rounded; null when a part is placed by matching points. */
-export function flatten(tables: Map<string, Uint8Array>, gvar: Uint8Array, gid: number): { glyph: Glyph; tuples: Tuple[] } | null {
+/** The glyph flattened, coordinates and deltas rounded, `gvar` null for a font without variations; null when a part is placed by matching points. */
+export function flatten(tables: Map<string, Uint8Array>, gvar: Uint8Array | null, gid: number): { glyph: Glyph; tuples: Tuple[] } | null {
   const f = flat(tables, gvar, gid, 0);
   if (!f) return null;
   return {
@@ -25,11 +25,11 @@ export function flatten(tables: Map<string, Uint8Array>, gvar: Uint8Array, gid: 
 
 const listing = (t: Tuple, dx: number[], dy: number[]): Tuple => ({ peak: t.peak, start: t.start, end: t.end, points: null, dx, dy });
 
-function flat(tables: Map<string, Uint8Array>, gvar: Uint8Array, gid: number, depth: number): Flat | null {
+function flat(tables: Map<string, Uint8Array>, gvar: Uint8Array | null, gid: number, depth: number): Flat | null {
   if (depth > MAX_DEPTH) return null;
   const source = readSource(glyphData(tables, gid));
   const n = pointCount(source);
-  const own = readTuples(gvar, gid, n + 4);
+  const own = gvar ? readTuples(gvar, gid, n + 4) : [];
   if (source.kind !== "composite") {
     const points = source.kind === "simple" ? source.glyph.points.map((p) => ({ ...p })) : [];
     const ends = source.kind === "simple" ? [...source.glyph.ends] : [];

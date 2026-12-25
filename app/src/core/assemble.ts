@@ -80,7 +80,7 @@ export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Ar
   const letters = homes && !kit ? followWeight(placed, plain, homes, gids) : placed;
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined)
+  const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings, pairing.even), every ? await otherPairs(kit, own, pairing.even) : undefined)
     : pairing.even ? await steps.evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
   const spaced = oneWidth ? await steps.widthOf(even, "letters") : figures ? await steps.widthOf(even, "figures") : even;
   const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;

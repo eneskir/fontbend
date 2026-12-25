@@ -79,7 +79,7 @@ function serviceWorker(): Plugin {
       const linked = [...String(html.source).matchAll(/(?:href|src)="(\/[^"/][^"]*)"|url\("(\/[^"]+)"\)/g)].map((m) => (m[1] ?? m[2])!);
       const made = Object.keys(bundle).filter((name) => !["index.html", "sw.js", "catalog.json", "llms.txt"].includes(name) && !name.endsWith(".map")).map((name) => `/${name}`);
       const shell = [...new Set(["/", ...linked, ...made])].sort();
-      const fonts = [...new Set(JSON.stringify([data, library.map((f) => f.files)]).match(/catalog\/[^"]+\.(?:ttf|woff2)/g))].map((path) => `/${path}`).sort();
+      const fonts = [...new Set(JSON.stringify([data, libraryData.letters, library.map((f) => f.files)]).match(/catalog\/[^"]+\.(?:ttf|woff2|bin)/g))].map((path) => `/${path}`).sort();
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([shell, fonts, sw.code])));
       const version = [...new Uint8Array(digest).slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
       sw.code = `const BUILD = ${JSON.stringify({ version, shell, catalog: fonts })};\n${sw.code}`;

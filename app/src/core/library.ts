@@ -23,6 +23,8 @@ type Entry = {
   /** The weight a font without a Weight axis is drawn at. */
   readonly weight?: number;
   readonly script?: string;
+  /** How many bytes its Latin letters take in the file of letters; none where a picture isn't compared with it. */
+  readonly letters?: number;
   readonly cell: readonly [width: number, path: string];
 };
 
@@ -34,6 +36,21 @@ function axisOf(e: Entry, [tag, min, def, max]: Entry["axes"][number]) {
   const { breaksBelow: below, breaksAbove: above } = e.breaks?.[tag] ?? {};
   const letters = { ...(below && Object.keys(below[1]).length && { below: below[1] }), ...(above && Object.keys(above[1]).length && { above: above[1] }) };
   return parseAxis({ tag, min, default: def, max, ...(below && { breaksBelow: below[0] }), ...(above && { breaksAbove: above[0] }), ...(Object.keys(letters).length && { letters }) });
+}
+
+/** The file with the letters pictures are compared with, one WOFF2 after another, and where each font's lie in it. */
+export type LibraryLetters = { readonly path: string; readonly bytes: number; readonly of: readonly { readonly id: string; readonly from: number; readonly to: number }[] };
+
+export function libraryLetters(data: unknown): LibraryLetters {
+  const { letters: path, fonts: entries } = data as { letters?: unknown; fonts: readonly Entry[] };
+  if (typeof path !== "string" || !/^catalog\/letters\.[0-9a-f]{8}\.bin$/.test(path)) throw new Error("library.json: no file of letters");
+  let bytes = 0;
+  const of = entries.flatMap(({ id, letters }) => {
+    if (letters === undefined) return [];
+    if (!(Number.isInteger(letters) && letters > 0)) throw new Error(`library.json: ${id}: bad letters`);
+    return [{ id, from: bytes, to: (bytes += letters) }];
+  });
+  return { path, bytes, of };
 }
 
 /** The fonts of library.json; every problem is listed at once. `taken`: the catalog's ids. */

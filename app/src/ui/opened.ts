@@ -20,17 +20,23 @@ export type ReadFile =
   | { readonly ok: true; readonly file: OpenedFile; readonly sha256: string; readonly fileName: string }
   | { readonly ok: false; readonly problem: OpenProblem; readonly fileName: string };
 
-/** A WOFF2 file unpacked to TTF in a worker of its own, which loads only for such a file. */
-export const unpackWoff2 = (bytes: Uint8Array) => new Promise<Uint8Array>((ok, no) => {
+/** WOFF2 files unpacked to TTF in a worker of their own, which loads only for such files. */
+export const unpackWoff2s = (files: readonly Uint8Array[]) => new Promise<Uint8Array[]>((ok, no) => {
+  const out: Uint8Array[] = [];
+  let left = files.length;
   const worker = new Worker(new URL("./unwoff2.worker.ts", import.meta.url), { type: "module" });
   worker.onmessage = (e: MessageEvent<Woff2Reply>) => {
+    if ("bytes" in e.data) {
+      out[e.data.id] = e.data.bytes;
+      if (--left) return;
+      ok(out);
+    } else no(new Error(e.data.error));
     worker.terminate();
-    if ("bytes" in e.data) ok(e.data.bytes);
-    else no(new Error(e.data.error));
   };
   worker.onerror = (e) => { worker.terminate(); no(new Error(e.message || "the WOFF2 reader stopped")); };
-  worker.postMessage({ id: 0, bytes } satisfies Woff2Request);
+  files.forEach((bytes, id) => worker.postMessage({ id, bytes } satisfies Woff2Request));
 });
+export const unpackWoff2 = async (bytes: Uint8Array): Promise<Uint8Array> => (await unpackWoff2s([bytes]))[0]!;
 
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
 

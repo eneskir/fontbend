@@ -4,16 +4,18 @@
  */
 import url from "../library.json?url";
 import { CATEGORIES, type Catalog, type CatalogFont } from "../core/catalog";
-import { parseLibrary } from "../core/library";
+import { libraryLetters, parseLibrary, type LibraryLetters } from "../core/library";
 import { linkFonts } from "../core/link";
 import { t, type Key } from "../i18n";
 import { h } from "./dom";
 
-let fonts: readonly CatalogFont[] = [], coming: Promise<readonly CatalogFont[]> | null = null;
+let fonts: readonly CatalogFont[] = [], letters: LibraryLetters | null = null, coming: Promise<readonly CatalogFont[]> | null = null;
 const waiting: (() => void)[] = [];
 
 /** The library's fonts; none until loadLibrary brought them. */
 export const libraryFonts = (): readonly CatalogFont[] => fonts;
+/** Where the letters of those a picture is compared with lie; null until then. */
+export const lettersFile = (): LibraryLetters | null => letters;
 
 /** Called when the library arrives; never for one that is here already. */
 export const onLibrary = (listener: () => void) => void (fonts.length || waiting.push(listener));
@@ -23,6 +25,7 @@ export const loadLibrary = (catalog: Catalog): Promise<readonly CatalogFont[]> =
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} ${url}`))))
   .then((data: unknown) => {
     fonts = parseLibrary(data, catalog.fonts.map((f) => f.id));
+    letters = libraryLetters(data);
     waiting.splice(0).forEach((tell) => tell());
     return fonts;
   })

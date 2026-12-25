@@ -1,10 +1,11 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import libraryData from "../library.json";
 import { parseCatalog } from "./catalog";
 import { selectFont, setAxis, setMix, startEditing } from "./editor";
-import { parseLibrary } from "./library";
+import { libraryLetters, parseLibrary } from "./library";
 import { linkFonts, linkText, openLink } from "./link";
 import { reach } from "./axis";
 
@@ -47,6 +48,20 @@ describe("the library", () => {
     expect(() => parseLibrary(withEntry({ axes: [["wght", 400, 100, 900]] }))).toThrow("bad axis");
     expect(() => parseLibrary(withEntry({ category: "other" }))).toThrow("unknown category");
     expect(() => parseLibrary({ schemaVersion: 2, fonts: [] })).toThrow("schemaVersion");
+  });
+
+  it("says where each font's letters lie in the one file of them", () => {
+    const files = import.meta.glob<string>("../../public/catalog/letters.*.bin", { query: "?url&inline", import: "default", eager: true });
+    const [[path, inline]] = Object.entries(files) as [[string, string]], letters = libraryLetters(libraryData);
+    expect(Object.keys(files)).toHaveLength(1);
+    expect(path.endsWith(letters.path)).toBe(true);
+    const bytes = atob(inline.slice(inline.indexOf(",") + 1));
+    expect(letters.bytes).toBe(bytes.length);
+    expect(letters.of.length).toBeGreaterThan(300);
+    for (const { id, from } of letters.of) expect(bytes.slice(from, from + 4), id).toBe("wOF2");
+    expect(letters.of.filter(({ id }) => byId(id).script)).toEqual([]);
+    expect(() => libraryLetters({ fonts: [] })).toThrow("no file of letters");
+    expect(() => libraryLetters({ letters: letters.path, fonts: [{ ...entry, letters: 0 }] })).toThrow("work-sans: bad letters");
   });
 
   it("opens from a link as a catalog font does", () => {

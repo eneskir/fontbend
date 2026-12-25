@@ -6,7 +6,7 @@ A free, open-source font maker that runs in your browser. Pick one of about 450 
 
 It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sources, old PostScript Type 1 fonts, and zips with fonts in them. They never leave your computer. A font that comes in one weight gets a Weight slider too, from Thin to Black. The font check finds what goes wrong with a font in use, such as missing letters, no pair spacing or text that sits low in a button, and puts it right: missing accented letters are built from the font's own. It can also find the letter pairs that stand out in a font, such as an LW left too open, and close them up. Every font you download carries the instructions Windows uses to keep small text sharp.
 
-Saw a word you like on a sign or in a logo? Give Fontbend the picture and type what it says. It finds the nearest among 20 of its fonts and moves their sliders to match.
+Saw a word you like on a sign or in a logo? Give Fontbend the picture and type what it says. It finds the nearest among 333 of its fonts and moves their sliders to match.
 
 For a website, the download has the CSS and a test page beside the font. It can split the font by language: a page in English then loads 33 KB of Inter in place of 116 KB. While the font loads, the page shows a system font set to the same widths and heights, so the text does not jump.
 

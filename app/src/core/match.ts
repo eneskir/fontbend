@@ -241,20 +241,21 @@ const moving = (axes: readonly Axis[]) => axes.filter((a) => a.max > a.min && (a
 /** The fonts from the nearest to the farthest; those that lack one of the letters are left out. `tell` hears how far the work is, 0 to 1. */
 export function match(ink: Ink, shapes: ReturnType<typeof told>, fonts: readonly Candidate[], tell: (share: number) => void = () => {}): Match[] {
   type Spot = { readonly values: Record<string, number>; readonly off: number };
-  const cells = cellsOf(ink, shapes), first: { of: Candidate; at: ReturnType<typeof measure>; starts: Spot[] }[] = [];
+  const cells = cellsOf(ink, shapes), first: { of: Candidate; starts: Spot[] }[] = [];
   fonts.forEach((of, i) => {
     const at = measure(cells, of.font), axes = moving(of.axes);
     let spots: Record<string, number>[] = [{}];
     for (const a of axes) if (FIRST[a.tag]) spots = spots.flatMap((s) => FIRST[a.tag]!.map((share) => ({ ...s, [a.tag]: a.min + share * (a.max - a.min) })));
     const tried: Spot[] = [];
     for (const values of spots) { const off = at(values); if (off === null) break; tried.push({ values, off }); }
-    if (tried.length) first.push({ of, at, starts: tried.sort((a, b) => a.off - b.off).slice(0, STARTS) });
+    if (tried.length) first.push({ of, starts: tried.sort((a, b) => a.off - b.off).slice(0, STARTS) });
     tell((0.5 * (i + 1)) / fonts.length);
   });
   first.sort((a, b) => a.starts[0]!.off - b.starts[0]!.off);
   return first.map((f, i) => {
     if (i >= AGAIN) return { id: f.of.id, ...f.starts[0]! };
-    const axes = moving(f.of.axes), far = (v: Record<string, number>) => axes.reduce((sum, a) => sum + Math.abs((v[a.tag] ?? a.default) - a.default) / (a.max - a.min), 0) * PULL;
+    // Read again: what the first look read of every font would fill the memory over hundreds of them.
+    const at = measure(cells, f.of.font), axes = moving(f.of.axes), far = (v: Record<string, number>) => axes.reduce((sum, a) => sum + Math.abs((v[a.tag] ?? a.default) - a.default) / (a.max - a.min), 0) * PULL;
     const ends = f.starts.map((start) => {
       let { values } = start, cost = start.off + far(values);
       for (const step of [0.2, 0.1, 0.05, 0.025, 0.0125]) for (let round = 0, moved = true; moved && round < 4; round++) {
@@ -262,7 +263,7 @@ export function match(ink: Ink, shapes: ReturnType<typeof told>, fonts: readonly
         for (const a of axes) for (const way of [1, -1]) for (;;) {
           const was = values[a.tag] ?? a.default, v = Math.min(a.max, Math.max(a.min, was + way * step * (a.max - a.min)));
           if (v === was) break;
-          const next = { ...values, [a.tag]: v }, now = f.at(next)! + far(next);
+          const next = { ...values, [a.tag]: v }, now = at(next)! + far(next);
           if (now >= cost - 1e-6) break;
           values = next; cost = now; moved = true;
         }

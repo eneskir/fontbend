@@ -1,8 +1,8 @@
 /**
- * Find by picture, in the drawer's font list: a word in a photo or a logo, and the catalog's fonts that come nearest to it,
- * their sliders already moved (core/match, in a worker). The picture stays on this page.
+ * Find by picture, in the drawer's font list: a word in a photo or a logo, and the fonts of the list that come nearest to it,
+ * their sliders already moved (core/match, in a few workers that share the fonts). The picture stays on this page.
  */
-import type { Catalog } from "../core/catalog";
+import type { Catalog, CatalogFont } from "../core/catalog";
 import { selectFont, setAxis } from "../core/editor";
 import { axisLabel, shownValue, stepFor } from "../core/sliders";
 import { t, type Key } from "../i18n";
@@ -10,47 +10,65 @@ import type { Store } from "../store";
 import { pixelsOf } from "./backdrop";
 import { h } from "./dom";
 import { fetchBytes } from "./faces";
+import { lettersFile, libraryFonts, loadLibrary } from "./library";
 import type { MatchJob, MatchNews, MatchReply, Near } from "./match.worker";
-import { unpackWoff2 } from "./opened";
+import { unpackWoff2s } from "./opened";
 
 /** Up to this share of ink elsewhere a font is very close, then close. */
 const NEAR = [0.12, 0.22] as const;
+/** How many of the nearest fonts are shown. */
+const SHOWN = 6;
 const SVG = "http://www.w3.org/2000/svg";
 
 type Box = { readonly l: number; readonly t: number; readonly r: number; readonly b: number };
 
 export function matchBox(store: Store, catalog: Catalog): { readonly button: HTMLElement; readonly box: HTMLElement; readonly start: (picture?: File) => void } {
-  let worker: Worker | null = null, ready: Promise<void> | null = null, turn = 0, boxes: readonly Box[] = [], left = new Set<number>(), canvas: HTMLCanvasElement | null = null, next = 0;
+  let ready: Promise<number> | null = null, turn = 0, boxes: readonly Box[] = [], left = new Set<number>(), canvas: HTMLCanvasElement | null = null, next = 0;
+  /** The workers, and how far each is with its share. Half the machine's cores, as the page goes on beside them. */
+  const crew: (Worker | null)[] = Array.from({ length: Math.min(4, Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2))) }, () => null), shares = crew.map(() => 0);
   const waiting = new Map<number, { ok: (r: MatchReply) => void; no: (e: Error) => void }>();
   const status = h("p", { class: "label match-status", role: "status", hidden: true });
   const say = (text: string) => { status.textContent = text; status.hidden = !text; };
-  const ask = (job: MatchJob, transfer: Transferable[] = []) => new Promise<MatchReply>((ok, no) => {
+  /** All of them stop when one does: the next picture starts them again. */
+  const stopped = () => { for (const w of waiting.values()) w.no(new Error("The matching stopped")); waiting.clear(); crew.forEach((w, i) => { w?.terminate(); crew[i] = null; }); ready = null; };
+  const ask = (who: number, job: MatchJob) => new Promise<MatchReply>((ok, no) => {
+    let worker = crew[who]!;
     if (!worker) {
-      worker = new Worker(new URL("./match.worker.ts", import.meta.url), { type: "module" });
+      worker = crew[who] = new Worker(new URL("./match.worker.ts", import.meta.url), { type: "module" });
       worker.onmessage = (e: MessageEvent<MatchReply | MatchNews>) => {
-        if ("share" in e.data) { if (searching) bar.value = e.data.share; return; }
+        if ("share" in e.data) { shares[who] = e.data.share; if (searching) bar.value = shares.reduce((a, b) => a + b) / shares.length; return; }
         const job = waiting.get(e.data.id);
         waiting.delete(e.data.id);
         if ("error" in e.data) job?.no(new Error(e.data.error)); else job?.ok(e.data);
       };
-      worker.onerror = () => { for (const w of waiting.values()) w.no(new Error("The matching stopped")); waiting.clear(); worker?.terminate(); worker = null; ready = null; };
+      worker.onerror = stopped;
     }
     const id = next++;
     waiting.set(id, { ok, no });
-    worker.postMessage({ ...job, id }, transfer);
+    worker.postMessage({ ...job, id });
   });
-  /** The fonts' small files, which hold every slider for the Latin letters, sent to the worker once. */
-  const prepare = () => ready ??= Promise.all(catalog.fonts.filter((f) => f.firstLook).map(async (f) => ({ id: f.id, axes: f.axes, bytes: await unpackWoff2(await fetchBytes(f.firstLook!.path)) })))
-    .then((fonts) => ask({ fonts })).then(() => {}, (e: unknown) => { ready = null; throw e; });
+  const askAll = (job: MatchJob) => Promise.all(crew.map((_, who) => ask(who, job)));
+  const all = () => [...catalog.fonts, ...libraryFonts()];
+  /** The fonts' Latin letters with every slider, shared out among the workers once; how many fonts there are. */
+  const prepare = () => ready ??= (async () => {
+    // Without the library's letters the catalog's fonts are still compared, and the next picture asks for them again.
+    const library = loadLibrary(catalog).then(async () => { const file = lettersFile()!, bytes = await fetchBytes(file.path); return file.of.map((l) => ({ id: l.id, bytes: bytes.slice(l.from, l.to) })); }).catch((): { id: string; bytes: Uint8Array }[] => []);
+    const own = Promise.all(catalog.fonts.filter((f) => f.firstLook).map(async (f) => ({ id: f.id, bytes: await fetchBytes(f.firstLook!.path) })));
+    const more = await library, small = [...await own, ...more], bytes = await unpackWoff2s(small.map((f) => f.bytes)), known = new Map(all().map((f) => [f.id, f]));
+    const fonts = small.map((f, i) => ({ id: f.id, axes: known.get(f.id)!.axes, bytes: bytes[i]! }));
+    await Promise.all(crew.map((_, who) => ask(who, { widths: bytes[0]!, fonts: fonts.filter((_, i) => i % crew.length === who) })));
+    if (!more.length) ready = null;
+    return fonts.length;
+  })().catch((e: unknown) => { ready = null; throw e; });
 
   const file = h("input", { type: "file", accept: "image/*,.svg", hidden: true });
   const choose = h("button", { class: "secondary-button", type: "button", onclick: () => file.click() }, h("span", { class: "icon icon-picture", "aria-hidden": "true" }), t("match.choose"));
   const picture = h("div", { class: "match-picture", hidden: true });
   const says = h("input", { class: "field", type: "text", maxLength: 40, spellcheck: false, autocomplete: "off", "aria-label": t("match.says"), placeholder: t("match.says") });
   const find = h("button", { class: "primary-button", type: "submit" }, t("match.find"));
-  const bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": t("match.finding", { n: catalog.fonts.length }) });
+  const bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": t("match.open") });
   const form = h("form", { class: "match-form", hidden: true }, h("p", { class: "meta" }, t("match.boxes")), says, find);
-  const list = h("ul", { class: "match-list" }), results = h("div", { class: "match-results", hidden: true }, h("h4", { class: "meta" }, t("match.results")), list, h("p", { class: "meta" }, t("match.hint", { n: catalog.fonts.length })));
+  const hint = h("p", { class: "meta" }), list = h("ul", { class: "match-list" }), results = h("div", { class: "match-results", hidden: true }, h("h4", { class: "meta" }, t("match.results")), list, hint);
   const box = h("section", { class: "match", hidden: true, id: "match-box", "aria-label": t("match.open") }, h("p", { class: "meta" }, t("match.note")), choose, file, picture, form, bar, status, results);
   let searching = false;
 
@@ -80,8 +98,8 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
     say(t("desk.pictureReading"));
     prepare().catch(() => {}); // the search asks again and says so
     try {
-      const { canvas: drawn, gray } = await pixelsOf(blob), reply = await ask({ read: gray }, [gray.data.buffer as ArrayBuffer]);
-      if (mine !== turn || !("boxes" in reply)) return;
+      const { canvas: drawn, gray } = await pixelsOf(blob), [reply] = await askAll({ read: gray });
+      if (mine !== turn || !reply || !("boxes" in reply)) return;
       canvas = drawn; boxes = reply.boxes; left = new Set();
       draw();
       picture.hidden = false;
@@ -93,8 +111,9 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
     } catch { if (mine === turn) say(t("desk.pictureFailed")); }
   };
 
+  const fontOf = (near: Near): CatalogFont => all().find((f) => f.id === near.id)!;
   const pick = (near: Near) => {
-    const font = catalog.fonts.find((f) => f.id === near.id)!;
+    const font = fontOf(near);
     store.update((s) => Object.entries(near.values).reduce((state, [tag, v]) => {
       const axis = font.axes.find((a) => a.tag === tag)!, step = stepFor(axis);
       return setAxis(state, tag, axis.default + Math.round((v - axis.default) / step) * step);
@@ -102,7 +121,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
     for (const b of list.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.id === near.id);
   };
   const row = (near: Near) => {
-    const font = catalog.fonts.find((f) => f.id === near.id)!, svg = document.createElementNS(SVG, "svg"), word = document.createElementNS(SVG, "path"), how: Key = near.off < NEAR[0] ? "match.veryClose" : near.off < NEAR[1] ? "match.close" : "match.alike";
+    const font = fontOf(near), svg = document.createElementNS(SVG, "svg"), word = document.createElementNS(SVG, "path"), how: Key = near.off < NEAR[0] ? "match.veryClose" : near.off < NEAR[1] ? "match.close" : "match.alike";
     svg.setAttribute("viewBox", `0 -960 ${Math.max(1, Math.round(near.width))} 1240`);
     svg.setAttribute("preserveAspectRatio", "xMinYMid meet");
     svg.setAttribute("aria-hidden", "true");
@@ -120,14 +139,17 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
     find.disabled = true;
     results.hidden = true;
     bar.value = 0; bar.hidden = false;
-    say(t("match.finding", { n: catalog.fonts.length }));
+    shares.fill(0);
+    say(t("match.finding", { n: catalog.fonts.length + (lettersFile()?.of.length ?? 0) }));
     try {
-      await prepare();
-      const reply = await ask({ says: text, out: [...left] });
-      if (mine !== turn || !("near" in reply)) return;
-      list.replaceChildren(...reply.near.map(row));
-      results.hidden = reply.near.length === 0;
-      say(reply.near.length ? "" : t("match.none"));
+      const n = await prepare();
+      if (mine === turn) say(t("match.finding", { n }));
+      const near = (await askAll({ says: text, out: [...left] })).flatMap((r) => ("near" in r ? r.near : [])).sort((a, b) => a.off - b.off).slice(0, SHOWN);
+      if (mine !== turn) return;
+      hint.textContent = t("match.hint", { n });
+      list.replaceChildren(...near.map(row));
+      results.hidden = near.length === 0;
+      say(near.length ? "" : t("match.none"));
     } catch { if (mine === turn) say(t("match.failed")); } finally { searching = false; find.disabled = false; bar.hidden = true; }
   });
   file.addEventListener("change", () => { const f = file.files?.[0]; file.value = ""; if (f) void open(f); });

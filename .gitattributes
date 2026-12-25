@@ -2,6 +2,7 @@
 *.woff2 binary
 *.woff binary
 *.ttf binary
+*.bin binary
 *.otf binary
 *.png binary
 *.jpg binary

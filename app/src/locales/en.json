@@ -129,6 +129,7 @@
   "preview.noDraw": "Fontbend couldn't draw this change for {family}, so the sample shows the font without it.",
   "preview.loadFailed": "{family} didn't load. Check your connection and try again.",
   "preview.sampleFallback": "{family} has no letters for the {sample} sample, so the English one shows.",
+  "sample.own": "Your own text",
   "sample.pangram": "Pangram",
   "sample.turkish": "Turkish",
   "sample.spanish": "Spanish",

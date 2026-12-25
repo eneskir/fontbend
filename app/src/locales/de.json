@@ -129,6 +129,7 @@
   "preview.noDraw": "Fontbend konnte diese Änderung für {family} nicht zeichnen, daher zeigt die Vorschau die Schrift ohne sie.",
   "preview.loadFailed": "{family} wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
   "preview.sampleFallback": "{family} hat keine Buchstaben für das Beispiel „{sample}“, daher wird das englische gezeigt.",
+  "sample.own": "Dein eigener Text",
   "sample.pangram": "Pangramm",
   "sample.turkish": "Türkisch",
   "sample.spanish": "Spanisch",

@@ -129,6 +129,7 @@
   "preview.noDraw": "O Fontbend não conseguiu desenhar esta mudança em {family}, então a amostra mostra a fonte sem ela.",
   "preview.loadFailed": "{family} não carregou. Verifique sua conexão e tente de novo.",
   "preview.sampleFallback": "{family} não tem as letras da amostra {sample}, por isso aparece a inglesa.",
+  "sample.own": "Seu próprio texto",
   "sample.pangram": "Pangrama",
   "sample.turkish": "Turco",
   "sample.spanish": "Espanhol",

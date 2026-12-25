@@ -5,12 +5,11 @@
  * only when that tool sets MADE_FONTS_DIR.
  */
 import { beforeAll, describe, it } from "vitest";
-import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { fontMaker } from "./build";
 import { glyphMap } from "./cmap";
 import { parseCatalog } from "./catalog";
 import { withSynthetic } from "./axis";
-import { catalogFiles, only } from "./fixtures";
+import { catalogFiles, only, subsetWasm } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
 import { mixLetters } from "./mix";
@@ -60,7 +59,7 @@ describe.skipIf(!dir)("made fonts", () => {
   let hb: Awaited<ReturnType<typeof loadInstancer>>;
   beforeAll(async () => {
     mkdirSync(dir!, { recursive: true });
-    hb = await loadInstancer(await initWasm({}));
+    hb = await loadInstancer(subsetWasm);
   });
   const writer = (id: string) => (kind: string, bytes: Uint8Array) => {
     writeFileSync(`${dir}/${id}--${kind}.ttf`, bytes);

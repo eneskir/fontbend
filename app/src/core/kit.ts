@@ -231,8 +231,8 @@ function tools(kit: Kit) {
   const arch = (l: number, w: number, from = S) => [stroke([[l + from / 2, X * 0.45], [l + from / 2, T], [l + w - S2 / 2, T], [l + w - S2 / 2, 0]], { mid: from === S ? l + w / 2 : -Infinity, join: [1] }), ...notch(l + from, top - H, 1, 1, from)];
   const cup = (w: number) => [stroke([[S / 2, X], [S / 2, B], [w - S2 / 2, B], [w - S2 / 2, X * 0.55]], { mid: w / 2, join: [2] }), ...notch(w - S2, H - over, -1, -1, S2)];
   const O = N + 0.02 * inside, small = O * 0.96;
-  /** Cuts the end of a stroke on the right or left of a letter `w` wide, between two heights. */
-  const gap = (w: number, side: 1 | -1, low: number, high: number) => (side > 0 ? box(Math.min(w / 2, w - S2 - 4), low, w + 60, high, "cut") : box(-60, low, Math.max(w / 2, S + 4), high, "cut"));
+  /** Cuts the end of a stroke on the right or left of a letter `w` wide, between two heights; on the right from the middle of the space inside, where a thick left stroke has ended. */
+  const gap = (w: number, side: 1 | -1, low: number, high: number) => (side > 0 ? box(Math.min((S + w - S2) / 2, w - S2 - 4), low, w + 60, high, "cut") : box(-60, low, Math.max(w / 2, S + 4), high, "cut"));
   const stemmed = (left: number, foot: number, head: number, side: "left" | "right") => {
     const w = side === "left" ? S : S2, x = left === 0 ? 0 : left;
     return [...bowl(0, -over, O, top, { join: side }), ...(side === "left" ? [...notch(S, top - H, 1, 1, S), ...notch(S, H - over, -1, 1, S)] : [...notch(O - S2, top - H, 1, -1, S2), ...notch(O - S2, H - over, -1, -1, S2)]), box(x, foot, x + w, head)];

@@ -88,7 +88,7 @@ export function unevenPairs(letters: Readonly<Record<string, Outline>>, room: (a
   const small = left.filter((r) => /^\p{Ll}{2}$/u.test(r.a + r.b)), joined = small.filter((r) => r.near < TOUCH).length > small.length * JOINED;
   const weight = (pair: string) => (/[^\p{L}]/u.test(pair) ? MARKED : /^\p{Lu}{2}$/u.test(pair) ? CAPITALS : 1) * (/[jqx]/i.test(pair) ? RARE : 1);
   return left.flatMap((r): (Uneven & { size: number })[] => {
-    if (r.near < TOUCH) return joined || BARS.test(r.a + r.b) || !meets(r.a, r.b) ? [] : [{ pair: r.a + r.b, why: "touching", move: Math.round(usual * APART - r.near), size: 200 * weight(r.a + r.b) }];
+    if (r.near < TOUCH) return joined || BARS.test(r.a + r.b) || !meets(r.a, r.b) ? [] : [{ pair: r.a + r.b, why: "touching", move: Math.round(usual.least * APART - r.near), size: 200 * weight(r.a + r.b) }];
     const closer = Math.min(r.by, r.over) * (/-/.test(r.a + r.b) ? HYPHEN : 1);
     return r.asked < 0 && closer >= limit ? [{ pair: r.a + r.b, why: "far", move: -Math.round(closer / 5) * 5, size: closer * weight(r.a + r.b) }] : [];
   }).sort((x, y) => y.size - x.size).slice(0, MOST).map(({ pair, move, why }) => ({ pair, move, why }));

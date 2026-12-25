@@ -18,6 +18,8 @@ export type Accent = {
   readonly draw: (l: number, r: number) => readonly Shape[];
   /** Whether it runs into the letter; one that doesn't can be drawn apart from it. */
   readonly joined: boolean;
+  /** Set where it is the user's own drawing. */
+  readonly own?: true;
 };
 
 /** Accented letter → its base, for every one the alphabet has. */

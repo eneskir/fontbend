@@ -2,7 +2,7 @@ import { clampToReach } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { MIXABLE, baseFont, mixedFont, withBase, withOwn } from "./mixing";
-import { drawable, type Drawing } from "./draw";
+import { drawable, inOrder, type Drawing } from "./draw";
 import { weighs } from "./drawnWeight";
 import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
@@ -155,8 +155,10 @@ export function setKit(state: EditorState, kit: Kit | null): EditorState {
   return { ...state, font: withOwn(state.font, { kit }), settings: { ...state.settings, kit } };
 }
 
-const withDrawings = (state: EditorState, drawings: FontSettings["drawings"], homes = state.settings.homes): EditorState =>
-  ({ ...state, font: withOwn(state.font, { drawings, homes }), settings: { ...state.settings, drawings, homes } });
+const withDrawings = (state: EditorState, drawings: FontSettings["drawings"], homes = state.settings.homes): EditorState => {
+  const kept = inOrder(drawings);
+  return { ...state, font: withOwn(state.font, { drawings: kept, homes }), settings: { ...state.settings, drawings: kept, homes } };
+};
 
 /** The state of a share link with the shapes kept beside it (core/shapes), so its drawn letters stay editable. */
 export function withShapes(state: EditorState, text: string | undefined): EditorState {

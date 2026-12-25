@@ -51,10 +51,13 @@ export function charOfFile(name: string): string {
   return DRAWABLE.test(c) ? c : parts.every((p) => DRAWABLE.test(p)) && joins(together) ? together : "";
 }
 
+/** The drawings in code order, whatever order they were made in: glyphs are added, and pairs put in groups, in the order they come. */
+export const inOrder = (drawings: Drawings): Drawings =>
+  Object.fromEntries(Object.entries(drawings).sort(([a], [b]) => a.codePointAt(0)! - b.codePointAt(0)! || (a < b ? -1 : 1)));
+
 /** "e000.600.M50 0L…Z|61.540.M…": each drawing's code point (hex), advance and outline, in code order; "" for none. */
 export const drawingsText = (drawings: Drawings): string =>
-  Object.keys(drawings).sort((a, b) => a.codePointAt(0)! - b.codePointAt(0)! || (a < b ? -1 : 1))
-    .map((c) => `${keyText(c)}.${drawings[c]!.advance}.${drawings[c]!.d}`).join("|");
+  Object.entries(inOrder(drawings)).map(([c, { advance, d }]) => `${keyText(c)}.${advance}.${d}`).join("|");
 
 /** The drawings in `text`, or null when any part is not a drawable character with a whole advance and an outline fitOutline writes. */
 export function readDrawings(text: string): Drawings | null {

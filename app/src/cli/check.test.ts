@@ -68,6 +68,20 @@ describe("the check of a font", () => {
     for (const alphabet of Object.values(KITS)) expect(await said({ alphabet }, "arch")).toEqual([]);
   });
 
+  it("names a small step in an edge, and none where two shapes meet in one point or a letter has a serif", async () => {
+    const five = (x: number) => ({ letters: { l: { sides: [50, 50], shapes: ["0,0 0,350 118,350 118,0", `0,350 0,720 ${x},720 ${x},350`] } } });
+    expect(await said(five(125), "step")).toEqual([expect.stringMatching(/^step l: its edge has a small step at 1[0-9][0-9],350; /)]);
+    expect(await said(five(118), "step")).toEqual([]);
+    expect(await said(five(160), "step")).toEqual([]);
+    for (const alphabet of Object.values(KITS)) expect(await said({ alphabet }, "step")).toEqual([]);
+  });
+
+  it("names the letters left as they were once most are drawn", async () => {
+    const drawn = (chars: string) => ({ letters: Object.fromEntries([...chars].map((c) => [c, { sides: [50, 50], shapes: ["0,0 0,500 118,500 118,0"] }])) }), small = "abcdefghijklmnopqrstuvwxyz";
+    expect(await said(drawn(`${small}${small.toUpperCase()}012345678`), "undrawn")).toEqual([expect.stringMatching(/^undrawn 9: /)]);
+    expect(await said(drawn("abc"), "undrawn")).toEqual([]);
+  });
+
   it("names a shape whose edge crosses itself, and not a stroke that goes over itself", async () => {
     const drawn = (shape: string) => said({ letters: { J: { sides: [40, 40], shapes: [shape] } } }, "crossed");
     // The last two corners the wrong way round.

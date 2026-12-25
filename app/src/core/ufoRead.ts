@@ -66,7 +66,7 @@ export function contourOf(points: readonly SourcePoint[]): Drawn | null {
     if (!off.length || p.type === "line" || p.type === "move") segs.push({ to });
     else if (p.type === "curve" && off.length === 2) segs.push({ a: off[0]!, b: off[1]!, to });
     else if (p.type === "curve" && off.length > 2) throw new Error("a curve with more than two handles");
-    else off.forEach((c, i) => segs.push({ c, to: i === off.length - 1 ? to : middle(c, off[i + 1]!) }));
+    else segs.push({ c: off, to });
     off = [];
   }
   return { start: { x: start.x, y: start.y }, segs };

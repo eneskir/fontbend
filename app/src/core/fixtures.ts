@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 /** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, places and characters to compare fonts at, and where a line crosses an outline. */
+import subsetFile from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
 import { glyphMap } from "./cmap";
 import { writeCmap } from "./draw";
 import { glyphData, outline, segments, type Glyph } from "./glyf";
@@ -35,6 +36,9 @@ const all = import.meta.glob<string>("../../public/catalog/*/*.ttf", { query: "?
 /** Every font file of the catalog, by file name. */
 export const catalogFiles: readonly [string, Uint8Array][] = Object.entries(all).map(([path, file]) =>
   [path.slice(path.lastIndexOf("/") + 1), Uint8Array.from(atob(file.slice(file.indexOf(",") + 1)), (c) => c.charCodeAt(0))]);
+
+/** HarfBuzz's subset build as the page loads it: from bytes, its memory can grow. */
+export const subsetWasm = Uint8Array.from(atob(subsetFile.slice(subsetFile.indexOf(",") + 1)), (c) => c.charCodeAt(0));
 
 type Hb = typeof import("harfbuzzjs");
 let hb: Hb | null = null;

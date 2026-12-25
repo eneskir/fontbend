@@ -24,8 +24,8 @@ const ROUND = new Set("CGOSQUacegors");
 const WAISTED = ["B", "3", "8"];
 /** How much an upright stroke may differ from those of its group, as a share. */
 const STROKE = 0.16;
-/** How much thicker a level stroke may be, and how long one is in thicknesses; dots are none, and g has many. */
-const LEVEL = 0.35, LONG = 0.6, NO_LEVEL = new Set("gij");
+/** How much thicker a level stroke may be, dots are none, and g has many. */
+const LEVEL = 0.35, NO_LEVEL = new Set("gij");
 /** How far a round top may go past the line a flat one stands on, and how far off a flat one may be before it reads as another height, in thousandths of an em. */
 const PAST = 26, ANOTHER = 40;
 /** An inward corner sharper than this, in degrees, is a waist; curves beside it bend no tighter than this radius, within this distance. */
@@ -90,15 +90,16 @@ const boxOf = (ink: Contours) => { const ys = ink.flat().flatMap((s) => (s.cy ==
 /** Where a curve turns back in height, or its start where it does not. */
 const reach = (s: Segment): number => { const c = s.cy!, d = s.y0 - 2 * c + s.y1, t = d ? (s.y0 - c) / d : 0; return t > 0 && t < 1 ? (1 - t) ** 2 * s.y0 + 2 * t * (1 - t) * c + t * t * s.y1 : s.y0; };
 
-/** The thickest upright stroke of a letter that is as thick over `long` times its thickness; null for one without. */
-function upright(ink: Contours, long = 1): number | null {
-  const { top, low } = boxOf(ink), found: number[] = [];
+/** The thickest upright stroke of a letter that is as thick for as long as it is wide, `whole`: without a break; null for one without. */
+function upright(ink: Contours, whole = false): number | null {
+  const { top, low } = boxOf(ink), found: { readonly w: number; readonly i: number }[] = [];
   for (let i = 2; i < 19; i++) {
     const at = met(ink, low + ((top - low) * i) / 20 + 0.37);
-    for (let j = 0; j + 1 < at.length; j += 2) if (Math.abs(at[j]!.lean - at[j + 1]!.lean) < 0.08 && Math.abs(at[j]!.lean) < 0.35) found.push(at[j + 1]!.x - at[j]!.x);
+    for (let j = 0; j + 1 < at.length; j += 2) if (Math.abs(at[j]!.lean - at[j + 1]!.lean) < 0.08 && Math.abs(at[j]!.lean) < 0.35) found.push({ w: at[j + 1]!.x - at[j]!.x, i });
   }
-  // A line that met a bar is as thick for a short way only.
-  return [...found].sort((a, b) => b - a).find((w) => (found.filter((v) => Math.abs(v - w) < w * 0.06).length * (top - low)) / 20 > w * long) ?? null;
+  // A line that met a bar is as thick for a short way only; the two ends of s are not one long stroke.
+  const long = (w: number) => { let run = 0, most = 0; const at = new Set(found.filter((v) => Math.abs(v.w - w) < w * 0.06).map((v) => v.i)); for (let i = 2; i < 19; i++) most = Math.max(most, (run = at.has(i) ? run + 1 : whole ? 0 : run)); return most; };
+  return found.map(({ w }) => w).sort((a, b) => b - a).find((w) => (long(w) * (top - low)) / 20 > w) ?? null;
 }
 
 function strokes(known: ReadonlyMap<string, Contours>): Finding[] {
@@ -150,7 +151,7 @@ export function step(ink: Contours): Place | null {
 
 /** Level strokes thicker than most: a bar that is thinner is often drawn so, one that is thicker makes a dark spot. */
 function levels(known: ReadonlyMap<string, Contours>): Finding[] {
-  const groups = [CAPITALS, SMALL, FIGURES].map((group) => group.flatMap((c) => { const w = known.has(c) && !NO_LEVEL.has(c) ? upright(lying(known.get(c)!), LONG) : null; return w === null ? [] : [[c, w] as const]; }));
+  const groups = [CAPITALS, SMALL, FIGURES].map((group) => group.flatMap((c) => { const w = known.has(c) && !NO_LEVEL.has(c) ? upright(lying(known.get(c)!), true) : null; return w === null ? [] : [[c, w] as const]; }));
   return groups.flatMap((all) => {
     if (all.length < 4) return [];
     const usual = middle(all.map(([, w]) => w)), meant = (w: number) => groups.flat().filter(([, v]) => Math.abs(v - w) <= Math.max(1, w * 0.04)).length > 2;

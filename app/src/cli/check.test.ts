@@ -57,6 +57,8 @@ describe("the check of a font", () => {
     const { stem, bar } = KITS.plain, four = (b: number) => ({ alphabet: KITS.plain, letters: { 4: { sides: [20, 20], shapes: [`stroke ${stem},${bar} 330,0 330,700`, `stroke ${stem},${bar} left ${stem / 2},180 330,700`, `0,150 0,${150 + b} 480,${150 + b} 480,150`] } } });
     expect(await said(four(bar * 1.6), "stroke")).toEqual([expect.stringMatching(new RegExp(`^stroke 4: its thickest level stroke is ${Math.round(bar * 1.6)}, most others' (${bar}|${bar + 1})$`))]);
     expect(await said(four(bar), "stroke")).toEqual([]);
+    // The ends of c, s and S in square letters are as wide as they are tall, no bars.
+    for (const alphabet of Object.values(KITS)) expect(await said({ alphabet }, "stroke")).toEqual([]);
   });
 
   it("names an arch that leans, and none that grows out of its stem as arch does", async () => {

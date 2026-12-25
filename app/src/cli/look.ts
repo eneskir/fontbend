@@ -5,14 +5,14 @@
 import { glyphMap } from "../core/cmap";
 import { outline, segments, type Segment } from "../core/glyf";
 import type { Shaper } from "../core/shaper";
-import type { Shape } from "../core/shapes";
+import { inkOf, shapesFrom, type Shape } from "../core/shapes";
 import { readTables, view } from "../core/sfnt";
 import { pixels, type Ink, type Pixels } from "./pixels";
 
 export type Look = {
   /** Letters shown large, one beside the other. */
   readonly letters?: readonly string[];
-  /** The shapes a letter was drawn with, for its points. */
+  /** The shapes a letter was drawn with. Its points are shown as they stand once these are joined, so a step where two meet can be seen. */
   readonly shapes?: (letter: string) => readonly Shape[] | null;
   /** Lines of display text. */
   readonly text?: readonly string[];
@@ -42,6 +42,7 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
   const map = glyphMap(t.get("cmap")!), drawnOf = (c: string): Segment[][] => { const gid = map.get(c.codePointAt(0)!); return gid === undefined ? [] : drawn(gid); };
   const width = (line: string) => shape(font, "en", [line])[0]!.width / em;
   const fit = (line: string, most: number) => Math.min(most, (WIDE - 2 * EDGE) / (width(line) || 1));
+  const joined = (all: readonly Shape[]) => { const ink = inkOf(all); return ink ? shapesFrom({ ink, advance: 0 }).shapes : all; };
   // What is drawn is put down first, so the picture is made as high as it needs.
   const marks: ((p: Pixels) => void)[] = [];
   let y = 24;
@@ -66,7 +67,7 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
       set(c, size, x);
       marks.push((p) => { for (const s of old.flat()) edge(s, (x0, y0, x1, y1) => p.stroke(x + x0 * of, base - y0 * of, x + x1 * of, base - y1 * of, 1.5, LINE)); });
       marks.push((p) => {
-        for (const s of shapes?.(c) ?? []) for (const n of s.nodes) {
+        for (const s of joined(shapes?.(c) ?? [])) for (const n of s.nodes) {
           const px = x + n.x * k, py = base - n.y * k;
           for (const q of [n.in, n.out]) if (q) {
             const qx = x + q.x * k, qy = base - q.y * k;

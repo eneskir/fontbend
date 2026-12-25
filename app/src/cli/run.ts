@@ -48,59 +48,58 @@ const USAGE = `fontbend makes a font from a small text file.
 export const FORMAT = `The file:
 { "name": "Harbor", "alphabet": { "stem": 90, "bar": 78 },
   "sizes": { "S": 90, "B": 78, "x": 500, "top": "x+10" },
-  "parts": { "arch": "arch S,B 0,0 380,top" },
+  "parts": { "stem": "0,0 0,x S,x S,0" },
   "letters": {
     "o": { "sides": [42, 42], "shapes": ["ring S,B 0,-10/215,255 0,top/255,215 430,top/215,255 430,-10/255,215"] },
-    "n": { "sides": [62, 54], "shapes": ["0,0 0,x S,x S,0", "@arch"] },
+    "n": { "sides": [62, 54], "shapes": ["@stem", "arch S,B 0,0 380,top"] },
     "v": { "advance": 460, "shapes": ["stroke S,B 59,x 229,0", "stroke S,B 399,x 229,0"] } },
   "space": 240, "pairs": { "AV": -30 } }
 
 alphabet  makes every letter you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
-          Or "font": "inter", "axes": { "wght": 700 } to start from an open font.
-sizes     numbers by name, for any number in a letter; sums too: x-B, S*.5+10
+          Or start from an open font: "font": "inter", "axes": { "wght": 700 }
+sizes     names for numbers; sums too: x-B, S*.5+10
 letters   in thousandths of an em, y up: baseline 0, capitals 700, b d h k l 740. "advance", or "sides": room [left, right].
-          á ç ñ and the like follow their base letter by themselves.
+          á ç ñ follow their base letter.
 shapes    closed outlines, added or "cut", in order; the font joins those that overlap.
           Corners: x,y or x,y/radius, or x,y/90,200: 90 back along the edge before it, 200 on along the next; ~70 after it: squarer.
           Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too, y up.
           @name x,y mirror flip: a part or letter, moved, turned over where it stands.
-strokes   S thick where upright, B where level, ends cut level or upright; the inside is worked out.
-          ring S,B ...            the outside of a closed one: O, bowls. ring S,B,12 rounds the corners inside
-          stroke S,B outside ...  the outer edge of one that turns one way: C, J, U
-          arch S,B 0,0 380,top    grows out of a stem: from the stem's foot to the far corner. n h m r; from 380,x to 0,-10 it is u's
-          bowl S,B 0,-10 430,top  the same all round: b p; from 430,-10 to 0,top it is that of d q g. A radius on the second corner: /190,210
-          stroke S,B ...          the middle of any: S, s, diagonals. Or left, right: the side its ink lies on
-pairs     all are spaced by themselves; numbers here add to that. space: how wide it is`;
+strokes   S thick where upright, B where level, ends cut level or upright.
+          ring S,B ...            the outside of a closed one: O
+          stroke S,B outside ...  its outer edge, turning one way: C J U
+          arch S,B 0,0 380,top    from a stem's foot to the far corner: n h m r. u: 380,x 0,-10
+          bowl S,B 0,-10 430,top  the same all round: b p. d q g: 430,-10 0,top. The far corner takes a radius
+          stroke S,B ...          its middle: S s, diagonals; or left, right: the side its ink lies on
+pairs     are spaced already; numbers here add to that`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
-export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most of them lie.
+export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most lie.
 
 start     Say your idea in one sentence and keep its shape in "parts". Draw n o H O first and look at them as words:
           look <file> --text "noon HOHO onion". Then b d p q h m u r from n and o, C G Q D from O, E F L T P R B from H; a e g s S and figures last.
 idea      Put it where strokes cross or end: bars, ends, tails, dots. It belongs in eight letters or more, and you leave it out where it hurts one.
-          Bowls stay good plain curves. A flat top or a cut corner on every o e a s S 8 makes them boxy, lopsided and easily mixed up when small.
+          Bowls stay good plain curves. Flat tops or cut corners on every o e a s S 8 make them boxy and easily mixed up.
 strokes   Level strokes are thinner than upright ones: 85 % (78-94). The bar of 4 and the foot of 2 are level strokes too.
           The sides of O and o are 102 % of a straight stem, capitals' stems 102 % of small letters'. Where slanted strokes meet, as in V W M, thin
           them towards the point or cut a notch, or it turns into a dark spot.
 heights   Round letters go 10-12 past the line. x stands at 75 % of the capitals (70-79).
 widths    Of the ink. Beside H: O 112 %, B 96, S 93, E 83. D is 90 % of O. Beside n: o 107 %, a 98, s 91, t 75. e is 96 % of o. 0 is 84 % of O.
 room      "sides" of a straight stem: about half its thickness. A round side takes two thirds of that, V and A a quarter or none.
-          n's two sides together are two thirds of the room inside n: wider letters need more room between them.
+          n's two sides together are two thirds of the room inside n.
           "space" is 37 % of n with its sides (31-51), nearer 40 in narrow fonts.
 alike     6 9 8 0, D O, u v must differ at a glance. The bowl of 6 reaches 63 % of its height (61-66) and its arm ends open;
           the upper opening of 8 is 86 % as wide as the lower; D has square corners at its stem; v is pointed, u is round
           and keeps its right stem down to the line.
-joins     An arch leaves its stem about half a level stroke below the top, and the space under it is highest at 48-64 % of its width: rounded at the
-          stem nearly as on the other side. A square corner there makes n lean. "arch" and "bowl" do this; b d p q are one bowl, turned over.
-inside    An opening under 45 fills in on a small or distant sign: a e s first. Thin the level strokes there before you widen the letter.
-          Soft curves outside want soft ones inside. An inner corner is sharp only where the idea says so.
-          Where two bowls meet, as in 8 B 3 &, the waist is one smooth joint without a shelf or a nick. S is one curve, not two halves.
+joins     An arch leaves its stem half a level stroke below the top, and the space under it is highest at 48-64 % of its width. A square corner
+          at the stem makes n lean. The shapes "arch" and "bowl" branch well by themselves.
+inside    An opening under 45 fills in when small, a e s first: thin the level strokes there before you widen the letter.
+          Soft curves outside want soft ones inside. The waist of 8 B 3 & is one smooth joint without a nick. S is one curve, not two halves.
 curves    A point stands at the left, right, top and foot of a curve and nowhere else. A curve reaches a straight line without a bend in it.
 signs     Draw ¨ ¸ ´ ˆ ˜ ˘ ˇ ˙ once, where they stand on a small letter: every letter that wears one takes it. ß € @ & and the accents you did
           not draw come from the alphabet you started from. Look at them beside yours.
 accents   They are lighter than the letter and stand about 50 clear of it (35-70). The tail of ç and ş hangs from the middle.
 look      Look at each letter large, then at words at 18 pixels: a letter that is darker, lighter or wider than its neighbours shows there.
-          check names slips. It does not say whether a letter is beautiful.`;
+          check names slips. It does not see beauty.`;
 export const HELP = `${USAGE}\n\n${FORMAT}`;
 
 /** The most fonts listed. */

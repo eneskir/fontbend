@@ -487,7 +487,7 @@ Code from these packages is served with the app and runs in the user's browser.
 
 | Library | Version | License | Source | Where |
 |---|---|---|---|---|
-| harfbuzzjs, the `harfbuzz-subset.wasm` and `harfbuzz.wasm` builds | 1.6.4 | MIT | [harfbuzz/harfbuzzjs](https://github.com/harfbuzz/harfbuzzjs) | makes the font files people download (`app/src/core/harfbuzz.ts`) and sets the text of an SVG picture (`app/src/core/shaper.ts`); license text in `app/public/licenses/harfbuzz.txt` |
+| harfbuzzjs, the `harfbuzz-subset.wasm` and `harfbuzz.wasm` builds | 1.6.4 | MIT | [harfbuzz/harfbuzzjs](https://github.com/harfbuzz/harfbuzzjs) | makes the font files people download (`app/src/core/harfbuzz.ts`) and sets the text of an SVG picture (`app/src/core/shaper.ts`); both are inside `fontbend.mjs` too, which prints the license with `licenses`; license text in `app/public/licenses/harfbuzz.txt` |
 | HarfBuzz, compiled into those wasm files | 15.0.0 | Old MIT | [harfbuzz/harfbuzz](https://github.com/harfbuzz/harfbuzz) at the commit harfbuzzjs 1.6.4 pins | same files as above, with its copyright notice |
 | woff2-encoder | 2.0.0 | MIT | [itskyedo/woff2-encoder](https://github.com/itskyedo/woff2-encoder) | makes the WOFF2 files people download (`app/src/ui/woff2.worker.ts`); license text in `app/public/licenses/woff2.txt` |
 | WOFF2, compiled into woff2-encoder | commit 4721483 (2022) | MIT | [google/woff2](https://github.com/google/woff2) | same file as above |

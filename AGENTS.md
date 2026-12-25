@@ -9,6 +9,7 @@ Fontbend is a free, open-source browser font maker in English and Turkish, with 
 ## Layout
 
 - `app/` → the font maker (TypeScript, Vite), built to `dist/`; it is fontbend.com's home page.
+- `app/src/cli/` → the same app as a command line and as tools for AI programs, on `app/src/core/`; `vite.cli.config.ts` builds it into one file, `dist/fontbend.mjs`, which must make the same font from a project as the page does.
 - `site/` → the hand-written pages and files around it (About, 404, icons, fonts), served on top of `dist/`.
 - `.github/workflows/deploy.yml` → builds the app, combines it with `site/` using `tools/assemble_site.py` and deploys every push to `main` to fontbend.com.
 - `scripts/build-catalog.py` → copies the catalog fonts from google/fonts to `app/public/catalog/`, cuts a name preview of each, and writes `app/src/catalog.json` and the font table in `THIRD-PARTY-NOTICES.md`; `app/src/core/catalog.ts` decides what may enter.

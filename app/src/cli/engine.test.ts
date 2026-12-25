@@ -91,6 +91,24 @@ describe("what a person changed on the page", () => {
     expect((await back(open.source, (x) => x)).changes).toEqual([]);
   });
 
+  it("keeps a shared part shared until they change that part", async () => {
+    const edit = (at: number) => (x: EditorState) => {
+      const l = drawnOf(x.settings.drawings["b"]!)!, shapes = l.shapes.map((s, i) => (i === at ? { ...s, nodes: s.nodes.map((p, k) => (k ? p : { ...p, y: p.y - 12 })) } : s));
+      return setDrawing(x, "b", { ...drawnOutline({ ...l, shapes })!, shapes });
+    };
+    const stem = await back(own, edit(0)), bowl = await back(own, edit(1));
+    expect(stem).toMatchObject({ changes: ["b: 1 point moved"], source: { letters: { b: { shapes: [expect.not.stringContaining("@"), "@bowl 60,0"] } } } });
+    expect(bowl.changes).toEqual(["b: 1 point moved; @bowl is its own drawing here now, other letters keep the shared one"]);
+    expect(bowl.source.letters.b!.shapes.length).toBe(3);
+    expect(bowl.source.letters.b!.shapes[0]).toBe(STEM);
+    expect(bowl.source.parts).toEqual(own.parts);
+    for (const { source: s } of [stem, bowl]) expect((await back(s, (x) => x)).changes).toEqual([]);
+    // One they add stands after the letter's own lines.
+    const more = await back(own, (x) => { const l = drawnOf(x.settings.drawings["b"]!)!, shapes = [...l.shapes, l.shapes[0]!]; return setDrawing(x, "b", { ...drawnOutline({ ...l, shapes })!, shapes }); });
+    expect(more.source.letters.b!.shapes.slice(0, 2)).toEqual(own.letters.b!.shapes);
+    expect(more.source.letters.b!.shapes.length).toBe(3);
+  });
+
   it("is not taken from a project of another font", async () => {
     const other = await app.projectOf(await app.stateOf(source({ font: "fraunces" })));
     await expect(app.take(own, other)).rejects.toThrow("another font");

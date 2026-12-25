@@ -26,6 +26,8 @@ type Corner = Pt & { readonly before: number; readonly after: number; readonly l
 /** The two handles of a curve written out between two corners. */
 type Bend = readonly [Pt, Pt];
 type Open = { -readonly [K in keyof Node]: Node[K] };
+/** Curves with this share of an edge between them or less would leave a flat spot there, so they meet. */
+const FLAT = 0.04;
 /** Told of a corner whose radius was more than its sides have room for. */
 export type Less = (corner: Pt & { readonly asked: number; readonly got: number }) => void;
 
@@ -40,19 +42,20 @@ export function readShapes(text: string, less?: Less): Shape[] {
   if (!m) return [readShape(text, less)];
   const [, cut, word, rest = ""] = m, [thick = "", ...others] = rest.trim().split(" "), size = PEN.exec(thick);
   if (!size) throw new Error(`write how thick it is after "${word}": ${word} 108,90 for upright and level`);
-  const upright = Number(size[1]), pen = { upright, level: Number(size[2] ?? upright), inside: Number(size[3] ?? 0) }, side = word === "stroke" && SIDES.some((s) => s === others[0]) ? others.shift() as Side : "middle";
+  const upright = Number(size[1]), pen = { upright, level: Number(size[2] ?? upright), inside: Math.max(0, Number(size[3] ?? 0)) }, side = word === "stroke" && SIDES.some((s) => s === others[0]) ? others.shift() as Side : "middle";
   if (Math.min(upright, pen.level) <= 0) throw new Error("a stroke is thicker than 0");
+  if (Number(size[3] ?? 0) < 0) throw new Error("the radius of the corners inside is 0 or more");
   const [corners, bends] = readCorners(others.join(" ")), first = corners[0], last = corners.at(-1);
   if (!first || !last) throw new Error("it is empty");
   if (word === "ring") {
     if (cut) throw new Error('a ring has its hole already; to cut one out write its outside as "cut …"');
-    return ringOf(finished(cornerNodes(corners, bends, false, less)), pen).map((s) => ({ ...s, nodes: finished(s.nodes) }));
+    return ringOf(cornerNodes(corners, bends, false, less, exact), pen, corners).map((s) => ({ ...s, nodes: finished(s.nodes) }));
   }
   const closed = corners.length > 2 && same(first, last);
   if (cut && closed) throw new Error("only a stroke with two ends can be cut out");
-  if (first.before || first.after || last.before || last.after) throw new Error("the ends of a stroke take no radius");
-  const nodes = closed ? cornerNodes(corners.slice(0, -1), bends.slice(0, -1), false, less) : cornerNodes(corners, bends, true, less);
-  return strokeOf(finished(nodes), pen, side, closed).map((s) => ({ ink: cut ? "cut" : s.ink, nodes: finished(s.nodes) }));
+  if (first.before || first.after || last.before || last.after) throw new Error("the ends of a stroke take no radius (what follows a / is one; half of x is x*.5)");
+  const nodes = closed ? cornerNodes(corners.slice(0, -1), bends.slice(0, -1), false, less, exact) : cornerNodes(corners, bends, true, less, exact);
+  return strokeOf(nodes, pen, side, closed, corners).map((s) => ({ ink: cut ? "cut" : s.ink, nodes: finished(s.nodes) }));
 }
 
 /** A shape's text as its points; an error says what is wrong with it. */
@@ -72,7 +75,7 @@ function readCorners(text: string): [Corner[], (Bend | null)[]] {
     const m = BEND.exec(word);
     if (!m) throw new Error(`"${word}" is no curve: write its two handles as (x,y x,y)`);
     if (!corners.length || bends.at(-1)) throw new Error(`"${word}" has to stand between two corners`);
-    bends[bends.length - 1] = [whole(Number(m[1]), Number(m[2])), whole(Number(m[3]), Number(m[4]))];
+    bends[bends.length - 1] = [{ x: Number(m[1]), y: Number(m[2]) }, { x: Number(m[3]), y: Number(m[4]) }];
   }
   return [corners, bends];
 }
@@ -85,25 +88,29 @@ function readCorner(text: string): Corner {
   return { x: Number(m[1]), y: Number(m[2]), before, after, leaves: leaves / 100, arrives: arrives / 100 };
 }
 
-/** The corners as points, each rounded one as the two its curve runs between. Curves that would meet on an edge share it. */
-function cornerNodes(corners: readonly Corner[], bends: readonly (Bend | null)[], open = false, less?: Less): Node[] {
+const exact = (x: number, y: number): Pt => ({ x, y });
+
+/** The corners as points, each rounded one as the two its curve runs between. Curves that would meet on an edge share it. A stroke's way stays `exact`: on whole units its slopes would turn a little. */
+function cornerNodes(corners: readonly Corner[], bends: readonly (Bend | null)[], open = false, less?: Less, on = whole): Node[] {
   const N = corners.length, at = (i: number) => corners[(i + N) % N]!;
   bends.forEach((b, i) => { if (b && (at(i).after || at(i + 1).before)) throw new Error(`the curve after ${at(i).x},${at(i).y} has to run between two corners without a radius on its side`); });
   // How much the edge after corner `i` has of what the two curves on it ask for.
   const share = (i: number) => { const asked = at(i).after + at(i + 1).before; return asked ? Math.min(1, apart(at(i), at(i + 1)) / asked) : 1; };
+  const fit = (i: number) => Math.min(share(i - 1), share(i));
+  const meets = (i: number) => { const long = apart(at(i), at(i + 1)), asked = at(i).after + at(i + 1).before; return at(i).after && at(i + 1).before && asked < long && long - asked <= long * FLAT && fit(i) === 1 && fit(i + 1) === 1 ? long / asked : 1; };
   const out: Open[] = [];
-  const add = (p: Pt, into?: Pt, leaves?: Pt) => {
-    const last = out.at(-1), handles = { ...(into && { in: into }), ...(leaves && { out: leaves }) };
-    if (last && same(last, p)) Object.assign(last, handles); else out.push({ ...p, ...handles });
+  const add = (at: Pt, into?: Pt, leaves?: Pt) => {
+    const p = on(at.x, at.y), last = out.at(-1), handles = { ...(into && { in: on(into.x, into.y) }), ...(leaves && { out: on(leaves.x, leaves.y) }) };
+    if (last && apart(last, p) < 0.01) Object.assign(last, handles); else out.push({ ...p, ...handles });
   };
   corners.forEach((c, i) => {
-    const fits = Math.min(share(i - 1), share(i)), before = c.before * fits, after = c.after * fits, arrives = bends[(i - 1 + N) % N]?.[1], leaves = bends[i]?.[0];
+    const fits = fit(i), before = c.before * fits * meets(i - 1), after = c.after * fits * meets(i), arrives = bends[(i - 1 + N) % N]?.[1], leaves = bends[i]?.[0];
     if (fits < 0.97) less?.({ x: c.x, y: c.y, asked: Math.max(c.before, c.after), got: Math.max(before, after) });
-    if (before <= 0 && after <= 0) return add(whole(c.x, c.y), arrives, leaves);
+    if (before <= 0 && after <= 0) return add(c, arrives, leaves);
     const start = between(c, at(i - 1), before / (apart(c, at(i - 1)) || 1)), end = between(c, at(i + 1), after / (apart(c, at(i + 1)) || 1));
     const from = between(start, c, c.leaves), to = between(end, c, c.arrives);
-    add(whole(start.x, start.y), arrives, whole(from.x, from.y));
-    add(whole(end.x, end.y), whole(to.x, to.y), leaves);
+    add(start, arrives, from);
+    add(end, to, leaves);
   });
   return open ? out : closed(out);
 }
@@ -111,7 +118,7 @@ function cornerNodes(corners: readonly Corner[], bends: readonly (Bend | null)[]
 /** The points without the last where it is the first again, which keeps the curve that arrives there. */
 function closed(nodes: Open[]): Node[] {
   const first = nodes[0], last = nodes.at(-1);
-  if (!first || !last || first === last || !same(first, last)) return nodes;
+  if (!first || !last || first === last || apart(first, last) >= 0.01) return nodes;
   if (last.in) first.in = last.in;
   return nodes.slice(0, -1);
 }

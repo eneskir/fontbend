@@ -3,6 +3,9 @@ import { glyphMap } from "./cmap";
 import { blankFont } from "./blank";
 import { drawLetters, withXHeight, drawingsKey, drawingsText, readDrawings } from "./draw";
 import { catalogFiles } from "./fixtures";
+import { glyphData } from "./glyf";
+import { KITS } from "./kit";
+import { wholeAlphabet } from "./kitExtras";
 import { advanceOffset } from "./newaxes";
 import { readTables, view } from "./sfnt";
 import { fitOutline } from "./svg";
@@ -17,7 +20,22 @@ function advance(bytes: Uint8Array, code: number): number {
   return view(t.get("hmtx")!).getUint16(advanceOffset(t.get("hhea")!, g));
 }
 
+/** The box a font says its letters stay in, and the one they do: left, bottom, right, top. */
+function boxes(bytes: Uint8Array): { said: number[]; real: number[] } {
+  const t = readTables(bytes), of = (v: DataView, at: number) => [0, 2, 4, 6].map((k) => v.getInt16(at + k));
+  const all = [...new Set(glyphMap(t.get("cmap")!).values())].map((g) => glyphData(t, g)).filter((d) => d && d.length >= 10).map((d) => of(view(d!), 2));
+  return { said: of(view(t.get("head")!), 36), real: [0, 1, 2, 3].map((k) => Math[k < 2 ? "min" : "max"](...all.map((b) => b[k]!))) };
+}
+
 describe("the user's drawings as letters", () => {
+  // Chrome leaves a line out of the parts of a page that box does not reach: g and y of a drawn alphabet lost their tails.
+  it("stay inside the box the font gives for all its letters", () => {
+    for (const font of [drawLetters(blankFont(), wholeAlphabet(KITS.narrow)), drawLetters(file("inter"), { g: { advance: 600, d: "M-900 -900L-900 1800L4000 1800L4000 -900Z" } })]) {
+      const { said, real } = boxes(font);
+      expect(said.map((v, k) => (k < 2 ? v <= real[k]! : v >= real[k]!)), `${said} for ${real}`).toEqual([true, true, true, true]);
+    }
+  });
+
   it("write each drawing with its code point and advance, and read them back", () => {
     const drawings = { "\u{E000}": star, a: star };
     const text = drawingsText(drawings);

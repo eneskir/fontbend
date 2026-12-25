@@ -122,7 +122,7 @@ export function lsbOffset(hhea: Uint8Array, g: number): number {
   return g < metrics ? g * 4 + 2 : metrics * 4 + (g - metrics) * 2;
 }
 
-/** glyf and loca with some glyphs replaced, their side bearings, the boxes of composites drawn with them, and maxp's point counts (composites' with their parts'). */
+/** glyf and loca with some glyphs replaced, their side bearings, the boxes of composites drawn with them, the box around all of them, and maxp's point counts (composites' with their parts'). */
 export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Uint8Array>, replaced: ReadonlyMap<number, { data: Uint8Array; lsb: number }>) {
   const maxp = tables.get("maxp")!, count = view(maxp).getUint16(4), hhea = tables.get("hhea")!;
   const datas = Array.from({ length: count }, (_, g) => replaced.get(g)?.data ?? glyphData(tables, g) ?? new Uint8Array(0));
@@ -150,6 +150,15 @@ export function writeGlyphs(tables: Map<string, Uint8Array>, out: Map<string, Ui
     const at = lsbOffset(hhea, g);
     view(hmtx).setInt16(at, view(hmtx).getInt16(at) + box[0]! - v.getInt16(2));
     box.forEach((n, k) => v.setInt16(2 + k * 2, n));
+  }
+  // Chrome paints a page in tiles and leaves a line out of every tile this box does not reach: one left from the font's
+  // old letters cuts the tails of g and y off along a tile's edge.
+  // It only grows, as a font whose weight moves may keep room in it for its heaviest letters.
+  const around = view(head);
+  for (let g = 0; g < count; g++) {
+    const data = glyphData(drawn, g);
+    if (!data || data.length < 10) continue;
+    for (let k = 0; k < 4; k++) around.setInt16(36 + k * 2, Math[k < 2 ? "min" : "max"](around.getInt16(36 + k * 2), view(data).getInt16(2 + k * 2)));
   }
   if (view(maxp).getUint32(0) === 0x00010000) {
     const m = maxp.slice(), v = view(m);

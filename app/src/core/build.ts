@@ -12,7 +12,7 @@ import { drawEffect } from "./effects";
 import { dotsLift, letterDots } from "./dots";
 import { keepOptions } from "./options";
 import { sharpen } from "./sharpen";
-import { applySpacing } from "./spacing";
+import { applySpacing, inColumns, ONE_WIDTH, wordShare } from "./spacing";
 import type { Look } from "./settings";
 import type { Category } from "./catalog";
 import type { Instancer } from "./harfbuzz";
@@ -126,6 +126,8 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   // HarfBuzz makes a font even from a cut-off file, so a damaged one is stopped here.
   if (!isWholeFont(source.original, source.axes.length > 0)) throw new BuildError("FONT_DAMAGED", "The font file arrived damaged. Reload the page and try again.");
   const drawnAxes = source.axes.filter((a) => a.synthetic === "drawn");
+  /** Whether its letters and its space are all as wide, asked once a space is to change. */
+  let columns: boolean | null = null;
   /** The font to pin, by whether Serifs and Softness are drawn on it, and the same stretched once needed. */
   const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined; lifts?: boolean }>();
   return (settings, names, subset = "all", look = {}, subsetText = "", drawnChars = "") => {
@@ -205,7 +207,11 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     // Before the Turkish fix, which looks at the ligatures the options bring in too.
     const optioned = options.length && tables.get("GSUB") ? keepOptions(tables.get("GSUB")!, options) : null;
     if (optioned) tables.set("GSUB", optioned);
-    applySpacing(tables, look.tracking ?? 0, look.leading ?? null, look.level);
+    // Asked of the font as it came: one cut to a few characters may lack the letters that tell. Kept as a slider, the
+    // axis is in the made font, where core/spacing looks after it.
+    const place = settings[ONE_WIDTH] ?? source.axes.find((a) => a.tag === ONE_WIDTH)?.default ?? 0;
+    const words = !look.wordSpacing || (columns ??= inColumns(readTables(source.original))) ? 0 : look.wordSpacing * (typeof place === "number" ? wordShare(place) : 1);
+    applySpacing(tables, look.tracking ?? 0, look.leading ?? null, look.level, words);
     const turkish = turkishFix(tables);
     if (turkish) tables.set("GSUB", turkish);
     // An effect's edges are no strokes to keep whole.

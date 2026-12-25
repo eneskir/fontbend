@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reach } from "./axis";
 import { parseCatalog } from "./catalog";
-import { setAxis, setFormat, setSubset, startEditing, type EditorState } from "./editor";
+import { setAxis, setFormat, setSubset, setWordSpacing, startEditing, type EditorState } from "./editor";
 import { inter } from "./fixtures";
 import { linkText, openLink } from "./link";
 import { openedFont, readFontFile } from "./open";
@@ -115,6 +115,16 @@ describe("share link", () => {
     const { state, opened } = openLink(fonts, `v=1&f=inter&wght=99999&slnt=0&sub=all&out=ttf`);
     expect(state.settings.axes).toEqual({ wght: reach(wght).max });
     expect(opened).toEqual({ kind: "shared", changes: 1 });
+  });
+
+  it("carries word spacing, and opens a link from before it with the font's own space", () => {
+    const link = linkText(setWordSpacing(startEditing(font("inter")), 80)), { state, opened } = openLink(fonts, link);
+    expect(link).toBe("v=1&f=inter&wsp=80&sub=all&out=ttf%2Cwoff2");
+    expect(state.settings.wordSpacing).toBe(80);
+    expect(opened).toEqual({ kind: "shared", changes: 1 });
+    const before = openLink(fonts, "v=1&f=inter&trk=20&lh=140&sub=all&out=ttf");
+    expect(before.state.settings).toMatchObject({ tracking: 20, wordSpacing: 0, leading: 140 });
+    expect(before.opened).toEqual({ kind: "shared", changes: 2 });
   });
 
   it("counts an effect and a pair's spacing as changes", () => {

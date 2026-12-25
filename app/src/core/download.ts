@@ -64,7 +64,7 @@ export type Linked = { readonly weights: boolean };
  * `weights`, its weight are its style, and the code holds only what else moved, so apps find the family's bold and italic.
  */
 export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, AxisSetting>>, look: Partial<Look> = {}, info?: FontInfo, weight?: number, linked?: Linked): MadeNames {
-  const spacing = [look.tracking ? `trk${look.tracking}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
+  const spacing = [look.tracking ? `trk${look.tracking}` : "", look.wordSpacing ? `wsp${look.wordSpacing}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
   const effect = look.effect ? [`${look.effect.id}${[...look.effect.values, ...(look.effect.colours ?? [])].join("-")}`] : [];
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
   // A font's own italic says so in its code too, so its file never takes the upright's name.

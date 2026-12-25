@@ -10,6 +10,7 @@ import { mixedAt } from "../core/mixing";
 import { scriptsText, type Script, type Scripts } from "../core/scripts";
 import type { ScriptReply, ScriptRequest } from "./scripts.worker";
 import { readTables, view } from "../core/sfnt";
+import { inColumns } from "../core/spacing";
 import { readAll } from "../core/stream";
 import type { EvenReply, EvenRequest } from "./even.worker";
 import type { LivingReply, LivingRequest } from "./living.worker";
@@ -255,12 +256,17 @@ export const fontChars = (font: CatalogFont) =>
     const tables = readTables(b), cmap = tables.get("cmap");
     if (!cmap) throw new Error(`no cmap in ${font.id}`);
     glyphCounts.set(font.id, view(tables.get("maxp")!).getUint16(4));
+    if (inColumns(tables)) columned.add(font.id);
     return codePoints(cmap);
   }));
 
 /** How many glyphs the font has, those Fontbend added too once fontChars has read it; until then its own file's. */
 const glyphCounts = new Map<string, number>();
 export const glyphCount = (font: CatalogFont): number => glyphCounts.get(font.id) ?? font.glyphs;
+
+/** The fonts whose letters and space are all as wide (core/spacing), told once fontChars has read them. */
+const columned = new Set<string>();
+export const standsInColumns = (font: CatalogFont): boolean => columned.has(font.id);
 
 /** Whether the font has pair spacing. */
 export const fontPaired = (font: CatalogFont) => fontBytes(font.files.upright).then(hasPairs);

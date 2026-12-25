@@ -14,7 +14,7 @@ import { isPlain, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
 import { readShapes } from "./shapes";
-import { LEADING, TRACKING } from "./spacing";
+import { LEADING, ONE_WIDTH, TRACKING, WORD_SPACING, wordShare } from "./spacing";
 import { SUBSET_TEXT_MAX, type Subset } from "./subsets";
 import { oneLine, type SampleId } from "./samples";
 
@@ -55,6 +55,7 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
   axes: {},
   options: [],
   tracking: 0,
+  wordSpacing: 0,
   leading: null,
   subset: "all",
   subsetText: "",
@@ -272,7 +273,7 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays, as do the faults put right in it. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, wordSpacing: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */
@@ -295,6 +296,18 @@ export function setTracking(state: EditorState, value: number): EditorState {
   return tracking === state.settings.tracking ? state : { ...state, settings: { ...state.settings, tracking } };
 }
 
+/** Sets word spacing (thousandths of an em added to the font's own space), held inside its range; 0 is the font's own. */
+export function setWordSpacing(state: EditorState, value: number): EditorState {
+  const wordSpacing = Math.round(Math.min(WORD_SPACING.max, Math.max(WORD_SPACING.min, value)));
+  return wordSpacing === state.settings.wordSpacing ? state : { ...state, settings: { ...state.settings, wordSpacing } };
+}
+
+/** The word spacing the font takes where its sliders stand. `columns`: its letters and its space are all as wide (core/spacing `inColumns`), so it takes none. */
+export const wordsAdded = (state: EditorState, columns: boolean): number => state.settings.wordSpacing * wordSpacingShare(state, columns);
+/** How much of it that is, 0 to 1. */
+export const wordSpacingShare = (state: EditorState, columns: boolean): number =>
+  columns ? 0 : state.font.axes.some((a) => a.tag === ONE_WIDTH) ? wordShare(axisValue(state, ONE_WIDTH)) : 1;
+
 /** Sets line height (hundredths of an em), held inside its range; null, or the font's own value, keeps the font's own. */
 export function setLeading(state: EditorState, value: number | null, own: number | null): EditorState {
   const v = value === null ? null : Math.round(Math.min(LEADING.max, Math.max(LEADING.min, value)));
@@ -302,9 +315,10 @@ export function setLeading(state: EditorState, value: number | null, own: number
   return leading === state.settings.leading ? state : { ...state, settings: { ...state.settings, leading } };
 }
 
-/** CSS letter-spacing and line-height for the spacing chosen; the font's own when none. */
-export const spacingStyle = (state: EditorState) => ({
+/** CSS letter-spacing, word-spacing and line-height for the spacing chosen; the font's own when none. `columns` as in `wordsAdded`. */
+export const spacingStyle = (state: EditorState, columns = false) => ({
   letterSpacing: state.settings.tracking ? `${state.settings.tracking / 1000}em` : "normal",
+  wordSpacing: wordsAdded(state, columns) ? `${wordsAdded(state, columns) / 1000}em` : "normal",
   lineHeight: state.settings.leading === null ? "" : String(state.settings.leading / 100),
 });
 

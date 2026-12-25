@@ -412,6 +412,7 @@
   "tweak.row": "{char} изменена",
   "tweak.remove": "Отменить изменения {char}",
   "adjust.tracking": "Межбуквенный интервал",
+  "adjust.wordSpacing": "Межсловный интервал",
   "adjust.leading": "Высота строки",
   "option.smcp": "Капитель",
   "option.set": "Набор {n}",

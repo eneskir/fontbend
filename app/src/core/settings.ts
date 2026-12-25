@@ -14,7 +14,7 @@ import { codingText, readCoding, type Coding } from "./coding";
 import { readScripts, scriptsText, type Scripts } from "./scripts";
 import { livingText, readLiving, type Living } from "./living";
 import { OPTION } from "./options";
-import { LEADING, TRACKING } from "./spacing";
+import { LEADING, TRACKING, WORD_SPACING } from "./spacing";
 import { SUBSETS, SUBSET_TEXT_MAX, type Subset } from "./subsets";
 
 export type AxisSetting = number | readonly [min: number, max: number];
@@ -29,6 +29,8 @@ export type FontSettings = {
   readonly options: readonly string[];
   /** Letter spacing in thousandths of an em, 0 for the font's own (core/spacing). */
   readonly tracking: number;
+  /** Word spacing in thousandths of an em, added to the font's own space; 0 for the font's own. */
+  readonly wordSpacing: number;
   /** Line height in hundredths of an em, null for the font's own. */
   readonly leading: number | null;
   /** Letters taken from other catalog fonts (core/mixing). */
@@ -70,15 +72,15 @@ export type FontSettings = {
 };
 
 /** How the letters look beside the axes: options, spacing, line height and the effect, which the download writes in. */
-export type Look = Pick<FontSettings, "options" | "tracking" | "leading" | "effect"> & { readonly level?: boolean };
-export const lookOf = (s: FontSettings): Look => ({ options: s.options, tracking: s.tracking, leading: s.leading, level: s.level, effect: s.effect });
+export type Look = Pick<FontSettings, "options" | "tracking" | "wordSpacing" | "leading" | "effect"> & { readonly level?: boolean };
+export const lookOf = (s: FontSettings): Look => ({ options: s.options, tracking: s.tracking, wordSpacing: s.wordSpacing, leading: s.leading, level: s.level, effect: s.effect });
 
 export type Decoded = { readonly ok: true; readonly settings: FontSettings } | { readonly ok: false; readonly error: string };
 
 const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2", "otf", "ufo", "line"] as const;
-const RESERVED = new Set(["v", "f", "it", "opt", "trk", "lh", "mix", "kit", "tw", "dr", "dw", "kn", "kg", "live", "code", "fill", "tf", "mono", "add", "lvl", "fx", "sub", "subt", "out"]);
+const RESERVED = new Set(["v", "f", "it", "opt", "trk", "wsp", "lh", "mix", "kit", "tw", "dr", "dw", "kn", "kg", "live", "code", "fill", "tf", "mono", "add", "lvl", "fx", "sub", "subt", "out"]);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -93,6 +95,7 @@ export function encodeSettings(s: FontSettings): string {
   }
   if (s.options.length) p.set("opt", s.options.join(","));
   if (s.tracking) p.set("trk", String(s.tracking));
+  if (s.wordSpacing) p.set("wsp", String(s.wordSpacing));
   if (s.leading !== null) p.set("lh", String(s.leading));
   if (mixText(s.mix)) p.set("mix", mixText(s.mix));
   if (s.kit) p.set("kit", kitText(s.kit));
@@ -149,10 +152,11 @@ export function decodeSettings(text: string): Decoded {
     const n = Number(raw);
     return WHOLE.test(raw) && n >= range.min && n <= range.max ? n : undefined;
   };
-  const tracking = whole("trk", TRACKING), leading = whole("lh", LEADING);
+  const tracking = whole("trk", TRACKING), wordSpacing = whole("wsp", WORD_SPACING), leading = whole("lh", LEADING);
   if (tracking === undefined || tracking === 0) {
     if (tracking !== null) return err(`bad spacing ${p.get("trk")}`);
   }
+  if (wordSpacing === undefined || wordSpacing === 0) return err(`bad word spacing ${p.get("wsp")}`);
   if (leading === undefined) return err(`bad line height ${p.get("lh")}`);
 
   const it = p.get("it");
@@ -203,5 +207,5 @@ export function decodeSettings(text: string): Decoded {
   if (!formats.every((x): x is (typeof FORMATS)[number] => (FORMATS as readonly string[]).includes(x)) || new Set(formats).size !== formats.length) {
     return err(`bad formats ${p.get("out") ?? "(none)"}`);
   }
-  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill: fill === "1", figures: figures === "1", oneWidth: oneWidth === "1", scripts, level: level === "1", effect, subset: subset as Subset, subsetText, formats } };
+  return { ok: true, settings: { schemaVersion: 1, source, axes, options: options.sort(), tracking: tracking ?? 0, wordSpacing: wordSpacing ?? 0, leading, mix, italic: it === "1", kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill: fill === "1", figures: figures === "1", oneWidth: oneWidth === "1", scripts, level: level === "1", effect, subset: subset as Subset, subsetText, formats } };
 }

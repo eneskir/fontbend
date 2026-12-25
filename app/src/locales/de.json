@@ -412,6 +412,7 @@
   "tweak.row": "{char} geändert",
   "tweak.remove": "Änderungen an {char} zurücknehmen",
   "adjust.tracking": "Zeichenabstand",
+  "adjust.wordSpacing": "Wortabstand",
   "adjust.leading": "Zeilenhöhe",
   "option.smcp": "Kapitälchen",
   "option.set": "Satz {n}",

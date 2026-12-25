@@ -384,7 +384,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     label: async () => {
       const font = catalog.fonts.find((f) => f.id === "recursive");
       if (!font) return null;
-      const axes = Object.fromEntries(Object.entries(LABEL).filter(([tag]) => font.axes.some((a) => a.tag === tag))), look = { options: [], tracking: 0, leading: null, effect: null };
+      const axes = Object.fromEntries(Object.entries(LABEL).filter(([tag]) => font.axes.some((a) => a.tag === tag))), look = { options: [], tracking: 0, wordSpacing: 0, leading: null, effect: null };
       return (await makeFont(font, axes, look, madeNames(font, "", font.axes, axes), "all", "")).bytes;
     },
   };
@@ -779,7 +779,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
   }).observe(panel);
 
   store.subscribe((now, before) => {
-    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
+    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.wordSpacing !== before.settings.wordSpacing || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
     const other = side();
     if (other && panel.matches(":popover-open")) { show(); other.changed(remake); return; }

@@ -7,6 +7,7 @@ const fraunces: FontSettings = {
   axes: { wght: 640, opsz: [9, 72], SOFT: 50.5 },
   options: [],
   tracking: 0,
+  wordSpacing: 0,
   leading: null,
   mix: {},
   subset: "western",

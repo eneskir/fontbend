@@ -5,6 +5,7 @@
  */
 import { strokeShape, type Touch } from "../core/brush";
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
+import { wordsAdded } from "../core/editor";
 import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../core/evenPairs";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
@@ -16,6 +17,7 @@ import type { Store } from "../store";
 import type { Backdrop } from "./backdrop";
 import type { Desk, Tool } from "./desk";
 import { h } from "./dom";
+import { standsInColumns } from "./faces";
 import { typing } from "./undo";
 
 const TOOLS: readonly (readonly [Tool, string])[] = [["move", "V"], ["pen", "P"], ["brush", "B"], ["rectangle", "R"], ["oval", "O"], ["picture", "I"]];
@@ -230,7 +232,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   // The sample line in the letters as they are at this moment, the user's pair spacing in it.
   function paintWords() {
     const s = store.get(), { paragraph } = SAMPLES[s.sample], out: string[] = [];
-    const { kit, drawings, kerns, pairing } = s.settings, { joined, char: open } = desk, other = variantOf(open);
+    const { kit, drawings, kerns, pairing } = s.settings, room = wordsAdded(s, standsInColumns(s.font)), { joined, char: open } = desk, other = variantOf(open);
     // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
     const text = oneLine(s), more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
     const rows: [string, number, number, string][] = height > 420 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
@@ -247,7 +249,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
         x += (pairs ? pairRoom(pairs, own, last, c) : own[last + c] ?? 0) * k;
         if (x > width) break;
         if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
-        x += (look?.advance ?? 250) * k + s.settings.tracking * k;
+        x += ((look?.advance ?? 250) + s.settings.tracking + (c === " " || c === "\u{A0}" ? room : 0)) * k;
         last = c;
       }
     }

@@ -76,8 +76,8 @@ describe.skipIf(!dir)("made fonts", () => {
     write("max", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
     const options = letterOptions(file).map((o) => o.tag);
     if (options.length) write("options", maker({}, names, "all", { options }).bytes);
-    write("spacing", maker({}, names, "all", { tracking: -100, leading: 80 }).bytes);
-    if (own.length) write("variable-spaced", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names, "all", { tracking: 300, leading: 300 }).bytes);
+    write("spacing", maker({}, names, "all", { tracking: -100, wordSpacing: 450, leading: 80 }).bytes);
+    if (own.length) write("variable-spaced", maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names, "all", { tracking: 300, wordSpacing: -150, leading: 300 }).bytes);
     // The font in the parts a web page loads (core/webparts), its sliders kept.
     const whole = maker(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes;
     for (const part of webParts(glyphMap(readTables(whole).get("cmap")!).keys())) write(`web-${part.id}`, cutTo(hb, whole, part.codes));

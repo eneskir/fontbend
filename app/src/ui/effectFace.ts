@@ -9,8 +9,8 @@ let serial = 0;
 
 /** The font with its effect as a loaded face; null text draws every character. */
 async function draw({ state: { font, settings }, text }: EffectWant): Promise<FontFace> {
-  // Letter and line spacing are the page's here (core/editor spacingStyle), so the font keeps its own.
-  const look = { options: settings.options, tracking: 0, leading: null, effect: settings.effect };
+  // Letter, word and line spacing are the page's here (core/editor spacingStyle), so the font keeps its own.
+  const look = { options: settings.options, tracking: 0, wordSpacing: 0, leading: null, effect: settings.effect };
   const { bytes } = await makePreview(font, settings.axes, look, madeNames(font, "", font.axes, settings.axes, look), text === null ? "all" : "text", text ?? "");
   return new FontFace(`fb-fx-${++serial}`, bytes as Uint8Array<ArrayBuffer>, { weight: "1 1000" }).load();
 }

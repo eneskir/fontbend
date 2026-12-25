@@ -92,7 +92,7 @@ function movedAxes(state: EditorState, brief = false): Moved[] {
   const row = (r: (typeof axes)[number]) => ({
     label: r.label, from: shownValue(r.axis.default, r.axis, r.unit), to: shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit),
   });
-  const { tracking, leading } = state.settings;
+  const { tracking, wordSpacing, leading } = state.settings;
   const by = new Map<string, string[]>();
   for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
   const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "", key: `mix ${from}` }));
@@ -117,6 +117,7 @@ function movedAxes(state: EditorState, brief = false): Moved[] {
     ...(state.settings.level ? [{ label: t("doctor.leveled"), from: null, to: "" }] : []),
     ...axes.filter(moved).map(row),
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
+    ...(wordSpacing !== 0 ? [{ label: t("adjust.wordSpacing"), from: "0", to: shownValue(wordSpacing, ruler("wsp", -150, 450)) }] : []),
     ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),
     ...own.filter(moved).map(row),
     ...(state.settings.effect ? [{ label: t(`effect.${state.settings.effect.id}`), from: null, to: [...state.settings.effect.values, ...(state.settings.effect.colours ?? []).filter((c) => c !== TEXT).map((c) => `#${c}`)].join(" / ") }] : []),

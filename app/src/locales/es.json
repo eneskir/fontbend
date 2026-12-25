@@ -412,6 +412,7 @@
   "tweak.row": "{char} cambiada",
   "tweak.remove": "Deshacer los cambios de {char}",
   "adjust.tracking": "Espaciado entre letras",
+  "adjust.wordSpacing": "Espaciado entre palabras",
   "adjust.leading": "Altura de línea",
   "option.smcp": "Versalitas",
   "option.set": "Juego {n}",

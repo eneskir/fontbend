@@ -14,7 +14,7 @@ import { advanceOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { formOf, withForms } from "./forms";
 import { joins, keyText, readKey, withJoins } from "./ligatures";
-import type { Shape } from "./shapes";
+import { shapesText, type Shape } from "./shapes";
 import { readOutline, type Outline } from "./svg";
 import { encodeSimple } from "./transform";
 import { variantOf, withVariants } from "./variants";
@@ -68,10 +68,13 @@ export function readDrawings(text: string): Drawings | null {
   return out;
 }
 
-/** A short fingerprint of the drawings, for names: the same text gives the same one. */
+/**
+ * A short fingerprint of the drawings, for names: the same letters give the same one. Their shapes count too, as an
+ * alphabet's accented letters are put together from those.
+ */
 export function drawingsKey(drawings: Drawings): string {
   let h = 0x811c9dc5;
-  for (const ch of drawingsText(drawings)) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0; }
+  for (const ch of drawingsText(drawings) + shapesText(drawings)) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
 }
 

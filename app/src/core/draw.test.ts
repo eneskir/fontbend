@@ -8,6 +8,7 @@ import { KITS } from "./kit";
 import { wholeAlphabet } from "./kitExtras";
 import { advanceOffset } from "./newaxes";
 import { readTables, view } from "./sfnt";
+import { shapesOf } from "./shapes";
 import { fitOutline } from "./svg";
 import { variableGlyph } from "./variation";
 
@@ -45,6 +46,7 @@ describe("the user's drawings as letters", () => {
     for (const bad of ["20.500.M0 0L1 0L1 1Z", "61.500.M0 0L1 0", "61.x.M0 0L1 0L1 1Z", `61.5.M0 0L1 0L1 1Z|61.5.M0 0L1 0L1 1Z`]) expect(readDrawings(bad)).toBeNull();
     expect(drawingsKey(drawings)).toBe(drawingsKey({ a: star, "\u{E000}": star }));
     expect(drawingsKey(drawings)).not.toBe(drawingsKey({ a: star }));
+    expect(drawingsKey({ a: { ...star, shapes: shapesOf(star)!.shapes } })).not.toBe(drawingsKey({ a: star }));
   });
 
   it("replace a letter and add a symbol, both as drawn at every axis value, leaving the other letters", () => {

@@ -73,7 +73,7 @@ pairs     all are spaced by themselves; numbers here add to that. space: how wid
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
 export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most of them lie.
 
-start     Say in one sentence what every letter shares, and keep that shape in "parts". Draw n o H O first and look at them as words:
+start     Say your idea in one sentence and keep its shape in "parts". Draw n o H O first and look at them as words:
           look <file> --text "noon HOHO onion". Then b d p q h m u r from n and o, C G Q D from O, E F L T P R B from H; a e g s S and figures last.
 idea      Put it where strokes cross or end: bars, ends, tails, dots. It belongs in eight letters or more, and you leave it out where it hurts one.
           Bowls stay good plain curves. A flat top or a cut corner on every o e a s S 8 makes them boxy, lopsided and easily mixed up when small.

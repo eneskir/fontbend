@@ -2,11 +2,30 @@
 
 English | [Türkçe](README.tr.md)
 
-A free, open-source font maker that runs in your browser. Pick one of about 450 open fonts, shape it with sliders, see which languages it covers and download it with its license. The sliders move the font's weight, width and slant, add slab serifs or fold a serif font's serifs into its strokes, and round its corners. In the Draw view you change any letter point by point, or draw a whole alphabet from nothing, with a pen or a brush. Put a sketch or a photo of lettering under the letter, and a click on a letter in it traces it. Eight sliders can also make the whole alphabet for you. An effect can draw every letter as an outline, on a shadow or cut into slices, in one color or two. Letters can change shape as they repeat, so the two l of "all" differ the way they do in handwriting. A font whose letters are all as wide can join the signs of code, such as `->` and `!=`, and gets the frames and blocks a terminal draws with. A font without Cyrillic or Greek can get either one: the letters it lacks come from another catalog font, set to its height, weight and width.
+A free, open-source font maker that runs in your browser. Pick one of about 450 open fonts, shape it with sliders, see which languages it covers and download it with its license. The sliders move the font's weight, width and slant, add slab serifs or fold a serif font's serifs into its strokes, and round its corners.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/shape-en-dark.png">
+  <img src=".github/pictures/shape-en-light.png" alt="The words Slow Sunday set in Fraunces, its Weight slider past the font's own limit">
+</picture>
+
+In the Draw view you change any letter point by point, or draw a whole alphabet from nothing, with a pen or a brush. Put a sketch or a photo of lettering under the letter, and a click on a letter in it traces it. Eight sliders can also make the whole alphabet for you.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/draw-en-dark.png">
+  <img src=".github/pictures/draw-en-light.png" alt="The letter a open in the Draw view with its points">
+</picture>
+
+An effect can draw every letter as an outline, on a shadow or cut into slices, in one color or two. Letters can change shape as they repeat, so the two l of "all" differ the way they do in handwriting. A font whose letters are all as wide can join the signs of code, such as `->` and `!=`, and gets the frames and blocks a terminal draws with. A font without Cyrillic or Greek can get either one: the letters it lacks come from another catalog font, set to its height, weight and width.
 
 It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sources, old PostScript Type 1 fonts, and zips with fonts in them. They never leave your computer. A font that comes in one weight gets a Weight slider too, from Thin to Black. The font check finds what goes wrong with a font in use, such as missing letters, no pair spacing or text that sits low in a button, and puts it right: missing accented letters are built from the font's own. It can also find the letter pairs that stand out in a font, such as an LW left too open, and close them up. Every font you download carries the instructions Windows uses to keep small text sharp.
 
 Saw a word you like on a sign or in a logo? Give Fontbend the picture and type what it says. It finds the nearest among 333 of its fonts and moves their sliders to match.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-en-dark.png">
+  <img src=".github/pictures/find-en-light.png" alt="A picture of the word Harbour and the fonts nearest to it, Oswald first">
+</picture>
 
 For a website, the download has the CSS and a test page beside the font. It can split the font by language: a page in English then loads 33 KB of Inter in place of 116 KB. While the font loads, the page shows a system font set to the same widths and heights, so the text does not jump.
 

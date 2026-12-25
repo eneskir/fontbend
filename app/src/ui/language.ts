@@ -26,14 +26,14 @@ export function githubLink(href: string, label: string, noteId: string): HTMLEle
   ];
 }
 
-type Carry = { readonly link: string; readonly entry: string | null; readonly sample: SampleId; readonly size: number | null; readonly text: string | null };
+type Carry = { readonly link: string; readonly entry: string | null; readonly sample: SampleId; readonly size: number | null; readonly text: string | null; /** The start screen was open. */ readonly start?: boolean };
 
-/** The language button and its menu. */
-export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">): HTMLElement {
+/** The language button and its menu; `atStart` tells whether the start screen is open, to open it again in the new language. */
+export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">, atStart: () => boolean): HTMLElement {
   const choose = (next: Lang) => {
     if (next === currentLang()) return;
     const s = store.get();
-    try { sessionStorage.setItem(CARRY, JSON.stringify({ link: linkText(s), entry: mine.currentId(), sample: s.sample, size: s.size, text: s.text } satisfies Carry)); } catch { /* the page opens as on a first visit */ }
+    try { sessionStorage.setItem(CARRY, JSON.stringify({ link: linkText(s), entry: mine.currentId(), sample: s.sample, size: s.size, text: s.text, start: atStart() } satisfies Carry)); } catch { /* the page opens as on a first visit */ }
     const url = new URL(location.href);
     // Where the browser keeps nothing, the address carries the choice.
     if (saveLang(next)) url.searchParams.delete("lang"); else url.searchParams.set("lang", next);
@@ -72,13 +72,14 @@ export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">): HT
   return item;
 }
 
+const carried = (): Partial<Carry> | null => { try { return JSON.parse(sessionStorage.getItem(CARRY) ?? "null") as Partial<Carry> | null; } catch { return null; } };
 /** The link the page goes on from after a language change, if any. */
 export function carriedLink(): string[] {
-  try {
-    const link: unknown = (JSON.parse(sessionStorage.getItem(CARRY) ?? "null") as Partial<Carry> | null)?.link;
-    return typeof link === "string" ? [link] : [];
-  } catch { return []; }
+  const link: unknown = carried()?.link;
+  return typeof link === "string" ? [link] : [];
 }
+/** Whether the start screen was open at the language change. */
+export const carriedStart = (): boolean => carried()?.start === true;
 
 /**
  * Brings the page back as it was before a language change, once; false when there is nothing to

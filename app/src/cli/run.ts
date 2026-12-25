@@ -92,7 +92,8 @@ inside    An opening under 45 fills in on a small or distant sign: a e s first. 
           Soft curves outside want soft ones inside. An inner corner is sharp only where the idea says so.
           Where two bowls meet, as in 8 B 3 &, the waist is one smooth joint without a shelf or a nick. S is one curve, not two halves.
 curves    A point stands at the left, right, top and foot of a curve and nowhere else. A curve reaches a straight line without a bend in it.
-signs     ß € @ & and the accents you did not draw come from the alphabet you started from. Look at them beside yours.
+signs     Draw ¨ ¸ ´ ˆ ˜ ˘ ˇ ˙ once, where they stand on a small letter: every letter that wears one takes it. ß € @ & and the accents you did
+          not draw come from the alphabet you started from. Look at them beside yours.
 accents   They are lighter than the letter and stand about 50 clear of it (35-70). The tail of ç and ş hangs from the middle.
 look      Look at each letter large, then at words at 18 pixels: a letter that is darker, lighter or wider than its neighbours shows there.
           check names slips. It does not say whether a letter is beautiful.`;

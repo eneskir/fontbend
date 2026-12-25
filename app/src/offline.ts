@@ -18,7 +18,7 @@ export function route(url: URL, origin: string, method: string, mode: string): R
 
 /** The paths the _headers files cache for a year as immutable. */
 export function isKept(path: string): boolean {
-  return path.startsWith("/assets/") || /^\/catalog\/.+\.(ttf|woff2)$/.test(path) || /^\/fonts\/[^/]+\.woff2$/.test(path);
+  return path.startsWith("/assets/") || /^\/catalog\/.+\.(ttf|woff2|bin)$/.test(path) || /^\/fonts\/[^/]+\.woff2$/.test(path);
 }
 
 /** What one build of the app keeps: the files it opens with, and the catalog's and the library's fonts kept once used. */

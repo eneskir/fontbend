@@ -10,6 +10,11 @@ own license line is the SIL OFL 1.1, without a Reserved Font Name, with every Ba
 without color layers, which Fontbend does not move, and with outlines that vary. app/src/core/library.ts checks the same rules when it reads them.
 The script prints how many families each rule leaves out.
 
+Find by picture compares a word with every font, so their Latin letters alone, every slider kept, go into one file,
+app/public/catalog/letters.<first 8 of its SHA-256>.bin: one WOFF2 after another, in the order of library.json, whose
+"letters" say how many bytes each takes. A font without them draws the letters of one that has them, or is made of too
+many points to be drawn hundreds of times.
+
 Each font also gets the outline of "Ag" (or two letters of its own alphabet, for the Noto families of one) for its
 cell in the font list, in thousandths of an em.
 
@@ -18,10 +23,11 @@ measured. Running the script again on the same checkout changes nothing.
 
 Usage: python scripts/build-library.py <google/fonts checkout with ofl/*/{*.ttf,OFL.txt,METADATA.pb}>
 """
-import collections, hashlib, importlib.util, json, os, re, subprocess, sys
+import collections, glob, hashlib, importlib.util, io, json, os, re, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
-from fontTools import unicodedata as scripts
+from fontTools import subset, unicodedata as scripts
 from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
@@ -29,10 +35,13 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "app", "src", "library.json")
+LETTERS = os.path.join(ROOT, "app", "public", "catalog")
 CATALOG = os.path.join(ROOT, "app", "src", "catalog.json")
 NOTICES = os.path.join(ROOT, "THIRD-PARTY-NOTICES.md")
 START, END = "<!-- library fonts: written by scripts/build-library.py -->", "<!-- end of library fonts -->"
 MOST = 1536 * 1024
+# The points a letter may have on average to be compared with a picture, and the letters that tell two fonts apart.
+POINTS, TELLING = 150, "HOnaoegsRMt"
 TOP, BOTTOM = 920, 300
 BASIC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 # Fonts that draw charts, symbols or historical kana, not text.
@@ -82,6 +91,29 @@ def mark(font: TTFont, text: str) -> list:
     return [round(x * scale), pen.getCommands()]
 
 
+def letters(path: str, text: str) -> tuple:
+    """The font with nothing but the letters of text, as WOFF2, what those letters look like at both ends of its
+    sliders, and how many points one has."""
+    font = TTFont(path, recalcTimestamp=False)
+    options = subset.Options()
+    options.layout_features, options.hinting, options.notdef_outline, options.name_IDs = [], False, False, [0]
+    options.drop_tables += ["GSUB", "GPOS", "GDEF", "STAT", "HVAR", "MVAR", "meta"]
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(text=text)
+    subsetter.subset(font)
+    cmap, em, shapes, points = font.getBestCmap(), 1000 / font["head"].unitsPerEm, [], 0
+    for location in ({}, {a.axisTag: a.maxValue for a in font["fvar"].axes}):
+        glyphs = font.getGlyphSet(location=location)
+        for c in TELLING:
+            pen = DecomposingRecordingPen(glyphs)
+            glyphs[cmap[ord(c)]].draw(pen)
+            points += sum(len(at) for _, at in pen.value)
+            shapes.append([[round(v * em) for p in at if p for v in p] for _, at in pen.value])
+    font.flavor = "woff2"
+    out = io.BytesIO(); font.save(out)
+    return out.getvalue(), hashlib.sha256(json.dumps(shapes).encode()).hexdigest(), points / (2 * len(TELLING))
+
+
 def measured(paths: list, named: str) -> dict:
     """Break points per axis: where the first of the two styles breaks, as build-catalog.py keeps them."""
     out = {}
@@ -106,8 +138,8 @@ def number(v: float):
 
 
 def one(job: tuple) -> tuple:
-    """(folder, None, why it stays out) or (folder, its entry, None)."""
-    folder, src, named, known = job
+    """(folder, None, why it stays out) or (folder, its entry, its letters or None where a picture isn't compared with it)."""
+    folder, src, named, known, text = job
     files = sorted(f for f in os.listdir(src) if f.endswith(".ttf") and "[" in f)
     upright, italic = [f for f in files if "Italic" not in f], [f for f in files if "Italic" in f]
     if len(upright) != 1 or len(italic) > 1 or not os.path.isfile(os.path.join(src, "OFL.txt")):
@@ -152,7 +184,7 @@ def one(job: tuple) -> tuple:
     same = known and known["files"] == entry["files"] and "breaks" in known
     entry["breaks"] = known["breaks"] if same else measured(paths, named)
     entry["cell"] = mark(font, cell_text(font, entry.get("script", "")))
-    return folder, entry, None
+    return folder, entry, None if "script" in entry else letters(paths[0], text)
 
 
 def main() -> None:
@@ -172,12 +204,14 @@ def main() -> None:
     if notices.count(START) != 1 or notices.count(END) != 1:
         sys.exit("THIRD-PARTY-NOTICES.md: library font markers missing")
     ofl, named = os.path.join(checkout, "ofl"), catalog.named_letters(ROOT)
-    jobs = [(d, os.path.join(ofl, d), named, known.get(d)) for d in sorted(os.listdir(ofl)) if d not in inside]
-    entries, left = [], collections.defaultdict(list)
+    text = catalog.first_look_text(ROOT)
+    jobs = [(d, os.path.join(ofl, d), named, known.get(d), text) for d in sorted(os.listdir(ofl)) if d not in inside]
+    entries, left, drawn = [], collections.defaultdict(list), {}
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 4) // 2)) as pool:
         for n, (folder, entry, why) in enumerate(pool.map(one, jobs), 1):
             if entry:
                 entries.append(entry)
+                drawn[entry["id"]] = why
             else:
                 left[why].append(folder)
             if n % 50 == 0:
@@ -187,9 +221,28 @@ def main() -> None:
     twice = [i for i, n in ids.items() if n > 1]
     if twice:
         sys.exit(f"the same id twice: {', '.join(twice)}; nothing written")
+    looks, twins, heavy = set(), [], []
+    # Small capitals after the font they belong to, so that it is the one compared.
+    for entry in sorted(entries, key=lambda e: e["family"].endswith(" SC")):
+        if not drawn[entry["id"]]:
+            continue
+        data, look, points = drawn[entry["id"]]
+        if points > POINTS:
+            heavy.append(entry["family"])
+        elif look in looks:
+            twins.append(entry["family"])
+        else:
+            looks.add(look)
+            entry["letters"] = len(data)
+    pack = b"".join(drawn[e["id"]][0] for e in entries if "letters" in e)
+    pack_name = f"letters.{hashlib.sha256(pack).hexdigest()[:8]}.bin"
+    catalog.write_if_changed(os.path.join(LETTERS, pack_name), pack)
+    for old in glob.glob(os.path.join(LETTERS, "letters.*.bin")):
+        if os.path.basename(old) != pack_name:
+            os.remove(old)
     compact = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     lines = ",\n".join(compact(e) for e in entries)
-    text = f'{{"schemaVersion":1,"source":{compact({"repository": "google/fonts", "commit": commit})},"fonts":[\n{lines}\n]}}\n'
+    text = f'{{"schemaVersion":1,"source":{compact({"repository": "google/fonts", "commit": commit})},"letters":"catalog/{pack_name}","fonts":[\n{lines}\n]}}\n'
     catalog.write_if_changed(OUT, text.encode("utf-8"))
     rows = "\n".join(f"| {e['family']} | {e['version']} | {e['copyright'].replace('|', '/')} | `{os.path.dirname(e['files'][0][0])}` |" for e in entries)
     head, rest = notices.split(START)
@@ -197,6 +250,7 @@ def main() -> None:
     catalog.write_if_changed(NOTICES, (head + table + rest.split(END)[1]).encode("utf-8"))
     for why, folders in sorted(left.items(), key=lambda kv: -len(kv[1])):
         print(f"left out, {why}: {len(folders)}: {', '.join(folders)}")
+    print(f"compared with a picture: {sum('letters' in e for e in entries)}, {len(pack) / 1048576:.1f} MB; not, the same letters as another: {', '.join(twins)}; not, too many points: {', '.join(heavy)}")
     size = sum(f[1] for e in entries for f in e["files"])
     print(f"{len(entries)} fonts, {size / 1048576:.0f} MB, library.json {len(text.encode('utf-8')) / 1024:.0f} KB")
 

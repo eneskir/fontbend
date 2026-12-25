@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import data from "../catalog.json";
+import { assemble, donorFile, inPlace } from "./assemble";
+import { blankFont, BLANK_SHA256 } from "./blank";
+import { parseCatalog, type CatalogFont, type FontFile } from "./catalog";
+import { glyphMap } from "./cmap";
+import { setDrawing, setKern, setKit, setMix, setOneWidth, startEditing, type EditorState } from "./editor";
+import { catalogFiles } from "./fixtures";
+import { glyphPath } from "./glyphPath";
+import { KITS } from "./kit";
+import { openedFont, readFontFile } from "./open";
+import { advances } from "./otf";
+import { readTables } from "./sfnt";
+
+const fonts = parseCatalog(data).fonts, font = (id: string) => fonts.find((f) => f.id === id)!;
+const fileOf = (path: string) => catalogFiles.find(([name]) => path.endsWith(`/${name}`))![1];
+const read = async (file: FontFile) => (file.path === "blank:" ? blankFont() : fileOf(file.path));
+const made = async (state: EditorState) => {
+  const t = readTables(await assemble(state.font, inPlace(read, fonts))), map = glyphMap(t.get("cmap")!), wide = advances(t);
+  return { path: (c: string) => glyphPath(t, map.get(c.codePointAt(0)!)!), advance: (c: string) => wide[map.get(c.codePointAt(0)!)!]!, has: (c: string) => map.has(c.codePointAt(0)!), t };
+};
+const BOX = { d: "M50 0L50 700L450 700L450 0Z", advance: 500 };
+
+describe("a font put together without a page", () => {
+  it("holds the donor's letter and the user's drawing beside the base font's own", async () => {
+    const start = startEditing(font("fraunces")), plain = readTables(await read(start.font.files.upright)), map = glyphMap(plain.get("cmap")!);
+    const f = await made(setDrawing(setMix(start, "g", "inter", fonts), "b", BOX));
+    expect(f.path("a")).toBe(glyphPath(plain, map.get(97)!));
+    expect(f.path("g")).not.toBe(glyphPath(plain, map.get(103)!));
+    expect(f.path("b").match(/[MLQ]/g)).toEqual(["M", "L", "L", "L", "L"]);
+  });
+
+  it("makes an alphabet from its numbers, with pairs of its own and the user's on top", async () => {
+    const file = blankFont(), opened = await readFontFile(file as Uint8Array<ArrayBuffer>, async (b) => b);
+    if (!opened.ok) throw new Error("the blank alphabet did not open");
+    const start = startEditing(openedFont(opened.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blank:", oflTemplate: "" }));
+    const f = await made(setKern(setKit(start, KITS.narrow), "AV", -40));
+    expect([..."AaĞğİı7&"].every((c) => f.has(c) && f.path(c))).toBe(true);
+    expect(f.t.has("GPOS")).toBe(true);
+    expect((await made(setKit(start, KITS.heavy))).advance("n")).not.toBe(f.advance("n"));
+  });
+
+  it("sets every letter in one width", async () => {
+    const f = await made(setOneWidth(startEditing(font("inter")), true));
+    expect(new Set([..."iWm.8"].map(f.advance)).size).toBe(1);
+  });
+
+  it("says which font it lacks when a letter comes from one that isn't there", async () => {
+    const state = setMix(startEditing(font("inter")), "g", "fraunces", fonts);
+    await expect(assemble(state.font, inPlace(read, fonts.filter((f) => f.id !== "fraunces")))).rejects.toThrow("fraunces");
+  });
+});
+
+describe("the file letters come from", () => {
+  const slanted = (f: CatalogFont) => f.files.italic;
+  it("is a font's italic for an italic, where it has one", () => {
+    const both = fonts.find(slanted)!, one = fonts.find((f) => !slanted(f))!;
+    expect(donorFile(fonts, both.id, true).path).toBe(both.files.italic!.path);
+    expect(donorFile(fonts, both.id).path).toBe(both.files.upright.path);
+    expect(donorFile(fonts, one.id, true).path).toBe(one.files.upright.path);
+  });
+});

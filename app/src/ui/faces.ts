@@ -1,23 +1,14 @@
 import type { CatalogFont, FontFile } from "../core/catalog";
+import { assemble, donorFile, type Mixed, type OneWidth, type Steps } from "../core/assemble";
 import { codePoints } from "../core/cmap";
-import { BLANK_SHA256 } from "../core/blank";
-import { mixLetters } from "../core/mix";
-import { tweakLetters } from "../core/tweak";
-import { drawnFont, withSpaces, withXHeight } from "../core/draw";
-import { followWeight } from "../core/drawnWeight";
-import { wholeAlphabet } from "../core/kitExtras";
-import { canEven, followedIn, kitPairs, withKitPairs } from "../core/evenPairs";
-import { hasPairs, kernLetters } from "../core/kern";
-import { codingFont } from "../core/coding";
-import { otherPairs, withWeights } from "../core/kitWeights";
+import { canEven } from "../core/evenPairs";
+import { hasPairs } from "../core/kern";
 import type { WidthReply, WidthRequest } from "./width.worker";
 import { fillFont } from "../core/fill";
-import { followAccents, takenChars } from "../core/accents";
-import { creditsOf, mixedAt } from "../core/mixing";
-import { italicFont } from "../core/italic";
+import { takenChars } from "../core/accents";
+import { mixedAt } from "../core/mixing";
 import { scriptsText, type Script, type Scripts } from "../core/scripts";
 import type { ScriptReply, ScriptRequest } from "./scripts.worker";
-import { addCopyright } from "../core/names";
 import { readTables, view } from "../core/sfnt";
 import { readAll } from "../core/stream";
 import type { EvenReply, EvenRequest } from "./even.worker";
@@ -73,7 +64,7 @@ const evenJob = jobWorker<EvenReply, Uint8Array>(
 );
 let lastEven: { readonly of: readonly unknown[]; readonly font: Promise<Uint8Array> } | null = null;
 /** `drawn` with its pairs evened out; the last one is kept, so the user's own pairs move without the wait. */
-function evened({ base, mix, tweaks, drawings, homes }: NonNullable<CatalogFont["mixed"]>, drawn: Uint8Array, own: readonly string[] | null): Promise<Uint8Array> {
+function evened({ base, mix, tweaks, drawings, homes }: Mixed, drawn: Uint8Array, own: readonly string[] | null): Promise<Uint8Array> {
   const of = [base, mix, tweaks, drawings, homes];
   if (!lastEven || lastEven.of.some((o, i) => o !== of[i])) {
     const made = { of, font: evenJob({ font: drawn, own } satisfies Omit<EvenRequest, "id">) };
@@ -89,10 +80,7 @@ const livingJob = jobWorker<LivingReply, Uint8Array>(
   () => new Error("the changing letters worker stopped"),
 );
 /** The file of a catalog font letters come from. */
-const donorBytes = (id: string): Promise<Uint8Array> => {
-  const donor = catalogFonts().find((f) => f.id === id);
-  return donor ? fontBytes(donor.files.upright) : Promise.reject(new Error(`no font ${id} to take letters from`));
-};
+const donorBytes = async (id: string, italic = false): Promise<Uint8Array> => fontBytes(donorFile(catalogFonts(), id, italic));
 
 let lastFilled: { readonly path: string; readonly font: Promise<Uint8Array> } | null = null;
 /** A font's file with the letters it lacks built in (core/fill); the last one is kept. */
@@ -113,10 +101,9 @@ const scriptJob = jobWorker<ScriptReply, Uint8Array>(
 let lastScripted: { readonly key: string; readonly font: Promise<Uint8Array> } | null = null;
 /** A font's file with the alphabets it lacks added (core/scripts), an italic's from italics; the last one is kept. */
 function scripted(base: CatalogFont, fill: boolean, scripts: Scripts): Promise<Uint8Array> {
-  const from = (id: string) => { const donor = catalogFonts().find((f) => f.id === id); return donor && base.italicOf ? fontBytes((italicFont(donor) ?? donor).files.upright) : donorBytes(id); };
   const key = `${base.files.upright.path} ${fill} ${scriptsText(scripts)}`;
   if (lastScripted?.key !== key) {
-    const adds = Promise.all((Object.entries(scripts) as [Script, string][]).map(async ([script, id]) => ({ script, donor: await from(id) })));
+    const adds = Promise.all((Object.entries(scripts) as [Script, string][]).map(async ([script, id]) => ({ script, donor: await donorBytes(id, !!base.italicOf) })));
     const made = { key, font: Promise.all([fill ? filled(base) : fontBytes(base.files.upright), adds]).then(([font, all]) => scriptJob({ font, adds: all } satisfies Omit<ScriptRequest, "id">)) };
     made.font.catch(() => { if (lastScripted === made) lastScripted = null; });
     lastScripted = made;
@@ -129,9 +116,9 @@ const widthJob = jobWorker<WidthReply, Uint8Array>(
   (r) => ("font" in r ? r.font : new Error(r.error)),
   () => new Error("the one-width worker stopped"),
 );
-let lastWidth: { readonly from: Uint8Array; readonly what: WidthRequest["what"]; readonly font: Promise<Uint8Array> } | null = null;
+let lastWidth: { readonly from: Uint8Array; readonly what: OneWidth; readonly font: Promise<Uint8Array> } | null = null;
 /** A font's file with every letter in a cell of one width (core/oneWidth), or its figures (core/figures); the last one is kept, as pair spacing and the signs of code are set over it. */
-function widthOf(font: Uint8Array, what: WidthRequest["what"]): Promise<Uint8Array> {
+function widthOf(font: Uint8Array, what: OneWidth): Promise<Uint8Array> {
   if (lastWidth?.what !== what || !sameBytes(lastWidth.from, font)) {
     const made = { from: font, what, font: widthJob({ font, what } satisfies Omit<WidthRequest, "id">) };
     made.font.catch(() => { if (lastWidth === made) lastWidth = null; });
@@ -141,26 +128,18 @@ function widthOf(font: Uint8Array, what: WidthRequest["what"]): Promise<Uint8Arr
 }
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-/** A mixed font's file: its base with the letters of each donor drawn in (core/mix). */
+/** The long steps of a font with letters of the user's own (core/assemble), done in workers. */
+const inWorkers: Steps = {
+  base: (font, fill, scripts) => (scriptsText(scripts) ? scripted(font, fill, scripts) : fill ? filled(font) : fontBytes(font.files.upright)),
+  donor: (id) => donorBytes(id),
+  evened,
+  widthOf,
+  living: (font, living, since, donor) => livingJob({ font, living, since, donor } satisfies Omit<LivingRequest, "id">),
+};
 async function mixedBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const font = mixedAt(path);
-  if (!font?.mixed) throw new Error(`no mixed font at ${path}`);
-  const { base, mix, kit, tweaks, drawings: own, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, drawings = kit ? wholeAlphabet(kit, own) : own;
-  const by = new Map<string, string>();
-  for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
-  const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await donorBytes(from), chars })));
-  // Accented letters the font draws whole follow their changed letter (core/accents).
-  const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
-  const plain = addCopyright(scripts && scriptsText(scripts) ? await scripted(base, !!fill, scripts) : fill ? await filled(base) : await fontBytes(base.files.upright), creditsOf(font));
-  const mixed = mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), { font: placed, gids } = drawnFont(mixed, drawings);
-  const letters = homes && !kit ? followWeight(placed, plain, homes, gids) : placed;
-  const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed);
-  // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  const even = kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings), every ? await otherPairs(kit, own) : undefined) : pairing.even ? await evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn, spaced = oneWidth ? await widthOf(even, "letters") : figures ? await widthOf(even, "figures") : even;
-  const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;
-  if (!living) return kerned.slice();
-  const donor = living.kind === "font" ? await donorBytes(living.from) : null;
-  return (await livingJob({ font: kerned, living, since: view(readTables(plain).get("maxp")!).getUint16(4), donor } satisfies Omit<LivingRequest, "id">)).slice();
+  if (!font) throw new Error(`no mixed font at ${path}`);
+  return assemble(font, inWorkers);
 }
 
 /** Tells `heard` how many bytes of the font file at `path` have come, of how many, while it is on its way; returns a way to stop. */

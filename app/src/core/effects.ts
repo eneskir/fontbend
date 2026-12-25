@@ -359,10 +359,7 @@ export function drawEffect(font: Uint8Array, effect: Effect): Uint8Array {
     view(wide).setUint16(10, view(hhea).getUint16(10) + room);
     out.set("hhea", wide);
   }
-  // The box round all letters, and how far down Windows shows them, take in what the effect drew outside them.
-  const head = out.get("head")!.slice(), box = view(head), least = (at: number, v: number) => box.setInt16(at, Math.min(box.getInt16(at), v)), most = (at: number, v: number) => box.setInt16(at, Math.max(box.getInt16(at), v));
-  for (const { data } of replaced.values()) { const g = view(data); least(36, g.getInt16(2)); least(38, g.getInt16(4)); most(40, g.getInt16(6)); most(42, g.getInt16(8)); }
-  out.set("head", head);
+  // How far down Windows shows the letters takes in what the effect drew under them.
   if (effect.id === "shadow" && tables.has("OS/2")) {
     const os2 = need("OS/2").slice();
     view(os2).setUint16(76, view(os2).getUint16(76) + Math.round((effect.values[0]! * em) / 1000));

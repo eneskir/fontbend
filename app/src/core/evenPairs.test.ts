@@ -18,6 +18,8 @@ test("open pairs close up, straight and round ones stay, in every ready alphabet
     const { pairs } = kitPairs(kit, {});
     for (const p of ["AV", "VA", "To", "LT", "P.", "r.", "Ya"]) expect(pairs[p], `${id} ${p}`).toBeLessThan(-25);
     for (const p of ["HH", "OO", "oo", "ıı", "()", "TT", "7.", ".4", "74"]) expect(pairs[p], `${id} ${p}`).toBeUndefined();
+    // The white over the arch of h is its own: no font maker closes these.
+    for (const p of ["hl", "hi", "bl", "nl", "hk"]) expect(pairs[p], `${id} ${p}`).toBeUndefined();
   }
 });
 

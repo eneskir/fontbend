@@ -21,6 +21,13 @@ const BAND = 20, LOW = -240, BANDS = 60;
 const DEEP = 2.5, CLOSEST = 0.68, TOUCHING = 0.12;
 /** How much of the spare room a pair gives up, and the most, as a share of the room between two stems: a point stays clear of the P before it. */
 const SHARE = 0.75, MOST = 0.6;
+/**
+ * Two letters stand as two stems do, and stay, where they are hardly further apart (in thousandths of an em) over this
+ * share of the height they have in common: the white over the arch of h beside l is h's own, as over n. With this and
+ * the middle room below, what 37 open fonts are asked for is 7 thousandths of an em from what their makers gave them
+ * on average, not 20.
+ */
+const STRAIGHT = 0.35, HARDLY = 20;
 /** Numbers keep their figures and points evenly apart. */
 const NUMBER = /^[0-9.,:]{2}$/;
 /** Sums, raised figures and the like stand evenly in any text. */
@@ -81,11 +88,13 @@ function measured({ d, advance }: Outline): Edges {
   return { left: min, right: max.map((m) => advance - m), near, from: inked[0] ?? 0, to: inked.at(-1) ?? -1 };
 }
 
-/** The room a stem leaves beside another of its kind: at one height, as the stems of an italic lean. */
-export function roomOf({ left, right, from, to }: Edges): number {
-  let least = Infinity;
-  for (let i = from; i <= to; i++) least = Math.min(least, left[i]! + right[i]!);
-  return least;
+/** The room a stem leaves beside another of its kind: at one height, as the stems of an italic lean; the least, between serifs if it has them, and the one in the middle, between the stems themselves. */
+export type StemRoom = { readonly least: number; readonly middle: number };
+export function roomOf({ left, right, from, to }: Edges): StemRoom {
+  const rooms: number[] = [];
+  for (let i = from; i <= to; i++) if (left[i] !== Infinity) rooms.push(left[i]! + right[i]!);
+  rooms.sort((a, b) => a - b);
+  return { least: rooms[0]!, middle: rooms[rooms.length >> 1]! };
 }
 
 /** Letters of two scripts hardly ever meet in a word. */
@@ -100,12 +109,13 @@ export function nearest(A: Edges, B: Edges): number {
 }
 
 /** How far two letters move to stand as evenly as two stems with `usual` between them: closer (negative), or apart where they touch. */
-export function evened(A: Edges, B: Edges, usual: number): number {
+export function evened(A: Edges, B: Edges, { least, middle: usual }: StemRoom): number {
   const near = nearest(A, B), deep = usual * DEEP;
   if (near === Infinity) return 0;
-  if (near < usual * TOUCHING) return Math.round(usual * TOUCHING * 2 - near);
-  let sum = 0, bands = 0;
-  for (let i = Math.max(A.from, B.from); i <= Math.min(A.to, B.to); i++) { sum += Math.min(deep, A.right[i]! + B.left[i]!); bands++; }
+  if (near < least * TOUCHING) return Math.round(least * TOUCHING * 2 - near);
+  let sum = 0, bands = 0, narrow = 0;
+  for (let i = Math.max(A.from, B.from); i <= Math.min(A.to, B.to); i++) { const room = A.right[i]! + B.left[i]!; sum += Math.min(deep, room); bands++; if (room <= usual + HARDLY) narrow++; }
+  if (narrow > bands * STRAIGHT) return 0;
   return -Math.round(Math.min(usual * MOST, Math.max(0, (bands ? sum / bands : deep) - usual * 1.15) * SHARE, Math.max(0, near - usual * CLOSEST)));
 }
 
@@ -140,7 +150,7 @@ export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin =
         after = Math.min(after, C.right[i]! + X.left[j]!);
       }
       for (const [pair, shared, near] of [[x + c, x + base, before], [c + x, base + x, after]] as const) {
-        const move = Math.round(usual * CLEAR - near);
+        const move = Math.round(usual.least * CLEAR - near);
         if (move - (out[shared] ?? 0) >= SEEN) out[pair] = move;
       }
     }
@@ -202,7 +212,7 @@ export function followed(kerns: Kerns, chars: readonly string[], letter: (c: str
         // Only what the accent adds is looked at: the plain letters' own room is the user's.
         if (X.right[i]! < A.right[i]! - 1 || Y.left[j]! < B.left[j]! - 1) near = Math.min(near, X.right[i]! + Y.left[j]!);
       }
-      const usual = roomOf(stem), most = Math.round(usual * CLEAR - near);
+      const most = Math.round(roomOf(stem).least * CLEAR - near);
       if (Math.max(room, Math.min(0, most)) !== 0) out[x + y] = Math.max(room, Math.min(0, most));
     }
   }

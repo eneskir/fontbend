@@ -7,6 +7,8 @@ import { dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
 import shaperWasm from "harfbuzzjs/dist/harfbuzz.wasm?url&inline";
 import subsetWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
+import own from "../../../LICENSE?raw";
+import harfbuzz from "../../public/licenses/harfbuzz.txt?raw";
 import { loadInstancer } from "../core/harfbuzz";
 import { loadShaper } from "../core/shaper";
 import { run } from "./run";
@@ -32,7 +34,7 @@ async function font({ path }) {
 
 const args = process.argv.slice(2), json = args.includes("--json");
 try {
-  const { say, data } = await run(args, {
+  const { say, data } = args[0] === "licenses" ? { say: `${own}\n${harfbuzz}`, data: [own, harfbuzz] } : await run(args, {
     read: async (path) => { try { return new Uint8Array(await readFile(path)); } catch { throw new Error(`${path} can't be read`); } },
     write: (path, data) => writeFile(path, data),
     exists: (path) => stat(path).then(() => true, () => false),

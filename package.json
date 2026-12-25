@@ -10,7 +10,7 @@
     "dev": "vite",
     "check": "tsc -p .",
     "test": "vitest run",
-    "build": "vite build"
+    "build": "vite build && vite build -c vite.cli.config.ts"
   },
   "devDependencies": {
     "typescript": "7.0.2",

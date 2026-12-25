@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LANGS } from "../i18n";
 import data from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { firstLookDraws, LANG_SAMPLE, missingLetters, SAMPLES, SAMPLE_IDS } from "./samples";
+import { firstLookDraws, LANG_SAMPLE, missingLetters, oneLine, SAMPLES, SAMPLE_IDS } from "./samples";
 
 describe("the opening sample", () => {
   it("is written in each interface language", () => {
@@ -24,6 +24,13 @@ describe("letters a font lacks for a sample", () => {
   it("counts no space as a letter", () => {
     const noSpace = new Set([...latin].filter((c) => c !== 0x20));
     expect(missingLetters("pangram", noSpace)).toEqual([]);
+  });
+});
+
+describe("the user's own text on one line", () => {
+  it("has a space where a line ends, so two prices do not run together", () => {
+    expect(oneLine({ text: "1.111,10\n4.840,75\n", sample: "pangram" })).toBe("1.111,10 4.840,75");
+    expect(oneLine({ text: null, sample: "pangram" })).toBe(SAMPLES.pangram.line);
   });
 });
 

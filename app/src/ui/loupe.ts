@@ -113,7 +113,7 @@ export function loupe(store: Store): HTMLButtonElement {
     if (!win.isConnected) document.body.append(win);
     // Until dragged, at the foot of the sample beside the panel it was opened from.
     if (!win.style.left) {
-      const panel = document.querySelector(".panel")?.getBoundingClientRect();
+      const panel = document.querySelector(".panel:not([hidden])")?.getBoundingClientRect();
       if (panel) win.style.right = `${Math.max(16, innerWidth - panel.left + 16)}px`;
     }
     fill();

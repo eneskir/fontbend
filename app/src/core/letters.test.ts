@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fraunces, inter, recursive } from "./fixtures";
-import { fewer } from "./fit";
+import { fewer } from "./fewest";
 import { lettersOf } from "./letters";
 import { pointAt, type Contours } from "./planar";
 import { boxOf } from "./shapeEdit";

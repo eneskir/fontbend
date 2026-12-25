@@ -25,7 +25,8 @@ const BASIC = range(0x20, 0x7e);
 const WESTERN = codePage("windows-1252");
 
 /** Western European and Turkish: Windows-1252 and Windows-1254 together, which adds Ğ ğ İ ı Ş ş. */
-const WESTERN_TURKISH = [...new Set([...WESTERN, ...codePage("windows-1254")])];
+// The code page is older than the lira sign (2012).
+const WESTERN_TURKISH = [...new Set([...WESTERN, ...codePage("windows-1254"), 0x20ba])];
 
 const KEPT: Readonly<Record<Exclude<Subset, "text">, readonly number[] | null>> = { all: null, "western-turkish": WESTERN_TURKISH, western: WESTERN, basic: BASIC };
 

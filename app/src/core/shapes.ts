@@ -4,7 +4,8 @@
  * goes on like any other drawing (core/draw).
  */
 import { keyText, readKey } from "./ligatures";
-import { CORNER, fewer, turn } from "./fit";
+import { fewer, nodesOn } from "./fewest";
+import { CORNER } from "./fit";
 import { segments, type Segment } from "./glyf";
 import { region, reversed, united, type Contours } from "./planar";
 import { cubicToQuads, readOutline, type Outline, type Pt } from "./svg";
@@ -115,21 +116,11 @@ const area = (contour: readonly Segment[]) => contour.reduce((n, s) => {
 
 /** A clean edge, its ink on the left, taken apart to be edited: its ink as shapes that add, its holes as shapes that cut. */
 export function shapesFrom({ ink, advance }: { readonly ink: Contours; readonly advance: number }): Drawn {
-  const whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
   // Parts of a font that overlap can leave slivers no wider than a unit, which are no shapes to edit.
   const wide = (c: readonly Segment[]) => Math.abs(area(c)) > 2 * c.reduce((n, s) => n + Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0);
   // An outer edge holds more than what lies in it, so the larger comes first.
-  const shapes = ink.filter(wide).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).map((contour): Shape => {
-    const curves = fewer(contour);
-    return {
-      ink: area(contour) > 0 ? "add" : "cut",
-      nodes: curves.map(({ from, out, to }, i): Node => {
-        const before = curves.at(i - 1)!, a = before.in ?? before.from, b = out ?? to;
-        const smooth = (before.in || out) && turn({ x: from.x - a.x, y: from.y - a.y }, { x: b.x - from.x, y: b.y - from.y }) < CORNER;
-        return { ...whole(from), ...(before.in && { in: whole(before.in) }), ...(out && { out: whole(out) }), ...(smooth && { smooth: true }) };
-      }),
-    };
-  });
+  const shapes = ink.filter(wide).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a))).map((contour): Shape =>
+    ({ ink: area(contour) > 0 ? "add" : "cut", nodes: nodesOn(fewer(contour), CORNER) }));
   return { shapes, advance: Math.round(advance) };
 }
 

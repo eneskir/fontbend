@@ -8,7 +8,7 @@ import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, re
 import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../core/evenPairs";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
-import { SAMPLES } from "../core/samples";
+import { oneLine, SAMPLES } from "../core/samples";
 import type { Pt } from "../core/svg";
 import type { Part, Place } from "../core/trace";
 import { num, t, type Key } from "../i18n";
@@ -58,7 +58,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   const zoomButton = (key: Key, icon: string, by: () => void) => h("button", { class: "icon-button", type: "button", title: t(key), "aria-label": t(key), onclick: by }, h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }));
   const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons.slice(0, -1), cutButton, h("span", { class: "draw-gap" }), toolButtons.at(-1)!, h("span", { class: "draw-gap" }),
     zoomButton("desk.zoomIn", "plus", () => zoom(1.25)), zoomButton("desk.zoomOut", "minus", () => zoom(0.8)), zoomButton("desk.fit", "fit", () => { own = false; fit(); }));
-  const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span");
+  const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span", { class: "status-result" });
   const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, strip, note, file), words);
 
   const pick = (next: Tool) => {
@@ -221,17 +221,18 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     svg.innerHTML = out.join("");
     svg.setAttribute("aria-label", t("desk.letter", { char }));
     const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : !shapes.length && tool === "move" ? t("desk.empty") : "";
-    line.textContent = unsaved() ? t("mine.full") : t(HELP[tool]);
+    // An empty letter has no edge to double-click.
+    line.textContent = unsaved() ? t("mine.full") : tool === "move" && !desk.drawn.shapes.length ? "" : t(HELP[tool]);
     note.hidden = !text;
     note.textContent = text;
   }
 
   // The sample line in the letters as they are at this moment, the user's pair spacing in it.
   function paintWords() {
-    const s = store.get(), { line: sentence, paragraph } = SAMPLES[s.sample], out: string[] = [];
+    const s = store.get(), { paragraph } = SAMPLES[s.sample], out: string[] = [];
     const { kit, drawings, kerns, pairing } = s.settings, { joined, char: open } = desk, other = variantOf(open);
     // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
-    const text = s.text ?? sentence, more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
+    const text = oneLine(s), more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
     const rows: [string, number, number, string][] = height > 420 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
     // The letters that show are enough to know how the pairs reach and how even they are.
     const drawn = (c: string) => { const o = desk.look(c); return o?.d && !o.empty ? o : null; };

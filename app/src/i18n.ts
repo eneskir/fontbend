@@ -77,6 +77,9 @@ export function t(key: Key, vars: Vars = {}): string {
   });
 }
 
+/** The English text, for a search that reads both languages. */
+export const english = (key: Key): string => en[key];
+
 /** The form of `key` for a count, which also fills {n}. */
 export function tn(key: CountKey, n: number, vars: Vars = {}): string {
   const form = new Intl.PluralRules(lang).select(n) === "one" ? "one" : "other";

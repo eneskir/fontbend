@@ -40,6 +40,9 @@ export type OpenedFile = {
   /** The Weight Fontbend draws for a font without one (core/thicken); null for a font that has it or has no letter to measure. */
   readonly weight: Axis | null;
   readonly license: License;
+  /** Which of the four linked styles the file is, by its OS/2 table. */
+  readonly bold: boolean;
+  readonly italic: boolean;
   /** For a zip or a font source: what was opened of it and what was not. */
   readonly picked?: Picked;
 };
@@ -141,6 +144,8 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
     const axes = readAxes(tables.get("fvar")!);
     const names = readNames(tables.get("name")!);
     const copyright = nameText(names, 0);
+    // fsSelection: bit 0 italic, bit 5 bold.
+    const os2 = tables.get("OS/2"), selection = os2 && os2.length >= 64 ? view(os2).getUint16(62) : 0;
     return {
       ok: true,
       file: {
@@ -153,6 +158,8 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
         axes,
         weight: weightAxis(bytes),
         license: licenseOf(copyright, `${nameText(names, 13)} ${nameText(names, 14)}`),
+        bold: (selection & 0x20) !== 0,
+        italic: (selection & 0x01) !== 0,
       },
     };
   } catch (err) {
@@ -256,7 +263,7 @@ export function openedFont(file: OpenedFile, origin: { readonly sha256: string; 
     files: { upright: { path: origin.url, source: origin.fileName, bytes: file.bytes.length } },
     licenseFile: origin.oflTemplate,
     nameFile: origin.url,
-    local: { sha256: origin.sha256, fileName: origin.fileName, license: file.license },
+    local: { sha256: origin.sha256, fileName: origin.fileName, license: file.license, bold: file.bold, italic: file.italic },
   };
 }
 

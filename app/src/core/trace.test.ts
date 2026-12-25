@@ -48,6 +48,18 @@ describe("tracing a letter from a picture", () => {
     expect(drawnOutline({ shapes, advance: 500 })?.d).toMatch(/^M.*Z$/);
   });
 
+  it("draws a letter with a trembling edge in few points, close to its ink", () => {
+    // A felt pen on rough paper: bumps of about 0.4% of the letter's height all along the edge, as in a scan at 600 dpi.
+    const tremble = (x: number, y: number) => 0.8 * Math.sin(x / 5.3) * Math.cos(y / 6.1) + 0.45 * Math.sin((x + y) / 3.1);
+    const rough: [number, number, number, (x: number, y: number) => boolean][] = [[150, 200, 130, (x, y) => Math.abs(Math.hypot(x - 150, y - 200) - 130) < 24 + tremble(x, y)], [460, 200, 150, (x, y) => Math.abs(x - 460) < 26 + tremble(x, y) && Math.abs(y - 200) < 150]];
+    const ink = inkIn(picture(560, 400, rough.map((r) => r[3])))!;
+    for (const [cx, cy, reach, most] of [[150, 200, 154, 20], [460, 200, 150, 8]] as const) {
+      const shapes = shapesIn(ink, letterAt(ink, { x: cx, y: cy + (cx === 150 ? 130 : 0) }, 4), EVEN), { t, b } = boxOf(shapes)!;
+      expect(shapes.reduce((n, s) => n + s.nodes.length, 0)).toBeLessThanOrEqual(most);
+      for (const [got, want] of [[t, 200 - cy + reach], [b, 200 - cy - reach]] as const) expect(Math.abs(got - want)).toBeLessThanOrEqual(4);
+    }
+  });
+
   it("finds the letters under a shadow, and light ones on a dark ground", () => {
     const shadow = traced({ x: 55, y: 100 }, { ground: (x) => 240 - x * 0.3 }), light = traced({ x: 55, y: 100 }, { ground: () => 30, dark: 230 });
     for (const shapes of [shadow, light]) expect(shapes.map((s) => s.nodes.length)).toEqual([6]);

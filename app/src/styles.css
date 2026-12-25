@@ -17,7 +17,7 @@
   --ink-muted: light-dark(#5C5B56, #B6B5B1);
   --red: light-dark(#C0261F, #F0675C);
   --changed: light-dark(#0062E6, #3D8EFF);
-  --mono: "Recursive Mono", ui-monospace, monospace;
+  --mono: "Recursive Mono", ui-monospace, Consolas, "DejaVu Sans Mono", monospace; /* Russian falls to one of these: Recursive has no Cyrillic */
   /* One corner for every box: buttons, fields, menus, panels (design: edges a touch soft). */
   --radius: 2px;
   /* Keyboard focus: no drawn frame; a light shadow whose core keeps 3:1 against paper and surface in both themes (measured 3.2 to 4.3). */
@@ -202,13 +202,13 @@ ul { list-style: none; }
 .menu { position: fixed; inset: auto auto 0 0; margin: 0; width: 248px; padding: 4px; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 6px; }
 .menu.explore { width: min(528px, calc(100vw - 16px)); overflow-y: auto; }
 .explore-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 4px 0; }
-.explore-tile { height: 64px; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: clip; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: 24px; cursor: pointer; }
+.explore-tile { height: 64px; padding: 0 8px; overflow: clip; overflow-clip-margin: content-box; /* a long sample ends short of the frame */ white-space: nowrap; text-overflow: clip; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: 24px; cursor: pointer; }
 .explore-tile:hover { border-color: var(--line-strong); }
 .explore-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 @media (max-width: 560px) { .explore-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .menu-options { display: flex; flex-direction: column; border: 0; }
 .menu-options legend { padding: 0 8px 0 32px; line-height: 24px; }
-.menu-option { position: relative; display: flex; align-items: center; gap: 8px; height: var(--control); padding: 0 8px; border-radius: var(--radius); font-weight: 500; cursor: pointer; }
+.menu-option { position: relative; display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 4px 8px; border-radius: var(--radius); font-weight: 500; cursor: pointer; }
 .menu-option:hover { background: var(--surface); }
 .menu-option input { position: absolute; opacity: 0; pointer-events: none; }
 .menu-option::before { content: ""; flex: none; width: 16px; height: 16px; }
@@ -231,10 +231,14 @@ ul { list-style: none; }
 .menu-name[dir="rtl"] { text-align: left; }
 /* hr.menu-rule: outranks the hr, .rule rule further down, whose margin 0 used to cancel this one. */
 hr.menu-rule { margin: 4px 0; }
-.menu-link { display: flex; align-items: center; height: var(--control); padding: 0 8px 0 32px; border-radius: var(--radius); font-weight: 500; color: inherit; text-decoration: none; }
+.menu-link { display: flex; align-items: center; min-height: var(--control); padding: 4px 8px 4px 32px; border-radius: var(--radius); font-weight: 500; color: inherit; text-decoration: none; }
 .menu-link:hover, .menu-link:focus-visible { background: var(--surface); }
 .store-badge { flex: none; align-self: flex-start; margin: 0 16px 8px; }
 .store-badge img { display: block; height: auto; }
+/* A short window, or one at 200% zoom, gives the list its room. */
+@media (max-height: 620px) { .store-badge { display: none; } }
+/* Drawing, the letter is already as large as it gets and changes at every step. */
+#app:has(.stage.is-draw) .loupe-toggle, body:has(.stage.is-draw) > .loupe { display: none; }
 .store-badge .on-light, :root[data-theme="light"] .store-badge .on-dark { display: none; }
 :root[data-theme="light"] .store-badge .on-light { display: block; }
 .store-badge:is(:hover, :focus-visible) img { filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.06)); }
@@ -277,11 +281,11 @@ hr.menu-rule { margin: 4px 0; }
 .match-font[aria-current] { background: var(--ink); color: var(--paper); }
 .match-font[aria-current] .meta { color: inherit; opacity: 0.75; }
 .font-groups { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
-.font-group h3 { padding: 0 0 4px; }
+.font-group h3 { padding: 0 8px 4px; }
 /* Fonts as cells of a type case, two to a row, hairlines between them (design 19.12, Kasa). */
 /* Cells as many to a row as fit (two in the drawer); an empty end of a row stays blank. The grid's edges line up with the search field's. */
-.font-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.font-group li { display: flex; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.font-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); padding: 1px 0 0 1px; }
+.font-group li { display: flex; margin: -1px 0 0 -1px; border: 1px solid var(--line); } /* each cell its own frame, one line where two meet, so none runs on past the last cell */
 .font-item {
   display: flex;
   flex-direction: column;
@@ -300,6 +304,7 @@ hr.menu-rule { margin: 4px 0; }
 .font-cell-letters { height: 32px; max-width: 100%; align-self: flex-start; overflow: visible; fill: currentColor; }
 .show-all { margin-top: 4px; }
 .show-all[hidden] { display: none; }
+.font-groups:not(.is-looking) .show-all.is-coming { display: block; visibility: hidden; }
 .font-cell-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .font-item:hover, .font-item:focus-visible { background: var(--line); }
 /* The lines that say what the arrow keys do: shown while the keys are in use and the focus is where they apply. */
@@ -320,7 +325,7 @@ hr.menu-rule { margin: 4px 0; }
 .panel > .section { margin-top: 0; }
 .section > .panel-head.is-sub { margin-top: 0; padding-top: 0; }
 .section > .panel-head.is-sub > h3 { flex: 1; min-width: 0; white-space: normal; }
-.fold-summary { margin: -6px 0 10px 12px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.fold-summary { margin: -6px 0 10px 11px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .use-help { margin: 4px 0; }
 .css-code { margin: 6px 0 0; padding: 8px; max-height: 160px; overflow: auto; font: 12px/16px var(--mono); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre; }
 .license-line { margin: 4px 0; }
@@ -334,10 +339,13 @@ hr.menu-rule { margin: 4px 0; }
 .use-help ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px; }
 .line.is-main { cursor: text; }
 .line.is-main:hover:not(:focus) { text-decoration: underline dotted color-mix(in srgb, var(--ink) 35%, transparent); text-decoration-thickness: 1px; text-underline-offset: .12em; }
-.fold-button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.fold-button { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .fold-button::before { content: ""; flex: none; width: 0; height: 0; border-left: 5px solid var(--ink-muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform 0.12s; }
 .fold-button[aria-expanded="true"]::before { transform: rotate(90deg); }
 .fold-button > .count { margin-left: auto; }
+/* The frame ends above the line that says what the section holds. */
+.fold-button:focus-visible { box-shadow: none; }
+.fold-button:focus-visible::after { content: ""; position: absolute; inset: 4px -4px 6px; border-radius: var(--radius); box-shadow: var(--focus-shadow); }
 .fold-button:hover::before, .fold-button:focus-visible::before { border-left-color: var(--ink); }
 .fold-body { padding-bottom: 12px; }
 .panel > .section:first-of-type { margin-top: 12px; }
@@ -388,9 +396,10 @@ hr.menu-rule { margin: 4px 0; }
 .alphabet-letters { display: block; height: 32px; max-width: 100%; fill: currentColor; }
 .alphabet-slot { display: inline-block; width: 13px; height: 19px; margin: 6px 5px 0 0; border: 1px solid currentColor; }
 .alphabet-note { margin-top: 12px; }
-.letter-ready { margin: 8px 0 16px; }
-.letter-another { display: block; margin: 4px 0 12px; padding: 0; text-align: left; }
-.mix-add { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.letter-ready { align-self: flex-start; margin: 8px 0 16px -8px; }
+.letter-another { align-self: flex-start; margin: 4px 0 12px -8px; }
+.mix-add { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.mix-add:has(.tweak-letter) { grid-template-columns: 104px minmax(0, 1fr) auto; }
 .mixing .input { background: var(--paper); }
 .draw-add { grid-template-columns: 72px auto; justify-content: start; }
 .variable-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -499,6 +508,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* My fonts: each font's "Ag" in its own settings, its name and when it last changed; New font below them. */
 .mine-list { display: flex; flex-direction: column; gap: 16px; }
 /* History (ui/undo.ts): the font's steps, newest first; the one it is at is marked, steps undone are dimmed. */
+.history-hint { padding: 0 8px; }
 .history-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .history-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; padding: 8px; border-radius: var(--radius); text-align: left; color: var(--ink); }
 .history-item:hover, .history-item:focus-visible { background: var(--line); }
@@ -633,7 +643,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* Spacing in em is set on each line, so it follows that line's size rather than the sample's. */
 .line, .paragraph { letter-spacing: var(--tracking, normal); }
 .line { line-height: var(--leading, 1.2); overflow-wrap: normal; }
-.line.is-main { font-size: var(--size); line-height: var(--leading, 1.1); padding-bottom: 16px; font-variation-settings: var(--axes-moving, var(--axes)); }
+.line.is-main { white-space: pre-wrap; font-size: var(--size); line-height: var(--leading, 1.1); padding-bottom: 16px; font-variation-settings: var(--axes-moving, var(--axes)); }
 /* Held «Compare with original» (ui/compare.ts): the sample at the font's original values; the measure keeps the user's. */
 :root[data-original] .sample, :root[data-original] .sample .line.is-main { font-variation-settings: var(--original); font-feature-settings: normal; }
 :root[data-original] .sample { font-family: var(--family), sans-serif; }
@@ -676,10 +686,10 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .draw-word.is-small { fill: var(--ink-muted); }
 .draw-word.is-empty { opacity: .35; }
 .draw-line { stroke: var(--ink-muted); stroke-dasharray: 3 3; opacity: var(--guides, 0.5); }
-.draw-name { fill: var(--ink-muted); font: 12px var(--mono); text-anchor: end; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; opacity: min(1, calc(var(--guides, 0.5) * 100)); }
+.draw-name { fill: var(--ink-muted); font: 12px var(--mono); text-anchor: end; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; opacity: min(1, calc(var(--guides, 0.5) * 100)); }
 :root[data-no-names] .draw-name { display: none; }
 .draw-side { stroke: var(--ink-muted); }
-.draw-room { fill: var(--ink-muted); font: 12px var(--mono); text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 6px; }
+.draw-room { fill: var(--ink-muted); font: 12px var(--mono); text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; }
 .draw-beside { fill: color-mix(in srgb, var(--ink) 20%, var(--paper)); }
 .draw-ink { fill: color-mix(in srgb, var(--ink) 42%, var(--paper)); }
 .draw-shape { fill: transparent; stroke: var(--ink); stroke-width: 1; opacity: .7; }
@@ -704,7 +714,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .draw-tools .icon-button { --control: 32px; }
 .draw-tools .icon-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .draw-gap { height: 8px; }
-.draw-note { position: absolute; top: 20px; left: 72px; right: 96px; pointer-events: none; }
+.draw-note { position: absolute; top: 18px; left: 68px; max-width: calc(100% - 164px); padding: 2px 4px; background: var(--paper); /* over the letter's side line */ pointer-events: none; }
 /* The drawer's letters (ui/letterList.ts). */
 .letter-list { gap: 16px; padding: 4px 16px 16px; }
 .letter-group { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
@@ -788,7 +798,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .source { padding-top: 8px; font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; }
 
 /* Right: adjust */
-.panel { grid-column: 4; grid-row: 2; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 32px; background: var(--surface); }
+.panel { grid-column: 4; grid-row: 2; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 32px; background: var(--surface); scroll-padding-block: 8px 60px; } /* what has the keyboard stops above Surprise and Explore at its foot */
 /* The panel scrolls, so nothing in it shrinks: a shrunk heading drew its second line over the next row. */
 .panel > * { flex-shrink: 0; }
 /* Where a language's words don't fit on one line, the note on the right goes under the heading whole. */
@@ -819,7 +829,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .is-beyond .slider-from { display: inline; font-size: 12px; }
 /* The typed number with its unit: a control-sized target that keeps the head's line height, shaded like the
    other buttons, and above the range input, whose touch area reaches up past the ruler. */
-.slider-value { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; min-width: var(--control); height: var(--control); margin-block: calc((1lh - var(--control)) / 2); padding: 0 4px; border-radius: var(--radius); font-family: var(--mono); cursor: text; }
+.slider-value { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; min-width: var(--control); height: var(--control); margin: calc((1lh - var(--control)) / 2) -4px calc((1lh - var(--control)) / 2) 0; padding: 0 4px; border-radius: var(--radius); font-family: var(--mono); cursor: text; }
 .slider-value:hover { background: var(--line); }
 .slider-value:has(:focus-visible) { background: var(--line); box-shadow: var(--focus-shadow); }
 /* The number itself is shaded at least three digits wide, so even «0» reads as a field (design S6 V1); paper under
@@ -832,7 +842,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* What the ruler's marks mean, once under the big sliders; drawn as on the ruler. */
 .slider-legend { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 4px 8px 8px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .slider-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.legend-original { width: 10px; height: 10px; background: var(--ink-muted); mask: var(--tri-hollow) center / contain no-repeat; }
+.slider-legend > span > * { flex: none; }
+.legend-original { width: 16px; height: 10px; background: var(--ink-muted); mask: var(--tri-hollow) center / 10px no-repeat; }
 .legend-beyond { width: 16px; height: 1px; background: repeating-linear-gradient(to right, var(--line-strong) 0 3px, transparent 3px 7px); }
 .legend-break { width: 1px; height: 12px; background: var(--red); }
 .info-button { display: inline-flex; align-items: center; margin-left: auto; width: var(--control); justify-content: center; padding: 0; }
@@ -871,7 +882,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
   position: fixed;
   inset: 44px 8px auto auto;
   width: min(416px, calc(100vw - 16px));
-  max-height: calc(100vh - 52px);
+  --most: calc(100vh - 52px);
+  max-height: var(--most);
+  min-height: min(var(--tallest, 0px), var(--most)); /* ui/download.ts */
   overflow: auto;
   margin: 0;
   padding: 16px;
@@ -888,7 +901,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .download-main, .check-view { display: flex; flex-direction: column; gap: 16px; }
 /* The window's fields scroll inside it and its foot stays in view; the fields reach the window's edges so their
    scrollbar sits there. A window too short for 120 px of fields scrolls whole instead. */
-.download-main { min-height: 0; }
+.download-main { flex: 1 1 auto; min-height: 0; }
 .download-body { display: flex; flex-direction: column; gap: 16px; flex: 1 1 auto; min-height: 120px; margin: 0 -16px; padding: 0 16px; overflow-y: auto; }
 /* A very short window gives the tabs their row from the fields. */
 @media (max-height: 500px) { .download-body { min-height: 88px; } }
@@ -947,22 +960,23 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 :is(.picture-shape, .picture-swatch):has(:focus-visible) { z-index: 1; box-shadow: var(--focus-shadow); }
 .download-name { font-size: 32px; line-height: 40px; overflow-wrap: anywhere; }
 .download-field { display: flex; flex-direction: column; gap: 4px; }
+.download-field > .text-button { align-self: flex-start; margin-left: -8px; }
 .input { height: 40px; width: 100%; padding: 0 8px; background: var(--surface); border: 0; border-radius: var(--radius); font-weight: 500; }
 .input:focus-visible { outline-offset: 0; }
 .select-field { position: relative; display: block; }
 .select-field .input { appearance: none; padding-right: 28px; cursor: pointer; }
 .select-field::after { content: ""; position: absolute; top: 15px; right: 12px; width: 10px; height: 10px; background: currentColor; mask: var(--tri) center / 8px no-repeat; pointer-events: none; }
 .files { display: flex; flex-direction: column; }
-.file { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 4px; font-family: var(--mono); font-size: 12px; }
+.file { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 4px 0; font-family: var(--mono); font-size: 12px; }
 .file .meta { font-family: "Recursive Text", system-ui, sans-serif; }
 .file-name { overflow-wrap: anywhere; }
 .is-locked > .file-name { flex: none; }
 /* What OTF and UFO are for, under the name rather than the box. */
-.file-hint { margin: -4px 0 8px 28px; }
-.line-sample { display: block; height: 40px; max-width: calc(100% - 28px); margin: 0 0 8px 28px; overflow: visible; }
+.file-hint { margin: -4px 0 8px 24px; }
+.line-sample { display: block; height: 40px; max-width: calc(100% - 24px); margin: 0 0 8px 24px; overflow: visible; }
 .line-sample[hidden] { display: none; }
 .line-sample path { fill: none; stroke: currentColor; stroke-width: 1px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.file-split { padding-left: 28px; }
+.file-split { padding-left: 24px; }
 .file-split .file-hint { margin-left: 24px; }
 .use-help .files { display: flex; gap: 0; padding: 0; margin: 4px 0 0; }
 label.file { cursor: pointer; }
@@ -1056,7 +1070,7 @@ label.file:has(:disabled) { cursor: default; }
   .strip .drawer-tools { padding-right: 8px; }
   .canvas { border-radius: 0; overflow: visible; }
   .panel-tools { position: static; margin: 0 -16px; }
-  .download { top: calc(var(--control) + 5px); max-height: calc(100vh - var(--control) - 13px); }
+  .download { top: calc(var(--control) + 5px); --most: calc(100vh - var(--control) - 13px); }
   .input, .primary-button.is-wide, .picture-saves > button, .download-tab { height: var(--control); }
   .download-tab { min-width: var(--control); text-align: left; }
   .input.picture-text { height: auto; }

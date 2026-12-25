@@ -1,10 +1,12 @@
 /** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
 import { TEXT } from "./colour";
 import { SCRIPT_IDS } from "./scripts";
+import type { CatalogFont } from "./catalog";
 import { charName } from "./draw";
 import { num, t, withUnit } from "../i18n";
 import { breakPast, brokenLetters, DOTG, DOTS, DOTZ, type Axis } from "./axis";
 import { axisValue, type EditorState } from "./editor";
+import { baseFont } from "./mixing";
 import { segments, type Glyph } from "./glyf";
 import { axisLabel, bigSliders, cardAxis, fontAxes, formatValue, shownValue, stepFor } from "./sliders";
 
@@ -54,49 +56,66 @@ const ruler = (tag: string, min: number, max: number): Axis => ({ tag, min, defa
 const PAIRS_NAMED = 6;
 
 /**
+ * A row of what the user moved. The three below are for the history (stepChange): `key` tells the row again when its
+ * words change, `made` is what the user made, which changes under the same words, `name` what it is called without them.
+ */
+type Moved = { readonly label: string; readonly from: string | null; readonly to: string; readonly key?: string; readonly made?: unknown; readonly name?: string };
+
+/**
  * Every setting the user moved, named and numbered as its slider card shows it (unit, Slant's
  * sign): the big sliders first, then the dots of i and j, spacing and line height, then the
  * font's own axes in the font's order. Line height has no "from": the font's own is read from
  * its file, which the editor state does not hold.
  */
-function movedAxes(state: EditorState): { label: string; from: string | null; to: string }[] {
-  const axes = [
-    ...bigSliders(state.font).map((b) => ({ tag: b.tag, label: axisLabel(b.tag), ...cardAxis(b), unit: b.unit })),
+/** The font's sliders that Adjust shows first, with the scale and unit their cards have, then the dots of i and j, and those of the font's own axes. */
+const cards = (font: CatalogFont) => ({
+  axes: [
+    ...bigSliders(font).map((b) => ({ tag: b.tag, label: axisLabel(b.tag), ...cardAxis(b), unit: b.unit })),
     { tag: DOTG.tag, label: t("adjust.dotGap"), axis: DOTG, sign: 1, unit: "" },
     { tag: DOTZ.tag, label: t("adjust.dotSize"), axis: DOTZ, sign: 1, unit: "%" },
     { tag: DOTS.tag, label: t("adjust.dotSquare"), axis: DOTS, sign: 1, unit: "%" },
-  ].filter((r) => r.tag in state.settings.axes && state.font.axes.some((a) => a.tag === r.tag));
-  const own = fontAxes(state.font).map((a) => ({ tag: a.tag, label: axisLabel(a.tag), axis: a, sign: 1, unit: "" })).filter((r) => r.tag in state.settings.axes);
+  ].filter((r) => font.axes.some((a) => a.tag === r.tag)),
+  own: fontAxes(font).map((a) => ({ tag: a.tag, label: axisLabel(a.tag), axis: a, sign: 1, unit: "" })),
+});
+
+/** "Weight 640": a font's values as its slider cards show them. */
+export function valueList(font: CatalogFont, values: Readonly<Record<string, number>>): string[] {
+  const { axes, own } = cards(font);
+  return [...axes, ...own].filter((r) => values[r.tag] !== undefined).map((r) => `${r.label} ${shownValue(r.sign * values[r.tag]! + 0, r.axis, r.unit)}`);
+}
+
+function movedAxes(state: EditorState): Moved[] {
+  const { axes, own } = cards(state.font), moved = (r: { tag: string }) => r.tag in state.settings.axes;
   const row = (r: (typeof axes)[number]) => ({
     label: r.label, from: shownValue(r.axis.default, r.axis, r.unit), to: shownValue(r.sign * axisValue(state, r.tag) + 0, r.axis, r.unit),
   });
   const { tracking, leading } = state.settings;
   const by = new Map<string, string[]>();
   for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
-  const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "" }));
-  const drawn = Object.keys(state.settings.drawings).map((c) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "" }));
+  const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "", key: `mix ${from}` }));
+  const drawn = Object.entries(state.settings.drawings).map(([c, made]) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "", made, name: charName(c) }));
   const kerns = Object.entries(state.settings.kerns);
-  const kerned = kerns.length > PAIRS_NAMED ? [{ label: t("kern.many", { n: kerns.length }), from: null, to: "" }]
-    : kerns.map(([pair, room]) => ({ label: t("kern.row", { pair, room: num(room) }), from: null, to: "" }));
-  const tweaked = Object.keys(state.settings.tweaks).map((c) => ({ label: t("tweak.row", { char: c }), from: null, to: "" }));
+  const kerned = kerns.length > PAIRS_NAMED ? [{ label: t("kern.many", { n: kerns.length }), from: null, to: "", key: "kern", made: state.settings.kerns }]
+    : kerns.map(([pair, room]) => ({ label: t("kern.row", { pair, room: num(room) }), from: null, to: "", key: `kern ${pair}`, name: pair }));
+  const tweaked = Object.entries(state.settings.tweaks).map(([c, made]) => ({ label: t("tweak.row", { char: c }), from: null, to: "", made, name: c }));
   return [
-    ...(state.settings.kit ? [{ label: t("kit.row"), from: null, to: "" }] : []),
+    ...(state.settings.kit ? [{ label: t("kit.row"), from: null, to: "", made: state.settings.kit }] : []),
     ...mixed,
     ...drawn,
     ...tweaked,
     ...kerned,
     ...(state.settings.pairing.even && !state.settings.kit ? [{ label: t("kern.even"), from: null, to: "" }] : []),
     ...(state.settings.living ? [{ label: t("living.title"), from: null, to: state.settings.living.kind === "hand" ? `${state.settings.living.amount}%` : state.font.mixed?.families[state.settings.living.from] ?? state.settings.living.from }] : []),
-    ...(state.settings.coding ? [{ label: t("coding.title"), from: null, to: "" }] : []),
+    ...(state.settings.coding ? [{ label: t("coding.title"), from: null, to: "", made: state.settings.coding }] : []),
     ...SCRIPT_IDS.flatMap((s) => { const from = state.settings.scripts[s]; return from ? [{ label: t(`scripts.${s}`), from: null, to: state.font.mixed?.families[from] ?? from }] : []; }),
     ...(state.settings.fill ? [{ label: t("doctor.filled"), from: null, to: "" }] : []),
     ...(state.settings.figures ? [{ label: t("option.tnum"), from: null, to: "" }] : []),
     ...(state.settings.oneWidth ? [{ label: t("adjust.oneWidth"), from: null, to: "" }] : []),
     ...(state.settings.level ? [{ label: t("doctor.leveled"), from: null, to: "" }] : []),
-    ...axes.map(row),
+    ...axes.filter(moved).map(row),
     ...(tracking !== 0 ? [{ label: t("adjust.tracking"), from: "0", to: shownValue(tracking, ruler("trk", -100, 300)) }] : []),
     ...(leading !== null ? [{ label: t("adjust.leading"), from: null, to: shownValue(leading, ruler("lh", 80, 300), "%") }] : []),
-    ...own.map(row),
+    ...own.filter(moved).map(row),
     ...(state.settings.effect ? [{ label: t(`effect.${state.settings.effect.id}`), from: null, to: [...state.settings.effect.values, ...(state.settings.effect.colours ?? []).filter((c) => c !== TEXT).map((c) => `#${c}`)].join(" / ") }] : []),
   ];
 }
@@ -111,14 +130,16 @@ export function changeList(state: EditorState): string {
 
 /** What one step of the history changed, from `before` to `now`: "Weight 400 → 700", "Font: Inter". */
 export function stepChange(before: EditorState, now: EditorState): string {
-  if (now.font !== before.font) return t("history.font", { family: now.font.family });
-  const was = new Map(movedAxes(before).map((r) => [r.label, r]));
-  const rows = movedAxes(now);
-  const changed = rows.filter((r) => was.get(r.label)?.to !== r.to || !was.has(r.label)).map((r) => {
-    const from = was.has(r.label) ? was.get(r.label)!.to : r.from;
+  // A letter drawn, mixed in or spaced makes a font of its own out of the same one (core/mixing), which is no change of font.
+  if (baseFont(now.font) !== baseFont(before.font)) return t("history.font", { family: now.font.family });
+  const keyOf = (r: Moved) => r.key ?? r.label, same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const was = new Map(movedAxes(before).map((r) => [keyOf(r), r]));
+  const rows = movedAxes(now), there = new Set(rows.map(keyOf));
+  const changed = rows.filter((r) => { const w = was.get(keyOf(r)); return !w || w.to !== r.to || w.label !== r.label || !same(w.made, r.made); }).map((r) => {
+    const w = was.get(keyOf(r)), from = w ? w.to : r.from;
     return from === null || from === "" ? `${r.label} ${r.to}`.trim() : `${r.label} ${from} → ${r.to}`;
   });
-  const back = [...was.keys()].filter((label) => !rows.some((r) => r.label === label)).map((label) => t("history.reset", { label }));
+  const back = [...was].filter(([key]) => !there.has(key)).map(([, r]) => t("history.reset", { label: r.name ?? r.label }));
   const all = [...changed, ...back];
   return all.length > 0 ? all.join(", ") : t("history.other");
 }

@@ -4,7 +4,8 @@
  */
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { selectFont, setAxis } from "../core/editor";
-import { axisLabel, shownValue, stepFor } from "../core/sliders";
+import { stepFor } from "../core/sliders";
+import { valueList } from "../core/summary";
 import { t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { pixelsOf } from "./backdrop";
@@ -112,12 +113,14 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   };
 
   const fontOf = (near: Near): CatalogFont => all().find((f) => f.id === near.id)!;
+  /** The values of a font found, each on its slider's step. */
+  const settingsOf = (near: Near) => Object.fromEntries(Object.entries(near.values).map(([tag, v]) => {
+    const axis = fontOf(near).axes.find((a) => a.tag === tag)!, step = stepFor(axis);
+    return [tag, axis.default + Math.round((v - axis.default) / step) * step];
+  }));
   const pick = (near: Near) => {
     const font = fontOf(near);
-    store.update((s) => Object.entries(near.values).reduce((state, [tag, v]) => {
-      const axis = font.axes.find((a) => a.tag === tag)!, step = stepFor(axis);
-      return setAxis(state, tag, axis.default + Math.round((v - axis.default) / step) * step);
-    }, selectFont(s, font)));
+    store.update((s) => Object.entries(settingsOf(near)).reduce((state, [tag, v]) => setAxis(state, tag, v), selectFont(s, font)));
     for (const b of list.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.id === near.id);
   };
   const row = (near: Near) => {
@@ -127,14 +130,16 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
     svg.setAttribute("aria-hidden", "true");
     word.setAttribute("d", near.path);
     svg.append(word);
-    const moved = font.axes.filter((a) => near.values[a.tag] !== undefined && Math.abs(near.values[a.tag]! - a.default) > (a.max - a.min) / 100).slice(0, 3).map((a) => `${axisLabel(a.tag)} ${shownValue(near.values[a.tag]!, a)}`).join(", ");
+    const far = Object.entries(settingsOf(near)).filter(([tag, v]) => { const a = font.axes.find((x) => x.tag === tag)!; return Math.abs(v - a.default) > (a.max - a.min) / 100; });
+    const moved = valueList(font, Object.fromEntries(far)).slice(0, 3).join(", ");
     return h("li", {}, h("button", { class: "match-font", type: "button", "data-id": near.id, onclick: () => pick(near) }, svg, h("span", {}, h("b", {}, font.family), ` ${t(how)}`), h("span", { class: "meta" }, moved || t("match.asDesigned"))));
   };
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (searching) return;
     const text = says.value.trim(), mine = turn;
-    if (!text || left.size === boxes.length) return says.focus();
+    if (left.size === boxes.length) return say(t("match.allOut"));
+    if (!text) { say(t("match.sayFirst")); return says.focus(); }
     searching = true;
     find.disabled = true;
     results.hidden = true;

@@ -6,12 +6,12 @@ import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, s
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
-import { firstLookDraws, missingLetters, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
+import { firstLookDraws, missingLetters, oneLine, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import type { DrawView } from "./drawView";
 import { compareButton, compareLearned, comparing, onCompare } from "./compare";
-import { h } from "./dom";
+import { h, typedText } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
@@ -30,7 +30,9 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     ...SIZES.map((px) => h("option", { value: px }, t("preview.px", { n: px }))));
 
   const main = h("p", { class: "line is-main", contenteditable: "true", spellcheck: "false", "aria-label": t("preview.textLabel") });
-  main.addEventListener("input", () => store.update((s) => ({ ...s, text: main.textContent ?? "" })));
+  // Plain text alone: Enter puts in a line break, and what is pasted leaves its look behind. A browser without it edits as before.
+  try { main.contentEditable = "plaintext-only"; } catch { /* "true" stays */ }
+  main.addEventListener("input", () => store.update((s) => ({ ...s, text: typedText(main) })));
   // Alt with ← or → at the caret between two characters: their room 10 units narrower or wider, 50 with Shift (core/kern).
   let kernDraft: { pair: string; room: number } | null = null, kernTimer = 0;
   main.addEventListener("keydown", (e) => {
@@ -95,7 +97,9 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     if (comparing()) { status.textContent = t("preview.comparing", { family: s.font.family }); return; }
     const broken = breakNotice(s);
     labels.replaceChildren();
-    if (!hasChanges(s)) result.textContent = t("preview.asDesigned", { family: s.font.family });
+    // Only the sample's own line can be typed into, and an alphabet made from sliders has no original to go back to.
+    const kit = !!s.settings.kit;
+    if (!hasChanges(s)) result.textContent = t("preview.asDesigned", { family: s.font.family }) + (view === "sample" ? ` ${t("preview.typeHint")}` : "");
     else {
       result.textContent = changeList(s);
       original.style.fontVariationSettings = s.font.axes.map((a) => `"${a.tag}" ${a.default}`).join(", ");
@@ -103,11 +107,11 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
       const ratio = base > 0 ? yours.getBoundingClientRect().width / base : 1;
       // Past a break point the stem of H may be one of the strokes that turned inside out.
       // A space before each label, so a screen reader says them apart from the list and each other.
-      if (compareLearned()) labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
+      if (compareLearned() && !kit) labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
     }
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
-    const hint = hasChanges(s) && !compareLearned();
+    const hint = hasChanges(s) && !compareLearned() && !kit;
     status.replaceChildren(result, ...(hint ? [" ", compareHint] : [labels]), breaks, fallbackNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.
@@ -275,8 +279,7 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     fillEffect();
     guidesControl.hidden = view !== "sample" && view !== "draw";
     drawGuides();
-    if ((from === "draw") === (view === "draw")) return;
-    viewed(view === "draw");
+    if ((from === "draw") !== (view === "draw")) viewed(view === "draw");
     setStatus();
   };
   // Each has an icon for a top bar too short for its word (ui/appBar.ts).
@@ -383,7 +386,7 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   const canvas = h("main", { class: "canvas" }, banner, stage, guidesControl);
 
   const lineText = () => store.get().text ?? SAMPLES[store.get().sample].line;
-  const sampleText = () => lineText() + SAMPLES[store.get().sample].paragraph;
+  const sampleText = () => oneLine(store.get()) + SAMPLES[store.get().sample].paragraph;
   const fillText = () => {
     const s = store.get();
     const text = lineText();
@@ -441,6 +444,8 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     if (store.get().font !== font || rank <= shown) return false;
     shown = rank;
     sample.style.setProperty("--family", `"${family}"`);
+    // Another font's letters stand at another height in a line that keeps its own, which no resize tells of.
+    requestAnimationFrame(drawGuides);
     return true;
   };
   // Asked for once Serifs or Softness moves, as drawing them takes seconds (core/previewFont).
@@ -534,7 +539,9 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
       heard(font, turn);
     }));
     loaded.then(() => {
-      if (!showFamily(font, 2, previewFamily(font))) return;
+      if (store.get().font !== font) return;
+      // Back on a font whose Serifs or Softness were drawn before, those letters are here first and stay.
+      showFamily(font, 2, previewFamily(font));
       canvas.classList.remove("is-loading");
       bar.hidden = true;
       setStatus("");

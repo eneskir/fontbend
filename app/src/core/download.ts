@@ -5,8 +5,9 @@
 import { t } from "../i18n";
 import type { Axis } from "./axis";
 import type { CatalogFont, Category } from "./catalog";
+import { isItalic } from "./italic";
 import { creditsOf } from "./mixing";
-import { stemOf, type FontInfo, type Style } from "./names";
+import { menuFamily, stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { ZipEntry } from "./zip";
@@ -67,12 +68,29 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   const effect = look.effect ? [`${look.effect.id}${[...look.effect.values, ...(look.effect.colours ?? [])].join("-")}`] : [];
   const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
   // A font's own italic says so in its code too, so its file never takes the upright's name.
-  const own = font.italicOf && !linked ? "ital" : "", lean = isSloped(axes, settings) || !!font.italicOf;
+  const own = font.italicOf && !linked ? "ital" : "", lean = isSloped(axes, settings) || isItalic(font);
   const wght = settings.wght ?? axes.find((a) => a.tag === "wght")?.default ?? 400, at = weight ?? (linked?.weights && typeof wght === "number" ? wght : 0);
-  const named = WEIGHT_NAMES[at], bold = !!linked && at === 700;
+  // An opened bold stays one unless its Weight goes under SemiBold; an opened italic always leans.
+  const stillBold = !!font.local?.bold && at === 0 && typeof wght === "number" && (wght >= 600 || !axes.some((a) => a.tag === "wght"));
+  const named = WEIGHT_NAMES[at], bold = (!!linked && at === 700) || stillBold;
   const said = linked ? ["slnt", "ital", ...(named ? ["wght"] : [])] : [], rest = Object.fromEntries(Object.entries(settings).filter(([tag]) => !said.includes(tag)));
   const code = [named && at !== 400 && !bold ? named : "", settingsCode(axes, rest), own, ...(look.options ?? []), ...spacing, ...effect].filter(Boolean).join(" ");
-  return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...(linked && { linked: true }), signed: font.local?.license !== "unknown", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
+  return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...((linked || stillBold || font.local?.italic) && { linked: true }), signed: font.local?.license !== "unknown", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
+}
+
+/** The family as Word and Windows' menus list the font. */
+export const menuName = (names: MadeNames) => menuFamily(names.family, names.code);
+
+/**
+ * The names of a download's fonts whose bold and lean the B and I buttons of Word find: a family with its Regular in it,
+ * and which of the two it has. Null when no family of the download has either.
+ */
+export function buttonFamily(all: readonly MadeNames[]): { readonly name: string; readonly bold: boolean; readonly lean: boolean } | null {
+  const found = [...new Set(all.map(menuName))].flatMap((name) => {
+    const styles = all.filter((n) => n.linked && menuName(n) === name).map((n) => n.style), bold = styles.includes("Bold"), lean = styles.includes("Italic");
+    return styles.includes("Regular") && (bold || lean) ? [{ name, bold, lean }] : [];
+  });
+  return found.find((f) => f.bold) ?? found[0] ?? null;
 }
 
 /**

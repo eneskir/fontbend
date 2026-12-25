@@ -27,7 +27,8 @@ import { drawView } from "./ui/drawView";
 import { letterList } from "./ui/letterList";
 import { letterPanel } from "./ui/letterPanel";
 import { copyLinkButton, sharedLinks } from "./ui/share";
-import { carriedLink, carriedStart, carryOver, languageMenu } from "./ui/language";
+import { languageMenu } from "./ui/language";
+import { carried, comeBack, leavePage, pageLink } from "./ui/page";
 import { donorFonts, knowFonts } from "./ui/library";
 import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
@@ -40,7 +41,7 @@ import { currentLang, t } from "./i18n";
 
 const catalog = parseCatalog(data, drawnBreaks);
 // A link, a language change or My fonts may go on from a font of the library, which has to be here first; else it comes once the page is up.
-await knowFonts(catalog, [location.hash.slice(1), ...carriedLink(), ...storedLinks()]);
+await knowFonts(catalog, [location.hash.slice(1), ...pageLink(), ...storedLinks()]);
 setDonors(() => donorFonts(catalog));
 const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLang()]));
 // An opened file goes on where its latest entry in My fonts left off, shown there; else it starts
@@ -65,20 +66,19 @@ const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store
 const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(selectFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
 const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), () => void startBlank(), startAlphabet, opener.status);
 const links = sharedLinks(store, catalog, mine);
-// A shared link wins, then the page as it was before a language change, else the latest font in My
-// fonts comes back; all before anything is drawn, so no font is fetched for nothing.
+// A shared link wins, then the page as it was left, else the latest font in My fonts comes back; all
+// before anything is drawn, so no font is fetched for nothing.
 let first = false;
 const start = () => {
   if (links.open()) return;
   // A new language reloads the page: the start screen comes back in it.
-  first = carriedStart();
-  if (carryOver(store, catalog, mine)) return;
-  first = mine.count() === 0 && !startSeen();
-  mine.openLatest();
+  first = carried ? carried.start === true : mine.count() === 0 && !startSeen();
+  if (!comeBack(store, catalog, mine)) mine.openLatest();
 };
 // The blank alphabet is made again first when an entry or the link was made from it, which takes a moment.
-if (mine.uses(BLANK_SHA256) || location.href.includes(BLANK_SHA256)) void opener.addBlank().then(start, start);
+if (mine.uses(BLANK_SHA256) || [location.href, ...pageLink()].some((link) => link.includes(BLANK_SHA256))) void opener.addBlank().then(start, start);
 else start();
+leavePage(store, mine);
 
 // The same name the Download panel writes into the font; a phone shows only the font's (or the given) name, as
 // «My Roboto Flex» did not fit (design S8 V5), and the whole name stays in the title.
@@ -91,7 +91,7 @@ const name = () => {
 };
 name();
 store.subscribe((now, before) => { if (now.font !== before.font || now.name !== before.name) name(); });
-const dl = download(store, catalog);
+const dl = download(store, catalog, mine.keep);
 
 const list = fontList(store, catalog, () => opener.choose()), fonts = list.el;
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
@@ -109,6 +109,7 @@ const tabs = drawerTabs([
   { id: "letters", label: t("drawer.letters"), icon: h("span", { class: "icon icon-draw", "aria-hidden": "true" }), panel: letters },
   { id: "history", label: t("drawer.history"), icon: h("span", { class: "icon icon-history", "aria-hidden": "true" }), panel: steps.view, shown: steps.render },
 ], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
+if (!narrow.matches && ["mine", "fonts", "history"].includes(carried?.tab ?? "")) tabs.select(carried!.tab!);
 
 // Draw opens the drawer's letters and goes back to the list that was there.
 let listBefore = "fonts";
@@ -141,8 +142,9 @@ watchKeys();
 const theme = themeMenu(), language = languageMenu(store, mine, () => welcome.open());
 // The start screen covers all but the strip, so the page under it takes no keys; a tab of the strip leaves it.
 const welcome = startScreen({
-  change: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts", true); },
-  draw: () => void startBlank().then(welcome.hide),
+  // With the keyboard, on into the search; a finger or a mouse gets no keyboard or cursor it did not ask for.
+  change: (keys) => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts", !keys); if (keys) fonts.querySelector("input")?.focus(); },
+  draw: () => startBlank().then(welcome.hide),
   find: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts"); list.byPicture(); },
   open: () => opener.choose(),
 }, (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .workspace > :not(.strip, .welcome)")) el.inert = on; });
@@ -189,6 +191,7 @@ document.getElementById("app")!.replaceChildren(
   dl.panel,
 );
 if (first) welcome.show();
+if (carried?.keys) language.querySelector("button")?.focus();
 
 // Keeps the app's files so it opens without a network, as the installed app must (sw.ts). Without it
 // (the dev server, an old browser) the app works the same, online only.

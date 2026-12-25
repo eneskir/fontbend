@@ -8,7 +8,7 @@ import type { Subset } from "../core/subsets";
 import type { Store } from "../store";
 import { t, type Key } from "../i18n";
 import { h } from "./dom";
-import { sampleFamilies } from "./faces";
+import { glyphCount, sampleFamilies } from "./faces";
 
 const SUBSET_LABEL = { "western-turkish": "check.westernTurkish", western: "check.western", basic: "check.basic", text: "check.text" } as const;
 export const subsetLabel = (subset: Subset, glyphs: number) =>
@@ -94,7 +94,7 @@ export function characterCheck(store: Store, back: () => void) {
   /** Called with the made TTF once it is ready, or null while it is being made; `turkishFix` from core/turkish. */
   const update = (ttf: Uint8Array | null, fileName: string, turkishFix: boolean) => {
     const s = store.get();
-    subtitle.textContent = t("check.subtitle", { subset: subsetLabel(s.settings.subset, s.font.glyphs) });
+    subtitle.textContent = t("check.subtitle", { subset: subsetLabel(s.settings.subset, glyphCount(s.font)) });
     details.disabled = !ttf;
     glyph.hidden = true;
     boxNote.hidden = true;
@@ -107,7 +107,7 @@ export function characterCheck(store: Store, back: () => void) {
 
     draw(sample, SAMPLE, r);
     boxNote.hidden = SAMPLE.every((l) => r.chars.has(l.codePointAt(0)!));
-    count.textContent = t("check.count", { have: r.glyphs, total: Math.max(r.glyphs, s.font.glyphs) });
+    count.textContent = t("check.count", { have: r.glyphs, total: Math.max(r.glyphs, glyphCount(s.font)) });
     glyph.hidden = false;
     groups.replaceChildren(...r.groups.map((g) =>
       h("li", {}, h("span", { class: "label" }, groupName(g.name)), h("span", { class: g.have === g.total ? "check-count is-complete" : "check-count" }, t("check.groupCount", { have: g.have, total: g.total })),
@@ -119,7 +119,7 @@ export function characterCheck(store: Store, back: () => void) {
     const none = r.groups.every((g) => g.have === 0);
     note.hidden = !r.groups.some((g) => g.have === 0);
     useAll.hidden = s.settings.subset === "all" || r.groups.every((g) => g.have === g.total);
-    useAll.textContent = none ? t("check.useAll", { n: s.font.glyphs }) : t("check.addMissing");
+    useAll.textContent = none ? t("check.useAll", { n: glyphCount(s.font) }) : t("check.addMissing");
   };
 
   return { row, panel, details, backButton, update };

@@ -4,7 +4,7 @@ import { selectFont } from "../core/editor";
 import { FONT_FILTERS, fontFilters, type FontFilter } from "../core/fontFilter";
 import { baseFont } from "../core/mixing";
 import { uprightFont } from "../core/italic";
-import { fold, t, type Key } from "../i18n";
+import { english, fold, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { h, listStep, tabArrows } from "./dom";
 import { matchBox } from "./match";
@@ -71,15 +71,16 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   };
   const shelves = [...CATEGORIES, "other" as const].map((id) => {
     const cells = h("ul", {}, ...catalog.fonts.filter((f) => sectionOf(f) === id).map(item));
-    const more = h("button", { class: "text-button show-all", type: "button", hidden: true, "aria-expanded": "false", onclick: () => {
+    // Its place is kept while the library is on its way, so the sections under it stay where they are.
+    const more = h("button", { class: "text-button show-all is-coming", type: "button", hidden: true, "aria-expanded": "false", onclick: () => {
       shelf.open = !shelf.open;
       narrow();
       // Folded from its far end, the section would leave the drawer somewhere below it.
       if (!shelf.open) shelf.el.scrollIntoView({ block: "nearest" });
     } });
-    const el = h("section", { class: "font-group" }, h("h3", { class: "meta" }, t(`category.${id}` as Key)), cells, more);
+    const name = `category.${id}` as Key, el = h("section", { class: "font-group" }, h("h3", { class: "meta" }, t(name)), cells, more);
     el.hidden = cells.childElementCount === 0;
-    const shelf = { id, cells, more, el, open: false };
+    const shelf = { id, cells, more, el, names: [t(name), english(name)].map(fold), open: false };
     return shelf;
   });
   list.append(...shelves.map((s) => s.el));
@@ -93,6 +94,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
       for (const f of own) inLibrary.add(buttons.get(f.id)!);
       more.dataset.count = String(cells.childElementCount);
     }
+    for (const { more } of shelves) more.classList.remove("is-coming");
     mark();
     narrow();
   };
@@ -115,11 +117,14 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   const narrow = () => {
     const q = fold(search.value.trim()), looking = q !== "" || filter !== null;
     let shown = 0;
+    list.classList.toggle("is-looking", looking);
     for (const group of list.children as HTMLCollectionOf<HTMLElement>) {
       const shelf = shelves.find((s) => s.el === group);
       let inGroup = 0;
+      // "serif" or "handwriting" finds the whole section, and so does "handwritten"; three letters are still the start of a font's name.
+      const ofKind = q.length > 3 && !!shelf?.names.some((n) => n.includes(q) || (q.length > 6 && n.startsWith(q.slice(0, 6))));
       for (const button of group.querySelectorAll<HTMLButtonElement>(".font-item")) {
-        const match = button.dataset.family!.includes(q) && (filter === null || button.dataset.filters!.split(" ").includes(filter));
+        const match = (ofKind || button.dataset.family!.includes(q)) && (filter === null || button.dataset.filters!.split(" ").includes(filter));
         // A library font waits behind its section's button, but for the one in use.
         const folded = !looking && !shelf?.open && inLibrary.has(button) && !button.hasAttribute("aria-current");
         button.parentElement!.hidden = !match || folded;

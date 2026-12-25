@@ -1,4 +1,4 @@
-import { SAMPLES } from "../core/samples";
+import { oneLine, SAMPLES } from "../core/samples";
 import { fitText, GROUNDS, INKS, SHAPES, type GroundId, type Ink, type Measure, type Shape, type ShapeId } from "../core/picture";
 import { t, type Key } from "../i18n";
 import type { Picture } from "../core/pictureSvg";
@@ -120,7 +120,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
       shapes, grounds, inks, nameRow),
     h("div", { class: "download-foot" }, progress, notice, h("div", { class: "picture-saves" }, save, saveSvg)));
 
-  const shownText = () => { const s = store.get(); return own ?? s.text ?? SAMPLES[s.sample].line; };
+  const shownText = () => { const s = store.get(); return own ?? oneLine(s); };
 
   const fail = (error: unknown) => {
     progress.hidden = true;

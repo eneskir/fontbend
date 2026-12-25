@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { fileStem, madeNames } from "./download";
+import { buttonFamily, fileStem, madeNames, menuName } from "./download";
 import type { Axis } from "./axis";
-import { familyMembers, familyOffers, familySettings, keptVariable, offersWeights, slidingFont, variableOffers } from "./family";
+import { familyMembers, familyOffers, familySettings, keptVariable, offersWeights, slidingFont, variableOffers, weightsOf } from "./family";
 import { FAMILY_WEIGHTS, kitAt, kitWeight } from "./kitWeights";
 import { BLANK_SHA256, blankFont } from "./blank";
 import { setKit, startEditing } from "./editor";
+import { withOwn } from "./mixing";
 import { KIT, KITS, KIT_PARTS, KIT_RANGE, kitDrawings } from "./kit";
 import { openedFont, readFontFile } from "./open";
 
@@ -82,6 +83,23 @@ describe("family download", () => {
     expect(named({ wght: 700 }, { weights: false, italics: false })).toEqual([["Regular", "wght700", "Firstname-wght700"]]);
   });
 
+  it("says under which name Word's list has the bold and the lean, which may not be the user's own weight's", () => {
+    const { axes } = font("inter"), all = (settings: Parameters<typeof familyMembers>[1], choice: Parameters<typeof familyMembers>[2]) =>
+      buttonFamily(familyMembers(font("inter"), settings, choice).map((m) => madeNames(m.font, "Firstname", axes, m.settings, {}, undefined, m.weight, m.linked)));
+    expect(all({ wght: 515 }, { weights: true, italics: false })).toEqual({ name: "Firstname", bold: true, lean: false });
+    expect(menuName(madeNames(font("inter"), "Firstname", axes, { wght: 515 }, {}, undefined, undefined, { weights: true }))).toBe("Firstname wght515");
+    expect(all({}, { weights: true, italics: true })).toEqual({ name: "Firstname", bold: true, lean: true });
+    expect(all({ wght: 515 }, { weights: false, italics: true })).toEqual({ name: "Firstname wght515", bold: false, lean: true });
+    expect(all({ wght: 515 }, { weights: false, italics: false })).toBeNull();
+  });
+
+  it("offers only the weights the font can reach", () => {
+    const held = (min: number, max: number) => { const f = font("inter"); return weightsOf({ ...f, axes: f.axes.map((a) => (a.tag === "wght" ? { ...a, min, max } : a)) }, {}); };
+    expect(held(100, 900)).toEqual([100, 400, 700, 900]);
+    expect(held(400, 700)).toEqual([400, 700]);
+    expect(held(200, 400)).toEqual([200, 400]);
+  });
+
   it("leans as far as the font's own Slant goes, or as the user already leans", () => {
     expect(familySettings(font("recursive").axes, {}, { weights: false, italics: true }).map((s) => s.slnt)).toEqual([undefined, -15]);
     expect(familySettings(font("inter").axes, { slnt: -6 }, { weights: false, italics: true }).map((s) => s.slnt)).toEqual([-6, 0]);
@@ -129,6 +147,21 @@ describe("the family of an alphabet made from numbers", () => {
     expect(offersWeights(sliding, kept)).toBe(false);
     expect(familyMembers(sliding, kept, { weights: true, italics: false }).map((m) => [m.font === sliding, m.settings.wght])).toEqual([[true, [100, 900]]]);
     expect(slidingFont(font("inter"))).toBe(font("inter"));
+  });
+
+  it("offers Weight once on a blank alphabet with a letter drawn on it", async () => {
+    const read = await readFontFile(blankFont(), async (b) => b);
+    if (!("file" in read)) throw new Error("not read");
+    const blank = openedFont(read.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blob:blank", oflTemplate: "" });
+    const drawn = withOwn(blank, { drawings: { a: { d: "M0 0L100 0L100 500Z", advance: 300 } } });
+    expect(variableOffers(slidingFont(drawn).axes).map((a) => a.tag)).toEqual(["wght", "SERF", "SOFT"]);
+    expect(new Set(drawn.axes.map((a) => a.tag)).size).toBe(drawn.axes.length);
+  });
+
+  it("offers no italics of an opened italic", () => {
+    const own = { ...font("inter"), local: { sha256: "ab".repeat(32), fileName: "Sample.ttf", license: "ofl", italic: true } } as ReturnType<typeof font>;
+    expect(familyMembers(own, {}, { weights: false, italics: true }).length).toBe(1);
+    expect(familyMembers(font("inter"), {}, { weights: false, italics: true }).length).toBe(2);
   });
 
   it("draws every letter at every weight", () => {

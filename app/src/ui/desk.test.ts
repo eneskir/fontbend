@@ -3,12 +3,14 @@ import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import { BLANK_SHA256 } from "../core/blank";
 import { parseCatalog } from "../core/catalog";
-import { selectFont, setDrawing, setTweak, startEditing } from "../core/editor";
+import { selectFont, setDrawing, setKit, setTweak, startEditing } from "../core/editor";
 import { inter } from "../core/fixtures";
+import { KIT } from "../core/kit";
 import { withOwn } from "../core/mixing";
 import { boxOf, moveNodes, oval, rectangle, roomOf, setRoom } from "../core/shapeEdit";
 import { createStore, pausable } from "../store";
 import { createDesk } from "./desk";
+import { fontForLetters } from "./faces";
 
 vi.mock("./faces", () => ({ fontForLetters: vi.fn(async () => inter), forgetFont: vi.fn() }));
 vi.mock("./drawn", () => ({ loadStems: vi.fn(async () => null), drawnValues: (s: { settings: { axes: object } }) => s.settings.axes }));
@@ -89,6 +91,17 @@ describe("the letter on the desk", () => {
     desk.editShapes([]);
     expect(store.get().settings.drawings).toEqual({});
     expect(desk.drawn.shapes).toEqual([]);
+  });
+
+  it("reads the accented letters again once a ready alphabet stands under a drawn one", async () => {
+    const local = { ...font, id: "blank", local: { fileName: "Blank.ttf", sha256: BLANK_SHA256 } } as unknown as typeof font;
+    const { store, desk } = await setUp(selectFont(startEditing(font), withOwn(local, {}))), asked = vi.mocked(fontForLetters).mock;
+    desk.open("O");
+    desk.editShapes([oval("add", { x: 60, y: 0 }, { x: 460, y: 500 })]);
+    await vi.waitFor(() => expect(asked.lastCall![0].mixed?.drawings.O).toBeDefined());
+    store.update((s) => setKit(s, KIT));
+    // Its own drawings and the alphabet's: the font without them is read as well.
+    await vi.waitFor(() => expect(asked.calls.some(([asked]) => asked === store.get().font)).toBe(true));
   });
 
   it("opens letters that join side by side, as the user drew each, until they are drawn together", async () => {

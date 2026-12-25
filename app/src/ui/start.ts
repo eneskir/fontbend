@@ -42,15 +42,16 @@ function drawn(word: Word): SVGSVGElement {
 }
 
 /**
- * The screen and the button that brings it back. `tasks` runs the picked one, which closes the screen when it is ready.
+ * The screen and the button that brings it back. `tasks` runs the picked one, which closes the screen when it is ready and
+ * hears whether the keyboard picked it.
  * `shown` hears each time it opens or closes, so the page can put aside what it covers.
  */
-export function startScreen(tasks: Readonly<Record<Task, () => void>>, shown: (on: boolean) => void): {
+export function startScreen(tasks: Readonly<Record<Task, (keys: boolean) => void | Promise<void>>>, shown: (on: boolean) => void): {
   readonly el: HTMLElement; readonly button: HTMLElement; readonly show: () => void; readonly hide: () => void; readonly open: () => boolean;
 } {
   const pictures = TASKS.map(() => h("span", { class: "welcome-word" }));
   const rows = h("div", { class: "welcome-rows" }, ...TASKS.map(([id, title, note], i) =>
-    h("button", { class: "welcome-row", type: "button", "data-task": id, onclick: () => tasks[id]() }, pictures[i]!,
+    h("button", { class: "welcome-row", type: "button", "data-task": id, onclick: (e: Event) => void run(id, (e as MouseEvent).detail === 0) }, pictures[i]!,
       h("span", { class: "welcome-text" }, h("span", { class: "welcome-title" }, t(title)), h("span", { class: "welcome-note" }, t(note, { n: __FONTS__ }))))));
   const close = h("button", { class: "icon-button", type: "button", "aria-label": t("common.close"), title: t("common.close"), onclick: () => leave() }, h("span", { class: "icon icon-close", "aria-hidden": "true" }));
   const el = h("section", { class: "welcome", id: "welcome", hidden: true, "aria-labelledby": "welcome-title" },
@@ -60,7 +61,17 @@ export function startScreen(tasks: Readonly<Record<Task, () => void>>, shown: (o
   const button = h("button", { class: "foot-button start-button", type: "button", title: t("start.title"), "aria-label": t("start.title"), "aria-expanded": "false", "aria-controls": "welcome", onclick: () => { if (on) leave(); else { show(); (rows.firstElementChild as HTMLElement).focus(); } } },
     h("span", { class: "icon icon-start", "aria-hidden": "true" }));
 
-  let on = false, filled = false;
+  let on = false, filled = false, running = false, hiddenAt = -Infinity;
+  // One press, one task: pressed twice, a row would start two blank alphabets.
+  const run = async (id: Task, keys: boolean) => {
+    if (!on || running) return;
+    running = true;
+    try { await tasks[id](keys); } finally { running = false; }
+  };
+  // The second press of a double press falls on the app under the screen that has just left; it was not meant for it.
+  for (const type of ["mousedown", "click"] as const) document.addEventListener(type, (e) => {
+    if (e.detail > 1 && performance.now() - hiddenAt < 600) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   const mark = () => { button.setAttribute("aria-expanded", String(on)); shown(on); };
   const fill = async () => {
     filled = true;
@@ -78,6 +89,7 @@ export function startScreen(tasks: Readonly<Record<Task, () => void>>, shown: (o
   const hide = () => {
     if (!on) return;
     on = false;
+    hiddenAt = performance.now();
     try { localStorage.setItem(KEY, "seen"); } catch { /* it opens again next time */ }
     // It fades, so the app under it does not jump in; without the fade it goes at once.
     el.classList.add("is-leaving");

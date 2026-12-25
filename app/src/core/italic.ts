@@ -23,3 +23,6 @@ export function italicFont(font: CatalogFont): CatalogFont | null {
 
 /** The upright font an italic was made from, or the font itself. */
 export const uprightFont = (font: CatalogFont): CatalogFont => font.italicOf ?? font;
+
+/** Whether the font is an italic already: a font's own, or an opened file that is one. */
+export const isItalic = (font: CatalogFont): boolean => !!font.italicOf || !!font.local?.italic;

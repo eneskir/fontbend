@@ -2,17 +2,13 @@
  * The language menu at the foot of the drawer (design: language menu). A new language reloads the
  * page, which then comes back as it was: the font and its settings, the sample text and size.
  */
-import type { Catalog } from "../core/catalog";
-import { linkText, openLink } from "../core/link";
-import { LANG_SAMPLE, SAMPLE_IDS, SIZES, type SampleId } from "../core/samples";
 import { currentLang, LANGS, saveLang, SOON, t, type Lang } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { menuButton } from "./menu";
-import { allFonts } from "./opened";
 import type { MyFonts } from "./myFonts";
+import { carryPage } from "./page";
 
-const CARRY = "fontbend.carry";
 /** The repository, written once; the Help menu links to its bug form. */
 export const REPOSITORY = "https://github.com/eneskir/fontbend";
 /** The repository's translation form: a fix to these strings, or a language to add. */
@@ -26,14 +22,11 @@ export function githubLink(href: string, label: string, noteId: string): HTMLEle
   ];
 }
 
-type Carry = { readonly link: string; readonly entry: string | null; readonly sample: SampleId; readonly size: number | null; readonly text: string | null; /** The start screen was open. */ readonly start?: boolean };
-
 /** The language button and its menu; `atStart` tells whether the start screen is open, to open it again in the new language. */
 export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">, atStart: () => boolean): HTMLElement {
   const choose = (next: Lang) => {
     if (next === currentLang()) return;
-    const s = store.get();
-    try { sessionStorage.setItem(CARRY, JSON.stringify({ link: linkText(s), entry: mine.currentId(), sample: s.sample, size: s.size, text: s.text, start: atStart() } satisfies Carry)); } catch { /* the page opens as on a first visit */ }
+    carryPage(store, mine, { start: atStart(), tab: document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4), keys: !!item.querySelector(":focus-visible") });
     const url = new URL(location.href);
     // Where the browser keeps nothing, the address carries the choice.
     if (saveLang(next)) url.searchParams.delete("lang"); else url.searchParams.set("lang", next);
@@ -70,41 +63,4 @@ export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">, atS
     radios[(i + step + radios.length) % radios.length]!.focus();
   });
   return item;
-}
-
-const carried = (): Partial<Carry> | null => { try { return JSON.parse(sessionStorage.getItem(CARRY) ?? "null") as Partial<Carry> | null; } catch { return null; } };
-/** The link the page goes on from after a language change, if any. */
-export function carriedLink(): string[] {
-  const link: unknown = carried()?.link;
-  return typeof link === "string" ? [link] : [];
-}
-/** Whether the start screen was open at the language change. */
-export const carriedStart = (): boolean => carried()?.start === true;
-
-/**
- * Brings the page back as it was before a language change, once; false when there is nothing to
- * bring back or its font isn't here (an opened file is gone after a reload).
- */
-export function carryOver(store: Store, catalog: Catalog, mine: Pick<MyFonts, "openId">): boolean {
-  let carry: Carry;
-  try {
-    const raw = sessionStorage.getItem(CARRY);
-    sessionStorage.removeItem(CARRY);
-    if (!raw) return false;
-    carry = JSON.parse(raw) as Carry;
-  } catch { return false; }
-  if (typeof carry?.link !== "string") return false;
-  if (!(carry.entry && mine.openId(carry.entry))) {
-    const { state, opened } = openLink(allFonts(catalog), carry.link);
-    if (opened.kind === "damaged") return false;
-    store.update((s) => ({ ...s, font: state.font, settings: state.settings }));
-  }
-  store.update((s) => ({
-    ...s,
-    // A language's own opening sample gives way to the next language's; one the user picked stays.
-    sample: !SAMPLE_IDS.includes(carry.sample) ? s.sample : Object.values(LANG_SAMPLE).includes(carry.sample) ? LANG_SAMPLE[currentLang()] : carry.sample,
-    size: carry.size !== null && (SIZES as readonly number[]).includes(carry.size) ? carry.size : s.size,
-    text: typeof carry.text === "string" ? carry.text : null,
-  }));
-  return true;
 }

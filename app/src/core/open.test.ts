@@ -112,6 +112,18 @@ describe("opening a font file", () => {
     expect(licenseOf("", "")).toBe("unknown");
   });
 
+  it("knows a bold italic for what it is", async () => {
+    const styled = async (bits: number) => {
+      const tables = readTables(inter), os2 = tables.get("OS/2")!.slice();
+      view(os2).setUint16(62, bits);
+      const r = await read(writeFont(inter, tables.set("OS/2", os2)));
+      if (!r.ok) throw new Error();
+      return openedFont(r.file, { sha256: "ab".repeat(32), fileName: "Sample.ttf", url: "blob:x", oflTemplate: "" }).local;
+    };
+    expect(await styled(0x21)).toMatchObject({ bold: true, italic: true });
+    expect(await styled(0x40)).toMatchObject({ bold: false, italic: false });
+  });
+
   it("becomes a font beside the catalog's, and its OFL.txt carries its own copyright", async () => {
     const r = await read(inter);
     if (!r.ok) throw new Error();
@@ -121,7 +133,7 @@ describe("opening a font file", () => {
     expect(font.axes.map((a) => a.tag)).toEqual(["opsz", "wght", "wdth", "slnt", "SERF", "SOFT", "DOTP", "DOTG", "DOTZ", "DOTS"]);
     // A font file has no kind, so its Serifs only adds them.
     expect(font.axes.find((a) => a.tag === "SERF")!.min).toBe(0);
-    expect(font.local).toEqual({ sha256: "ab".repeat(32), fileName: "Inter.ttf", license: "ofl" });
+    expect(font.local).toEqual({ sha256: "ab".repeat(32), fileName: "Inter.ttf", license: "ofl", bold: false, italic: false });
     expect(font.trademark).toBe(r.file.trademark);
     const template = "Copyright 2014 Other Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nPREAMBLE";
     expect(oflText("Copyright 2020 The Inter Project Authors", template)).toBe("Copyright 2020 The Inter Project Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nPREAMBLE");

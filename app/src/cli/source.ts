@@ -1,0 +1,171 @@
+/**
+ * A font as a small text file that a person or an AI writes, and that Fontbend turns into the same font as the page:
+ * the eight numbers of an alphabet or an open font to start from, the letters drawn over it as lines of text
+ * (cli/shapeText), parts that several letters share, and pairs. It is the only source, so what someone changes on the
+ * page comes back into it and is not undone the next time the font is made.
+ */
+import { drawable } from "../core/draw";
+import { pairChars } from "../core/kern";
+import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
+import { boxOf } from "../core/shapeEdit";
+import type { Drawn, Node, Shape } from "../core/shapes";
+import { readShape, writeShape } from "./shapeText";
+
+/** A letter's shapes, each a line of text or "@part x,y mirror flip", and its room: its width, or the room at its two sides. */
+export type LetterText = { readonly advance?: number; readonly sides?: readonly [number, number]; readonly shapes: readonly string[] };
+export type Source = {
+  readonly name: string;
+  readonly alphabet?: Kit;
+  readonly font?: string;
+  readonly axes?: Readonly<Record<string, number>>;
+  /** Shapes that letters use by name, so a change to one reaches all of them. */
+  readonly parts?: Readonly<Record<string, readonly string[]>>;
+  readonly letters: Readonly<Record<string, LetterText>>;
+  readonly pairs?: Readonly<Record<string, number>>;
+  /** Whether Fontbend sets the room of every pair; on unless this says no. */
+  readonly evenPairs?: boolean;
+  /** What else was set on the page, as in a share link: an effect, letter options, line height. */
+  readonly settings?: string;
+};
+
+const KEYS = ["name", "alphabet", "font", "axes", "parts", "letters", "pairs", "evenPairs", "settings"], LETTER_KEYS = ["advance", "sides", "shapes"];
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v), isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const list = (words: readonly string[]) => words.join(", ");
+
+/** The font the file's text describes; an error names the place that can't be read. */
+export function readSource(text: string): Source {
+  let data: unknown;
+  try { data = JSON.parse(text); } catch (e) { throw new Error(`the file is not JSON: ${(e as Error).message}`); }
+  if (!isObject(data)) throw new Error("the file is not a font: it starts with {");
+  const odd = Object.keys(data).find((k) => !KEYS.includes(k));
+  if (odd) throw new Error(`"${odd}" means nothing here; the file has ${list(KEYS)}`);
+  const { name = "My font", alphabet, font, axes, parts, letters = {}, pairs, evenPairs, settings } = data;
+  if (typeof name !== "string" || !name.trim()) throw new Error("name: write the font's name");
+  if (alphabet !== undefined && font !== undefined) throw new Error("start from an alphabet or from a font, not from both");
+  if (font !== undefined && typeof font !== "string") throw new Error("font: write the id of a font, as fontbend fonts lists them");
+  if (settings !== undefined && typeof settings !== "string") throw new Error("settings: write them as in a share link");
+  if (evenPairs !== undefined && typeof evenPairs !== "boolean") throw new Error("evenPairs: true or false");
+  const source: Source = {
+    name,
+    ...(font === undefined && { alphabet: readAlphabet(alphabet) }),
+    ...(font !== undefined && { font }),
+    ...(axes !== undefined && { axes: numbers("axes", axes) }),
+    ...(parts !== undefined && { parts: readParts(parts) }),
+    letters: readLetters(letters),
+    ...(pairs !== undefined && { pairs: numbers("pairs", pairs) }),
+    ...(evenPairs !== undefined && { evenPairs }),
+    ...(settings !== undefined && { settings }),
+  };
+  for (const pair of Object.keys(source.pairs ?? {})) if (!pairChars(pair)) throw new Error(`pairs: "${pair}" is not two characters`);
+  // Every letter is read once here, so a mistake shows with its place, whatever is asked of the font.
+  for (const c of Object.keys(source.letters)) drawnLetter(source, c);
+  return source;
+}
+
+function numbers(where: string, data: unknown): Record<string, number> {
+  if (!isObject(data)) throw new Error(`${where}: write { "name": number }`);
+  for (const [k, v] of Object.entries(data)) if (!isNumber(v)) throw new Error(`${where}: "${k}" is no number`);
+  return data as Record<string, number>;
+}
+
+function readAlphabet(data: unknown): Kit {
+  const given = data === undefined ? {} : numbers("alphabet", data), odd = Object.keys(given).find((k) => !(KIT_PARTS as string[]).includes(k));
+  if (odd) throw new Error(`alphabet: there is no "${odd}"; it has ${list(KIT_PARTS)}`);
+  const kit = { ...KIT, ...given };
+  for (const p of KIT_PARTS) if (kit[p] < KIT_RANGE[p].min || kit[p] > KIT_RANGE[p].max) throw new Error(`alphabet: ${p} is ${kit[p]}; it goes from ${KIT_RANGE[p].min} to ${KIT_RANGE[p].max}`);
+  return Object.fromEntries(KIT_PARTS.map((p) => [p, Math.round(kit[p])])) as Kit;
+}
+
+/** One line of text, or several. */
+function lines(where: string, data: unknown): string[] {
+  const all = typeof data === "string" ? [data] : data;
+  if (!Array.isArray(all) || !all.length || !all.every((s) => typeof s === "string")) throw new Error(`${where}: write its shapes as ["…", "cut …"]`);
+  return all;
+}
+
+function readParts(data: unknown): Record<string, string[]> {
+  if (!isObject(data)) throw new Error('parts: write { "bowl": ["…"] }');
+  return Object.fromEntries(Object.entries(data).map(([name, shapes]) => {
+    if (!/^[^\s@,]+$/.test(name)) throw new Error(`parts: "${name}" is no name; write it without spaces`);
+    return [name, lines(`part ${name}`, shapes)];
+  }));
+}
+
+function readLetters(data: unknown): Record<string, LetterText> {
+  if (!isObject(data)) throw new Error('letters: write { "A": { "advance": 600, "shapes": ["…"] } }');
+  return Object.fromEntries(Object.entries(data).map(([c, l]) => {
+    if (!drawable(c)) throw new Error(`letters: "${c}" is not one character`);
+    if (!isObject(l)) throw new Error(`${c}: write { "advance": 600, "shapes": ["…"] }`);
+    const odd = Object.keys(l).find((k) => !LETTER_KEYS.includes(k)), { advance, sides } = l;
+    if (odd) throw new Error(`${c}: "${odd}" means nothing here; a letter has ${list(LETTER_KEYS)}`);
+    if ((advance === undefined) === (sides === undefined)) throw new Error(`${c}: give its "advance", or the room at its two "sides" as [left, right]`);
+    if (advance !== undefined && !(isNumber(advance) && advance >= 0)) throw new Error(`${c}: its advance is no width`);
+    if (sides !== undefined && !(Array.isArray(sides) && sides.length === 2 && sides.every(isNumber))) throw new Error(`${c}: write its sides as [left, right]`);
+    return [c, { ...(advance !== undefined ? { advance } : { sides: sides as [number, number] }), shapes: lines(c, l.shapes) }];
+  }));
+}
+
+const moved = (shapes: readonly Shape[], to: (p: { x: number; y: number }) => { x: number; y: number }): Shape[] =>
+  shapes.map((s) => ({ ...s, nodes: s.nodes.map((p): Node => ({ ...p, ...to(p), ...(p.in && { in: to(p.in) }), ...(p.out && { out: to(p.out) }) })) }));
+
+/** The shapes in some lines of text, the parts they name put in their place. `within`: the parts being read, for one that names itself. */
+function shapesIn(source: Source, where: string, texts: readonly string[], within: readonly string[] = []): Shape[] {
+  return texts.flatMap((text, i): Shape[] => {
+    const at = `${where}${texts.length > 1 ? `, shape ${i + 1}` : ""}`, use = /^(cut +)?@(\S+)(.*)$/.exec(text.trim());
+    if (!use) { try { return [readShape(text)]; } catch (e) { throw new Error(`${at}: ${(e as Error).message}`); } }
+    const [, cut, name, rest] = use as unknown as [string, string | undefined, string, string], own = source.parts?.[name], letter = own ? undefined : source.letters[name];
+    if (within.includes(name)) throw new Error(`${at}: @${name} is made of itself`);
+    const made = own ? shapesIn(source, `part ${name}`, own, [...within, name]) : letter ? shapesIn(source, name, letter.shapes, [...within, name]) : source.alphabet && [...kitLetters(source.alphabet, {}, [name]).values()][0]?.shapes;
+    if (!made) throw new Error(`${at}: there is no part or letter "${name}"`);
+    let shapes = [...made];
+    if (cut) {
+      if (shapes.some((s) => s.ink === "cut")) throw new Error(`${at}: @${name} has a cut in it already, so it can't be cut out`);
+      shapes = shapes.map((s) => ({ ...s, ink: "cut" }));
+    }
+    const box = boxOf(shapes);
+    for (const word of rest.trim().split(/ +/).filter(Boolean)) {
+      const by = /^(-?[0-9.]+),(-?[0-9.]+)$/.exec(word);
+      if (by) shapes = moved(shapes, (p) => ({ x: Math.round(p.x + Number(by[1])), y: Math.round(p.y + Number(by[2])) }));
+      else if (word === "mirror" && box) shapes = moved(shapes, (p) => ({ x: box.l + box.r - p.x, y: p.y }));
+      else if (word === "flip" && box) shapes = moved(shapes, (p) => ({ x: p.x, y: box.b + box.t - p.y }));
+      else throw new Error(`${at}: "${word}" after @${name}; it takes x,y to move it, mirror and flip`);
+    }
+    return shapes;
+  });
+}
+
+/** A letter of the file as it is drawn; undefined where the file has none. */
+export function drawnLetter(source: Source, c: string): Drawn | undefined {
+  const letter = source.letters[c];
+  if (!letter) return undefined;
+  const shapes = shapesIn(source, c, letter.shapes, [c]);
+  if (letter.advance !== undefined) return { shapes, advance: Math.round(letter.advance) };
+  const box = boxOf(shapes.filter((s) => s.ink === "add")), [left, right] = letter.sides!;
+  if (!box) throw new Error(`${c}: it has no ink to give room to`);
+  const by = Math.round(left - box.l);
+  return { shapes: moved(shapes, (p) => ({ x: p.x + by, y: p.y })), advance: Math.round(box.r + by + right) };
+}
+
+/** `drawn` as the file writes it. */
+export const letterText = ({ shapes, advance }: Drawn, loose = false): LetterText => ({ advance, shapes: shapes.map((s) => writeShape(s, loose)) });
+
+/** The file's text: each letter and part on lines of its own, so a change to one shows as a change to one. */
+export function writeSource(s: Source): string {
+  const q = (v: unknown) => JSON.stringify(v), row = (v: object) => `{ ${Object.entries(v).map(([k, x]) => `${q(k)}: ${q(x)}`).join(", ")} }`;
+  const shapes = (all: readonly string[], indent: string) => (all.length === 1 ? `[${q(all[0])}]` : `[\n${all.map((t) => `${indent}  ${q(t)}`).join(",\n")}\n${indent}]`);
+  const block = (rows: readonly string[]) => (rows.length ? `{\n${rows.map((r) => `    ${r}`).join(",\n")}\n  }` : "{}");
+  const pairs = Object.entries(s.pairs ?? {}).map(([p, v]) => `${q(p)}: ${v}`), wide: string[] = [];
+  for (let i = 0; i < pairs.length; i += 8) wide.push(pairs.slice(i, i + 8).join(", "));
+  const rows = [
+    `"name": ${q(s.name)}`,
+    s.alphabet && `"alphabet": ${row(s.alphabet)}`,
+    s.font !== undefined && `"font": ${q(s.font)}`,
+    s.axes && `"axes": ${row(s.axes)}`,
+    s.parts && `"parts": ${block(Object.entries(s.parts).map(([name, all]) => `${q(name)}: ${shapes(all, "    ")}`))}`,
+    `"letters": ${block(Object.entries(s.letters).map(([c, l]) => `${q(c)}: { ${l.advance !== undefined ? `"advance": ${l.advance}` : `"sides": [${l.sides!.join(", ")}]`}, "shapes": ${shapes(l.shapes, "    ")} }`))}`,
+    s.pairs && `"pairs": ${block(wide)}`,
+    s.evenPairs !== undefined && `"evenPairs": ${s.evenPairs}`,
+    s.settings && `"settings": ${q(s.settings)}`,
+  ];
+  return `{\n${rows.filter(Boolean).map((r) => `  ${r as string}`).join(",\n")}\n}\n`;
+}

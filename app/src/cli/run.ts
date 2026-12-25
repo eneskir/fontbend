@@ -1,0 +1,156 @@
+/**
+ * The commands of `fontbend`: a font file started, looked at, checked, made and handed to a person. Nothing here knows
+ * of a disk or a screen; the program that runs it gives those (main.mjs, a test, a server for AI tools).
+ */
+import catalogData from "../catalog.json";
+import { parseCatalog, type CatalogFont, type FontFile } from "../core/catalog";
+import type { Instancer } from "../core/harfbuzz";
+import { KITS, KIT_IDS, type KitId } from "../core/kit";
+import { parseLibrary } from "../core/library";
+import type { Shaper } from "../core/shaper";
+import { check } from "./check";
+import { charsOf, engine } from "./engine";
+import { look } from "./look";
+import { drawnLetter, readSource, writeSource, type Source } from "./source";
+
+/** What the commands need of the program around them. */
+export type Around = {
+  readonly read: (path: string) => Promise<Uint8Array>;
+  readonly write: (path: string, data: Uint8Array | string) => Promise<void>;
+  readonly exists: (path: string) => Promise<boolean>;
+  /** A font file of the catalog or the library. */
+  readonly font: (file: FontFile) => Promise<Uint8Array>;
+  readonly deflate: (bytes: Uint8Array) => Uint8Array;
+  readonly instancer: () => Promise<Instancer>;
+  readonly shaper: () => Promise<Shaper>;
+};
+/** What a command answers: a few lines, and the same for a program (`--json`). */
+export type Answer = { readonly say: string; readonly data: unknown };
+
+export const HELP = `fontbend makes a font from a small text file. Look at it, check it, hand it to a person.
+
+  new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start a file
+  letter <file> <letters>          print letters as they stand, ready to change and put into the file
+  look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
+                                   a picture: letters large with their points, the alphabet, your lines, small text
+  check <file>                     what is off, in numbers
+  make <file>                      <file>.ttf, and <file>.fontbend, which a person opens on fontbend.com to drag points
+  take <file> <their.fontbend>     brings what they changed back into the file and lists it
+  fonts [word]                     open fonts to start from
+  --json                           the answer as data
+
+The file:
+{ "name": "Harbor",
+  "alphabet": { "stem": 90, "bar": 78 },
+  "parts": { "bowl": ["0,0 0,500 330,500/200 330,0/200", "cut 90,80 90,420 240,420/120 240,80/120"],
+             "acute": "0,560 70,700 180,700 80,560" },
+  "letters": {
+    "b": { "advance": 440, "shapes": ["60,0 60,700 150,700 150,0", "@bowl 60,0"] },
+    "é": { "advance": 480, "shapes": ["@e", "@acute 170,0"] } },
+  "pairs": { "AV": -30 } }
+
+alphabet  every letter is made from: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
+          small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
+          Or "font": "inter", "axes": { "wght": 700 } to start from an open font.
+letters   your own drawing, in thousandths of an em, y up, baseline 0, capitals 700. Give "advance", or "sides": [left, right].
+          Accented letters follow their base letter by themselves; draw one only to change it.
+shapes    closed outlines, added or "cut", in order; they may overlap. Corners: x,y or x,y/radius or x,y/before,after.
+          Radius curves are round; ~70 after it makes them squarer. A free curve stands between two corners: x,y (x,y x,y) x,y.
+          SVG paths (M L H V C Q Z, y up) are read too. @name uses a part or a letter: @name x,y mirror flip.
+pairs     every pair is spaced by itself; numbers here add to that.`;
+
+/** The most fonts listed. */
+const LISTED = 40;
+
+/** The fonts to start from; the library is read only once it is asked for. */
+let every: Promise<readonly CatalogFont[]> | null = null;
+const fonts = () => every ??= import("../library.json").then(({ default: library }) => { const own = parseCatalog(catalogData).fonts; return [...own, ...parseLibrary(library, own.map((f) => f.id))]; });
+
+export async function run(args: readonly string[], around: Around): Promise<Answer> {
+  const { words, options } = parted(args), [command = "help", path, ...rest] = words;
+  if (command === "help") return { say: HELP, data: { help: HELP } };
+  const open = async (file: string) => readSource(new TextDecoder().decode(await around.read(file)));
+  if (command === "fonts") return listed((path ?? "").toLowerCase());
+  if (!COMMANDS.includes(command)) throw new Error(`there is no "${command}"; it knows ${COMMANDS.join(", ")}, fonts and help`);
+  if (!path) throw new Error(`${command} needs the font's file: fontbend ${command} harbor.json`);
+
+  if (command === "new") {
+    if (await around.exists(path)) throw new Error(`${path} is there already`);
+    const like = (options.like ?? "plain") as KitId, name = titled(stemOf(path));
+    if (options.font === undefined && !KIT_IDS.includes(like)) throw new Error(`--like takes ${KIT_IDS.join(", ")}`);
+    const source: Source = options.font === undefined ? { name, alphabet: KITS[like], letters: {} } : { name, font: options.font, letters: {} };
+    if (source.font !== undefined && !(await fonts()).some((f) => f.id === source.font)) throw new Error(`there is no "${source.font}"; fontbend fonts lists them`);
+    await around.write(path, writeSource(source));
+    return { say: `${path} written. Next: fontbend look ${path}`, data: { file: path } };
+  }
+
+  const source = await open(path), app = engine({ fonts: source.font === undefined && source.settings === undefined ? [] : await fonts(), read: around.font, instancer: around.instancer });
+  if (command === "letter") {
+    if (!rest.length) throw new Error(`which letter? fontbend letter ${path} R`);
+    const asked = [...rest.join("")], found = await Promise.all(asked.map((c) => app.letter(source, c))), lost = asked.filter((_, i) => !found[i]);
+    if (lost.length) throw new Error(`the font has no ${lost.join(" ")}`);
+    const letters = Object.fromEntries(asked.map((c, i) => [c, found[i]!]));
+    return { say: lettersIn(writeSource({ name: "", letters })), data: letters };
+  }
+  if (command === "take") {
+    if (!rest[0]) throw new Error(`which project of theirs? fontbend take ${path} theirs.fontbend`);
+    const { source: next, changes } = await app.take(source, new TextDecoder().decode(await around.read(rest[0])));
+    if (changes.length) await around.write(path, writeSource(next));
+    return { say: changes.length ? `${changes.join("\n")}\n${path} has it all now` : "nothing changed", data: { changes } };
+  }
+
+  const state = await app.stateOf(source), { bytes } = await app.make(state), stem = stemOf(path);
+  if (command === "look") {
+    const letters = [...(options.letters ?? "")], has = charsOf(bytes), lost = letters.filter((c) => !has.has(c.codePointAt(0)!)), out = options.o ?? `${stem}.png`;
+    if (lost.length) throw new Error(`the font has no ${lost.join(" ")}`);
+    const earlier = options.before === undefined ? undefined : await open(options.before);
+    const { pixels } = look(await around.shaper(), bytes, {
+      letters, shapes: (c) => drawnLetter(source, c)?.shapes ?? null, text: options.text ?? [source.name],
+      ...(earlier && { before: (await app.make(await app.stateOf(earlier))).bytes }),
+    });
+    await around.write(out, pixels.png(around.deflate));
+    return { say: `${out}, ${pixels.width} x ${pixels.height}`, data: { file: out, width: pixels.width, height: pixels.height } };
+  }
+  if (command === "check") {
+    const shapes = Object.fromEntries(Object.keys(source.letters).map((c) => [c, drawnLetter(source, c)!.shapes])), found = check(bytes, await around.shaper(), shapes);
+    return { say: found.length ? found.map((f) => `${f.kind} ${f.of}: ${f.say}`).join("\n") : "nothing stands out", data: found };
+  }
+  const files = [`${stem}.ttf`, `${stem}.fontbend`] as const;
+  await around.write(files[0], bytes);
+  await around.write(files[1], await app.projectOf(state));
+  return { say: `${files[0]}, ${Math.round(bytes.length / 1024)} KB\n${files[1]}, which a person opens on fontbend.com to change it`, data: { files, bytes: bytes.length } };
+}
+
+const COMMANDS = ["new", "letter", "look", "check", "make", "take"];
+
+type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string };
+const ONE = ["like", "font", "letters", "before", "o"];
+
+function parted(args: readonly string[]): { readonly words: string[]; readonly options: Options } {
+  const words: string[] = [], text: string[] = [], one: Record<string, string> = {};
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!, name = /^--?([a-z]+)$/.exec(a)?.[1];
+    if (!name) { words.push(a); continue; }
+    if (name === "json") continue;
+    if (name === "help" || name === "h") return { words: ["help"], options: {} };
+    if (name !== "text" && !ONE.includes(name)) throw new Error(`there is no ${a}; fontbend help shows what there is`);
+    const value = args[++i];
+    if (value === undefined) throw new Error(`${a} needs something after it`);
+    if (name === "text") text.push(value); else one[name] = value;
+  }
+  return { words, options: { ...one, ...(text.length && { text }) } };
+}
+
+/** The path without its extension, and the name a file gives the font it starts. */
+const stemOf = (path: string) => path.replace(/[.][a-z]+$/i, "");
+const titled = (stem: string) => stem.split(/[/\\]/).pop()!.split(/[-_ ]+/).filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ") || "My font";
+/** The lines between `"letters": {` and its end, as they stand in the file. */
+const lettersIn = (text: string) => text.slice(text.indexOf('"letters": {\n') + 13, text.lastIndexOf("\n  }"));
+
+async function listed(word: string): Promise<Answer> {
+  const found = (await fonts()).filter((f) => `${f.id} ${f.family} ${f.category ?? ""}`.toLowerCase().includes(word));
+  const row = (f: CatalogFont) => ({ id: f.id, family: f.family, category: f.category, axes: Object.fromEntries(f.axes.filter((a) => !a.synthetic).map((a) => [a.tag, [a.min, a.max]])) });
+  const say = found.slice(0, LISTED).map((f) => { const r = row(f); return `${r.id}  ${r.category}  ${Object.entries(r.axes).map(([t, [a, b]]) => `${t} ${a}-${b}`).join(", ")}`; });
+  if (found.length > LISTED) say.push(`and ${found.length - LISTED} more; add a word to narrow it down, such as serif`);
+  return { say: say.join("\n") || `no font has "${word}" in its name or kind`, data: found.map(row) };
+}

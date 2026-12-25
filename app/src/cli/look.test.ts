@@ -1,0 +1,33 @@
+import initShaper from "harfbuzzjs/dist/harfbuzz.wasm?init";
+import { describe, expect, it } from "vitest";
+import { catalogFiles } from "../core/fixtures";
+import { loadShaper } from "../core/shaper";
+import { shapesOf } from "../core/shapes";
+import { look } from "./look";
+
+const inter = catalogFiles.find(([n]) => n.startsWith("inter."))![1];
+const shape = await loadShaper(initShaper);
+/** The share of pixels that are not white in some rows. */
+const dark = (p: ReturnType<typeof look>["pixels"], from: number, to: number) => { let n = 0; for (let y = from; y < to; y++) for (let x = 0; x < p.width; x++) if (p.at(x, y)[0] < 128) n++; return n / ((to - from) * p.width); };
+
+describe("a picture of a font", () => {
+  it("grows with what it is asked to show", () => {
+    const plain = look(shape, inter, {}).pixels, text = look(shape, inter, { text: ["Pier 7", "Harbor Lane"] }).pixels, large = look(shape, inter, { letters: ["R", "a"] });
+    expect(text.height).toBeGreaterThan(plain.height + 200);
+    expect(large.pixels.height).toBeGreaterThan(plain.height + 400);
+    expect(dark(text, 0, text.height)).toBeGreaterThan(0.03);
+    expect(large.lines[0]).toBe(0);
+    expect(large.lines.length).toBe(3);
+  });
+
+  it("marks the points a letter was drawn with", () => {
+    const l = shapesOf({ d: "M100 0L100 700L500 700L500 0Z", advance: 600 })!, blue = (p: ReturnType<typeof look>["pixels"]) => { let n = 0; for (let y = 0; y < 700; y++) for (let x = 0; x < p.width; x++) { const [r, g, b] = p.at(x, y); if (b > r + 80 && b >= g) n++; } return n; };
+    expect(blue(look(shape, inter, { letters: ["H"], shapes: () => l.shapes }).pixels)).toBeGreaterThan(4 * 16); // four points, each a ring some pixels wide
+    expect(blue(look(shape, inter, { letters: ["H"] }).pixels)).toBe(0);
+  });
+
+  it("keeps a long line inside the picture", () => {
+    const p = look(shape, inter, { text: ["W".repeat(60)] }).pixels;
+    for (let y = 0; y < p.height; y++) expect(p.at(p.width - 10, y)[0]).toBe(255);
+  });
+});

@@ -122,9 +122,9 @@ describe("settings summary", () => {
     expect(settingsSummary(moved(robotoFlex, { slnt: -5 }))).toBe("Slant 5°");
   });
 
-  it("shows three axes and counts the rest", () => {
-    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 700, Optical size 20, Uppercase height 700");
-    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700, wdth: 75, slnt: -5 }))).toBe("Weight 700, Width 75%, Slant 5°, +2");
+  it("shows two axes and counts the rest", () => {
+    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 700, Optical size 20, +1");
+    expect(settingsSummary(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700, wdth: 75, slnt: -5 }))).toBe("Weight 700, Width 75%, +3");
   });
 
   it("is empty for a font as designed", () => {

@@ -149,9 +149,9 @@ export function stepChange(before: EditorState, now: EditorState): string {
 }
 
 /** How many axes a My fonts card names before it counts the rest. */
-const SUMMARY_AT_MOST = 3;
+const SUMMARY_AT_MOST = 2;
 
-/** "Weight 700, Width 75%": where the moved sliders stand, for a My fonts card; "+2" counts axes past the third. */
+/** "Weight 700, Width 75%": where the moved sliders stand, for a My fonts card; "+2" counts axes past the second. */
 export function settingsSummary(state: EditorState): string {
   const rows = movedAxes(state, true).map((r) => `${r.label} ${r.to}`.trim());
   return [...rows.slice(0, SUMMARY_AT_MOST), ...(rows.length > SUMMARY_AT_MOST ? [`+${rows.length - SUMMARY_AT_MOST}`] : [])].join(", ");

@@ -104,9 +104,9 @@ describe("letters a character set leaves out", () => {
   });
 
   it("asks about the interface language, the sample's and the browser's languages Fontbend speaks, each once", () => {
-    expect(warnedLanguages("en", "en", ["en-US", "tr-TR", "tr", "ja"])).toEqual([{ lang: "en", fromBrowser: false }, { lang: "tr", fromBrowser: true }]);
-    expect(warnedLanguages("tr", "de", ["tr", "de-AT", "fr"])).toEqual([{ lang: "tr", fromBrowser: false }, { lang: "de", fromBrowser: false }, { lang: "fr", fromBrowser: true }]);
-    expect(warnedLanguages("en", "en", [])).toEqual([{ lang: "en", fromBrowser: false }]);
+    expect(warnedLanguages("en", "en", ["en-US", "tr-TR", "tr", "ja"])).toEqual(["en", "tr"]);
+    expect(warnedLanguages("tr", "de", ["tr", "de-AT", "fr"])).toEqual(["tr", "de", "fr"]);
+    expect(warnedLanguages("en", "en", [])).toEqual(["en"]);
   });
 
   // Plan 04 Phase 10: browser lists empty, English only, English and Turkish, Turkish and German.
@@ -115,9 +115,9 @@ describe("letters a character set leaves out", () => {
     const counts: string[] = [];
     let falseAlarms = 0;
     for (const { code } of LANGS) for (const subset of SUBSETS) for (const list of LISTS) {
-      const warned = warnedLanguages(code, "en", list).filter(({ lang }) => droppedLetters(subset, lang, everything).length > 0);
-      for (const { lang } of warned) if (!(lang === code || lang === "en" || list.includes(lang)) || expected[lang as Lang][subset] === 0) falseAlarms++;
-      counts.push(`${code} ${subset} [${list.join(" ")}]: ${warned.map((w) => w.lang).join(" ") || "-"}`);
+      const warned = warnedLanguages(code, "en", list).filter((lang) => droppedLetters(subset, lang, everything).length > 0);
+      for (const lang of warned) if (!(lang === code || lang === "en" || list.includes(lang)) || expected[lang as Lang][subset] === 0) falseAlarms++;
+      counts.push(`${code} ${subset} [${list.join(" ")}]: ${warned.join(" ") || "-"}`);
     }
     expect(falseAlarms).toBe(0);
     expect(counts).toContain("en basic [en tr]: tr");

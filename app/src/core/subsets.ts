@@ -79,12 +79,12 @@ export function droppedLetters(subset: Subset, lang: TextLang, fontChars: Readon
  * The languages whose letters the download warns about: the interface's, the sample's, then those of the
  * browser's language list Fontbend speaks (navigator.languages, as "tr-TR"), each once.
  */
-export function warnedLanguages(ui: Lang, sample: TextLang, browser: readonly string[]): { lang: TextLang; fromBrowser: boolean }[] {
-  const out: { lang: TextLang; fromBrowser: boolean }[] = [{ lang: ui, fromBrowser: false }];
-  if (sample !== ui) out.push({ lang: sample, fromBrowser: false });
+export function warnedLanguages(ui: Lang, sample: TextLang, browser: readonly string[]): TextLang[] {
+  const out: TextLang[] = [ui];
+  if (sample !== ui) out.push(sample);
   for (const code of browser) {
     const lang = LANGS.find((l) => l.code === code.toLowerCase().split("-")[0])?.code;
-    if (lang && !out.some((o) => o.lang === lang)) out.push({ lang, fromBrowser: true });
+    if (lang && !out.includes(lang)) out.push(lang);
   }
   return out;
 }

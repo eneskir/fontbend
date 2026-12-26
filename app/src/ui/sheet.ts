@@ -74,7 +74,6 @@ export function sheetPanel(store: Store, maker: Maker): { el: HTMLElement; show:
   const save = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => { if (made) maker.save(new Blob([made.pdf as BlobPart], { type: "application/pdf" }), `${maker.stem()}.pdf`); } }, h("span", {}, t("sheet.save")), size);
   const el = h("div", { class: "download-main picture-main", id: "download-sheet", role: "tabpanel", "aria-labelledby": "download-tab-sheet", hidden: true },
     h("div", { class: "download-body" }, h("div", { class: "picture-frame sheet-frame" }, canvas, pager),
-      h("p", { class: "meta" }, t("sheet.hint")),
       h("fieldset", { class: "download-field picture-field" }, h("legend", { class: "meta" }, t("sheet.pages")), h("div", { class: "option-list" }, ...parts.map((p) => p.el), every.el)),
       h("div", { class: "download-field" }, h("label", { class: "meta", for: "sheet-paper" }, t("sheet.paper")), h("span", { class: "select-field" }, paper))),
     h("div", { class: "download-foot" }, progress, notice, save));

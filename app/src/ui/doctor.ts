@@ -37,13 +37,13 @@ export const leftToFix = async (s: EditorState): Promise<number> =>
 const words = (f: Finding): { title: string; body: string[] } => {
   if (f.kind === "letters") return {
     title: t("doctor.letters"),
-    body: [f.languages.length ? t("doctor.lettersBody", { languages: listText(f.languages.map(languageName)) }) : t("doctor.lettersPlain"), ...(f.missing.length ? [t("doctor.lettersHow")] : [])],
+    body: [f.languages.length ? t("doctor.lettersBody", { languages: listText(f.languages.map(languageName)) }) : t("doctor.lettersPlain")],
   };
   if (f.kind === "pairs") return { title: t("doctor.pairs"), body: [t("doctor.pairsBody")] };
   if (f.kind === "embed") return { title: t("doctor.embed"), body: [t("doctor.embedBody")] };
   return {
     title: f.off === null ? t("doctor.tall") : t(f.off > 0 ? "doctor.low" : "doctor.high"),
-    body: [...(f.off === null ? [] : [t("doctor.offBody", { n: Math.abs(f.off) })]), ...(f.mac === null || f.windows === null ? [] : [t("doctor.tallBody", { mac: f.mac, windows: f.windows })]), t("doctor.linesHow")],
+    body: [...(f.off === null ? [] : [t("doctor.offBody", { n: Math.abs(f.off) })]), ...(f.mac === null || f.windows === null ? [] : [t("doctor.tallBody", { mac: f.mac, windows: f.windows })])],
   };
 };
 
@@ -64,7 +64,7 @@ export function fontCheck(store: Store, back: () => void) {
   let now: readonly Finding[] = [];
   const all = h("button", { class: "primary-button is-wide", type: "button", onclick: () => store.update((s) => now.filter(canFix).reduce((state, f) => put(state, f, true), s)) }, t("doctor.fixAll"));
   const panel = h("div", { class: "check-view", hidden: true }, backButton,
-    h("div", {}, h("h2", { class: "title" }, t("doctor.title")), h("p", { class: "meta" }, t("doctor.about"))), faults, all);
+    h("div", {}, h("h2", { class: "title" }, t("doctor.title"))), faults, all);
 
   /** The missing letters, in the font itself once it has them. */
   const letters = (s: EditorState, f: Extract<Finding, { kind: "letters" }>) => {

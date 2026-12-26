@@ -77,11 +77,10 @@ const WEIGHT_NAMES: Readonly<Record<number, string>> = { 100: "Thin", 200: "Extr
 const LETTERS_AT_MOST = 12;
 
 /** "12 Turkish letters missing: Ç ç Ğ ğ İ ı Ö ö Ş ş Ü ü." */
-function droppedText(language: Key, letters: readonly string[], fromBrowser: boolean): string {
+function droppedText(language: Key, letters: readonly string[]): string {
   const vars = { language: t(language), letters: letters.slice(0, LETTERS_AT_MOST).join(" ") };
-  // A language only the browser lists says where the warning comes from: the person didn't pick it here.
-  return letters.length > LETTERS_AT_MOST ? t(fromBrowser ? "download.droppedBrowserMore" : "download.droppedMore", { ...vars, n: letters.length, more: letters.length - LETTERS_AT_MOST })
-    : tn(fromBrowser ? "download.droppedBrowser" : "download.dropped", letters.length, vars);
+  return letters.length > LETTERS_AT_MOST ? t("download.droppedMore", { ...vars, n: letters.length, more: letters.length - LETTERS_AT_MOST })
+    : tn("download.dropped", letters.length, vars);
 }
 
 /**
@@ -150,7 +149,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     return r.el;
   };
   const moreFormats = h("details", { class: "use-help more-formats" }, h("summary", {}, t("download.more")),
-    h("ul", { class: "files" }, hinted(otfRow, "otf-hint", "download.otfHint"), hinted(ufoRow, "ufo-hint", "download.ufoHint"), hinted(lineRow, "line-hint", "download.lineHint")), fixedNote);
+    h("ul", { class: "files" }, otfRow.el, hinted(ufoRow, "ufo-hint", "download.ufoHint"), hinted(lineRow, "line-hint", "download.lineHint")), fixedNote);
   // A word in the font's lines, since other programs show them as next to nothing.
   const SVG = "http://www.w3.org/2000/svg", lineSample = document.createElementNS(SVG, "svg"), linePath = document.createElementNS(SVG, "path");
   lineSample.setAttribute("class", "line-sample");
@@ -517,11 +516,11 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     breakLine.textContent = broken ? breakText(broken) : "";
     // The letters the person reads and writes: the interface's and the sample's languages, and the browser's.
     const set = charsOf(s.font), added = scriptChars(s.settings.scripts);
-    const dropped = set ? warnedLanguages(currentLang(), SAMPLES[s.sample].lang, navigator.languages).flatMap(({ lang, fromBrowser }) => {
+    const dropped = set ? warnedLanguages(currentLang(), SAMPLES[s.sample].lang, navigator.languages).flatMap((lang) => {
       const language = LANGUAGE_LETTERS[lang], letters = droppedLetters(s.settings.subset, lang, set, added);
-      return language && letters.length > 0 ? [{ name: language.name, letters, fromBrowser }] : [];
+      return language && letters.length > 0 ? [{ name: language.name, letters }] : [];
     }) : [];
-    droppedLines.replaceChildren(...dropped.map((d) => h("p", { class: "meta" }, droppedText(d.name, d.letters, d.fromBrowser))));
+    droppedLines.replaceChildren(...dropped.map((d) => h("p", { class: "meta" }, droppedText(d.name, d.letters))));
     addTo = keepingSubset(dropped.flatMap((d) => d.letters));
     addButton.hidden = dropped.length === 0;
     addButton.textContent = dropped.length === 1 ? t("download.addLetters", { language: t(dropped[0]!.name) }) : t("check.addMissing");

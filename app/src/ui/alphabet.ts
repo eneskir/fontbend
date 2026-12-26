@@ -50,10 +50,10 @@ export function alphabetSection(store: Store): HTMLElement {
     part, s: slider({ label: t(`kit.${part}`), axis: { tag: part, ...KIT_RANGE[part], default: KIT[part], synthetic: "drawn" as const }, unit: part === "width" || part === "second" || part === "room" ? "%" : "", showRange: true,
       onInput: (v) => slide(part, v) }),
   }));
-  const sliders = h("div", { class: "axis-list" }, ...rulers.map((r) => r.s.el)), note = h("p", { class: "meta alphabet-note" }, t("kit.note"));
+  const sliders = h("div", { class: "axis-list" }, ...rulers.map((r) => r.s.el));
   const el = h("div", { class: "starts alphabet" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kit.title"), state)),
-    h("div", { class: "start-grid" }, ...tiles.map(({ tile }) => tile), empty), note, sliders);
+    h("div", { class: "start-grid" }, ...tiles.map(({ tile }) => tile), empty), sliders);
 
   let drawn = false;
   const sync = () => {
@@ -66,7 +66,7 @@ export function alphabetSection(store: Store): HTMLElement {
     for (const { id, tile } of tiles) tile.setAttribute("aria-pressed", String(id === on));
     empty.setAttribute("aria-pressed", String(!kit));
     state.textContent = on ? t(`kit.${on}`) : "";
-    sliders.hidden = note.hidden = !kit;
+    sliders.hidden = !kit;
     if (kit) for (const { part, s } of rulers) s.set(kit[part]);
   };
   sync();

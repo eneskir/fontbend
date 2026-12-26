@@ -74,20 +74,20 @@ describe("a font file the user opened", () => {
   it("goes with OFL.txt whatever its own license is once letters of an OFL font are in it", () => {
     const mixed = { ...opened("unknown"), mixed: { families: { fraunces: "Fraunces" }, credits: { fraunces: "Copyright 2018 The Fraunces Project Authors" } } } as unknown as CatalogFont;
     expect([font, opened("ofl"), opened("reserved"), opened("unknown"), mixed].map(isOfl)).toEqual([true, true, true, false, true]);
-    expect(licenseText(mixed)).toBe("Fontbend can't tell which license this font has. Use the font you make only as that license allows. Its letters from Fraunces are under the SIL Open Font License, so share the font under that license too, with OFL.txt.");
+    expect(licenseText(mixed)).toBe("License unknown. Use the font only as its license allows. Letters from Fraunces are under the OFL, so share the font with OFL.txt.");
   });
-  it("says whether the made font can carry the font's name; a trademark is said at the name field instead", () => {
-    const rights = "You can use and change this font in any project, logos and games included. Keep the copyright lines in the font, and don't sell the font file on its own.";
+  it("says when the made font needs a name of its own; a trademark is said at the name field instead", () => {
+    const rights = "Free for any project. Keep the copyright lines in the font and never sell the file alone.";
     const marked = (f: CatalogFont) => ({ ...f, trademark: true });
-    expect(licenseText(font)).toBe(`${rights} You can give the font you make this font's name.`);
+    expect(licenseText(font)).toBe(rights);
     expect(licenseText(opened("ofl"))).toBe(licenseText(font));
     expect(licenseText(marked(font))).toBe(rights);
-    expect(licenseText(marked(opened("reserved")))).toBe(`${rights} This font reserves its name, so the font you make needs a name of its own.`);
-    expect(licenseText(marked(opened("unknown")))).toBe("Fontbend can't tell which license this font has. Use the font you make only as that license allows.");
+    expect(licenseText(marked(opened("reserved")))).toBe(`${rights} Your font needs a name of its own.`);
+    expect(licenseText(marked(opened("unknown")))).toBe("License unknown. Use the font only as its license allows.");
   });
   it("names a trademark under the name field, and only where the name may be kept", () => {
     const marked = (f: CatalogFont) => ({ ...f, trademark: true });
-    expect(nameHint(marked(font))).toBe("Roboto Flex is a trademark the license doesn't cover, so the suggested name leaves it out. You can type a name of your own here.");
+    expect(nameHint(marked(font))).toBe("Roboto Flex is a trademark, so give your font another name.");
     expect(nameHint(font)).toBeNull();
     expect(nameHint(marked(opened("reserved")))).toBeNull();
     expect(nameHint(marked(opened("unknown")))).toBeNull();

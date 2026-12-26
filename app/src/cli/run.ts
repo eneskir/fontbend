@@ -10,6 +10,7 @@ import { lettersOf } from "../core/letters";
 import { parseLibrary } from "../core/library";
 import type { Shaper } from "../core/shaper";
 import { shapesFrom, type Shape } from "../core/shapes";
+import { licenseText } from "./about";
 import { check } from "./check";
 import { charsOf, engine, savedByHand } from "./engine";
 import { look } from "./look";
@@ -37,14 +38,14 @@ const USAGE = `fontbend makes a font from a small text file.
   letter <file> <letters>          letters as they stand
   change <file> '{"letters": ...}' puts these in
   look <file> [--letters RQa] [--text "..."] [--only] [--before <earlier file>] [-o out.png]
-                                   letters with points, the alphabet, your lines; --only: just your lines, large
+                                   letters with points, the alphabet, your lines; --only: just your lines
   check <file>                     what is off, in numbers
-  make <file>                      <file>.ttf, and .fontbend for a person on fontbend.com
-  take <file> <their.fontbend>     takes in what they changed
+  make <file>                      <file>.ttf, and .fontbend to open on fontbend.com
+  take <file> <their.fontbend>     takes in their changes
   fonts [word]                     open fonts to start from
   mcp [folder]                     the same tools for an AI
   licenses                         of its parts
-  --json                           the answer as data`;
+  --json                           as data`;
 
 /** How a font's file is written. */
 export const FORMAT = `The file:
@@ -60,13 +61,13 @@ export const FORMAT = `The file:
 alphabet  what you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
           Or an open font: "font": "inter", "axes": { "wght": 700 }
-sizes     names for numbers, and sums: x-B, S*.5+10
+sizes     names for numbers; sums: x-B, S*.5+10
 letters   in thousandths of an em, y up: baseline 0, capitals 700, b d h k l 740. "advance", or "sides": room [left, right].
           á “ : ½ © are made from yours.
 shapes    closed outlines, added or "cut"; a cut cuts all before it.
-          Corners: x,y, x,y/radius or x,y/90,200: 90 back along the edge before, 200 along the next; ~70 after it: squarer; ~58,70: each side.
-          Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too.
-          @name: a part or letter. x,y moves it; mirror, flip, 90%, 30deg change it: 9 is "@6 mirror flip".
+          Corners: x,y, x,y/radius or x,y/90,200: 90 back on the edge before, 200 on the next; ~70 after it: squarer; ~58,70: each side.
+          Between two corners a curve: x,y (x,y x,y) x,y. SVG paths too.
+          @name: a part or letter; x,y moves it, then mirror, flip, 90%, 30deg: 9 is "@6 mirror flip".
 strokes   S thick where upright, B where level; then level, upright, across or round: its ends.
           ring S,B ...            a closed one's outside: O
           stroke S,B outside ...  its outer edge, turning one way: C J U
@@ -74,7 +75,8 @@ strokes   S thick where upright, B where level; then level, upright, across or r
           bowl S,B 0,-10 430,top  the same all round: b p. d q g: 430,-10 0,top. The far corner takes a radius
           stroke S,B ...          its middle: S s, diagonals; or left, right: its ink's side
           stroke S,B to 40,34 ... thinner towards its end
-pairs     are spaced already; numbers here add; "evenPairs": false: only them. One "advance" for all: a font for code`;
+pairs     spaced already; numbers add; "evenPairs": false: only them. One "advance" for all: a font for code
+about     "designer", "url", "version", "license": "OFL"`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
 export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most lie.
 
@@ -167,7 +169,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     return { say: changes.length ? `${changes.join("\n")}\n${path} has it all now` : "nothing changed", data: { changes } };
   }
 
-  const state = await app.stateOf(source), { bytes, menu } = await app.make(state), stem = stemOf(path);
+  const state = await app.stateOf(source), { bytes, menu } = await app.make(state, source.about), stem = stemOf(path);
   if (command === "look") {
     if (/^[A-Z]:[/].*[/]/i.test(options.letters ?? "")) throw new Error("Git Bash made a path of --letters: put MSYS_NO_PATHCONV=1 before the command");
     const letters = [...(options.letters ?? "")], has = charsOf(bytes), lost = letters.filter((c) => !has.has(c.codePointAt(0)!)), out = pictureOf(path, options);
@@ -199,8 +201,10 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   }
   await around.write(files[0], bytes);
   await around.write(files[1], await app.projectOf(state));
-  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
-  return { say: say.join("\n"), data: { files, bytes: bytes.length, name: menu, ...(kept && { kept }) } };
+  const terms = source.about?.license && `${stem}-OFL.txt`;
+  if (terms) await around.write(terms, licenseText(source.about!));
+  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [`${terms}, the license; it goes wherever the font goes`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
+  return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }) } };
 }
 
 /** What the help says of one command; the letters' own lines come with the two that take them. */

@@ -17,7 +17,7 @@ export const SIGNATURE = "Made with Fontbend (fontbend.com)";
  * font's version. The original copyright and license stay: the OFL lets a modified font add its
  * maker's copyright but not drop the original's.
  */
-export type FontInfo = { readonly designer?: string; readonly url?: string; readonly version?: string; readonly year?: number };
+export type FontInfo = { readonly designer?: string; readonly url?: string; readonly version?: string; readonly year?: number; /** How the font may be used, for one drawn from nothing: a changed font keeps the license it came with. */ readonly license?: string; readonly licenseUrl?: string };
 /** A version as fonts write it: 1.0, 2.015. */
 export const VERSION = /^\d{1,4}\.\d{1,3}$/;
 /** An address a font can point to. */
@@ -110,8 +110,8 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   const winText = (id: number) => old.find((r) => r.platform === 3 && r.id === id)?.text;
   const info = opts.info ?? {};
   const designer = info.designer?.trim(), url = info.url?.trim(), version = info.version?.trim();
-  // 5 version, 9 designer, 12 designer's address: the maker's replace the original's, on every platform.
-  const own = new Set([...(version ? [5] : []), ...(designer ? [9] : []), ...(url ? [12] : [])]);
+  // 5 version, 9 designer, 12 designer's address, 13 license, 14 its address: the maker's replace the original's, on every platform.
+  const own = new Set([...(version ? [5] : []), ...(designer ? [9] : []), ...(url ? [12] : []), ...(info.license ? [13, 14] : [])]);
   const kept = keptRecords(name).filter((r) => !own.has(r.id));
   const code = opts.menu ?? opts.code ?? "";
   const ps = postScriptName(opts.family, opts.style, opts.code, opts.linked);
@@ -133,6 +133,8 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   if (version) fresh.set(5, `Version ${version}`);
   if (designer) fresh.set(9, designer);
   if (url) fresh.set(12, url);
+  if (info.license) fresh.set(13, info.license);
+  if (info.license && info.licenseUrl) fresh.set(14, info.licenseUrl);
   if (!fresh.get(10)) fresh.delete(10);
   const all = [
     ...kept,

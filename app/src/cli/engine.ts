@@ -24,6 +24,7 @@ import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "..
 import { lookOf } from "../core/settings";
 import { inColumns, WORD_SPACING } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
+import { infoOf, type About } from "./about";
 import { drawnLetter, letterText, type LetterText, type Source } from "./source";
 import { sized, sizeOf, sizesIn } from "./sizes";
 import { writeShape } from "./shapeText";
@@ -102,8 +103,8 @@ export function engine({ fonts, read, instancer }: Around) {
     state.font.mixed ? assemble(state.font, inPlace(fileOf, fonts)) : (await fileOf(state.font.files.upright)).slice();
 
   /** The font file as the page's Download window makes it, and the name it goes by. */
-  async function make(state: EditorState): Promise<{ readonly bytes: Uint8Array; readonly stem: string; /** What Word and Windows list it as. */ readonly menu: string }> {
-    const { font, settings: s } = state, look = lookOf(s), names = madeNames(font, state.name ?? "", font.axes, s.axes, look);
+  async function make(state: EditorState, about?: About): Promise<{ readonly bytes: Uint8Array; readonly stem: string; /** What Word and Windows list it as. */ readonly menu: string }> {
+    const { font, settings: s } = state, look = lookOf(s), names = madeNames(font, state.name ?? "", font.axes, s.axes, look, about && infoOf(about));
     const drawn = Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {});
     const { bytes } = fontMaker(await instancer(), { original: await assembled(state), axes: font.axes, category: font.category })(s.axes, names, s.subset, look, s.subsetText, drawn);
     return { bytes: withDrawings(bytes), stem: fileStem(names), menu: menuName(names) };

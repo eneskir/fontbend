@@ -9,6 +9,7 @@ import { KERN_RANGE, pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
 import { boxOf, inkBoxOf } from "../core/shapeEdit";
 import type { Drawn, Node, Shape } from "../core/shapes";
+import { readAbout, type About } from "./about";
 import { readShapes, writeShape, type Less } from "./shapeText";
 import { sized, sizeOf, sizesIn } from "./sizes";
 
@@ -33,9 +34,11 @@ export type Source = {
   readonly evenPairs?: boolean;
   /** What else was set on the page, as in a share link: an effect, letter options, line height. */
   readonly settings?: string;
+  /** Who made it and how it may be used. */
+  readonly about?: About;
 };
 
-const KEYS = ["name", "alphabet", "font", "axes", "sizes", "parts", "letters", "space", "pairs", "evenPairs", "settings"], LETTER_KEYS = ["advance", "sides", "shapes"];
+const KEYS = ["name", "alphabet", "font", "axes", "sizes", "parts", "letters", "space", "pairs", "evenPairs", "settings", "about"], LETTER_KEYS = ["advance", "sides", "shapes"];
 const isSize = (v: unknown): v is Size => isNumber(v) || (typeof v === "string" && !!v.trim());
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v), isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const list = (words: readonly string[]) => words.join(", ");
@@ -52,7 +55,7 @@ function dataOf(text: string): Record<string, unknown> {
 export function readSource(text: string): Source {
   const data = dataOf(text), odd = Object.keys(data).find((k) => !KEYS.includes(k));
   if (odd) throw new Error(`"${odd}" means nothing here; the file has ${list(KEYS)}`);
-  const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, space, pairs, evenPairs, settings } = data;
+  const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, space, pairs, evenPairs, settings, about } = data;
   if (typeof name !== "string" || !name.trim()) throw new Error("name: write the font's name");
   if (alphabet !== undefined && font !== undefined) throw new Error("start from an alphabet or from a font, not from both");
   if (font !== undefined && typeof font !== "string") throw new Error("font: write the id of a font, as fontbend fonts lists them");
@@ -71,6 +74,7 @@ export function readSource(text: string): Source {
     ...(pairs !== undefined && { pairs: numbers("pairs", pairs) }),
     ...(evenPairs !== undefined && { evenPairs }),
     ...(settings !== undefined && { settings }),
+    ...(about !== undefined && { about: readAbout(about, font !== undefined) }),
   };
   for (const [pair, room] of Object.entries(source.pairs ?? {})) {
     if (!pairChars(pair)) throw new Error(`pairs: "${pair}" is not two characters`);
@@ -239,6 +243,7 @@ export function writeSource(s: Source): string {
     s.pairs && `"pairs": ${block(wide)}`,
     s.evenPairs !== undefined && `"evenPairs": ${s.evenPairs}`,
     s.settings && `"settings": ${q(s.settings)}`,
+    s.about && `"about": ${row(s.about)}`,
   ];
   return `{\n${rows.filter(Boolean).map((r) => `  ${r as string}`).join(",\n")}\n}\n`;
 }

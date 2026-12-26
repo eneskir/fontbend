@@ -288,5 +288,10 @@ export function parts(contour: readonly Segment[]): { readonly pieces: Piece[]; 
   return { pieces, size };
 }
 
+/** How many points draw the contour without its edge moving by anything that shows: two that stand near each other on purpose, as in letters with small round corners, both count. */
+export const needed = (contour: readonly Segment[]): number => { const { pieces, size } = parts(contour); return fewest(pieces, { loose: UNSEEN, size }).length; };
+/** In thousandths of an em. */
+const UNSEEN = 0.7;
+
 /** The closed contour of a font's letter as lines and as few cubic curves as its form needs. */
 export const fewer = (contour: readonly Segment[]): Curve[] => { const { pieces, size } = parts(contour); return fewest(pieces, { loose: FONT, size, tiny: SEEN }).map((p) => p.curve); };

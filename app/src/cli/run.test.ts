@@ -34,6 +34,18 @@ describe("the commands", () => {
     expect(HELP.length).toBeLessThan(3072);
   }, 60000);
 
+  it("mark the points of a letter with an accent made from a drawn one, and leave the alphabet out when asked", async () => {
+    const f = folder(), points = () => { const b = f.files.get("c.png")!; let n = 0; for (let i = 0; i + 2 < b.length; i++) if (b[i] === 0 && b[i + 1] === 102 && b[i + 2] === 204) n++; return n; };
+    await f.put("c.json", JSON.stringify({ name: "C", letters: { e: { sides: [40, 40], shapes: ["0,0 0,500 400,500 400,0"] } } }));
+    const whole = (await f.run("look", "c.json", "--letters", "é", "--text", "e")).data as { height: number };
+    expect(points()).toBeGreaterThan(4 * 16);
+    const only = (await f.run("look", "c.json", "--letters", "é", "--text", "e", "--only")).data as { height: number };
+    expect(only.height).toBeLessThan(whole.height);
+    // One that comes from the alphabet has no points of its own.
+    await f.run("look", "c.json", "--letters", "á");
+    expect(points()).toBe(0);
+  }, 60000);
+
   it("tell how good letters are drawn", async () => {
     const f = folder(), { say } = await f.run("help", "drawing");
     expect(say).toMatch(/^Drawing letters[.]/);

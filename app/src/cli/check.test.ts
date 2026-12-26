@@ -53,9 +53,54 @@ describe("the check of a font", () => {
     expect(two[0]).toMatch(/^stroke I: its thickest upright stroke is 120,/);
   });
 
-  it("takes the thin end of a serif for no stem in S, and for one in I", async () => {
-    const thin = { sides: [60, 60], shapes: ["0,0 0,700 40,700 40,0"] };
-    expect(await said({ letters: { S: thin, I: thin } }, "stroke")).toEqual([expect.stringMatching(/^stroke I: its thickest upright stroke is 40,/)]);
+  it("measures S across its spine, not at the end of its serif", async () => {
+    // Its two ends hang down 40 thick and upright; the spine is as thick as the pen.
+    const S = (pen: string) => ({ sides: [40, 40] as const, shapes: [`stroke ${pen} 390,560 (340,680 80,700) 80,520 (80,340 390,380) 390,190 (390,0 100,10) 40,150`, "360,480 360,690 400,690 400,480", "20,20 20,230 60,230 60,20"] });
+    const { stem, bar } = KITS.plain, alphabet = KITS.plain;
+    expect(await said({ alphabet, letters: { S: S(`${stem},${bar}`) } }, "stroke")).toEqual([]);
+    expect(await said({ alphabet, letters: { S: S(`${Math.round(stem * 0.6)},${Math.round(bar * 0.6)}`) } }, "stroke")).toEqual([expect.stringMatching(/^stroke S: its thickest stroke is [5-9][0-9], most others'/)]);
+    expect(await said({ alphabet, letters: { I: { sides: [60, 60], shapes: ["0,0 0,700 40,700 40,0"] } } }, "stroke")).toEqual([expect.stringMatching(/^stroke I: its thickest upright stroke is 40,/)]);
+  });
+
+  it("leaves alone what well-made letters do too: a wide dot, short runs between small round corners, a slope in steps", async () => {
+    const { stem, bar } = KITS.plain;
+    expect(await said({ alphabet: KITS.plain, letters: { j: { sides: [20, 50], shapes: [`stroke ${stem},${bar} outside 178,500 178,-200/120 0,-200`, `${178 - stem * 2},560 ${178 - stem * 2},760 178,760 178,560`] } } }, "stroke")).toEqual([]);
+    expect(await said({ letters: { I: { sides: [40, 40], shapes: ["0,0/40 0,700/40 118,700/40 118,0/40"] } } }, "points")).toEqual([]);
+    expect(await said({ letters: { x: { sides: [20, 20], shapes: ["0,0 0,140 70,140 70,210 140,210 140,280 70,280 70,350 0,350 0,490 140,490 140,350 280,350 280,490 420,490 420,350 350,350 350,280 280,280 280,210 350,210 350,140 420,140 420,0 280,0 280,140 140,140 140,0"] } } }, "stroke")).toEqual([]);
+    // Pointed letters go as far past the line as round ones.
+    expect(await said({ letters: { v: { sides: [8, 8], shapes: ["0,500 125,500 235,120 345,500 470,500 295,-12 175,-12"] } } }, "height")).toEqual([]);
+    expect(await said({ letters: { v: { sides: [8, 8], shapes: ["0,500 125,500 235,120 345,500 470,500 295,-24 175,-24"] } } }, "height")).toHaveLength(1);
+  });
+
+  it("names a stem in two pieces and not one with a gap that was meant", async () => {
+    const l = (from: number) => ({ letters: { l: { sides: [50, 50], shapes: ["0,0 0,350 118,350 118,0", `0,${from} 0,740 118,740 118,${from}`] } } });
+    expect(await said(l(353), "gap")).toEqual(["gap l: two parts of it stand 3 apart at 50,353; let them overlap, or open the gap to 30 and more"]);
+    expect(await said(l(390), "gap")).toEqual([]);
+    expect(await said(l(340), "gap")).toEqual([]);
+  });
+
+  it("names a small step beside a curve too", async () => {
+    const h = (x: number) => ({ letters: { r: { sides: [50, 20], shapes: ["0,0 0,500 118,500 118,0", `${x},500 (${x},640 300,640) 300,640 300,540 (200,540 0,540) 0,500`] } } });
+    expect(await said(h(112), "step")).toEqual([expect.stringMatching(/^step r: /)]);
+  });
+
+  it("names the one foot whose serif hangs out unevenly", async () => {
+    const foot = (l: number, r: number) => [`${60 - l},0 ${60 - l},60 60,60 60,640 ${60 - l},640 ${60 - l},700 ${178 + r},700 ${178 + r},640 178,640 178,60 ${178 + r},60 ${178 + r},0`], small = (l: number, r: number) => [`${60 - l},0 ${60 - l},60 60,60 60,500 178,500 178,60 ${178 + r},60 ${178 + r},0`];
+    const letters = (l: number, r: number) => ({ I: { sides: [30, 30], shapes: foot(l, r) }, T: { sides: [30, 30], shapes: foot(50, 50) }, i: { sides: [30, 30], shapes: small(50, 50) }, l: { sides: [30, 30], shapes: small(50, 50) }, Y: { sides: [30, 30], shapes: foot(50, 50) } });
+    expect(await said({ letters: letters(50, 62) }, "foot")).toEqual(["foot I: the serif at its foot hangs out 50 at the left and 62 at the right, most others as far on both sides"]);
+    expect(await said({ letters: letters(50, 50) }, "foot")).toEqual([]);
+  });
+
+  it("names an asterisk that has run together", async () => {
+    const star = (thick: number) => ({ letters: { "*": { sides: [30, 30], shapes: [`stroke ${thick} 150,400 150,700`, `stroke ${thick} 20,475 280,625`, `stroke ${thick} 20,625 280,475`] } } });
+    expect(await said(star(50), "dark")).toEqual([]);
+    expect(await said(star(160), "dark")).toEqual([expect.stringMatching(/^dark [*]: its arms have run together: ink fills ([89][0-9]|100)% of the space around it/)]);
+  });
+
+  it("names accents that run into the letter beside them", async () => {
+    const wide = { letters: { ï: { advance: 250, shapes: ["70,0 70,500 180,500 180,0", "-40,580 -40,680 80,680 80,580", "170,580 170,680 290,680 290,580"] } } };
+    expect((await said({ ...wide, evenPairs: false }, "pair")).filter((s) => s.includes("accents"))).toEqual([expect.stringMatching(/^pair .*ïï.*: the accents run into the letter beside them; .*ïï [+][0-9]+/)]);
+    expect((await said({}, "pair")).filter((s) => s.includes("accents"))).toEqual([]);
   });
 
   it("asks for no pairs where every letter is as wide as the others", async () => {

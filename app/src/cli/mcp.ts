@@ -10,7 +10,7 @@ const VERSION_KEY = "io.modelcontextprotocol/protocolVersion", SERVER_KEY = "io.
 const LASTS = { ttlMs: 3600000, cacheScope: "public" };
 const ABOUT = "Makes fonts. A font is one small JSON file: help first, new, then change and look until it is right, check, make. A person can open the project in Fontbend, drag points, and take brings it back.";
 
-type Kind = "text" | "texts" | "object";
+type Kind = "text" | "texts" | "object" | "yes";
 type Tool = { readonly name: string; readonly description: string; readonly takes: Readonly<Record<string, readonly [Kind, string]>>; readonly needs: readonly string[]; readonly reads?: true; readonly args?: (a: Args) => string[] };
 type Args = Readonly<Record<string, unknown>>;
 
@@ -22,21 +22,21 @@ const TOOLS: readonly Tool[] = [
   { name: "read", description: "The font's file as it stands, and how it is written.", takes: { file: FILE }, needs: ["file"], reads: true },
   { name: "letter", description: "Letters as they are drawn now, as text to change and give to change.", takes: { file: FILE, letters: ["text", "such as Rae"] }, needs: ["file", "letters"], reads: true, args: (a) => [a.file as string, a.letters as string] },
   { name: "change", description: "Changes parts of the file; the rest stays. null takes something away.", takes: { file: FILE, set: ["object", "the same keys as the file: {\"letters\": {\"R\": {...}}, \"alphabet\": {\"stem\": 120}, \"pairs\": {\"AV\": -30}}"] }, needs: ["file", "set"], args: (a) => [a.file as string, JSON.stringify(a.set)] },
-  { name: "look", description: "A picture of the font: letters large with their points, the alphabet, lines of text, small text.", takes: { file: FILE, letters: ["text", "letters to show large, two to four a row"], text: ["texts", "lines to set"], before: ["text", "an earlier file; its letters show in red behind"] }, needs: ["file"], args: (a) => [a.file as string, ...option(a, "letters"), ...option(a, "before"), ...((a.text as string[] | undefined) ?? []).flatMap((t) => ["--text", t])] },
+  { name: "look", description: "A picture of the font: letters large with their points, the alphabet, lines of text, small text.", takes: { file: FILE, letters: ["text", "letters to show large, two to four a row"], text: ["texts", "lines to set"], before: ["text", "an earlier file; its letters show in red behind"], only: ["yes", "true: no alphabet, your lines large, to judge a word or a pair"] }, needs: ["file"], args: (a) => [a.file as string, ...option(a, "letters"), ...(a.only === true ? ["--only"] : []), ...option(a, "before"), ...((a.text as string[] | undefined) ?? []).flatMap((t) => ["--text", t])] },
   { name: "check", description: "What is off, in numbers: strokes, heights, pinched bends, points too many, pairs that stand out.", takes: { file: FILE }, needs: ["file"], reads: true, args: (a) => [a.file as string] },
   { name: "make", description: "Makes the font (.ttf) and the project (.fontbend) a person opens on fontbend.com.", takes: { file: FILE }, needs: ["file"], args: (a) => [a.file as string] },
   { name: "take", description: "Brings what a person changed in Fontbend back into the file, and lists it.", takes: { file: FILE, project: ["text", "the .fontbend file they saved"] }, needs: ["file", "project"], args: (a) => [a.file as string, a.project as string] },
   { name: "fonts", description: "Open fonts to start from, by name or kind (serif, sans, slab, display, mono, handwriting).", takes: { word: ["text", "a part of the name, or a kind"] }, needs: [], reads: true, args: (a) => (a.word === undefined ? [] : [a.word as string]) },
 ];
-const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" } };
+const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" }, yes: { type: "boolean" } };
 const LIST = TOOLS.map(({ name, description, takes, needs, reads }) => ({
   name, description, annotations: { readOnlyHint: !!reads, destructiveHint: false, openWorldHint: false },
   inputSchema: { type: "object", properties: Object.fromEntries(Object.entries(takes).map(([k, [kind, says]]) => [k, { ...SCHEMAS[kind], description: says }])), required: needs, additionalProperties: false },
 }));
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const fits: Readonly<Record<Kind, (v: unknown) => boolean>> = { text: (v) => typeof v === "string" && !v.startsWith("--"), texts: (v) => Array.isArray(v) && v.every((t) => typeof t === "string"), object: isObject };
-const SAYS: Readonly<Record<Kind, string>> = { text: "text", texts: "a list of texts", object: "an object" };
+const fits: Readonly<Record<Kind, (v: unknown) => boolean>> = { text: (v) => typeof v === "string" && !v.startsWith("--"), texts: (v) => Array.isArray(v) && v.every((t) => typeof t === "string"), object: isObject, yes: (v) => typeof v === "boolean" };
+const SAYS: Readonly<Record<Kind, string>> = { text: "text", texts: "a list of texts", object: "an object", yes: "true or false" };
 
 /** A file of the folder the server was started for: no way out of it. */
 export function inside(path: string): string {

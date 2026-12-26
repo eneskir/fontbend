@@ -2,36 +2,36 @@
 
 English | [Türkçe](README.tr.md)
 
-A free, open-source font maker that runs in your browser. Pick one of about 450 open fonts, shape it with sliders, see which languages it covers and download it with its license. The sliders move the font's weight, width and slant, add slab serifs or fold a serif font's serifs into its strokes, and round its corners.
+A free, open-source font maker in your browser. Change one of about 450 open fonts with sliders and download it with its license.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/shape-en-dark.png">
   <img src=".github/pictures/shape-en-light.png" alt="The words Slow Sunday set in Fraunces, its Weight slider past the font's own limit">
 </picture>
 
-In the Draw view you change any letter point by point, or draw a whole alphabet from nothing, with a pen or a brush. Put a sketch or a photo of lettering under the letter, and a click on a letter in it traces it. Eight sliders can also make the whole alphabet for you.
+Or draw your own, point by point or with a brush. A click on a photo of lettering traces a letter.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/draw-en-dark.png">
   <img src=".github/pictures/draw-en-light.png" alt="The letter a open in the Draw view with its points">
 </picture>
 
-An effect can draw every letter as an outline, on a shadow or cut into slices, in one color or two. Letters can change shape as they repeat, so the two l of "all" differ the way they do in handwriting. A font whose letters are all as wide can join the signs of code, such as `->` and `!=`, and gets the frames and blocks a terminal draws with. A font without Cyrillic or Greek can get either one: the letters it lacks come from another catalog font, set to its height, weight and width.
-
-It opens your own files too: TTF, OTF, WOFF and WOFF2 fonts, UFO and Glyphs sources, old PostScript Type 1 fonts, and zips with fonts in them. They never leave your computer. A font that comes in one weight gets a Weight slider too, from Thin to Black. The font check finds what goes wrong with a font in use, such as missing letters, no pair spacing or text that sits low in a button, and puts it right: missing accented letters are built from the font's own. It can also find the letter pairs that stand out in a font, such as an LW left too open, and close them up. Every font you download carries the instructions Windows uses to keep small text sharp.
-
-Saw a word you like on a sign or in a logo? Give Fontbend the picture and type what it says. It finds the nearest among 333 of its fonts and moves their sliders to match.
+Saw a word you like on a sign? Give Fontbend the picture and it finds the nearest of 333 fonts.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-en-dark.png">
   <img src=".github/pictures/find-en-light.png" alt="A picture of the word Harbour and the fonts nearest to it, Oswald first">
 </picture>
 
-For a website, the download has the CSS and a test page beside the font. It can split the font by language: a page in English then loads 33 KB of Inter in place of 116 KB. While the font loads, the page shows a system font set to the same widths and heights, so the text does not jump.
-
-A plotter, a laser or a cutting machine goes round a letter's edge and writes it hollow. For those the download has a single-line font too: each stroke is one line down its middle, as a TTF and an SVG font.
-
-The same window gives a picture for a post (PNG or SVG) and a PDF that shows the font to a client or a printer: your words from 96 to 6 points, running text, the other weights and a table of the characters.
+- Sliders for weight, width, slant, serifs and softness in every font, past the font's own limits
+- Effects such as outline, stencil and shadow, in one or two colors
+- Letters that change as they repeat, like handwriting
+- Cyrillic or Greek for a font without it, from another font set to match
+- Opens TTF, OTF, WOFF, UFO, Glyphs and Type 1 files, which never leave your computer
+- A font check that finds missing letters and uneven spacing and mends them
+- Downloads TTF, WOFF2, OTF, UFO and single-line fonts for plotters and lasers
+- CSS for websites, split by language: an English page loads 33 KB of Inter in place of 116 KB
+- A picture or a PDF that shows the font
 
 The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
 
@@ -50,7 +50,7 @@ node fontbend.mjs check harbor.json
 node fontbend.mjs make harbor.json
 ```
 
-`harbor.json` is the font's source. It starts from an alphabet set by eight numbers, or from an open font. The AI then draws its own letters over it, each as a few lines of text in the same file. `look` draws a picture of the font. `check` names what is off, in numbers. `make` writes the font and a Fontbend project. A person can open the project on fontbend.com, drag points and save it. `take` then brings those changes back into `harbor.json` and lists them.
+`harbor.json` holds the font as text: an alphabet or an open font to start from, and the letters drawn over it. `look` draws a picture, `check` names what is off and `make` writes the font and a project. A person can open the project on fontbend.com and change it, and `take` brings the changes back.
 
 `node fontbend.mjs help` explains every command and how letters are written. `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol.
 

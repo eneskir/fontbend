@@ -51,7 +51,7 @@ export function leavePage(store: Store, mine: Pick<MyFonts, "currentId">): void 
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leave(); });
 }
 
-/** Brings the page back; false where its font isn't here (an opened file is gone after a reload) or there is none. */
+/** Brings the page back; false where its font isn't here (an opened file the browser did not keep) or there is none. */
 export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "openId">): boolean {
   const page = carried ?? left;
   if (typeof page?.link !== "string") return false;

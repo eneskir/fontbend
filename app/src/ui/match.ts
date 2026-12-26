@@ -155,6 +155,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
       list.replaceChildren(...near.map(row));
       results.hidden = near.length === 0;
       say(near.length ? "" : t("match.none"));
+      if (near.length) results.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } catch { if (mine === turn) say(t("match.failed")); } finally { searching = false; find.disabled = false; bar.hidden = true; }
   });
   file.addEventListener("change", () => { const f = file.files?.[0]; file.value = ""; if (f) void open(f); });

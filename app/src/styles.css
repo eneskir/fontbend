@@ -132,7 +132,7 @@ ul { list-style: none; }
 .status-bar { grid-column: 3 / 5; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; padding: 0 16px; }
 /* In a narrow window the words take a line of their own over the controls instead of a thin column beside them. */
 .status-bar .status-row { flex: 1 1 280px; min-width: 0; min-height: 0; margin: 0; align-items: center; padding: 4px 0 6px; }
-.status-bar .status { font-size: 12px; line-height: 18px; }
+.status-bar .status { min-height: 18px; font-size: 12px; line-height: 18px; }
 .doc-name-button { display: flex; min-width: 0; height: 22px; align-items: center; margin: 0 -6px; padding: 0 6px; border-radius: var(--radius); font-weight: inherit; cursor: text; }
 .doc-name-button:hover { background: var(--line); }
 .doc-name-button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -401,9 +401,10 @@ hr.menu-rule { margin: 4px 0; }
 .alphabet > .fold-body > .axis-list { margin-top: 16px; }
 .alphabet-letters { display: block; height: 32px; max-width: 100%; fill: currentColor; }
 .alphabet-slot { display: inline-block; width: 13px; height: 19px; margin: 6px 5px 0 0; border: 1px solid currentColor; }
-.alphabet-note { margin-top: 12px; }
-.letter-ready { align-self: flex-start; margin: 8px 0 16px -8px; }
-.letter-another { align-self: flex-start; margin: 4px 0 12px -8px; }
+.alphabet-note { margin-top: 16px; }
+:is(.letter-ready, .letter-another) { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; }
+.letter-ready { margin: 8px 0 16px -8px; }
+.letter-another { margin: 4px 0 12px -8px; }
 .mix-add { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mix-add:has(.tweak-letter) { grid-template-columns: 104px minmax(0, 1fr) auto; }
 .mixing .input { background: var(--paper); }
@@ -445,6 +446,8 @@ hr.menu-rule { margin: 4px 0; }
 .taken-name { min-width: 0; overflow-wrap: anywhere; }
 .taken-head .meta { flex: 1; white-space: nowrap; }
 .taken-head .text-button { flex: none; }
+.mix-seen { overflow: hidden; margin: 0; padding: 4px 0; font-size: 40px; line-height: 1.3; white-space: nowrap; }
+.mix-seen.is-coming { opacity: 0; }
 .taken-letters { display: grid; grid-template-columns: repeat(auto-fill, 52px); padding: 1px 0 0 1px; }
 .taken-letter { position: relative; display: grid; place-items: center; width: 53px; height: 53px; margin: -1px 0 0 -1px; padding: 0; border: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 30px; line-height: 1; cursor: pointer; }
 .taken-letter:hover, .taken-letter:focus-visible { background: var(--line); }
@@ -530,9 +533,10 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .mine-day h3 { padding: 0 8px; }
 /* Delete sits on the card's corner, shown on hover or keyboard focus; a touch screen has no hover, so it always shows there. */
 .mine-row { position: relative; }
-.mine-delete { position: absolute; top: 4px; right: 4px; opacity: 0; }
-.mine-row:hover .mine-delete, .mine-delete:focus-visible { opacity: 1; }
-@media (hover: none) { .mine-delete { opacity: 1; } }
+.mine-delete, .mine-copy { position: absolute; top: 4px; right: 4px; opacity: 0; }
+.mine-copy { right: 32px; }
+.mine-row:hover :is(.mine-delete, .mine-copy), :is(.mine-delete, .mine-copy):focus-visible { opacity: 1; }
+@media (hover: none) { .mine-delete, .mine-copy { opacity: 1; } }
 .mine-missing .label { padding-right: 32px; }
 .mine-confirm { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--paper); border-radius: var(--radius); }
 /* A row: "Ag" in the made font at the left, what changed and when beside it (design 19.12); chosen, inked as the font cells. */
@@ -689,7 +693,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .draw-canvas:focus-visible { box-shadow: none; outline-color: transparent; }
 .draw-canvas:not([data-tool="move"]) { cursor: crosshair; }
 .draw-canvas.is-panning { cursor: grab; }
-.draw-words { flex: none; display: block; width: 100%; height: 132px; border-top: 1px solid var(--line); }
+.draw-foot { flex: none; position: relative; border-top: 1px solid var(--line); }
+.draw-words { display: block; width: calc(100% - 216px); height: 132px; }
+.draw-foot .draw-typed { position: absolute; top: 12px; right: 16px; width: 184px; }
 .draw-word { fill: var(--ink); }
 .draw-word.is-small { fill: var(--ink-muted); }
 .draw-word.is-empty { opacity: .35; }
@@ -740,6 +746,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 /* The Draw view's panel (ui/letterPanel.ts). */
 .panel[hidden] { display: none; }
 .letter-panel > .axis-list { margin-top: 8px; }
+.shape-rows { max-height: 264px; overflow-y: auto; }
 .shape-row { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .shape-row:hover { background: var(--paper); }
 .shape-row[aria-selected="true"] { background: var(--ink); color: var(--paper); }
@@ -761,6 +768,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .glyph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .glyph { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 32px; line-height: 1; cursor: copy; }
 .glyph:hover { background: var(--surface); }
+/* A letter of a blank alphabet with no drawing yet: which one it is, in the interface's font. */
+.glyph.is-undrawn { color: var(--ink-muted); font: 400 16px/1 "Recursive Text", system-ui, sans-serif; }
 .glyph.is-taken { position: relative; }
 .glyph.is-taken::after, .glyph-note.is-taken::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--changed); }
 .glyph.is-taken::after { position: absolute; top: 5px; right: 5px; }
@@ -1121,8 +1130,11 @@ label.file:has(:disabled) { cursor: default; }
   .canvas { order: 1; }
   .stage { padding: 16px 16px 32px; }
   .draw-board { flex: none; height: 62dvh; min-height: 280px; }
-  .draw-words { height: 72px; }
+  .draw-words { width: 100%; height: 72px; }
+  .draw-foot .draw-typed { display: none; }
   .draw-tools { top: 8px; left: 8px; }
+  /* As wide as the letter's room, so it covers a line's name whole and not half of it. */
+  .draw-note { right: 8px; max-width: none; }
   .shape-row, .choice-button { min-height: var(--control); }
   .shape-field .input { height: var(--control); }
   .letter-cells { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }

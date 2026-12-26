@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { blankFont } from "./blank";
 import { glyphMap } from "./cmap";
-import { drawLetters } from "./draw";
+import { drawLetters, type Drawings } from "./draw";
 import { kitPairs, withKitPairs } from "./evenPairs";
-import { outline, type Glyph } from "./glyf";
+import { outline, segments, type Glyph } from "./glyf";
 import { glyphNames } from "./glyphNames";
 import { isGlyphs, parseOpenStep } from "./glyphsRead";
 import { KIT, kitDrawings } from "./kit";
 import { readFontFile } from "./open";
 import { advances, nameText, toOtf } from "./otf";
 import { readTables, view } from "./sfnt";
+import { oval } from "./shapeEdit";
+import { drawnOutline, type Drawn } from "./shapes";
 import { kernRows, toUfo } from "./ufo";
 import { contourOf, parsePlist, parseXml, type SourcePoint } from "./ufoRead";
 import { makeZip, readZip, type ZipEntry } from "./zip";
@@ -51,6 +53,18 @@ describe("a font source opened as a font", () => {
     expect(pairs(now)).toEqual(pairs(was));
     for (const id of [1, 2, 4, 6]) expect(nameText(now, id)).toBe(nameText(was, id));
     for (const field of [4, 6, 8]) expect(view(now.get("hhea")!).getInt16(field)).toBe(view(was.get("hhea")!).getInt16(field));
+  });
+
+  it("keeps the curves and points of a letter drawn by hand in the UFO", async () => {
+    const o: Drawn = { advance: 600, shapes: [oval("add", { x: 50, y: 0 }, { x: 550, y: 500 }), oval("cut", { x: 150, y: 100 }, { x: 450, y: 400 })] };
+    const hand = { o: { ...drawnOutline(o)!, shapes: o.shapes } }, ttf = drawLetters(blankFont(), hand);
+    const glif = (h: Drawings) => new TextDecoder().decode(toUfo(ttf, "A.ufo", h).find((f) => f.name.endsWith("/o.glif"))!.bytes);
+    expect(glif({}).match(/type="qcurve"/g)!.length).toBeGreaterThan(8);
+    expect([glif(hand).match(/type="curve" smooth="yes"/g)!.length, glif(hand).match(/<point/g)!.length]).toEqual([8, 24]);
+    // The letter is the same one, and a drawing the font no longer holds is left out.
+    const area = async (h: Drawings) => { const { tables } = await open(await makeZip(toUfo(ttf, "A.ufo", h))), p = outline(tables, gidOf(tables, "o"))!; return segments(p).flat().reduce((n, s) => n + s.x0 * s.y1 - s.x1 * s.y0, 0); };
+    expect(Math.abs((await area(hand)) / (await area({})) - 1)).toBeLessThan(0.02);
+    expect(glif({ o: { ...hand.o, shapes: [oval("add", { x: 50, y: 0 }, { x: 550, y: 500 })] } })).toBe(glif({}));
   });
 
   it("turns PostScript contours round, makes cubic curves quadratic and leaves lone points out", async () => {

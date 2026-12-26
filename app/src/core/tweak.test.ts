@@ -28,6 +28,8 @@ describe("changes to single letters", () => {
     expect(tweakText(tweaks)).toBe("R.100.90.0.0.0,a.110.100.-20.10.5");
     expect(readTweaks(tweakText(tweaks))).toEqual(tweaks);
     expect(readTweaks("")).toEqual({});
+    const sign = { "&": tweaks.a! };
+    expect([tweakText(sign), readTweaks(tweakText(sign))]).toEqual(["0x26.110.100.-20.10.5", sign]);
     for (const bad of ["a.100.100.0.0.0", "a.300.100.0.0.0", "a.110.100.0.0", "a.110.100.0.0.x", "!.110.100.0.0.0", "a.110.100.0.0.0,a.120.100.0.0.0"]) expect(readTweaks(bad)).toBeNull();
   });
 

@@ -51,6 +51,50 @@ describe("the letter on the desk", () => {
     expect(desk.isDrawn("a")).toBe(false);
   });
 
+  it("opens the one letter an undo changed", async () => {
+    const { store, desk } = await setUp(), first = store.get();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    desk.editShapes(desk.drawn.shapes.slice(0, 1));
+    const later = store.get();
+    desk.open("e");
+    store.update(() => first);
+    desk.follow(store.get(), later);
+    expect(desk.char).toBe("a");
+  });
+
+  it("goes back to the letter as the font was opened with Reset, then to the font's own", async () => {
+    const box = rectangle("add", { x: 100, y: 0 }, { x: 300, y: 500 }), other = rectangle("add", { x: 0, y: 0 }, { x: 50, y: 50 });
+    const { store, desk } = await setUp(setDrawing(startEditing(font), "a", { d: "M100 0L100 500L300 500L300 0Z", advance: 400, shapes: [box] }));
+    desk.editShapes([box, other]);
+    expect(desk.changedSinceOpened).toBe(true);
+    desk.reset();
+    expect(store.get().settings.drawings.a!.shapes).toEqual([box]);
+    expect(desk.changedSinceOpened).toBe(false);
+    desk.reset();
+    expect(desk.isDrawn("a")).toBe(false);
+  });
+
+  it("brings a cleared letter back with Reset", async () => {
+    const box = rectangle("add", { x: 100, y: 0 }, { x: 300, y: 500 });
+    const { store, desk } = await setUp(setDrawing(startEditing(font), "a", { d: "M100 0L100 500L300 500L300 0Z", advance: 400, shapes: [box] }));
+    store.update((s) => setDrawing(s, "a", null));
+    expect(desk.changedSinceOpened).toBe(true);
+    desk.reset();
+    expect(store.get().settings.drawings.a!.shapes).toEqual([box]);
+  });
+
+  it("brings the font's own letter back after it was cleared", async () => {
+    const { desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    const own = desk.drawn;
+    expect(desk.cleared).toBe(false);
+    desk.editShapes([]);
+    expect(desk.cleared).toBe(true);
+    desk.reset();
+    expect(desk.drawn).toEqual(own);
+    expect(desk.cleared).toBe(false);
+  });
+
   it("goes back to the font's own with Reset", async () => {
     const { desk } = await setUp();
     await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));

@@ -163,10 +163,10 @@ export function dropFiles(target: HTMLElement, onFile: (file: File) => void, onF
   target.addEventListener("dragenter", (e) => { if (!hasFile(e)) return; e.preventDefault(); depth++; target.classList.add("is-dropping"); });
   target.addEventListener("dragover", (e) => { if (hasFile(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = "copy"; } });
   target.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; target.classList.remove("is-dropping"); } });
+  // Heard first: a picture dropped on the letter goes no further than the board (ui/drawView).
+  target.addEventListener("drop", () => { depth = 0; target.classList.remove("is-dropping"); }, true);
   target.addEventListener("drop", (e) => {
     e.preventDefault();
-    depth = 0;
-    target.classList.remove("is-dropping");
     const folder = e.dataTransfer?.items[0]?.webkitGetAsEntry();
     if (folder?.isDirectory) return onFolder(folder as FileSystemDirectoryEntry);
     void together([...(e.dataTransfer?.files ?? [])]).then((file) => { if (file) onFile(file); });

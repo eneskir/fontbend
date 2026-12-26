@@ -229,7 +229,7 @@ function inkRuns(polys: readonly Poly[], at: number, by: "x" | "y"): [number, nu
 }
 
 /** A glyph of its own outline at one end of the axis. */
-function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: number; readonly right: number }): Shape | null {
+function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: number; readonly right: number }, least = 0): Shape | null {
   const upright = made.lean ? { points: glyph.points.map((p) => ({ ...p, x: p.x - made.lean * p.y })), ends: glyph.ends } : glyph;
   const polys = polygons(upright);
   if (!polys.some((p) => Math.abs(area(p)) > 1)) return null;
@@ -244,7 +244,7 @@ function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: nu
   // Where three strokes or more stand side by side, a slanted one grows less than the uprights, as the white beside it has no more to give.
   const middle = rows[rows.length >> 1]!, white = middle.slice(1).map(([a], k) => a - middle[k]![1]).sort((a, b) => a - b);
   const slanted = x > 0 && white.length > 1 ? Math.min(SLANT_MOST, Math.max(SLANT_LEAST, ((1 - SLANT_KEPT) * white[white.length >> 1]!) / x - 1)) : 1;
-  const met = rings(glyph).flatMap((ring, c) => offset(pts, ring, side, x, y, slanted, polys, c, to));
+  const met = rings(glyph).flatMap((ring, c) => offset(pts, ring, side, x, y, slanted, polys, c, to, least));
   const dx = pts.map((p) => at(gaps.knots, p.x)), dy = pts.map((p) => at(heights.knots, p.y));
   // Points that came to meet go on together.
   for (const ids of met) for (const moves of [dx, dy]) { const mean = ids.reduce((n, i) => n + moves[i]!, 0) / ids.length; for (const i of ids) moves[i] = mean; }
@@ -257,9 +257,9 @@ function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: nu
   return { dx: to.map((p, i) => Math.round(p.x + shift - glyph.points[i]!.x)), dy: to.map((p, i) => Math.round(p.y - pts[i]!.y)), width, shift: made.fixed ? 0 : width / 2 };
 }
 
-/** Moves of the points of a letter whose edges go out of its ink by `by` (into it: negative), in a font measured as `made`. */
-export const reweighed = (glyph: Glyph, made: Omit<Build, "weight">, by: number, frame: { readonly left: number; readonly right: number }): Pick<Shape, "dx" | "dy" | "width"> | null =>
-  drawn(glyph, { ...made, weight: 0 }, { x: by, y: by * LEVEL * made.level ** LEVEL_BEND }, frame);
+/** Moves of the points of a letter whose edges go out of its ink by `by` (into it: negative), in a font measured as `made`; no stroke gets thinner than `least`. */
+export const reweighed = (glyph: Glyph, made: Omit<Build, "weight">, by: number, frame: { readonly left: number; readonly right: number }, least = 0): Pick<Shape, "dx" | "dy" | "width"> | null =>
+  drawn(glyph, { ...made, weight: 0 }, { x: by, y: by * LEVEL * made.level ** LEVEL_BEND }, frame, least);
 
 /** The same along x only, for a letter in a cell of one width whose level strokes stay as they are. */
 export const rewidened = (glyph: Glyph, made: Omit<Build, "weight" | "fixed">, by: number, frame: { readonly left: number; readonly right: number }): readonly number[] | null =>
@@ -356,7 +356,7 @@ function keepInside(to: { x: number; y: number }[], box: Box, frame: { readonly 
  * Every edge goes along its own direction, a straight slanted one by `slanted` of the way, and one whose neighbors
  * close over it is gone: its two points meet and run on where those neighbors cross. Returns the groups of points that met.
  */
-function offset(pts: Glyph["points"], ring: readonly number[], side: 1 | -1, x: number, y: number, slanted: number, polys: readonly Poly[], contour: number, to: { x: number; y: number }[]): number[][] {
+function offset(pts: Glyph["points"], ring: readonly number[], side: 1 | -1, x: number, y: number, slanted: number, polys: readonly Poly[], contour: number, to: { x: number; y: number }[], least: number): number[][] {
   // A point on top of the next one goes with it.
   const own: number[][] = [], on = (i: number, k: number) => pts[i]!.x === pts[k]!.x && pts[i]!.y === pts[k]!.y;
   ring.forEach((i) => {
@@ -390,11 +390,12 @@ function offset(pts: Glyph["points"], ring: readonly number[], side: 1 | -1, x: 
     c.vx = way * mx; c.vy = way * my;
   };
   for (const c of corners) aim(c);
+  const thinner = (depth: number) => Math.max(0, Math.min(1 - INK_KEPT, 1 - least / depth) / 2) * depth;
   // Lighter: an end hidden in another stroke stays there, so the two do not part, and a stroke thinner here than elsewhere gives up its share only.
   if (x < 0) for (const c of corners) {
     const p = pts[c.ids[0]!]!, length = Math.hypot(c.vx * X, c.vy * Y), pace = Math.hypot(c.vx, c.vy);
     if (!length) continue;
-    const most = onOutline(polys, contour, p, 1) ? ((1 - INK_KEPT) / 2) * inkDepth(polys, p, { x: (c.vx * X) / length, y: (c.vy * Y) / length }) : 0;
+    const most = onOutline(polys, contour, p, 1) ? thinner(inkDepth(polys, p, { x: (c.vx * X) / length, y: (c.vy * Y) / length })) : 0;
     if (most < length) { c.most = (pace * most) / length; c.vx *= most / length; c.vy *= most / length; }
   }
   let first = corners[0]!, count = corners.length, now = 0;

@@ -1,6 +1,6 @@
 import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, menuName, nameHint, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, menuName, nameHint, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, ownRegular, weightsOf, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import type { LineFiles } from "../core/lines";
@@ -15,7 +15,7 @@ import { scriptChars } from "../core/scripts";
 import { isItalic, uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { Catalog, CatalogFont } from "../core/catalog";
-import { featureSettings, followsWeight, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
+import { featureSettings, followsWeight, movesDrawn, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
 import { ADDRESS, VERSION, leans, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
 import { drawnSettings } from "./drawn";
@@ -492,7 +492,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     variableList.hidden = !!s.settings.effect;
     variableHint.textContent = t(s.settings.effect ? "download.variableEffect" : "download.variableHint");
     const all = members(), { weight, linked } = all[0]!;
-    names = madeNames(s.font, s.name ?? "", source().axes, downloadAxes(), lookOf(s.settings), fontInfo(info), weight, linked);
+    const said = madeNames(s.font, s.name ?? "", source().axes, downloadAxes(), lookOf(s.settings), fontInfo(info), weight, linked), alone = all.length === 1 && !!s.name;
+    names = alone ? titled(said) : said;
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
@@ -533,11 +534,11 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
     const license = s.font.local?.license ?? "ofl";
     licenseRow.hidden = !isOfl(s.font);
-    signature.hidden = fullLicense.hidden = licenseLine.hidden = license === "unknown";
+    signature.hidden = fullLicense.hidden = licenseLine.hidden = license === "unknown" || license === "own";
     const hint = nameHint(s.font);
     nameHintLine.textContent = hint ?? "";
     nameHintLine.hidden = !hint;
-    licenseTitle.textContent = t(license === "unknown" ? "download.licenseUnknown" : "download.licenseOfl");
+    licenseTitle.textContent = t(license === "unknown" ? "download.licenseUnknown" : license === "own" ? "download.licenseOwn" : "download.licenseOfl");
     licenseBody.textContent = licenseText(s.font);
     if (s.settings.formats.some((f) => f === "otf" || f === "ufo" || f === "line")) moreFormats.open = true;
     for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"], [otfRow, "otf"], [ufoRow, "ufo"], [lineRow, "line"]] as const) {
@@ -584,7 +585,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     cssView.hidden = now !== "ready" || !web;
     woff2Row.meta.classList.toggle("is-failed", now === "woff2-failed");
     if (now !== "ready") zipSize.textContent = "";
-    if (now === "making") { for (const m of [ttfRow.meta, woff2Row.meta, otfRow.meta, ufoRow.meta, licenseSize]) m.textContent = ""; check.update(null, "", false); }
+    if (now === "making") { savedNote.remove(); for (const m of [ttfRow.meta, woff2Row.meta, otfRow.meta, ufoRow.meta, licenseSize]) m.textContent = ""; check.update(null, "", false); }
     if (now === "woff2") woff2Row.meta.textContent = "";
     if (now === "woff2-failed") woff2Row.meta.textContent = t("download.fileFailed");
   };
@@ -623,7 +624,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
         // Made with the font, so the names and values are the ones this download was asked for.
         const fixed = hasSliders(m.settings) ? fixedSettings(m.settings, values) : null;
         fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, file: withDrawings(bytes), fixed: fixed
-          ? { names: madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info), m.weight, m.linked), settings: fixed, files: {} }
+          ? { names: ((said) => (n.menu === undefined ? said : titled(said)))(madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info), m.weight, m.linked)), settings: fixed, files: {} }
           : { names: n, settings: m.settings as Readonly<Record<string, number>>, ttf: bytes, files: {} } });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
       }
@@ -684,7 +685,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
           if (!needs.otf && !needs.ufo) continue;
           fixed.ttf ??= (await makeFont(font, fixed.settings, lookOf(s.settings), fixed.names, s.settings.subset, s.settings.subsetText)).bytes;
           if (id !== job) return;
-          const more = await convertFont(fixed.ttf, fileStem(fixed.names), needs.otf, needs.ufo);
+          const more = await convertFont(fixed.ttf, fileStem(fixed.names), needs.otf, needs.ufo, movesDrawn(s) ? {} : s.settings.drawings);
           fixed.files = { ...fixed.files, ...more };
           if (id !== job) return;
         }
@@ -739,8 +740,12 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     state("ready");
   }
 
+  // Said under the button that was pressed, on whichever tab; a browser may save without showing it.
+  const savedNote = h("p", { class: "meta download-saved", role: "status" });
   const saveBlob = (blob: Blob, name: string) => {
     saved();
+    [...panel.querySelectorAll<HTMLElement>(".download-foot")].find((f) => f.offsetParent)?.append(savedNote);
+    savedNote.textContent = t("download.saved", { file: name });
     const a = h("a", { href: URL.createObjectURL(blob), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -765,6 +770,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     button.setAttribute("aria-expanded", String(open));
     tallest = 0;
     panel.style.removeProperty("--tallest");
+    savedNote.remove();
     if (open) { show(); void faults.update(); const now = side(); if (now) now.show(); else void make(); }
     else { clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true; }
   });

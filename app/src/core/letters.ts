@@ -10,12 +10,28 @@ import { joined, joins } from "./ligatures";
 import { advanceOffset } from "./newaxes";
 import { united, type Contours } from "./planar";
 import { readTables, view } from "./sfnt";
+import { kernRows } from "./ufo";
 import { normalizer, outlineAt, scalar } from "./variation";
 
 /** The clean edge of a letter's ink, the ink on its left, and its advance. */
 export type Letter = { readonly ink: Contours; readonly advance: number };
 /** A character, or a few the font joins into one glyph (core/ligatures), at axis values (user units, by tag); null for one the font lacks or that can't be read. */
 export type Letters = (char: string, values: Readonly<Record<string, number>>) => Letter | null;
+
+/** The room a font's own pair spacing adds between two characters, in thousandths of an em. */
+export type Pairs = (a: string, b: string) => number;
+/** Read once the first pair is asked for. */
+export function pairsOf(font: Uint8Array): Pairs {
+  let ready: { map: ReturnType<typeof glyphMap>; rows: ReturnType<typeof kernRows>; k: number } | null = null;
+  return (a, b) => {
+    if (!ready) {
+      const tables = readTables(font), cmap = tables.get("cmap"), head = tables.get("head"), maxp = tables.get("maxp");
+      ready = { map: cmap ? glyphMap(cmap) : new Map(), rows: kernRows(tables.get("GPOS"), maxp ? view(maxp).getUint16(4) : 0), k: head ? 1000 / view(head).getUint16(18) : 1 };
+    }
+    const left = ready.map.get([...a].at(-1)?.codePointAt(0) ?? 0), right = ready.map.get(b.codePointAt(0) ?? 0);
+    return left === undefined || right === undefined ? 0 : (ready.rows.get(left)?.[right] ?? 0) * ready.k;
+  };
+}
 
 /** `clean`: overlapping parts joined into one edge; left as they are they come much faster, for measuring only. */
 export function lettersOf(font: Uint8Array, clean = true): Letters {

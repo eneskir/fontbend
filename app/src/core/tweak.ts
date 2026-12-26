@@ -29,17 +29,23 @@ export const isPlain = (t: Tweak): boolean => KEYS.every((k) => t[k] === NO_TWEA
 
 const byCode = (a: string, b: string) => a.codePointAt(0)! - b.codePointAt(0)!;
 
+/** The characters that can be changed: any that leaves ink. */
+export const TWEAKABLE = /^[\p{L}\p{N}\p{P}\p{S}]$/u;
+/** A sign is written as its code, as "." and "," part the changes. */
+const nameOf = (c: string) => (MIXABLE.test(c) ? c : `0x${c.codePointAt(0)!.toString(16)}`);
+const charOf = (name: string) => { const code = /^0x([0-9a-f]{2,5})$/.exec(name); return code ? String.fromCodePoint(parseInt(code[1]!, 16)) : MIXABLE.test(name) ? name : ""; };
+
 /** "a.110.100.0.-20.20,R.100.90.0.0.0": each changed character with its five numbers, in code order; "" for none. */
 export const tweakText = (tweaks: Tweaks): string =>
-  Object.keys(tweaks).sort(byCode).map((c) => [c, ...KEYS.map((k) => tweaks[c]![k])].join(".")).join(",");
+  Object.keys(tweaks).sort(byCode).map((c) => [nameOf(c), ...KEYS.map((k) => tweaks[c]![k])].join(".")).join(",");
 
-/** The changes in `text`, or null when any part is not a letter with five whole numbers in range, or a letter comes twice. */
+/** The changes in `text`, or null when any part is not a character with five whole numbers in range, or a letter comes twice. */
 export function readTweaks(text: string): Tweaks | null {
   if (text === "") return {};
   const out: Record<string, Tweak> = {};
   for (const part of text.split(",")) {
-    const [c, ...nums] = part.split(".");
-    if (!c || !MIXABLE.test(c) || c in out || nums.length !== KEYS.length || !nums.every((n) => WHOLE.test(n))) return null;
+    const [name, ...nums] = part.split("."), c = charOf(name!);
+    if (!TWEAKABLE.test(c) || c in out || nums.length !== KEYS.length || !nums.every((n) => WHOLE.test(n))) return null;
     const t = Object.fromEntries(KEYS.map((k, i) => [k, Number(nums[i])])) as Tweak;
     if (KEYS.some((k) => t[k] < TWEAK_RANGE[k].min || t[k] > TWEAK_RANGE[k].max) || isPlain(t)) return null;
     out[c] = t;

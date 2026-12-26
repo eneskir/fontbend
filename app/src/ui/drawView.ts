@@ -60,8 +60,9 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   const zoomButton = (key: Key, icon: string, by: () => void) => h("button", { class: "icon-button", type: "button", title: t(key), "aria-label": t(key), onclick: by }, h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }));
   const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons.slice(0, -1), cutButton, h("span", { class: "draw-gap" }), toolButtons.at(-1)!, h("span", { class: "draw-gap" }),
     zoomButton("desk.zoomIn", "plus", () => zoom(1.25)), zoomButton("desk.zoomOut", "minus", () => zoom(0.8)), zoomButton("desk.fit", "fit", () => { own = false; fit(); }));
+  const typed = h("input", { class: "input draw-typed", type: "text", autocomplete: "off", spellcheck: "false", placeholder: t("sample.own"), "aria-label": t("sample.own"), oninput: () => store.update((s) => ({ ...s, text: typed.value.trim() ? typed.value : null })) });
   const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span", { class: "status-result" });
-  const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, strip, note, file), words);
+  const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, strip, note, file), h("div", { class: "draw-foot" }, words, typed));
 
   const pick = (next: Tool) => {
     if (next !== tool) endPen(false);
@@ -137,11 +138,15 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   };
   const lay = (from: Blob) => backdrop.open(from, placed).then(() => { if (backdrop.there) pick("picture"); });
   /** The letter in the picture at `p` becomes the open one, or with `more` a part of it. */
+  let replaces: Drawn | null = null;
   const traceAt = async (p: Pt, more: boolean) => {
     const char = desk.char, before = desk.drawn, found = await backdrop.letter(p, (FINGER + 6) / view.k);
     if (desk.char !== char || desk.drawn !== before) return;
     nothing = !found?.shapes.length;
-    if (!found || nothing) return draw();
+    // A letter the user has drawn goes only on a second press.
+    const sure = more || !before.shapes.length || !desk.isDrawn(char) || replaces === before;
+    replaces = !nothing && !sure ? before : null;
+    if (!found || nothing || !sure) return draw();
     const texts = found.shapes.map((s) => JSON.stringify(s)), kept = more ? before.shapes.filter((s) => !texts.includes(JSON.stringify(s))) : [], room = roomOf(before) ?? { left: ROOM, right: ROOM };
     const next = setRoom(setRoom({ shapes: [...kept, ...found.shapes], advance: 0 }, "left", room.left), "right", room.right), by = (next.shapes[kept.length]!.nodes[0]!.x - found.shapes[0]!.nodes[0]!.x);
     // The picture goes with the letter, which stays right over it.
@@ -222,7 +227,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (tool === "brush" && at && !touches.length) out.push(`<circle class="draw-nib" cx="${n1(X(at.x))}" cy="${n1(Y(at.y))}" r="${n1((desk.nib / 2) * view.k)}"/>`);
     svg.innerHTML = out.join("");
     svg.setAttribute("aria-label", t("desk.letter", { char }));
-    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : !shapes.length && tool === "move" ? t("desk.empty") : "";
+    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : replaces === desk.drawn && tool === "picture" ? t("desk.pictureReplace", { char }) : !shapes.length && tool === "move" ? t("desk.empty") : "";
     // An empty letter has no edge to double-click.
     line.textContent = unsaved() ? t("mine.full") : tool === "move" && !desk.drawn.shapes.length ? "" : t(HELP[tool]);
     note.hidden = !text;
@@ -246,7 +251,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       for (let i = 0; i < row.length;) {
         const c = joined.find((j) => row.startsWith(j, i)) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c === other?.char ? open : c);
         i += c.length;
-        x += (pairs ? pairRoom(pairs, own, last, c) : own[last + c] ?? 0) * k;
+        x += (pairs ? pairRoom(pairs, own, last, c) : desk.pairRoom(last, c) + (own[last + c] ?? 0)) * k;
         if (x > width) break;
         if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
         x += ((look?.advance ?? 250) + s.settings.tracking + (c === " " || c === "\u{A0}" ? room : 0)) * k;
@@ -254,6 +259,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       }
     }
     words.innerHTML = out.join("");
+    if (document.activeElement !== typed) typed.value = s.text ?? "";
   }
 
   // The nearest line, side or other point's height or place within a few pixels; Ctrl lets go of them.
@@ -270,6 +276,11 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const x = free ? null : near(points.map((p) => p.x + by.x), to.xs), y = free ? null : near(points.map((p) => p.y + by.y), to.ys);
     snaps = { x: x?.at ?? null, y: y?.at ?? null };
     return { x: by.x + (x?.off ?? 0), y: by.y + (y?.off ?? 0) };
+  };
+  /** How far a drag has gone: with Shift along one way only, and by itself where the hand strayed a few pixels off a long straight pull. */
+  const steer = (to: Pt, from: Pt, m: MouseEvent): Pt => {
+    const x = to.x - from.x, y = to.y - from.y, stray = (off: number, along: number) => (m.shiftKey ? Math.abs(off) <= Math.abs(along) : Math.abs(off) * view.k <= 3 && Math.abs(along) > 6 * Math.abs(off));
+    return stray(x, y) ? { x: 0, y } : stray(y, x) ? { x, y: 0 } : { x, y };
   };
   const place = (p: Pt, e: MouseEvent, but: readonly Spot[] = []): Pt => { const d = pull([p], { x: 0, y: 0 }, lines(but), e.ctrlKey || e.metaKey); return { x: Math.round(p.x + d.x), y: Math.round(p.y + d.y) }; };
 
@@ -292,6 +303,12 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     svg.setPointerCapture(e.pointerId);
     drag = move;
     dropped = done;
+  };
+  // By touch only what is chosen moves: a swipe over anything else moves the canvas, and a tap chooses it.
+  const swipe = (e: PointerEvent, tap: () => void) => {
+    const from = view;
+    let moved = false;
+    begin(e, (_, m) => { if (!(moved ||= Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 6)) return; view = { ...from, x: from.x + m.clientX - e.clientX, y: from.y + m.clientY - e.clientY }; own = true; draw(); }, () => { if (!moved) tap(); });
   };
   // Two fingers move and zoom the canvas; what the first one had begun to change is put back.
   const fingers = new Map<number, Pt>();
@@ -337,6 +354,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const finish = () => { if (moved) desk.commit(); };
     // A press that stays put is a click, not a move.
     const going = (m: PointerEvent) => (moved ||= Math.hypot(m.clientX - first.x, m.clientY - first.y) > 3);
+    const touched = e.pointerType === "touch", chosen = (i: number) => i === desk.selection.shape || desk.selection.spots.some((s) => s.shape === i);
+    if (touched && on && !chosen(on.spot.shape)) return swipe(e, () => desk.select({ shape: on.spot.shape, spots: [on.spot] }));
     if (on?.side) {
       const { spot, side } = on, node = before.shapes[spot.shape]!.nodes[spot.node]!, others = lines([]);
       return begin(e, (q, m) => {
@@ -357,17 +376,16 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       const grabbed = before.shapes[spot.shape]!.nodes[spot.node]!, others = lines(next);
       return begin(e, (q, m) => {
         if (!going(m)) return;
-        let by = { x: q.x - p.x, y: q.y - p.y };
-        if (m.shiftKey) by = Math.abs(by.x) > Math.abs(by.y) ? { x: by.x, y: 0 } : { x: 0, y: by.y };
-        const d = pull([grabbed], by, others, m.ctrlKey || m.metaKey);
-        desk.show({ ...before, shapes: moveNodes(before.shapes, next, Math.round(m.shiftKey && !by.x ? 0 : d.x), Math.round(m.shiftKey && !by.y ? 0 : d.y)) });
+        const by = steer(q, p, m), d = pull([grabbed], by, others, m.ctrlKey || m.metaKey);
+        desk.show({ ...before, shapes: moveNodes(before.shapes, next, by.x ? Math.round(d.x) : 0, by.y ? Math.round(d.y) : 0) });
       }, () => { if (!moved && !e.shiftKey) desk.select({ shape: spot.shape, spots: [spot] }); finish(); });
     }
     // The letter's sides: the ink stays where it is on the screen, the room beside it changes.
     const side = Math.abs(p.x - before.advance) * view.k < reach - 2 ? "right" : Math.abs(p.x) * view.k < reach - 2 ? "left" : null, room = roomOf(before);
     const edge = nearestEdge(before.shapes, p), under = (e.target as Element).closest<SVGElement>("[data-shape]");
     const onEdge = edge && edge.far * view.k < reach - 2 ? edge.shape : null;
-    if (side && onEdge === null) {
+    // By touch only at the foot, where the room's numbers stand: a swipe from beside the letter moves the canvas.
+    if (side && onEdge === null && (!touched || first.y > svg.getBoundingClientRect().bottom - 56)) {
       const from = view;
       return begin(e, (q, m) => {
         if (!going(m)) return;
@@ -381,15 +399,17 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     }
     const shape = onEdge ?? (under ? Number(under.dataset.shape) : null);
     if (shape !== null) {
-      if (shape !== desk.selection.shape || !e.shiftKey) desk.select({ shape, spots: [] });
-      const spots = before.shapes[shape]!.nodes.map((_, node) => ({ shape, node })), box = boxOf([before.shapes[shape]!]), others = lines(spots);
+      if (touched && !chosen(shape)) return swipe(e, () => desk.select({ shape, spots: [] }));
+      // With more than this shape chosen, all that is chosen moves; a click still picks the one shape.
+      const mine = before.shapes[shape]!.nodes.map((_, node) => ({ shape, node })), { spots: all } = desk.selection;
+      const together = all.length > mine.length && mine.every((a) => all.some((b) => same(a, b)));
+      if (!together && (shape !== desk.selection.shape || !e.shiftKey)) desk.select({ shape, spots: [] });
+      const spots = together ? all : mine, box = boxOf([...new Set(spots.map((s) => s.shape))].map((i) => before.shapes[i]!)), others = lines(spots);
       return begin(e, (q, m) => {
         if (!going(m)) return;
-        let by = { x: q.x - p.x, y: q.y - p.y };
-        if (m.shiftKey) by = Math.abs(by.x) > Math.abs(by.y) ? { x: by.x, y: 0 } : { x: 0, y: by.y };
-        const d = box ? pull([{ x: box.l, y: box.b }, { x: box.r, y: box.t }], by, others, m.ctrlKey || m.metaKey) : by;
-        desk.show({ ...before, shapes: moveNodes(before.shapes, spots, Math.round(m.shiftKey && !by.x ? 0 : d.x), Math.round(m.shiftKey && !by.y ? 0 : d.y)) });
-      }, finish);
+        const by = steer(q, p, m), d = box ? pull([{ x: box.l, y: box.b }, { x: box.r, y: box.t }], by, others, m.ctrlKey || m.metaKey) : by;
+        desk.show({ ...before, shapes: moveNodes(before.shapes, spots, by.x ? Math.round(d.x) : 0, by.y ? Math.round(d.y) : 0) });
+      }, () => { if (!moved && together) desk.select({ shape, spots: [] }); finish(); });
     }
     // Nothing under the pointer: a box around the points to choose.
     const kept = e.shiftKey ? desk.selection.spots : [];
@@ -432,10 +452,23 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       draw();
     }, () => {
       const shape = strokeShape(touches, desk.nib, ink());
+      stroked = shape && { touches, shape, nib: desk.nib };
       touches = [];
       if (shape) desk.editShapes([...before.shapes, shape], { shape: null, spots: [] });
     });
   }
+  // The stroke just drawn follows the brush's width until the next step.
+  let stroked: { touches: Touch[]; shape: Shape; nib: number } | null = null, resting = 0;
+  const restroke = () => {
+    const last = desk.drawn.shapes.at(-1);
+    if (!stroked || tool !== "brush" || stroked.nib === desk.nib || last !== stroked.shape) return;
+    const shape = strokeShape(stroked.touches, desk.nib, last.ink);
+    if (!shape) return;
+    stroked = { ...stroked, shape, nib: desk.nib };
+    desk.show({ ...desk.drawn, shapes: [...desk.drawn.shapes.slice(0, -1), shape] });
+    clearTimeout(resting);
+    resting = window.setTimeout(() => desk.commit(), 200);
+  };
   // The picture: a click traces the letter there, a drag moves it, a corner sizes it from the one across.
   function pictureDown(e: PointerEvent, p: Pt) {
     if (!backdrop.there) return;
@@ -527,11 +560,11 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const whole = (i: number) => shapes[i]!.nodes.map((_, node) => ({ shape: i, node })), chosen = spots.length ? spots : shape !== null && shapes[shape] ? whole(shape) : [];
     const does = (): boolean => {
       if (command && !e.altKey) {
-        if (key === "a" && here) { desk.select({ shape: shapes.length === 1 ? 0 : null, spots: shapes.flatMap((_, i) => whole(i)) }); return true; }
+        if (key === "a") { desk.select({ shape: shapes.length === 1 ? 0 : null, spots: shapes.flatMap((_, i) => whole(i)) }); return true; }
         const of = [...new Set(shape !== null ? [shape] : spots.map((s) => s.shape))].flatMap((i) => (shapes[i] ? [shapes[i]!] : []));
-        if ((key === "c" || key === "x") && here && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((s) => !of.includes(s)), { shape: null, spots: [] }); return true; }
-        if (key === "v" && here && copied.length) { desk.editShapes([...shapes, ...copied], { shape: shapes.length, spots: [] }); return true; }
-        if (key === "d" && here && of.length) { desk.editShapes([...shapes, ...moveNodes(of, of.flatMap((s, i) => s.nodes.map((_, node) => ({ shape: i, node }))), 20, 20)], { shape: shapes.length, spots: [] }); return true; }
+        if ((key === "c" || key === "x") && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((s) => !of.includes(s)), { shape: null, spots: [] }); return true; }
+        if (key === "v" && copied.length) { desk.editShapes([...shapes, ...copied], { shape: shapes.length, spots: [] }); return true; }
+        if (key === "d" && of.length) { desk.editShapes([...shapes, ...moveNodes(of, of.flatMap((s, i) => s.nodes.map((_, node) => ({ shape: i, node }))), 20, 0)], { shape: shapes.length, spots: [] }); return true; }
         return false;
       }
       if (e.altKey) return false;
@@ -541,7 +574,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (key === "+" || key === "=") { zoom(1.25); return true; }
       if (key === "-") { zoom(0.8); return true; }
       if (key === "0") { own = false; fit(); return true; }
-      if (!here) return false;
+      // Delete works from the list of shapes too.
+      if (!here && !((key === "delete" || key === "backspace") && focus?.closest(".shape-rows"))) return false;
       if (key === " ") { setPanning(true); return true; }
       if (key === "enter" && pen.length) { endPen(true); return true; }
       if (key === "escape") {
@@ -574,7 +608,10 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
 
   desk.subscribe((news) => {
     if (!shown) return;
+    if (news === "tool") restroke();
     if (news === "letter") {
+      clearTimeout(resting);
+      stroked = null;
       // Another letter is fitted anew; an undo leaves the view where the user took it.
       if (seen !== desk.char) { endPen(false); marquee = null; own = false; }
       seen = desk.char;

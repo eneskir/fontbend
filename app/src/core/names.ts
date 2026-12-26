@@ -22,7 +22,9 @@ export type FontInfo = { readonly designer?: string; readonly url?: string; read
 export const VERSION = /^\d{1,4}\.\d{1,3}$/;
 /** An address a font can point to. */
 export const ADDRESS = /^https?:\/\/[^\s/$.?#][^\s]*$/i;
-const COPYRIGHT_LINE = "Modified with Fontbend (fontbend.com).";
+const WITH = "with Fontbend (fontbend.com).";
+/** The whole copyright of a font drawn in Fontbend from nothing: at most its maker's line, then Fontbend's. */
+export const MADE_LINE = /^(?:Modified with|(?:Copyright \d{4} [^\n]+\n)?Made with) Fontbend \(fontbend\.com\)\.$/;
 
 // Name IDs: 0 copyright, 1 family, 2 subfamily, 3 unique ID, 4 full name, 6 PostScript name,
 // 10 description, 16/17 typographic family and subfamily, 21/22 WWS family and subfamily,
@@ -89,14 +91,21 @@ export function menuFamily(family: string, code: string): string {
   return full.length <= MENU_MAX ? full : `${family.slice(0, MENU_MAX - 5).trimEnd()} ${digest(code)}`;
 }
 
+/** The original copyright with a line added; a font drawn in Fontbend from nothing has no other maker, so it was made with it, not modified. */
+function copyrightOf(original: string | undefined, maker: string | undefined): string {
+  if (original && !MADE_LINE.test(original)) return [original, maker, `Modified ${WITH}`].filter(Boolean).join("\n");
+  return [maker || original?.match(/^Copyright .*$/m)?.[0], `Made ${WITH}`].filter(Boolean).join("\n");
+}
+
 /**
  * The name table of a built font: the family the user chose with the settings code, one style,
  * the original copyright with a line added, and the signature. Windows' menus list the family
  * with the code ("My Fraunces wght1100 opsz72"); apps that read typographic names (16, 17) group
- * every download of one family and show the code as the style. Records it does not name (license,
+ * every download of one family and show the code as the style. `menu` stands in for the code in every name but the
+ * PostScript one, for a font that menus show under its own name alone. Records it does not name (license,
  * designer, the names STAT and fvar point to) stay as they were, on every platform.
  */
-export function writeNames(name: Uint8Array, opts: { family: string; style: Style; code?: string; linked?: boolean; signed?: boolean; variable: boolean; info?: FontInfo }): Uint8Array {
+export function writeNames(name: Uint8Array, opts: { family: string; style: Style; code?: string; menu?: string | undefined; linked?: boolean; signed?: boolean; variable: boolean; info?: FontInfo }): Uint8Array {
   const old = readNames(name);
   const winText = (id: number) => old.find((r) => r.platform === 3 && r.id === id)?.text;
   const info = opts.info ?? {};
@@ -104,11 +113,11 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   // 5 version, 9 designer, 12 designer's address: the maker's replace the original's, on every platform.
   const own = new Set([...(version ? [5] : []), ...(designer ? [9] : []), ...(url ? [12] : [])]);
   const kept = keptRecords(name).filter((r) => !own.has(r.id));
-  const code = opts.code ?? "";
-  const ps = postScriptName(opts.family, opts.style, code, opts.linked);
+  const code = opts.menu ?? opts.code ?? "";
+  const ps = postScriptName(opts.family, opts.style, opts.code, opts.linked);
   const full = code ? `${opts.family} ${code}` : opts.family;
   const fresh = new Map<number, string>([
-    [0, [winText(0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`, COPYRIGHT_LINE].filter(Boolean).join("\n")],
+    [0, copyrightOf(winText(0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`)],
     [1, menuFamily(opts.family, code)],
     [2, opts.style],
     [3, `${ps};Fontbend`],

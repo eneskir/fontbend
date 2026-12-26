@@ -1,7 +1,7 @@
 /**
  * The fonts the user changed, newest first, kept in this browser only and shown as My fonts. Each
- * entry holds its settings as share-link text (core/link), so one reader checks both, and a font
- * file is never stored.
+ * entry holds its settings as share-link text (core/link), so one reader checks both; the user's own
+ * font files are kept beside the list (ui/keptFiles).
  */
 import type { CatalogFont } from "./catalog";
 import { withShapes, type EditorState } from "./editor";
@@ -21,7 +21,7 @@ export type RecentEntry = {
   readonly shapes?: string;
   /** The name the user gave the font; null keeps the suggestion. */
   readonly name: string | null;
-  /** For a font file the user opened, its file name, to ask for it again: the file itself isn't kept. */
+  /** For a font file the user opened, its file name, to ask for it again where the browser no longer has it. */
   readonly file?: string;
 };
 
@@ -89,6 +89,12 @@ export function mergeRecent(a: RecentList, b: RecentList): RecentList {
   const deleted = latest([...a.deleted, ...b.deleted]);
   const gone = new Map(deleted.map((d) => [d.id, d.at]));
   return { entries: latest([...a.entries, ...b.entries].filter((e) => (gone.get(e.id) ?? -Infinity) < e.at)), deleted };
+}
+
+/** A copy's name: the next number free after `name` ("Halfmoon Sans 2"), within `most` characters. */
+export function copyName(name: string, taken: readonly string[], most: number): string {
+  const stem = name.replace(/ \d+$/, "");
+  for (let n = 2; ; n++) { const next = `${stem.slice(0, most - 1 - String(n).length).trimEnd()} ${n}`; if (!taken.includes(next)) return next; }
 }
 
 /** The list without entry `id`, deleted at `at`. */

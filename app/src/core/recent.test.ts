@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
 import { inter } from "./fixtures";
 import { openedFont, readFontFile } from "./open";
-import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, RECENT_LIMIT, serializeRecent, type Deleted, type RecentEntry, type RecentList } from "./recent";
+import { byDay, copyName, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, RECENT_LIMIT, serializeRecent, type Deleted, type RecentEntry, type RecentList } from "./recent";
 import data from "../catalog.json";
 
 const entry = (id: string, at: number, name: string | null = null): RecentEntry => ({ id, at, link: `v=1&f=inter&wght=${at % 900 + 100}&sub=all&out=ttf`, name });
@@ -59,6 +59,12 @@ describe("recent fonts", () => {
   it("brings a deleted font back when another tab changes it afterwards", () => {
     const after = deleteRecent(list([entry("a", 10), entry("b", 5)]), "b", 20);
     expect(mergeRecent(after, list([entry("b", 30)])).entries).toEqual([entry("b", 30), entry("a", 10)]);
+  });
+
+  it("names a copy with the next number free, within the longest name", () => {
+    expect(copyName("Halfmoon Sans", ["Halfmoon Sans"], 31)).toBe("Halfmoon Sans 2");
+    expect(copyName("Halfmoon Sans 2", ["Halfmoon Sans", "Halfmoon Sans 2"], 31)).toBe("Halfmoon Sans 3");
+    expect(copyName("A".repeat(31), [], 31)).toBe(`${"A".repeat(29)} 2`);
   });
 
   it("groups by day in the computer's time zone", () => {

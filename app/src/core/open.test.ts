@@ -112,6 +112,15 @@ describe("opening a font file", () => {
     expect(licenseOf("", "")).toBe("unknown");
   });
 
+  it("knows a font drawn in Fontbend from nothing, and only that, as the user's own", () => {
+    const line = "Fontbend (fontbend.com).";
+    expect(licenseOf(`Made with ${line}`, "")).toBe("own");
+    expect(licenseOf(`Copyright 2026 A Studio\nMade with ${line}`, "")).toBe("own");
+    expect(licenseOf(`Copyright 2010 Example Foundry\nModified with ${line}`, "")).toBe("unknown");
+    expect(licenseOf(`Copyright 2010 Example Foundry\nCopyright 2026 A Studio\nMade with ${line}`, "")).toBe("unknown");
+    expect(licenseOf(`Made with ${line}`, "All rights reserved")).toBe("unknown");
+  });
+
   it("knows a bold italic for what it is", async () => {
     const styled = async (bits: number) => {
       const tables = readTables(inter), os2 = tables.get("OS/2")!.slice();

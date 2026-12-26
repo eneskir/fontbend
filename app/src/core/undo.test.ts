@@ -39,6 +39,14 @@ describe("undo", () => {
     expect(history.canUndo).toBe(false);
   });
 
+  it("makes one step of one press, however slowly it drags, and two of two", () => {
+    const history = createHistory(), states = [start, ...[500, 520, 560].map((w) => setAxis(start, "wght", w))];
+    for (let i = 1; i < states.length; i++) history.record(states[i]!, states[i - 1]!, i * 5000, i < 3 ? 1 : 2);
+    const back = history.undo(states[3]!)!;
+    expect(back.settings.axes.wght).toBe(520);
+    expect(history.undo(back)!.settings).toBe(start.settings);
+  });
+
   it("keeps the sample and its text, and forgets the redo steps once a new change comes", () => {
     const { history, state } = run(start, [(s) => setAxis(s, "wght", 700)]);
     const back = history.undo({ ...state, text: "Kahve", size: 120 })!;

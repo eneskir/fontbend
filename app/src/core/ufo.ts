@@ -6,11 +6,15 @@
  */
 import { glyphMap } from "./cmap";
 import { layersOf, TEXT } from "./colour";
-import { glyphData } from "./glyf";
+import type { Drawings } from "./draw";
+import { glyphData, outline, segments, type Glyph } from "./glyf";
 import { glyphNames } from "./glyphNames";
 import { coverage, readGsub } from "./gsub";
 import { advances, nameText } from "./otf";
+import { united, type Contours } from "./planar";
 import { readTables, view } from "./sfnt";
+import { edgeOf, inkOf, type Drawn, type Node, type Shape } from "./shapes";
+import type { Pt } from "./svg";
 import { plainOffset, readSource } from "./transform";
 import type { ZipEntry } from "./zip";
 
@@ -147,10 +151,11 @@ function kerning(tables: ReadonlyMap<string, Uint8Array>, names: readonly string
 }
 
 /** One glyph's file: its width, characters, and its points or parts as the font stores them. */
-function glif(tables: Map<string, Uint8Array>, gid: number, names: readonly string[], width: number, chars: readonly number[]): string {
+function glif(tables: Map<string, Uint8Array>, gid: number, names: readonly string[], width: number, chars: readonly number[], hand: readonly string[] | null): string {
   const source = readSource(glyphData(tables, gid));
   const lines: string[] = [];
-  if (source.kind === "composite") {
+  if (hand) lines.push(...hand);
+  else if (source.kind === "composite") {
     for (const p of source.parts) {
       const [a, b, c, d] = p.m, [x, y] = plainOffset(p, p.dx, p.dy);
       const put = (name: string, n: number, usual: number) => (n === usual ? "" : ` ${name}="${num(n)}"`);
@@ -219,13 +224,60 @@ function colours(tables: ReadonlyMap<string, Uint8Array>, names: readonly string
   };
 }
 
-/** The UFO's files, each under `folder` ("MySans.ufo"). */
-export function toUfo(ttf: Uint8Array, folder: string): ZipEntry[] {
+/** Twice the area the edges hold, ink on the left counted up, and how far they reach. */
+function measured(ink: Contours) {
+  let area = 0, l = Infinity, b = Infinity, r = -Infinity, t = -Infinity;
+  for (const s of ink.flat()) {
+    const cx = s.cx ?? (s.x0 + s.x1) / 2, cy = s.cy ?? (s.y0 + s.y1) / 2;
+    // The triangle to the middle, and the curve's two thirds of the triangle over it.
+    area += s.x0 * s.y1 - s.x1 * s.y0 + (2 / 3) * ((cx - s.x0) * (s.y1 - s.y0) - (cy - s.y0) * (s.x1 - s.x0));
+    for (const p of [0, 0.25, 0.5, 0.75]) {
+      const q = 1 - p, x = q * q * s.x0 + 2 * p * q * cx + p * p * s.x1, y = q * q * s.y0 + 2 * p * q * cy + p * p * s.y1;
+      l = Math.min(l, x); r = Math.max(r, x); b = Math.min(b, y); t = Math.max(t, y);
+    }
+  }
+  return { area, sides: [l, b, r, t] };
+}
+
+/** Whether two edges hold the same letter, up to the rounding of a font's points. */
+function sameInk(a: Contours, b: Contours): boolean {
+  const p = measured(a), q = measured(b);
+  return Math.abs(Math.abs(p.area) - Math.abs(q.area)) <= 0.004 * Math.abs(p.area) && p.sides.every((n, i) => Math.abs(n - q.sides[i]!) <= 1.5);
+}
+
+/**
+ * A letter drawn by hand as its own shapes, cubic curves and all, ink clockwise as in the letters around it; null when
+ * the font's letter is another by now (a slider or an effect moved it), or shapes that cut need a joined edge.
+ */
+function handContours({ shapes, advance }: Drawn, glyph: Glyph, em: number, width: number): string[] | null {
+  const whole = shapes.filter((s) => s.nodes.length > 1), k = em / 1000;
+  if (!whole.length || Math.abs(advance * k - width) > 1) return null;
+  const turned = whole.map((s): Shape => {
+    return measured([edgeOf(s)]).area > 0 === (s.ink === "add") ? { ...s, nodes: [...s.nodes].reverse().map(({ in: a, out: b, ...n }): Node => ({ ...n, ...(b && { in: b }), ...(a && { out: a }) })) } : s;
+  });
+  const ink = inkOf(shapes), one = united(turned.map(edgeOf));
+  const made = segments(glyph).map((c) => c.map((s) => ({ x0: s.x0 / k, y0: s.y0 / k, x1: s.x1 / k, y1: s.y1 / k, cx: s.cx === null ? null : s.cx / k, cy: s.cy === null ? null : s.cy / k })));
+  if (!ink || !one || !sameInk(ink, one) || !sameInk(ink, made)) return null;
+  const put = (p: Pt, more = "") => `      <point x="${num(Math.round(p.x * k))}" y="${num(Math.round(p.y * k))}"${more}/>`;
+  return turned.flatMap(({ nodes }) => ["    <contour>", ...nodes.flatMap((n, i) => {
+    const before = nodes.at(i - 1)!, next = nodes[(i + 1) % nodes.length]!;
+    const curve = before.out || n.in, onward = n.out || next.in;
+    return [put(n, ` type="${curve ? "curve" : "line"}"${n.smooth ? ' smooth="yes"' : ""}`), ...(onward ? [put(n.out ?? n), put(next.in ?? next)] : [])];
+  }), "    </contour>"]);
+}
+
+/** The UFO's files, each under `folder` ("MySans.ufo"); `hand` holds the letters the user drew, by character. */
+export function toUfo(ttf: Uint8Array, folder: string, hand: Drawings = {}): ZipEntry[] {
   const tables = readTables(ttf);
   if (tables.has("fvar")) throw new Error("toUfo: a font that still has sliders");
   const names = glyphNames(tables), files = glifNames(names), widths = advances(tables);
   const chars = names.map((): number[] => []);
-  for (const [c, g] of glyphMap(tables.get("cmap")!)) chars[g]?.push(c);
+  const em = view(tables.get("head")!).getUint16(18), byHand = new Map<number, readonly string[]>();
+  for (const [c, g] of glyphMap(tables.get("cmap")!)) {
+    chars[g]?.push(c);
+    const { shapes, advance = 0 } = hand[String.fromCodePoint(c)] ?? {}, glyph = shapes && outline(tables, g), own = glyph && handContours({ shapes, advance }, glyph, em, widths[g]!);
+    if (own) byHand.set(g, own);
+  }
   const { groups, pairs } = kerning(tables, names);
   const encoder = new TextEncoder();
   const file = (name: string, text: string): ZipEntry => ({ name: `${folder}/${name}`, bytes: encoder.encode(text) });
@@ -237,6 +289,6 @@ export function toUfo(ttf: Uint8Array, folder: string): ZipEntry[] {
     ...(Object.keys(groups).length ? [file("groups.plist", plist(groups))] : []),
     ...(Object.keys(pairs).length ? [file("kerning.plist", plist(pairs))] : []),
     file("glyphs/contents.plist", plist(Object.fromEntries(names.map((n, i) => [n, files[i]!])))),
-    ...names.map((_, g) => file(`glyphs/${files[g]!}`, glif(tables, g, names, widths[g]!, chars[g]!.sort((a, b) => a - b)))),
+    ...names.map((_, g) => file(`glyphs/${files[g]!}`, glif(tables, g, names, widths[g]!, chars[g]!.sort((a, b) => a - b), byHand.get(g) ?? null))),
   ];
 }

@@ -42,6 +42,18 @@ describe("letters drawn by hand at the font's other weights", () => {
     for (const by of [-35, -10, 0, 20, 60]) expect(steps(heavier(n, made, by))).toBe(steps(heavier(n, made, 0)));
   });
 
+  it("never lets a letter fall apart or close up at the ends", () => {
+    // A hairline ring on a heavy stem, and a ring whose white is narrow.
+    const made = { xHeight: 500, capital: 700, stem: 120, level: 0.3, fixed: false, lean: 0 };
+    const hair: Drawing = { d: "M100 0L100 500L300 500Q520 500 520 250Q520 0 300 0ZM220 20Q500 20 500 250Q500 480 220 480Z", advance: 600 };
+    const ring: Drawing = { d: "M60 250Q60 500 300 500Q540 500 540 250Q540 0 300 0Q60 0 60 250ZM250 250Q250 120 300 120Q350 120 350 250Q350 380 300 380Q250 380 250 250Z", advance: 600 };
+    const holes = (d: Drawing) => { let n = 0; for (let y = 5; y < 500; y += 10) n = Math.max(n, inkAt(readOutline(d.d, 1000)!, y).length); return n; };
+    for (const by of [-100, -50, 50, 100]) {
+      expect(holes(heavier(ring, made, by)), `ring ${by}`).toBe(2);
+      expect(holes(heavier(hair, made, by)), `hair ${by}`).toBe(2);
+    }
+  });
+
   it("writes the weights into a link and reads them back", () => {
     const n = taken(file("nunito"), "n", {}), homes = { n: 700, fi: 400 };
     expect(homesText(homes, { n, fi: n })).toBe("66-69.400,6e.700");

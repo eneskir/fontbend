@@ -41,6 +41,7 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
     class: "slider-number", type: "text", inputmode: "decimal", enterkeyhint: "done", autocomplete: "off", spellcheck: "false",
     "aria-label": t("slider.typed", { name: opts.label }),
     onfocus: () => { show(); typed.select(); },
+    oninput: () => { typing = true; },
     onchange: () => apply(),
     onblur: () => show(),
     onkeydown: (e) => {
@@ -86,9 +87,10 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
   el.style.setProperty("--own-min", at(axis.min));
   el.style.setProperty("--own-max", at(axis.max));
 
-  let current = axis.default;
+  let current = axis.default, typing = false;
   // The number as the slider holds it, unless it is being typed.
   function show() {
+    typing = false;
     typed.value = formatValue(current, fine);
     typed.style.setProperty("--chars", String(typed.value.length));
   }
@@ -105,7 +107,7 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
     track.style.setProperty("--at", at(v));
     el.classList.toggle("is-changed", changed);
     el.classList.toggle("is-beyond", beyond);
-    if (document.activeElement !== typed) show();
+    if (!typing) { show(); if (document.activeElement === typed) typed.select(); }
     const shown = shownValue(v, axis, unit);
     delta.textContent = changed ? withUnit(formatDelta(v, axis.default, fine), unit) : "";
     const where = changed ? t("slider.changed", { value: shown, delta: delta.textContent, original }) : t("slider.original", { value: shown });

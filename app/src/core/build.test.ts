@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { SYNTHETIC_AXES } from "./axis";
 import { balanceSettings } from "./balance";
+import { blankFont } from "./blank";
 import { BuildError, fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
 import { mixLetters } from "./mix";
@@ -42,6 +43,11 @@ describe("fontMaker", () => {
     expect(t.has("gvar")).toBe(false);
     expect(view(t.get("OS/2")!).getUint16(4)).toBe(500); // usWeightClass
     expect(checksumOk(regular)).toBe(true);
+  });
+
+  it("makes a font that lacks a slider its settings still name", () => {
+    const plain = blankFont(), make = fontMaker(hb, { original: plain, category: null, axes: [] });
+    expect(make({ wght: 626 }, names).bytes).toEqual(make({}, names).bytes);
   });
 
   it("names it as the user chose and signs it", () => {

@@ -10,7 +10,7 @@ import { codingText, type Coding } from "./coding";
 import type { Script } from "./scripts";
 import { livingText, type Living } from "./living";
 import { KERN_RANGE, kernRoom, pairChars, PAIRING, type Pairing } from "./kern";
-import { isPlain, type Tweak } from "./tweak";
+import { isPlain, TWEAKABLE, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
 import { readShapes } from "./shapes";
@@ -103,7 +103,7 @@ export function setItalic(state: EditorState, on: boolean): EditorState {
 
 /** `char` drawn with `tweak` (core/tweak), or as the font draws it with null or no change. */
 export function setTweak(state: EditorState, char: string, tweak: Tweak | null): EditorState {
-  if (!MIXABLE.test(char)) return state;
+  if (!TWEAKABLE.test(char)) return state;
   const { [char]: old, ...rest } = state.settings.tweaks;
   if (!old && (!tweak || isPlain(tweak))) return state;
   const tweaks = tweak && !isPlain(tweak) ? { ...rest, [char]: tweak } : rest;
@@ -274,6 +274,17 @@ export function setSubsetText(state: EditorState, text: string): EditorState {
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays, as do the faults put right in it. */
 export function resetAxes(state: EditorState): EditorState {
   return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, wordSpacing: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
+}
+
+/** Whether the font is an alphabet of the user's own, started empty. */
+export const isOwnAlphabet = (state: EditorState): boolean => baseFont(state.font).local?.sha256 === BLANK_SHA256;
+
+/** Everything at its default, but the letters and pairs of an alphabet of the user's own, which has no design to go back to. */
+export function resetSettings(state: EditorState): EditorState {
+  const plain = resetAxes(state);
+  if (!isOwnAlphabet(state)) return plain;
+  const { drawings, homes, kerns, pairing } = state.settings;
+  return { ...plain, font: withOwn(plain.font, { drawings, homes, kerns, pairing }), settings: { ...plain.settings, drawings, homes, kerns, pairing } };
 }
 
 /** Turns a letter option (core/options) on or off; the list stays sorted. */

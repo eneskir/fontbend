@@ -2,6 +2,7 @@ import type { BuiltFont } from "../core/build";
 import type { CatalogFont } from "../core/catalog";
 import { codingChars } from "../core/coding";
 import type { MadeNames } from "../core/download";
+import type { Drawings } from "../core/draw";
 import { scriptChars } from "../core/scripts";
 import type { AxisSetting, Look } from "../core/settings";
 import type { Subset } from "../core/subsets";
@@ -56,8 +57,8 @@ const convert = jobWorker<ConvertReply, Converted>(
 );
 
 /** A made TTF with no sliders as an OTF, a UFO's files, or both, each named after `stem`. */
-export const convertFont = (ttf: Uint8Array, stem: string, otf: boolean, ufo: boolean): Promise<Converted> =>
-  convert({ ttf, stem, otf, ufo } satisfies Omit<ConvertRequest, "id">);
+export const convertFont = (ttf: Uint8Array, stem: string, otf: boolean, ufo: boolean, hand: Drawings = {}): Promise<Converted> =>
+  convert({ ttf, stem, otf, ufo, hand } satisfies Omit<ConvertRequest, "id">);
 /** A made TTF with no sliders as a font of single lines, and `word` drawn with it. */
 export const lineFiles = async (ttf: Uint8Array, stem: string, word: string): Promise<LineFiles> =>
   (await convert({ ttf, stem, otf: false, ufo: false, line: word } satisfies Omit<ConvertRequest, "id">)).line!;

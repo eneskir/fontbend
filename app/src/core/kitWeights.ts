@@ -57,6 +57,15 @@ export function ownAt(kit: Kit, own: Drawings, weight: number): Drawings {
   return Object.fromEntries(Object.entries(own).map(([c, d]) => [c, weighs(c) ? heavier(d, made, by) : d]));
 }
 
+/** The user's letters worked out at every weight, a few at a time: the page gets its turn in between, and ownAt then has them at hand. */
+async function atTheirWeights(kit: Kit, own: Drawings): Promise<void> {
+  let since = performance.now();
+  for (const [c, d] of Object.entries(own)) {
+    for (const w of FAMILY_WEIGHTS) ownAt(kit, { [c]: d }, w);
+    if (performance.now() - since > 12) { await turn(); since = performance.now(); }
+  }
+}
+
 /** How far off the middle of its handles a drawing's point may be at the weights its edges were moved to, in thousandths of an em. */
 const MOVED = 1.5;
 
@@ -87,7 +96,9 @@ export const weightAxis = (kit: Kit) => ({ tag: "wght", min: FAMILY_WEIGHTS[0]!,
  */
 export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}, gids: ReadonlyMap<string, number> = new Map()): Promise<Uint8Array> {
   const tables = readTables(seedVariable(font)), out = new Map(tables), map = glyphMap(tables.get("cmap")!), hhea = tables.get("hhea")!, axis = weightAxis(kit), now = FAMILY_WEIGHTS.indexOf(axis.default);
-  const alphabets: ReturnType<typeof kitMaster>[] = [], yours = FAMILY_WEIGHTS.map((w) => ownAt(kit, own, w));
+  const alphabets: ReturnType<typeof kitMaster>[] = [];
+  await atTheirWeights(kit, own);
+  const yours = FAMILY_WEIGHTS.map((w) => ownAt(kit, own, w));
   for (const [i, w] of FAMILY_WEIGHTS.entries()) { const at = kitAt(kit, w), letters = kitMaster(at, yours[i]); alphabets.push(new Map([...letters, ...extrasMaster(at, yours[i]!, letters)])); await turn(); }
   const gsub = tables.has("GSUB") ? readGsub(tables.get("GSUB")!) : EMPTY;
   const spans = spansOf(kit);
@@ -123,6 +134,7 @@ export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}
 /** The pairs of an alphabet (core/evenPairs) at the other weights of its family, for the font of `withWeights`; `every`: those of two letters drawn by hand too. */
 export async function otherPairs(kit: Kit, own: Drawings = {}, every = false): Promise<OtherPairs> {
   const others = FAMILY_WEIGHTS.filter((w) => w !== kitWeight(kit)), pairs: Kerns[] = [], spans = spansOf(kit), kin = kitKin(own);
+  await atTheirWeights(kit, own);
   for (const w of others) { const yours = ownAt(kit, own, w); pairs.push(evenPairs({ ...kitDrawings(kitAt(kit, w), yours), ...yours }, kin, every ? {} : own)); await turn(); }
   return { regions: others.map((w) => [spans[FAMILY_WEIGHTS.indexOf(w)]!]), pairs };
 }

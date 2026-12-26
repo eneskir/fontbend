@@ -18,8 +18,11 @@ const stepOf = (s: EditorState): Step => ({ font: s.font, settings: s.settings, 
 const makesFont = (now: EditorState, before: EditorState) => now.font !== before.font || now.settings !== before.settings;
 
 export type History = {
-  /** Called on every change of the editor; `at` is its time in ms. A change that leaves the font as it was is no step. */
-  record(now: EditorState, before: EditorState, at: number): void;
+  /**
+   * Called on every change of the editor; `at` is its time in ms. A change that leaves the font as it was is no step.
+   * `press`: the press of the pointer it came from; one press is one step, however slowly it is dragged.
+   */
+  record(now: EditorState, before: EditorState, at: number, press?: number | null): void;
   /** The state a step back, or null when there is none. */
   undo(current: EditorState): EditorState | null;
   redo(current: EditorState): EditorState | null;
@@ -34,7 +37,7 @@ export type History = {
 /** `startedAt`: when the state the page opened with came about. */
 export function createHistory(startedAt = 0): History {
   const past: Entry[] = [], future: Entry[] = [];
-  let lastAt = -Infinity, currentAt = startedAt;
+  let lastAt = -Infinity, currentAt = startedAt, lastPress: number | null = null;
   const move = (from: Entry[], to: Entry[], current: EditorState) => {
     const entry = from.pop();
     if (!entry) return null;
@@ -42,19 +45,21 @@ export function createHistory(startedAt = 0): History {
     currentAt = entry.at;
     // The next change starts a step of its own, even right after.
     lastAt = -Infinity;
+    lastPress = null;
     return { ...current, ...entry.step };
   };
   const undo = (current: EditorState) => move(past, future, current);
   const redo = (current: EditorState) => move(future, past, current);
   return {
-    record(now, before, at) {
+    record(now, before, at, press = null) {
       if (!makesFont(now, before)) return;
-      if (at - lastAt > STEP_GAP_MS) {
+      if (at - lastAt > STEP_GAP_MS && (press === null || press !== lastPress)) {
         past.push({ step: stepOf(before), at: currentAt });
         if (past.length > STEPS_KEPT) past.shift();
         currentAt = at;
       }
       lastAt = at;
+      lastPress = press;
       future.length = 0;
     },
     undo,

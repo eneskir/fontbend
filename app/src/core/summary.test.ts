@@ -64,7 +64,7 @@ describe("what changed", () => {
     const draw = (s: ReturnType<typeof startEditing>, letters: string) => [...letters].reduce((all, c) => setDrawing(all, c, { d: "M0 0L0 700L80 700L80 0Z", advance: 80 }), s);
     const start = startEditing(fonts.find((f) => f.id === "inter")!), six = draw(start, "abcdef"), seven = draw(six, "g");
     expect(changeList(six)).toContain("f: your drawing");
-    expect(changeList(seven)).toBe("Letters you drew: 7.");
+    expect(changeList(seven)).toBe("Drawn letters: 7.");
     expect(settingsSummary(seven)).toBe("Letters you drew: 7");
     expect(stepChange(six, seven)).toBe("g: your drawing");
   });

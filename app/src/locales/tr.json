@@ -482,7 +482,7 @@
   "download.lineHint": "Kalemli çizici, lazer ve kesim makinesi için",
   "download.fixedNote": "Bu dosyalarda sürgü olmaz.",
   "download.use.phone": "Telefon: bir font uygulamasıyla yükle.",
-  "download.use.web": "Web sitesi: fonts.css ile WOFF2 dosyalarını yükle.",
+  "download.use.web": "Web sitesi: fonts.css ile WOFF2 dosyalarını sitene koy.",
   "download.split": "Web sitesi için dillere böl",
   "download.splitHint": "Sayfa yalnız kullandığı harfleri yükler.",
   "download.splitLoads": "Türkçe bir sayfa yalnız {part} yükler; parçaların tümü {all}.",

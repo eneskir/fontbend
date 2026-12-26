@@ -60,10 +60,11 @@ describe("what changed", () => {
   });
 
   // Persona round 4, #5: "Overall 3% wider" while the Width slider said -25%.
-  it("counts letters drawn by hand once there are many, but a history step still names its own", () => {
+  it("counts letters drawn by hand once there are two, but a history step still names its own", () => {
     const draw = (s: ReturnType<typeof startEditing>, letters: string) => [...letters].reduce((all, c) => setDrawing(all, c, { d: "M0 0L0 700L80 700L80 0Z", advance: 80 }), s);
-    const start = startEditing(fonts.find((f) => f.id === "inter")!), six = draw(start, "abcdef"), seven = draw(six, "g");
-    expect(changeList(six)).toContain("f: your drawing");
+    const start = startEditing(fonts.find((f) => f.id === "inter")!), one = draw(start, "f"), six = draw(start, "abcdef"), seven = draw(six, "g");
+    expect(changeList(one)).toBe("f: your drawing.");
+    expect(changeList(six)).toBe("Drawn letters: 6.");
     expect(changeList(seven)).toBe("Drawn letters: 7.");
     expect(settingsSummary(seven)).toBe("Drawn letters: 7");
     expect(stepChange(six, seven)).toBe("g: your drawing");

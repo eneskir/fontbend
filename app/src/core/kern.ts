@@ -26,6 +26,8 @@ export type Pairing = {
 };
 export const PAIRING: Pairing = { accents: true, even: false };
 
+/** Letters whose caron stands beside them, as a small comma. */
+export const TICKED = "ďľĽť";
 /** The letter without its accents; the letter itself when it has none. */
 export function plainOf(c: string): string {
   const [base, ...marks] = [...c.normalize("NFD")];

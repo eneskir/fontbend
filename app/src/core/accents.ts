@@ -6,6 +6,7 @@
  * or under its foot (an ogonek at its right). The accent rides on the letter across the axes: in each of
  * the letter's variations it moves with the letter's centre, and an accent above with its top.
  */
+import { TICKED } from "./kern";
 import { glyphMap } from "./cmap";
 import { toGlyph } from "./cut";
 import { roomInLine } from "./draw";
@@ -77,7 +78,7 @@ export function takenChars(font: Uint8Array, mix: Readonly<Record<string, string
 }
 
 /** Letters whose caron is a tick beside them. */
-const TICKED = "ďťľĽ", TICK = 0x2019;
+const TICK = 0x2019;
 /** Letters whose caron or cedilla is another sign than the one over other letters. */
 const OTHER_SIGN = `${TICKED}${WITH_COMMA}`;
 /** The sign that a letter wears: a comma where Unicode says cedilla, turned over ģ. */

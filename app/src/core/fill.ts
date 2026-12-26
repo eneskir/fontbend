@@ -5,6 +5,7 @@
  * (core/kit). A built letter is a composite of its letter, so it follows every slider, and it takes the letter's
  * pair spacing. A letter with a drawing of its own, such as ß or æ, is not guessed: it stays missing.
  */
+import { TICKED } from "./kern";
 import { accentOf } from "./accents";
 import { withAlike } from "./alike";
 import { GROUPS } from "./charcheck";
@@ -35,7 +36,7 @@ const ALONE: Readonly<Record<number, readonly number[]>> = { [GRAVE]: [0x60], [A
 const WORN: Readonly<Record<number, string>> = { [GRAVE]: "èàòùì", [ACUTE]: "éáóúí", [CIRCUMFLEX]: "êâôûî", [TILDE]: "ñãõ", [MACRON]: "ēāōū", [BREVE]: "ğăŭ", [DOT]: "żėċ", [DIAERESIS]: "öüäë", [RING]: "åů", [DOUBLE_ACUTE]: "őű", [CARON]: "čšžěřň", [COMMA]: "șț", [CEDILLA]: "çş", [OGONEK]: "ęą" };
 const BELOW = new Set([COMMA, CEDILLA, OGONEK]);
 /** Letters that wear a comma where Unicode says cedilla, and those whose caron is a tick beside them. */
-const WITH_COMMA = "ĢĶķĻļŅņŖŗ", TICKED = "ďľĽť";
+const WITH_COMMA = "ĢĶķĻļŅņŖŗ";
 
 const XY_VALUES = 2, ROUND_XY = 4, UNSCALED_OFFSET = 0x1000, PLACED = XY_VALUES | ROUND_XY | UNSCALED_OFFSET;
 const SAME: Matrix = [1, 0, 0, 1], TURNED: Matrix = [-1, 0, 0, -1], FLIPPED: Matrix = [1, 0, 0, -1], MIRRORED: Matrix = [-1, 0, 0, 1];

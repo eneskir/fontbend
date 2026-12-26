@@ -41,6 +41,19 @@ describe("a stroke", () => {
     expect(across).toBeLessThan(100);
   });
 
+  it("is cut the way it is told to, on a slope of any kind", () => {
+    const ends = (line: string, k: "x" | "y") => [...new Set(readShapes(line)[0]!.nodes.map((p) => p[k]))].sort((a, b) => a - b);
+    // A little under and a little over 45 degrees, where its own choice would turn over.
+    for (const to of ["400,380", "400,420"]) {
+      expect(ends(`stroke 80 level 0,0 ${to}`, "y")).toEqual([0, Number(to.split(",")[1])]);
+      expect(ends(`stroke 80 upright 0,0 ${to}`, "x")).toEqual([0, 400]);
+    }
+    const { nodes } = readShapes("stroke 80 across 0,0 300,400")[0]!, [a, b] = [nodes[0]!, nodes.at(-1)!];
+    expect(Math.abs((b.x - a.x) * 300 + (b.y - a.y) * 400) / 500).toBeLessThan(1);
+    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeCloseTo(80, -0.3);
+    expect(() => readShapes("stroke 60 level 0,0 300,10")).toThrow("it can't be cut level there");
+  });
+
   it("ends in half circles as far as its way goes, after the word round", () => {
     const [stem] = readShapes("stroke 100,80 round 50,0 50,700") as [Shape], [bar] = readShapes("stroke 100,80 round 0,40 300,40") as [Shape];
     expect(stem.nodes.map((p) => `${p.x},${p.y}`)).toEqual(["0,50", "0,650", "50,700", "100,650", "100,50", "50,0"]);
@@ -85,6 +98,18 @@ describe("a stroke", () => {
     expect(() => readShapes("bowl 100,80 0,0 400,150")).toThrow("the bowl is 150 high");
     expect(() => readShapes("arch 100,80 0,0/90 380,510")).toThrow("only the second corner of arch takes a radius");
     expect(() => readShapes("cut arch 100,80 0,0 380,510")).toThrow("an arch can't be cut out");
+  });
+
+  it("rises over a heavy stem in a curve and not in a bump, and closes a bowl without a flat piece", () => {
+    for (const [line, stem, wide] of [["arch 160,120 0,0 380,510", 160, 380], ["arch 190,150 0,0 420,510", 190, 420], ["bowl 190,150 0,-10 430,510", 190, 430]] as const) {
+      const top = readShapes(line)[0]!.nodes.filter((p) => p.y === 510);
+      expect(Math.min(...top.map((p) => p.x)) - stem, line).toBeGreaterThanOrEqual(wide * 0.19);
+    }
+    const [outside, space] = readShapes("bowl 90,78 0,-10 430,510") as [Shape, Shape];
+    expect(outside.nodes).toHaveLength(4);
+    expect(space.nodes.filter((p) => p.x === 340)).toHaveLength(1);
+    // A side that is meant to be straight stays so.
+    expect(readShapes("bowl 90,78 0,-10 430,510/200,170")[0]!.nodes.filter((p) => p.x === 430)).toHaveLength(2);
   });
 
   it("turns a corner and a curve", () => {

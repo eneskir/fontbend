@@ -14,14 +14,17 @@
  *   stroke 108,90 outside 0,0 0,500/90 300,500/90 300,0      the way is the outer edge of a stroke that turns
  *   stroke 108,90 left 0,700 188,0       the way is one edge of it, its ink lies to the left
  *   stroke 108,90 round 108,90 188,600   its ends are half circles; after outside, left or right too, and in arch
+ *   stroke 108,90 level 0,700 700,0      its ends are cut level; or upright, or across: straight across its way
+ *   stroke 108,90 to 40,34 0,700 188,0   it gets thinner evenly, 40 and 34 where it ends; its way has no corners
  *   ring 108,90 0,0 0,700/300 400,700/300 400,0      the outside of a stroke that runs all round
  *   ring 108,90,12 …                     12: the radius of corners inside, where a curve is tighter than the stroke is thick
  *   arch 108,90 0,0 380,510              n's arch, from the foot of its stem to the far corner; bowl is that of b
  */
 import type { Node, Shape } from "../core/shapes";
 import type { Pt } from "../core/svg";
-import { grown } from "./arch";
-import { ringOf, ROUND_ENDS, SIDES, strokeOf, type Side } from "./stroke";
+import { grown, short } from "./arch";
+import { ENDS, ringOf, SIDES, strokeOf, type Ends, type Pen, type Side } from "./stroke";
+import { taperedOf } from "./taper";
 
 /** How far a curve's handles reach to its corner, in percent, where the text gives nothing else: as in a circle. */
 const ROUND = 55;
@@ -29,8 +32,6 @@ type Corner = Pt & { readonly before: number; readonly after: number; readonly l
 /** The two handles of a curve written out between two corners. */
 type Bend = readonly [Pt, Pt];
 type Open = { -readonly [K in keyof Node]: Node[K] };
-/** Curves with this share of an edge between them or less would leave a flat spot there, so they meet. */
-const FLAT = 0.04;
 /** Told of a corner whose radius was more than its sides have room for. */
 export type Less = (corner: Pt & { readonly asked: number; readonly got: number }) => void;
 
@@ -45,26 +46,40 @@ export function readShapes(text: string, less?: Less): Shape[] {
   if (!m) return [readShape(text, less)];
   const [, cut, word, rest = ""] = m, [thick = "", ...others] = rest.trim().split(" "), size = PEN.exec(thick);
   if (!size) throw new Error(`write how thick it is after "${word}": ${word} 108,90 for upright and level`);
-  const upright = Number(size[1]), pen = { upright, level: Number(size[2] ?? upright), inside: Math.max(0, Number(size[3] ?? 0)) }, side = word === "stroke" && SIDES.some((s) => s === others[0]) ? others.shift() as Side : "middle", round = (word === "stroke" || word === "arch") && others[0] === ROUND_ENDS && !!others.shift();
+  const upright = Number(size[1]), pen = { upright, level: Number(size[2] ?? upright), inside: Math.max(0, Number(size[3] ?? 0)) };
+  let side: Side = "middle", ends: Ends = "nearer", last: Pen | null = null;
+  for (;;) {
+    const next = others[0];
+    if (word === "stroke" && SIDES.some((s) => s === next)) side = others.shift() as Side;
+    else if ((word === "stroke" && ENDS.some((s) => s === next)) || (word === "arch" && next === "round")) ends = others.shift() as Ends;
+    else if (word === "stroke" && next === "to") {
+      const to = PEN.exec(others[1] ?? "");
+      if (!to || Number(to[1]) <= 0 || Number(to[2] ?? to[1]) <= 0) throw new Error('write how thick it is where it ends after "to": stroke 90,78 to 40,34');
+      last = { upright: Number(to[1]), level: Number(to[2] ?? to[1]), inside: 0 };
+      others.splice(0, 2);
+    } else break;
+  }
+  const round = ends === "round";
   if (Math.min(upright, pen.level) <= 0) throw new Error("a stroke is thicker than 0");
   if (Number(size[3] ?? 0) < 0) throw new Error("the radius of the corners inside is 0 or more");
-  const [corners, bends] = readCorners(others.join(" ")), first = corners[0], last = corners.at(-1);
-  if (!first || !last) throw new Error("it is empty");
+  const [corners, bends] = readCorners(others.join(" ")), first = corners[0], end = corners.at(-1);
+  if (!first || !end) throw new Error("it is empty");
   if (word === "arch" || word === "bowl") {
     if (cut) throw new Error(`${/^[aeiou]/.test(word) ? "an" : "a"} ${word} can't be cut out; write its outline as "cut …"`);
     if (corners.length !== 2 || bends.some((b) => b)) throw new Error(`${word} takes two corners: the foot of its stem, then the far side at the top, as in ${word} 90,78 0,0 380,510`);
     if (first.before || first.after) throw new Error(`only the second corner of ${word} takes a radius`);
-    return grown(word, pen, first, last, less, round).map((contour, i) => ({ ink: i ? "cut" : "add", nodes: finished(cornerNodes(contour.map((c) => ({ ...c, leaves: last.leaves, arrives: last.arrives })), contour.map(() => null))) }));
+    return grown(word, pen, first, end, less, round).map((contour, i) => ({ ink: i ? "cut" : "add", nodes: finished(cornerNodes(contour.map((c) => ({ ...c, leaves: end.leaves, arrives: end.arrives })), contour.map(() => null))) }));
   }
   if (word === "ring") {
     if (cut) throw new Error('a ring has its hole already; to cut one out write its outside as "cut …"');
     return ringOf(cornerNodes(corners, bends, false, less, exact), pen, corners).map((s) => ({ ...s, nodes: finished(s.nodes) }));
   }
-  const closed = corners.length > 2 && same(first, last);
+  const closed = corners.length > 2 && same(first, end);
+  if (closed && last) throw new Error('only a stroke with two ends gets thinner: leave "to" out');
   if (cut && closed) throw new Error("only a stroke with two ends can be cut out");
-  if (first.before || first.after || last.before || last.after) throw new Error("the ends of a stroke take no radius (what follows a / is one; half of x is x*.5); for round ends write 'round' after the thickness");
+  if (first.before || first.after || end.before || end.after) throw new Error("the ends of a stroke take no radius (what follows a / is one; half of x is x*.5); for round ends write 'round' after the thickness");
   const nodes = closed ? cornerNodes(corners.slice(0, -1), bends.slice(0, -1), false, less, exact) : cornerNodes(corners, bends, true, less, exact);
-  return strokeOf(nodes, pen, side, closed, corners, round).map((s) => ({ ink: cut ? "cut" : s.ink, nodes: finished(s.nodes) }));
+  return (last ? taperedOf(nodes, pen, last, side, ends, corners) : strokeOf(nodes, pen, side, closed, corners, ends)).map((s) => ({ ink: cut ? "cut" : s.ink, nodes: finished(s.nodes) }));
 }
 
 /** A shape's text as its points; an error says what is wrong with it. */
@@ -106,7 +121,7 @@ function cornerNodes(corners: readonly Corner[], bends: readonly (Bend | null)[]
   // How much the edge after corner `i` has of what the two curves on it ask for.
   const share = (i: number) => { const asked = at(i).after + at(i + 1).before; return asked ? Math.min(1, apart(at(i), at(i + 1)) / asked) : 1; };
   const fit = (i: number) => Math.min(share(i - 1), share(i));
-  const meets = (i: number) => { const long = apart(at(i), at(i + 1)), asked = at(i).after + at(i + 1).before; return at(i).after && at(i + 1).before && asked < long && long - asked <= long * FLAT && fit(i) === 1 && fit(i + 1) === 1 ? long / asked : 1; };
+  const meets = (i: number) => { const long = apart(at(i), at(i + 1)), asked = at(i).after + at(i + 1).before; return at(i).after && at(i + 1).before && asked < long && short(long - asked, long) && fit(i) === 1 && fit(i + 1) === 1 ? long / asked : 1; };
   const out: Open[] = [];
   const add = (at: Pt, into?: Pt, leaves?: Pt) => {
     const p = on(at.x, at.y), last = out.at(-1), handles = { ...(into && { in: on(into.x, into.y) }), ...(leaves && { out: on(leaves.x, leaves.y) }) };

@@ -54,7 +54,7 @@ const ruler = (tag: string, min: number, max: number): Axis => ({ tag, min, defa
 
 /** Pairs named one by one; more are only counted. */
 const PAIRS_NAMED = 6;
-/** The most letters drawn by hand named one by one; more are counted. */
+/** The most letters drawn by hand that Adjust lists; a button shows the rest. */
 export const LETTERS_NAMED = 6;
 
 /**
@@ -86,7 +86,7 @@ export function valueList(font: CatalogFont, values: Readonly<Record<string, num
   return [...axes, ...own].filter((r) => values[r.tag] !== undefined).map((r) => `${r.label} ${shownValue(r.sign * values[r.tag]! + 0, r.axis, r.unit)}`);
 }
 
-/** `brief`: many letters drawn by hand are counted, where a list of what differs would name each. */
+/** `brief`: letters drawn by hand are counted, where a list of what differs would name each. */
 function movedAxes(state: EditorState, brief = false): Moved[] {
   const { axes, own } = cards(state.font), moved = (r: { tag: string }) => r.tag in state.settings.axes;
   const row = (r: (typeof axes)[number]) => ({
@@ -96,7 +96,7 @@ function movedAxes(state: EditorState, brief = false): Moved[] {
   const by = new Map<string, string[]>();
   for (const [c, from] of Object.entries(state.settings.mix)) by.set(from, [...(by.get(from) ?? []), c]);
   const mixed = [...by].map(([from, cs]) => ({ label: t("mix.row", { chars: cs.join(" "), family: state.font.mixed?.families[from] ?? from }), from: null, to: "", key: `mix ${from}` }));
-  const drawings = Object.entries(state.settings.drawings), drawn = brief && drawings.length > LETTERS_NAMED ? [{ label: t("draw.many", { n: drawings.length }), from: null, to: "" }] : drawings.map(([c, made]) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "", made, name: charName(c) }));
+  const drawings = Object.entries(state.settings.drawings), drawn = brief && drawings.length > 1 ? [{ label: t("draw.many", { n: drawings.length }), from: null, to: "" }] : drawings.map(([c, made]) => ({ label: t("draw.row", { char: charName(c) }), from: null, to: "", made, name: charName(c) }));
   const kerns = Object.entries(state.settings.kerns);
   const kerned = kerns.length > PAIRS_NAMED ? [{ label: t("kern.many", { n: kerns.length }), from: null, to: "", key: "kern", made: state.settings.kerns }]
     : kerns.map(([pair, room]) => ({ label: t("kern.row", { pair, room: num(room) }), from: null, to: "", key: `kern ${pair}`, name: pair }));

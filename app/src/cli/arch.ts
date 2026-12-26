@@ -4,6 +4,7 @@
  *   arch 90,78 0,0 380,510          the arch of n; from 380,500 to 0,-10 it is that of u
  *   bowl 90,78 0,-10 430,510        the bowl of b and p; from 430,-10 to 0,510 it is that of d and q
  *   arch 90,78 0,0 380,510/190,210  its roundings: 190 along the top, 210 down the side
+ *   arch 90,78 round 0,0 380,510    its foot is a half circle
  *
  * The stem is a shape of its own, as thick as the stroke, with its outer edge at the first corner.
  */
@@ -18,7 +19,7 @@ export type Cut = Pt & { readonly before: number; readonly after: number };
 const dropOf = (level: number) => 10 + 0.38 * level;
 
 /** The outline of an arch, or the outside of a bowl and the space in it. `less`: told where a radius had no room. */
-export function grown(kind: "arch" | "bowl", { upright, level }: Pen, stem: Pt, far: Cut, less?: (corner: Pt & { asked: number; got: number }) => void): Cut[][] {
+export function grown(kind: "arch" | "bowl", { upright, level }: Pen, stem: Pt, far: Cut, less?: (corner: Pt & { asked: number; got: number }) => void, soft = false): Cut[][] {
   const w = Math.abs(far.x - stem.x), h = Math.abs(far.y - stem.y), sides = kind === "bowl" ? 2 : 1;
   if (w <= 2 * upright) throw new Error(`the ${kind} is ${Math.round(w)} wide, which leaves no space between two strokes of ${upright}: move its second corner`);
   if (h <= sides * level) throw new Error(`the ${kind} is ${Math.round(h)} high, which leaves no space in it: move its second corner`);
@@ -33,6 +34,6 @@ export function grown(kind: "arch" | "bowl", { upright, level }: Pen, stem: Pt, 
     [to(at.by, 0, at.rx, at.ry), to(at.by, h, at.ry, at.rx), to(w, h, rx, ry), to(w, 0, ry, rx)],
     [to(upright, level, ix * kx, iy * ky), to(upright, h - level, iy * ky, ix * kx), to(w - upright, h - level, ix, iy), to(w - upright, level, iy, ix)],
   ];
-  const foot = Math.max(0, Math.min(h * 0.45, h - at.ry, h - level - iy * ky));
-  return [[to(at.by, foot), to(at.by, h, at.ry, at.rx), to(w, h, rx, ry), to(w, 0), to(w - upright, 0), to(w - upright, h - level, iy, ix), to(upright, h - level, ix * kx, iy * ky), to(upright, foot)]];
+  const foot = Math.max(0, Math.min(h * 0.45, h - at.ry, h - level - iy * ky)), end = soft ? upright / 2 : 0;
+  return [[to(at.by, foot), to(at.by, h, at.ry, at.rx), to(w, h, rx, ry), to(w, 0, end, end), to(w - upright, 0, end, end), to(w - upright, h - level, iy, ix), to(upright, h - level, ix * kx, iy * ky), to(upright, foot)]];
 }

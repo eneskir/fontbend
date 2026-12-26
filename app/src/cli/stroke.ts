@@ -2,7 +2,7 @@
  * A stroke of even thickness as closed outlines. The thickness is what an oval nib gives: one number where the edge
  * runs upright, another where it runs level, and what lies between them on a slope or around a curve. An end is cut
  * level where the stroke runs more upright than level, else upright, as the letters of most alphabets are; so is the
- * point of a sharp turn, which would run far past the place it was written at.
+ * point of a sharp turn, which would run far past the place it was written at. Or both ends are round.
  */
 import { along } from "../core/fit";
 import type { Node, Shape } from "../core/shapes";
@@ -12,6 +12,8 @@ import type { Pt } from "../core/svg";
 export type Pen = { readonly upright: number; readonly level: number; readonly inside: number };
 /** Where a stroke's ink lies: inside the turns its way makes, so that the way is its outer edge, or on one side of it. */
 export const SIDES = ["outside", "left", "right"] as const;
+/** The word for a stroke whose ends are half circles; they reach as far as its way does. */
+export const ROUND_ENDS = "round";
 /** Without any of these words its way runs along its middle. */
 export type Side = "middle" | (typeof SIDES)[number];
 
@@ -220,12 +222,26 @@ function trimmed(one: readonly Piece[], two: readonly Piece[]): [Piece[], Piece[
   return [[...first.slice(0, -1), ...(last ? [{ ...last, to: p }] : []), { ...a, from: p, to: p }], [{ ...rest, from: p }, ...two.slice(1)]];
 }
 
-/** One edge of the stroke: every piece moved `by` its thickness to the left, and joined again. */
-function edge(way: readonly Piece[], pen: Pen, by: number, closed: boolean, wrong: Wrong): Node[] {
+/** The way without its last bit, half as long as the stroke is thick there: a round end takes its place. */
+function shortened(way: readonly Piece[], pen: Pen, wrong: () => Error): Piece[] {
+  const out = [...way], last = out.at(-1)!, a = across(pen, last.arrives);
+  for (let rest = Math.hypot(a.x, a.y) / 2; ;) {
+    const p = out.pop();
+    if (!p) throw wrong();
+    const steps = Array.from({ length: 65 }, (_, i) => at(p, 1 - i / 64).p);
+    let k = 1, gone = 0;
+    for (; k < 65; k++) { const d = long(steps[k - 1]!, steps[k]!); if (gone + d > rest) { k += (rest - gone) / d - 1; break; } gone += d; }
+    if (k < 64) return [...out, parted(p, 1 - k / 64)[0]];
+    rest -= gone;
+  }
+}
+
+/** One edge of the stroke: every piece moved `by` its thickness to the left, and joined again. `cut`: whether its ends are cut level or upright. */
+function edge(way: readonly Piece[], pen: Pen, by: number, closed: boolean, wrong: Wrong, cut = true): Node[] {
   const N = way.length, joint = (i: number): Turn | "end" => (!closed && (i < 0 || i === N - 1) ? "end" : turnOf(way[(i + N) % N]!.arrives, way[(i + 1) % N]!.leaves));
   /** Whether this edge lies on the inner side of the corner after piece `i`. */
   const within = (i: number) => cross(way[(i + N) % N]!.arrives, way[(i + 1) % N]!.leaves) * by > 0;
-  const cutAt = (i: number) => { const j = joint(i); return j === "end" || (j === "back" && Math.abs(by) === 0.5 && !within(i)); };
+  const cutAt = (i: number) => { const j = joint(i); return (j === "end" && cut) || (j === "back" && Math.abs(by) === 0.5 && !within(i)); };
   const fail = (piece: Piece): never => { throw wrong("the stroke is thicker than there is room for", piece.from, piece.to); };
   const chains = way.map((piece, i): Piece[] => {
     if (!by) return [piece];
@@ -290,6 +306,24 @@ function edge(way: readonly Piece[], pen: Pen, by: number, closed: boolean, wron
   return nodes;
 }
 
+/**
+ * A round end from the last point of one edge to the first of the other, for a stroke that arrives there along `way`:
+ * half a circle, with points where it reaches furthest left, right, up or down.
+ */
+function capped(left: Node[], right: Node[], way: Pt): Node[] {
+  const l = left.at(-1)!, r = right[0]!, half = { x: (l.x - r.x) / 2, y: (l.y - r.y) / 2 }, far = Math.hypot(half.x, half.y), whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  const place = (t: number) => add(add(add(r, half), half, Math.cos(t)), way, far * Math.sin(t)), ahead = (t: number): Pt => ({ x: far * way.x * Math.cos(t) - half.x * Math.sin(t), y: far * way.y * Math.cos(t) - half.y * Math.sin(t) });
+  const furthest = (k: "x" | "y") => { const t = Math.atan(far * way[k] / half[k]); return t < 0 ? t + Math.PI : t; };
+  const stops = [0, ...[furthest("x"), furthest("y")].filter((t) => t > BESIDE_END && t < Math.PI - BESIDE_END).sort((a, b) => a - b), Math.PI];
+  // How far a handle reaches for an arc of that turn.
+  const reach = (i: number) => (4 / 3) * Math.tan((stops[i + 1]! - stops[i]!) / 4), last = stops.length - 1;
+  left[left.length - 1] = { ...l, out: whole(add(l, ahead(0), reach(0))) };
+  right[0] = { ...r, in: whole(add(r, ahead(Math.PI), -reach(last - 1))) };
+  return stops.slice(1, -1).map((t, i) => { const p = place(t), w = ahead(t); return { ...whole(p), in: whole(add(p, w, -reach(i))), out: whole(add(p, w, reach(i + 1))) }; });
+}
+/** A furthest place that lies this near the half circle's own ends, in radians, needs no point beside them. */
+const BESIDE_END = 0.2;
+
 const turned = (nodes: readonly Node[]): Node[] => [...nodes].reverse().map(({ in: a, out: b, ...p }) => ({ ...p, ...(b && { in: b }), ...(a && { out: a }) }));
 const area = (nodes: readonly Pt[]) => nodes.reduce((n, p, i) => { const q = nodes[(i + 1) % nodes.length]!; return n + p.x * q.y - q.x * p.y; }, 0);
 
@@ -347,7 +381,7 @@ function proven(shapes: readonly Shape[], way: readonly Piece[], pen: Pen, by: r
 }
 
 /** The ink a pen leaves along the way through `nodes`. `written`: the places its text names, for what an error says. */
-export function strokeOf(nodes: readonly Node[], pen: Pen, where: Side, closed: boolean, written: readonly Pt[] = nodes): Shape[] {
+export function strokeOf(nodes: readonly Node[], pen: Pen, where: Side, closed: boolean, written: readonly Pt[] = nodes, round = false): Shape[] {
   const name = (p: Pt) => { const { x, y } = written.reduce((a, b) => (long(b, p) < long(a, p) ? b : a)); return `${Math.round(x)},${Math.round(y)}`; };
   const wrong: Wrong = (what, a, b = a) => new Error(name(a) === name(b) ? `at ${name(a)} ${what}` : `between ${name(a)} and ${name(b)} ${what}`);
   const pieces = piecesOf(nodes, closed);
@@ -355,8 +389,13 @@ export function strokeOf(nodes: readonly Node[], pen: Pen, where: Side, closed: 
   const side = where === "outside" ? inward(pieces, closed) : where, by = side === "middle" ? [0.5, -0.5] as const : side === "left" ? [1, 0] as const : [0, -1] as const;
   // A curve that rounds one corner stays whole where an edge of it would fold.
   const whole = (p: Piece) => { const folded = p.reach ? by.map((k) => beside(p, pen, k)).filter((spots) => foldsOf(spots).some((b) => b)) : []; return folded.length > 0 && folded.every((spots) => alike(p, spots, pen) ?? cornered(p, spots, pen, [false, false])?.length === 1); };
-  const way = pieces.flatMap((p) => (whole(p) ? [p] : atTurns(p)));
-  const [left, right] = by.map((k) => edge(way, pen, k, closed, wrong)) as [Node[], Node[]];
+  const all = pieces.flatMap((p) => (whole(p) ? [p] : atTurns(p))), short = () => wrong("the stroke is too short for two round ends", all[0]!.from, all.at(-1)!.to);
+  const way = round && !closed ? flipped(shortened(flipped(shortened(all, pen, short)), pen, short)) : all;
+  const [left, right] = by.map((k) => edge(way, pen, k, closed, wrong, !round)) as [Node[], Node[]];
+  if (round && !closed) {
+    const back = turned(right), first = way[0]!.leaves, end = capped(left, back, way.at(-1)!.arrives), start = capped(back, left, { x: -first.x, y: -first.y });
+    return proven([{ ink: "add", nodes: [...left, ...end, ...back, ...start] }], way, pen, by, closed, wrong);
+  }
   if (!closed) return proven([{ ink: "add", nodes: [...left, ...turned(right)] }], way, pen, by, closed, wrong);
   const [one, two] = [left, right].map((e) => area(flat(e))) as [number, number], [outer, inner] = Math.abs(one) > Math.abs(two) ? [left, right] : [right, left];
   if (inner.length < 2 || one * two <= 0) throw new Error("the stroke is so thick that nothing is open inside, or its way crosses itself");

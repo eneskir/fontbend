@@ -40,12 +40,17 @@ const isSize = (v: unknown): v is Size => isNumber(v) || (typeof v === "string" 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v), isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const list = (words: readonly string[]) => words.join(", ");
 
-/** The font the file's text describes; an error names the place that can't be read. */
-export function readSource(text: string): Source {
+/** What stands in the file's text, not read as a font yet. */
+function dataOf(text: string): Record<string, unknown> {
   let data: unknown;
   try { data = JSON.parse(text); } catch (e) { throw new Error(`the file is not JSON: ${(e as Error).message}`); }
   if (!isObject(data)) throw new Error("the file is not a font: it starts with {");
-  const odd = Object.keys(data).find((k) => !KEYS.includes(k));
+  return data;
+}
+
+/** The font the file's text describes; an error names the place that can't be read. */
+export function readSource(text: string): Source {
+  const data = dataOf(text), odd = Object.keys(data).find((k) => !KEYS.includes(k));
   if (odd) throw new Error(`"${odd}" means nothing here; the file has ${list(KEYS)}`);
   const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, space, pairs, evenPairs, settings } = data;
   if (typeof name !== "string" || !name.trim()) throw new Error("name: write the font's name");
@@ -71,17 +76,18 @@ export function readSource(text: string): Source {
     if (!pairChars(pair)) throw new Error(`pairs: "${pair}" is not two characters`);
     if (room < KERN_RANGE.min || room > KERN_RANGE.max) throw new Error(`pairs: "${pair}" is ${room}; it goes from ${KERN_RANGE.min} to ${KERN_RANGE.max}`);
   }
-  // Every letter is read once here, so a mistake shows with its place, whatever is asked of the font.
-  for (const c of Object.keys(source.letters)) drawnLetter(source, c);
+  // Every letter is read once here, so all mistakes show with their places, whatever is asked of the font.
+  const wrong = Object.keys(source.letters).flatMap((c) => { try { drawnLetter(source, c); return []; } catch (e) { return [(e as Error).message]; } });
+  if (wrong.length) throw new Error([...new Set(wrong)].join("\n"));
   return source;
 }
 
-/** `source` with the keys in `text` put in or, where they are null, taken away; `touched` names what changed. */
-export function changed(source: Source, text: string): { readonly source: Source; readonly touched: readonly string[] } {
+/** The font in `file` with the keys in `text` put in or, where they are null, taken away; `touched` names what changed. Only the outcome has to be a font, so a letter that can't be read is mended this way too. */
+export function changed(file: string, text: string): { readonly source: Source; readonly touched: readonly string[] } {
   let set: unknown;
   try { set = JSON.parse(text); } catch (e) { throw new Error(`the change is not JSON: ${(e as Error).message}`); }
   if (!isObject(set) || !Object.keys(set).length) throw new Error(`write the change with the file's own keys: ${list(KEYS)}`);
-  const next: Record<string, unknown> = { ...source }, touched: string[] = [];
+  const next = dataOf(file), touched: string[] = [];
   for (const [key, value] of Object.entries(set)) {
     if (value === null && next[key] === undefined) throw new Error(`there is no "${key}" to take away`);
     if (!isObject(value)) { if (value === null) delete next[key]; else next[key] = value; touched.push(key); continue; }
@@ -141,7 +147,8 @@ function readLetters(data: unknown): Record<string, LetterText> {
     if (!isObject(l)) throw new Error(`${c}: write { "advance": 600, "shapes": ["…"] }`);
     const odd = Object.keys(l).find((k) => !LETTER_KEYS.includes(k)), { advance, sides } = l;
     if (odd) throw new Error(`${c}: "${odd}" means nothing here; a letter has ${list(LETTER_KEYS)}`);
-    if ((advance === undefined) === (sides === undefined)) throw new Error(`${c}: give its "advance", or the room at its two "sides" as [left, right]`);
+    if (advance !== undefined && sides !== undefined) throw new Error(`${c}: it has "advance" and "sides"; keep one, as sides set the width too`);
+    if (advance === undefined && sides === undefined) throw new Error(`${c}: give its "advance", or the room at its two "sides" as [left, right]`);
     if (advance !== undefined && !(isSize(advance) && (typeof advance === "string" || advance >= 0))) throw new Error(`${c}: its advance is no width`);
     if (sides !== undefined && !(Array.isArray(sides) && sides.length === 2 && sides.every(isSize))) throw new Error(`${c}: write its sides as [left, right]`);
     return [c, { ...(advance !== undefined ? { advance } : { sides: sides as [Size, Size] }), shapes: lines(c, l.shapes) }];
@@ -159,6 +166,9 @@ function near(c: string, drawn: Drawn): Drawn {
 
 const moved = (shapes: readonly Shape[], to: (p: { x: number; y: number }) => { x: number; y: number }): Shape[] =>
   shapes.map((s) => ({ ...s, nodes: s.nodes.map((p): Node => ({ ...p, ...to(p), ...(p.in && { in: to(p.in) }), ...(p.out && { out: to(p.out) }) })) }));
+
+/** A part made smaller or larger, and one turned against the clock. */
+const SCALED = /^([0-9.]+)%(?:,([0-9.]+)%)?$/, TURNED = /^(-?[0-9.]+)deg$/;
 
 /** What `make` gives; an error says where it is. */
 function placed<T>(at: string, make: () => T): T {
@@ -181,12 +191,14 @@ function shapesIn(source: Source, where: string, texts: readonly string[], withi
       shapes = shapes.map((s) => ({ ...s, ink: "cut" }));
     }
     for (const word of rest.trim().split(/ +/).filter(Boolean)) {
-      // Turned over where it stands, whatever came before.
-      const by = /^(-?[0-9.]+),(-?[0-9.]+)$/.exec(word), box = boxOf(shapes);
+      // Turned over where its ink stands, whatever came before; how far a cut reaches past the ink moves nothing.
+      const by = /^(-?[0-9.]+),(-?[0-9.]+)$/.exec(word), box = inkBoxOf(shapes) ?? boxOf(shapes);
       if (by) shapes = moved(shapes, (p) => ({ x: Math.round(p.x + Number(by[1])), y: Math.round(p.y + Number(by[2])) }));
       else if (word === "mirror" && box) shapes = moved(shapes, (p) => ({ x: box.l + box.r - p.x, y: p.y }));
       else if (word === "flip" && box) shapes = moved(shapes, (p) => ({ x: p.x, y: box.b + box.t - p.y }));
-      else throw new Error(`${at}: "${word}" after @${name}; it takes x,y to move it, mirror and flip to turn it over where it stands`);
+      else if (box && SCALED.test(word)) { const [, w, h = w] = SCALED.exec(word)!, x = (box.l + box.r) / 2, y = (box.b + box.t) / 2; shapes = moved(shapes, (p) => ({ x: Math.round(x + (p.x - x) * Number(w) / 100), y: Math.round(y + (p.y - y) * Number(h) / 100) })); }
+      else if (box && TURNED.test(word)) { const a = Number(TURNED.exec(word)![1]) * Math.PI / 180, x = (box.l + box.r) / 2, y = (box.b + box.t) / 2; shapes = moved(shapes, (p) => ({ x: Math.round(x + (p.x - x) * Math.cos(a) - (p.y - y) * Math.sin(a)), y: Math.round(y + (p.x - x) * Math.sin(a) + (p.y - y) * Math.cos(a)) })); }
+      else throw new Error(`${at}: "${word}" after @${name}; it takes x,y to move it, and mirror, flip, 90% (or 90%,110%: width, height) and 30deg to change it where it stands`);
     }
     return shapes;
   });

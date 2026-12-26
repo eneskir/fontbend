@@ -53,6 +53,18 @@ describe("the check of a font", () => {
     expect(two[0]).toMatch(/^stroke I: its thickest upright stroke is 120,/);
   });
 
+  it("takes the thin end of a serif for no stem in S, and for one in I", async () => {
+    const thin = { sides: [60, 60], shapes: ["0,0 0,700 40,700 40,0"] };
+    expect(await said({ letters: { S: thin, I: thin } }, "stroke")).toEqual([expect.stringMatching(/^stroke I: its thickest upright stroke is 40,/)]);
+  });
+
+  it("asks for no pairs where every letter is as wide as the others", async () => {
+    const all = (wide: number) => Object.fromEntries([..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"].map((c) => [c, { advance: c === "n" ? wide : 700, shapes: ["100,0 100,500 600,500 600,0"] }]));
+    const slanted = { V: { advance: 700, shapes: ["20,700 120,700 350,0 250,0", "680,700 580,700 250,0 350,0"] }, A: { advance: 700, shapes: ["20,0 120,0 350,700 250,700", "680,0 580,0 250,700 350,700"] } };
+    expect(await said({ evenPairs: false, letters: { ...all(700), ...slanted } }, "pair")).toEqual([]);
+    expect(await said({ evenPairs: false, letters: { ...all(720), ...slanted } }, "pair")).not.toEqual([]);
+  });
+
   it("names a bar thicker than the others", async () => {
     const { stem, bar } = KITS.plain, four = (b: number) => ({ alphabet: KITS.plain, letters: { 4: { sides: [20, 20], shapes: [`stroke ${stem},${bar} 330,0 330,700`, `stroke ${stem},${bar} left ${stem / 2},180 330,700`, `0,150 0,${150 + b} 480,${150 + b} 480,150`] } } });
     expect(await said(four(bar * 1.6), "stroke")).toEqual([expect.stringMatching(new RegExp(`^stroke 4: its thickest level stroke is ${Math.round(bar * 1.6)}, most others' (${bar}|${bar + 1})$`))]);

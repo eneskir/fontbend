@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawnLetter, readSource, writeSource } from "./source";
+import { changed, drawnLetter, readSource, writeSource } from "./source";
 
 const file = (rest: object) => JSON.stringify({ name: "Trial", ...rest });
 const fails = (rest: object) => { try { readSource(file(rest)); } catch (e) { return (e as Error).message; } return ""; };
@@ -18,7 +18,7 @@ describe("a font file", () => {
     expect(s.alphabet!.stem).toBe(110);
   });
 
-  it("uses a part wherever a letter names it, moved, mirrored, flipped or cut out", () => {
+  it("uses a part wherever a letter names it, moved, mirrored, flipped, scaled, turned or cut out", () => {
     const parts = { foot: "0,0 0,100 200,0" }, of = (shape: string) => drawnLetter(readSource(file({ parts, letters: { a: { advance: 500, shapes: [STEM, shape] } } })), "a")!.shapes[1]!;
     const at = (shape: string) => of(shape).nodes.map((p) => `${p.x},${p.y}`).join(" ");
     expect(at("@foot")).toBe("0,0 0,100 200,0");
@@ -28,7 +28,24 @@ describe("a font file", () => {
     // Turned over where it stands, so the order of the words changes nothing.
     expect(at("@foot 30,-10 mirror")).toBe("230,-10 230,90 30,-10");
     expect(at("@foot mirror 30,-10")).toBe(at("@foot 30,-10 mirror"));
+    // Smaller, larger or turned: its middle stays.
+    expect(at("@foot 50%")).toBe("50,25 50,75 150,25");
+    expect(at("@foot 100%,200%")).toBe("0,-50 0,150 200,-50");
+    expect(at("@foot 90deg")).toBe("150,-50 50,-50 150,150");
     expect(of("cut @foot").ink).toBe("cut");
+  });
+
+  it("turns a letter over where its ink stands, however far a cut reaches past it", () => {
+    const n = [STEM, "cut 90,-300 90,900 110,900 110,-300"], s = readSource(file({ letters: { n: { sides: [0, 0], shapes: n }, u: { sides: [0, 0], shapes: ["@n flip"] } } }));
+    expect(drawnLetter(s, "u")!.shapes[0]!.nodes.map((p) => p.y)).toEqual([700, 0, 0, 700]);
+  });
+
+  it("mends a letter that can't be read", () => {
+    const torn = file({ letters: { l: { advance: 200, shapes: [STEM] }, i: { advance: 200, shapes: ["0,0 9;9"] } } });
+    expect(() => changed(torn, '{"letters": {"l": null}}')).toThrow('i: "9;9" is no corner');
+    const { source, touched } = changed(torn, JSON.stringify({ letters: { i: { advance: 200, shapes: [STEM] } } }));
+    expect(touched).toEqual(["i"]);
+    expect(Object.keys(source.letters)).toEqual(["l", "i"]);
   });
 
   it("builds a letter on another, drawn in the file or the alphabet's own", () => {
@@ -50,6 +67,9 @@ describe("a font file", () => {
   it("says where a mistake is", () => {
     expect(fails({ letters: { B: { advance: 500, shapes: [STEM, "0,0 0;5 9,9"] } } })).toBe('B, shape 2: "0;5" is no corner: write x,y or x,y/radius');
     expect(fails({ letters: { B: { advance: 500, shapes: ["@bowl"] } } })).toBe('B: there is no part or letter "bowl"');
+    // Every letter that can't be read is named, not only the first.
+    expect(fails({ letters: { B: { advance: 9, shapes: ["@no1"] }, C: { advance: 9, shapes: ["0,0 mirror 9,9"] } } })).toMatch(/^B: .*no1.*\nC: "mirror" changes a part/);
+    expect(fails({ letters: { B: { advance: 9, shapes: ["0,0/40 (0,10 5,20) 9,30 9,0"] } } })).toContain("as in /60,0");
     expect(fails({ parts: { a1: ["@b1"], b1: ["@a1"] }, letters: { B: { advance: 9, shapes: ["@a1"] } } })).toContain("is made of itself");
     expect(fails({ letters: { B: { shapes: [STEM] } } })).toContain('B: give its "advance"');
     expect(fails({ letters: { B: { advance: 9, width: 3, shapes: [STEM] } } })).toContain('"width" means nothing here');

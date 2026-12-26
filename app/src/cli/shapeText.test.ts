@@ -27,7 +27,7 @@ describe("a shape's corners", () => {
     const { nodes } = readShape("0,0 0,700 (0,900 300,500) 300,700 300,0/100");
     expect(nodes.slice(1, 3)).toEqual([{ x: 0, y: 700, out: { x: 0, y: 900 } }, { x: 300, y: 700, in: { x: 300, y: 500 } }]);
     expect(readShape("0,0 100,200 300,0 (200,-50 50,-50)").nodes[0]).toEqual({ x: 0, y: 0, in: { x: 50, y: -50 } });
-    expect(fails("0,0 0,700/20 (0,900 300,500) 300,700")).toContain("the curve after 0,700");
+    expect(fails("0,0 0,700/20 (0,900 300,500) 300,700")).toContain("the free curve from 0,700 to 300,700 meets a rounded corner at its start");
     expect(fails("0,0 0,700 (0,900) 300,700")).toContain("write its two handles");
     expect(fails("(0,900 1,1) 0,0 0,700 300,700")).toContain("between two corners");
   });

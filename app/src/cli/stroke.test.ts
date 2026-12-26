@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { Node, Shape } from "../core/shapes";
-import type { Pt } from "../core/svg";
+import { drawnOutline, type Node, type Shape } from "../core/shapes";
+import { readOutline, type Pt } from "../core/svg";
 import { readShapes, writeShape } from "./shapeText";
 
 const text = (line: string) => readShapes(line).map((s) => writeShape(s));
 const cubic = (a: Node, b: Node, t: number): Pt => { const u = 1 - t, p = a.out ?? a, q = b.in ?? b, k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const; return { x: k[0] * a.x + k[1] * p.x + k[2] * q.x + k[3] * b.x, y: k[0] * a.y + k[1] * p.y + k[2] * q.y + k[3] * b.y }; };
 /** Places along an edge. */
 const along = ({ nodes }: Shape, steps = 40): Pt[] => nodes.flatMap((a, i) => Array.from({ length: steps }, (_, k) => cubic(a, nodes[(i + 1) % nodes.length]!, k / steps)));
+/** How many points of a shape are corners: its edge turns there by more than 3 degrees. */
+const cornersIn = ({ nodes }: Shape) => nodes.filter((p, i) => {
+  const a = p.in ?? nodes.at(i - 1)!, b = p.out ?? nodes[(i + 1) % nodes.length]!, u = { x: p.x - a.x, y: p.y - a.y }, v = { x: b.x - p.x, y: b.y - p.y };
+  return Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y)) > 0.052;
+}).length;
 /** The thinnest and the thickest a ring is: from each place on its inner edge the shortest way out. */
 function thickness([outer, inner]: Shape[]): { readonly least: number; readonly most: number } {
   const edge = along(outer!, 300), ways = along(inner!).map((p) => Math.min(...edge.map((q) => Math.hypot(q.x - p.x, q.y - p.y))));
@@ -14,6 +19,12 @@ function thickness([outer, inner]: Shape[]): { readonly least: number; readonly 
 }
 
 describe("a stroke", () => {
+  it("leaves no empty contour where round ends lie on each other", () => {
+    const l = drawnOutline({ shapes: ["stroke 160,130 round 80,0 80,700", "stroke 160,130 round 15,65 440,65"].flatMap((line) => readShapes(line)), advance: 500 })!, glyph = readOutline(l.d, 1000)!;
+    expect(glyph.ends).toHaveLength(1);
+    expect(glyph.points.filter((p, i, all) => { const q = all[(i + 1) % all.length]!; return p.x === q.x && p.y === q.y; })).toEqual([]);
+  });
+
   it("stands upright and lies level with ends cut straight", () => {
     expect(text("stroke 100,80 50,0 50,700")).toEqual(["0,0 0,700 100,700 100,0"]);
     expect(text("stroke 100,80 0,40 300,40")).toEqual(["0,80 300,80 300,0 0,0"]);
@@ -28,6 +39,32 @@ describe("a stroke", () => {
     const wide = Math.abs(nodes[0]!.x - nodes.at(-1)!.x), across = wide * Math.cos(Math.atan2(200, 700));
     expect(across).toBeGreaterThan(97);
     expect(across).toBeLessThan(100);
+  });
+
+  it("ends in half circles as far as its way goes, after the word round", () => {
+    const [stem] = readShapes("stroke 100,80 round 50,0 50,700") as [Shape], [bar] = readShapes("stroke 100,80 round 0,40 300,40") as [Shape];
+    expect(stem.nodes.map((p) => `${p.x},${p.y}`)).toEqual(["0,50", "0,650", "50,700", "100,650", "100,50", "50,0"]);
+    expect(cornersIn(stem)).toBe(0);
+    expect(bar.nodes.map((p) => `${p.x},${p.y}`)).toEqual(["40,80", "260,80", "300,40", "260,0", "40,0", "0,40"]);
+    // Every place of a round end is as far from its middle as half the stroke is thick.
+    for (const p of along(stem).filter((q) => q.y > 650)) expect(Math.hypot(p.x - 50, p.y - 650)).toBeCloseTo(50, -0.3);
+    expect(text("stroke 100,80 left round 100,0 100,700")).toEqual(text("stroke 100,80 round 50,0 50,700"));
+    expect(readShapes("cut stroke 40 round 0,0 0,200")[0]!.ink).toBe("cut");
+    // Around a curve, past a corner and on a slope too.
+    for (const line of ["stroke 100,80 outside round 300,60 (250,0 200,0) 150,0 (60,0 0,60) 0,150 0,400", "stroke 100,80 round 0,0 300,600", "stroke 100,80 round 0,300 200,0 400,300"]) {
+      const corners = cornersIn(readShapes(line)[0]!);
+      if (line.includes("400,300")) expect(corners).toBeGreaterThan(0); else expect(corners).toBe(0);
+    }
+    // On a slope its points stand where it reaches furthest, not a few units beside such a place.
+    const slope = readShapes("stroke 120 round 100,100 400,500")[0]!.nodes, box = { l: Math.min(...along({ ink: "add", nodes: slope }).map((p) => p.x)), t: Math.max(...along({ ink: "add", nodes: slope }).map((p) => p.y)) };
+    expect(slope).toHaveLength(8);
+    expect(Math.min(...slope.map((p) => p.x))).toBeCloseTo(box.l, -0.3);
+    expect(Math.max(...slope.map((p) => p.y))).toBeCloseTo(box.t, -0.3);
+    expect(() => readShapes("stroke 100,80 round 0,0 0,60")).toThrow("between 0,0 and 0,60 the stroke is too short for two round ends");
+    expect(() => readShapes("stroke 100,80 0,0/20 0,600")).toThrow("write 'round' after the thickness");
+    const foot = readShapes("arch 100,80 round 0,0 380,510")[0]!.nodes;
+    expect(foot.some((p) => p.x === 330 && p.y === 0)).toBe(true);
+    expect(foot.some((p) => p.x === 380 && p.y === 0)).toBe(false);
   });
 
   it("grows an arch and a bowl out of a stem, the same on either side of it", () => {

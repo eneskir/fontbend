@@ -7,9 +7,10 @@ import { BLANK_CHARS } from "./blank";
 import type { Drawing, Drawings } from "./draw";
 import { branching, INNER, meeting, within, type Rounding } from "./joins";
 import { kitAccents, kitLatin, type Accent } from "./kitLatin";
-import { withOwnAccents } from "./ownAccents";
+import { OVERSHOOT, withOwnAccents } from "./ownAccents";
+import { handOf, ownSigns } from "./ownSigns";
 import { kitSigns } from "./kitSigns";
-import { moveNodes, rectangle } from "./shapeEdit";
+import { boxOf, inkBoxOf, moveNodes, rectangle } from "./shapeEdit";
 import { drawnOutline, shapesOf, type Drawn, type Node, type Shape } from "./shapes";
 import type { Outline, Pt } from "./svg";
 
@@ -316,7 +317,7 @@ export const kitMark = (kit: Kit, c: string, width: number): Outline | null => {
   return accent ? drawnOutline({ shapes: accent.draw(-width / 2, width / 2), advance: 0 }) : null;
 };
 
-function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
+function letters(kit: Kit, own: Drawings = {}): Readonly<Record<string, () => Letter>> {
   const parts = tools(kit), { bend, S, S2, H, X, N, C, O, OC, F, inside, wide, narrow, over, deep, notched, top, ct, tail, c3, f3, dotHigh, aboveDot, B,
     letter, stroke, bowl, notch, mirrored, turned, slant, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, under, pee, six, two, treble, five, eight } = parts, { slantTo } = parts, T = top - H / 2, x3 = parts.three(X + 2 * over);
   const with2 = (base: Letter, more: readonly Shape[]): Letter => ({ shapes: [...base.shapes, ...more], sides: base.sides });
@@ -414,11 +415,14 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
   const bracket = () => { const w = S * 0.92 + inside * 0.42, s = S * 0.92, l = LOW + 60, h = TALL + 10, m = (l + h) / 2, q = (h - l) * 0.3; return [{ ink: "add", nodes: [{ ...at(0, m), in: at(0, m - q), out: at(0, m + q), smooth: true }, { ...at(w - s * 0.8, h), in: at(w - s * 0.8 - (w - s) * 0.5, h - q * 0.42) }, { ...at(w, h), out: at(w - (w - s) * 0.62, h - q * 0.5) }, { ...at(s, m), in: at(s, m + q * 0.86), out: at(s, m - q * 0.86), smooth: true }, { ...at(w, l), in: at(w - (w - s) * 0.62, l + q * 0.5) }, { ...at(w - s * 0.8, l), out: at(w - s * 0.8 - (w - s) * 0.5, l + q * 0.42) }] } as Shape]; };
   // Signs drawn small take heavier strokes, so they look as dark as the letters beside them.
   let heavier: Readonly<Record<string, () => Letter>> | null = null;
-  const forSmall = () => (heavier ??= letters({ ...kit, stem: Math.min(kit.stem * 1.34, Math.max(kit.stem, 205)), bar: Math.min(kit.bar * 1.34, Math.max(kit.bar, 158)), notch: 0 }));
+  const stem = Math.min(kit.stem * 1.34, Math.max(kit.stem, 205)), hand = handOf(own, parts.moved, { small: kit.small, capital: CAP }, { stem: kit.stem, bar: kit.bar, small: stem });
+  // A sign made of letters takes the ones drawn by hand.
+  const byHand = (all: Readonly<Record<string, () => Letter>>, small: boolean) => ({ ...all, ...Object.fromEntries(Object.keys(own).flatMap((c) => (all[c] ? [[c, () => { const sign = hand(c, small); return sign ? letter(sign.shapes, ...all[c]!().sides) : all[c]!(); }] as const] : []))) });
+  const forSmall = () => (heavier ??= byHand(letters({ ...kit, stem, bar: Math.min(kit.bar * 1.34, Math.max(kit.bar, 158)), notch: 0 }), true));
   Object.assign(table, kitLatin(parts, table));
   const plain = { ...table };
   for (const [c, { base, draw }] of accentsOf(kit)) table[c] ??= () => { const b = table[base]!(); return { ...b, shapes: [...b.shapes, ...draw(...reach(b.shapes))] }; };
-  return Object.assign(table, kitSigns(parts, plain, forSmall));
+  return Object.assign(table, kitSigns(parts, byHand(plain, false), forSmall), ownSigns(parts, hand));
 }
 
 /** Room at a letter's side, as a share of the room beside a straight stem. */
@@ -450,26 +454,30 @@ export const kitLetters = (kit: Kit, own: Drawings = {}, chars: Iterable<string>
  * only have the same nodes in the same order. A mark wider than its letter has its room here, as in `kitDrawings`.
  */
 export function kitMaster(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): ReadonlyMap<string, Drawn> {
-  const accents = withOwnAccents(accentsOf(kit), own), wanted = [...chars].filter((c) => !own[c]), apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
+  const accents = withOwnAccents(accentsOf(kit), own, kit.small), wanted = [...chars].filter((c) => !own[c]), apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
   const whole = drawn(kit, own, new Set(wanted.map((c) => apart(c)?.base ?? c)));
   return new Map(wanted.flatMap((c): [string, Drawn][] => {
     const a = apart(c), letter = whole.get(a?.base ?? c);
     if (!a || !letter) return letter ? [[c, letter]] : [];
-    const [l, r] = reach(letter.shapes), marks = a.draw(l, r), [from, to] = reach(marks), before = Math.max(0, l - from), after = Math.max(0, to - r), shapes = [...letter.shapes, ...marks];
+    const [l, r] = reach(letter.shapes), marks = a.draw(l, r, topOf(letter.shapes)), [from, to] = reach(marks), before = Math.max(0, l - from), after = Math.max(0, to - r), shapes = [...letter.shapes, ...marks];
     return [[c, { shapes: moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), before, 0), advance: letter.advance + before + after }]];
   }));
 }
 
 function drawn(kit: Kit, own: Drawings, chars: Iterable<string>): ReadonlyMap<string, Drawn> {
-  const table = letters(kit), accents = withOwnAccents(accentsOf(kit), own), beside = roomOf(kit);
+  const table = letters(kit, own), accents = withOwnAccents(accentsOf(kit), own, kit.small), beside = roomOf(kit);
   return new Map([...chars].flatMap((c): [string, Drawn][] => {
     const accent = accents.get(c), drawing = own[accent?.base ?? ""], base = drawing && drawnOf(drawing);
     const kin = KIN[c], from = kin && own[kin.of], under = from && drawnOf(from);
     if (kin && under?.shapes.length && table[c] && table[kin.of]) return [[c, joinedOn(under, table[c]!(), table[kin.of]!(), kin.at, beside)]];
-    if (accent && base && base.shapes.length) return [[c, { ...base, shapes: [...base.shapes, ...accent.draw(...reach(base.shapes))] }]];
+    if (accent && base && base.shapes.length) {
+      // An accent above keeps its distance from a letter that ends higher or lower than the alphabet's.
+      const top = topOf(base.shapes), marks = accent.draw(...inkReach(base.shapes), top), plain = accent.own ? top : topOf(table[accent.base]!().shapes), up = Math.abs(top - plain) <= OVERSHOOT || boxOf(marks)!.b < plain / 2 ? 0 : n(top - plain);
+      return [[c, { ...base, shapes: [...base.shapes, ...moveNodes(marks, marks.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), 0, up)] }]];
+    }
     if (!table[c]) return [];
     const { shapes, advance } = place(table[accent?.own ? accent.base : c]!(), beside);
-    if (accent?.own) return [[c, { shapes: [...shapes, ...accent.draw(...reach(shapes))], advance }]];
+    if (accent?.own) return [[c, { shapes: [...shapes, ...accent.draw(...reach(shapes), topOf(shapes))], advance }]];
     return [[c, { shapes, advance }]];
   }));
 }
@@ -482,7 +490,7 @@ const KIN: Readonly<Record<string, { readonly of: string; readonly at: 0 | 0.5 |
 /** The user's letter `own` with what the alphabet's `whole` has more than its `plain` one. */
 function joinedOn(own: Drawn, whole: Letter, plain: Letter, at: number, beside: number): Drawn {
   const text = (s: Shape) => JSON.stringify(s), has = new Set(plain.shapes.map(text)), more = whole.shapes.filter((s) => !has.has(text(s)));
-  const [l, r] = reach(own.shapes), [l0, r0] = reach(plain.shapes), by = Math.round(l + (r - l) * at - (l0 + (r0 - l0) * at)), moved = (shapes: readonly Shape[], x: number) => moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), x, 0);
+  const [l, r] = inkReach(own.shapes), [l0, r0] = reach(plain.shapes), by = Math.round(l + (r - l) * at - (l0 + (r0 - l0) * at)), moved = (shapes: readonly Shape[], x: number) => moveNodes(shapes, shapes.flatMap((s, shape) => s.nodes.map((_, node) => ({ shape, node }))), x, 0);
   // What sticks out at the left takes room of its own, as in the alphabet's letter.
   return { shapes: moved([...own.shapes, ...moved(more, by)], Math.max(0, n(l0 - reach(whole.shapes)[0]))), advance: own.advance + place(whole, beside).advance - place(plain, beside).advance };
 }
@@ -494,16 +502,20 @@ export const baseOf = (c: string): string | undefined => accentsOf(KIT).get(c)?.
 export const kitKin = (own: Drawings = {}): ReadonlyMap<string, string> =>
   new Map([...accentsOf(KIT)].filter(([c]) => !own[c]).map(([c, { base }]) => [c, base === "i" ? "ı" : base]));
 
+/** Where the ink ends above. */
+const topOf = (shapes: readonly Shape[]): number => (inkBoxOf(shapes) ?? boxOf(shapes)!).t;
 /** The ink's left and right end. */
 function reach(shapes: readonly Shape[]): [number, number] {
   const xs = shapes.filter((s) => s.ink === "add").flatMap((s) => s.nodes.map((p) => p.x));
   return [Math.min(...xs), Math.max(...xs)];
 }
+/** The same of a letter drawn by hand, whose strokes may have been cut back. */
+const inkReach = (shapes: readonly Shape[]): [number, number] => { const ink = inkBoxOf(shapes); return ink ? [Math.round(ink.l), Math.round(ink.r)] : reach(shapes); };
 export const drawnOf = (d: Drawing): Drawn | null => (d.shapes ? { shapes: d.shapes, advance: d.advance } : shapesOf(d));
 
 /** The alphabet as drawings (core/draw), without the letters in `own`. */
 export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): Drawings {
-  const wanted = [...chars].filter((c) => !own[c]), accents = withOwnAccents(accentsOf(kit), own), out: Record<string, Drawing> = {};
+  const wanted = [...chars].filter((c) => !own[c]), accents = withOwnAccents(accentsOf(kit), own, kit.small), out: Record<string, Drawing> = {};
   // An accent clear of its letter is drawn once and set beside the letter's finished outline, which is most of the work saved.
   const apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
   const whole = kitLetters(kit, own, new Set(wanted.flatMap((c) => { const a = apart(c); return a ? [a.base] : [c]; })));
@@ -514,7 +526,7 @@ export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string
     if (!a) { const o = outlines.get(c)?.outline; if (o) out[c] = o; continue; }
     const under = outlines.get(a.base), base = under?.outline;
     if (!under || !base) continue;
-    const [l, r] = reach(under.drawn.shapes), shapes = tidy(a.draw(l, r)), key = JSON.stringify(shapes.map((s) => s.nodes.map((p) => [p.x - l, p.y])));
+    const [l, r] = reach(under.drawn.shapes), shapes = tidy(a.draw(l, r, topOf(under.drawn.shapes))), key = JSON.stringify(shapes.map((s) => s.nodes.map((p) => [p.x - l, p.y])));
     if (!marks.has(key)) { const d = drawnOutline({ shapes, advance: 1000 })?.d ?? "", [from, to] = reach(shapes); marks.set(key, { d: shiftX(d, -l), l: from - l, r: to - l }); }
     // A mark wider than its letter takes room of its own, on both sides alike.
     const mark = marks.get(key)!, before = Math.max(0, n(-mark.l)), after = Math.max(0, n(mark.r - (r - l)));

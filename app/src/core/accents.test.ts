@@ -70,6 +70,22 @@ describe("Accented letters", () => {
     expect(accentOf("ư")).toBeNull();
   });
 
+  it("has room in its lines for the accent on a letter drawn taller", () => {
+    const TALL = fitOutline('<svg viewBox="0 0 2 10"><path d="M0 0H2V10H0Z"/></svg>', 1000)!.outline;
+    const followed = followAccents(drawLetters(file("montagu-slab"), { h: TALL }), new Set(["h"])), tables = readTables(followed), high = top(at(followed, "ĥ").points);
+    expect(high).toBeGreaterThan(top(at(followed, "h").points));
+    expect(view(tables.get("OS/2")!).getUint16(74)).toBeGreaterThanOrEqual(high);
+  });
+
+  it("grows out of its letter as one shape when both were drawn", () => {
+    const bar = (path: string, high: number, up: number) => { const o = fitOutline(`<svg viewBox="0 0 10 10"><path d="${path}"/></svg>`, high)!.outline; return { ...o, d: o.d.replace(/(-?[0-9.]+)( )(-?[0-9.]+)/g, (_, x: string, gap: string, y: string) => `${x}${gap}${Number(y) + up}`) }; };
+    const font = drawLetters(file("montagu-slab"), { c: RING, "¸": bar("M0 0H10V10H0Z", 200, -160), "´": bar("M0 0H10V10H0Z", 100, 600) }), followed = followAccents(font, new Set(["c", "¸", "´"]));
+    expect(at(followed, "c").ends).toHaveLength(2);
+    expect(at(followed, "ç").ends).toHaveLength(2);
+    expect(at(followed, "ć").ends).toHaveLength(3);
+    expect(Math.min(...at(followed, "ç").points.map((p) => p.y))).toBe(-160);
+  });
+
   it("leaves letters changed on their own", () => {
     const font = drawLetters(file("montagu-slab"), { c: RING, "ç": RING });
     expect(at(followAccents(font, new Set(["c", "ç"])), "ç")).toEqual(at(font, "ç"));

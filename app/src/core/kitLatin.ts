@@ -14,8 +14,8 @@ const WITH_COMMA = "ĢĶķĻļŅņŖŗ";
 export type Accent = {
   /** The letter under it, the dotless one for i and j. */
   readonly base: string;
-  /** The accent's shapes for a letter whose ink reaches from `l` to `r`. */
-  readonly draw: (l: number, r: number) => readonly Shape[];
+  /** The accent's shapes for a letter whose ink reaches from `l` to `r`, and up to `top` where the accent is the user's own. */
+  readonly draw: (l: number, r: number, top?: number) => readonly Shape[];
   /** Whether it runs into the letter; one that doesn't can be drawn apart from it. */
   readonly joined: boolean;
   /** Set where it is the user's own drawing. */

@@ -83,7 +83,7 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
   }
   for (const line of ALPHABET) row(line, fit(line, 84));
   y += 16;
-  for (const line of text) row(line, fit(line, 120));
+  for (const line of text.flatMap((all) => all.split(/\r?\n/)).filter((l) => l.trim())) row(line, fit(line, 120));
   y += 10;
   for (const size of small) {
     const most = WIDE - 2 * EDGE, room = width(" ");

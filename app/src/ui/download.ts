@@ -566,7 +566,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
   /** What a page saves by the parts, once they are made. */
   function showSplit(): void {
     const parts = inParts() ? made?.fonts[0]?.parts : undefined, bytes = (list: NonNullable<typeof parts>) => size(list.reduce((n, p) => n + p.woff2.length, 0));
-    splitHint.textContent = parts ? t("download.splitLoads", { part: bytes(parts.slice(0, 1)), all: bytes(parts) }) : t("download.splitHint");
+    splitHint.textContent = parts ? t("download.splitLoads", { part: bytes(parts.slice(0, 1)), all: bytes(parts) }) : "";
   }
 
   type Now = "making" | "woff2" | "fixed" | "ready" | "failed" | "woff2-failed";

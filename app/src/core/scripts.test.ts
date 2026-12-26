@@ -10,7 +10,7 @@ import { creditsOf } from "./mixing";
 import { readScripts, SCRIPT_IDS, scriptChars, scriptDonors, scriptOffers, SCRIPTS, scriptsText, writes, type Scripts } from "./scripts";
 import { readTables } from "./sfnt";
 import { droppedLetters, LANGUAGE_LETTERS } from "./subsets";
-import { changeList } from "./summary";
+import { stepChange } from "./summary";
 import { NO_TWEAK } from "./tweak";
 
 const fonts = parseCatalog(data).fonts;
@@ -74,7 +74,7 @@ describe("an alphabet as a change to a font", () => {
     expect(opened).toEqual({ kind: "shared", changes: 2 });
     expect(creditsOf(s.font)).toEqual([font("literata").copyright, font("inter").copyright]);
     expect(creditsOf(setTweak(s, "b", { ...NO_TWEAK, size: 120 }).font)).toEqual(creditsOf(s.font));
-    expect(changeList(s)).toBe("Cyrillic Literata, Greek Inter.");
+    expect(stepChange(startEditing(font("fraunces")), s)).toBe("Cyrillic Literata, Greek Inter");
   });
   it("leaves out a font that does not write it, and says so", () => {
     const { state, opened } = openLink(fonts, "v=1&f=fraunces&add=cyrillic.fraunces%2Cgreek.nunito&sub=all&out=ttf");

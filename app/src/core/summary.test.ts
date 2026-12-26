@@ -6,7 +6,7 @@ import { parseCatalog, type CatalogFont } from "./catalog";
 import { setAxis, setDrawing, setKern, setLeading, setMix, setTracking, setWordSpacing, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
-import { breakNotice, breakText, changeList, hasChanges, measuredLabels, settingsSummary, stemWidth, stepChange, valueList } from "./summary";
+import { breakNotice, breakText, hasChanges, measuredLabels, settingsSummary, stemWidth, stepChange, valueList } from "./summary";
 import { variableGlyph } from "./variation";
 
 const H = 0x48;
@@ -63,35 +63,34 @@ describe("what changed", () => {
   it("counts letters drawn by hand once there are two, but a history step still names its own", () => {
     const draw = (s: ReturnType<typeof startEditing>, letters: string) => [...letters].reduce((all, c) => setDrawing(all, c, { d: "M0 0L0 700L80 700L80 0Z", advance: 80 }), s);
     const start = startEditing(fonts.find((f) => f.id === "inter")!), one = draw(start, "f"), six = draw(start, "abcdef"), seven = draw(six, "g");
-    expect(changeList(one)).toBe("f: your drawing.");
-    expect(changeList(six)).toBe("Drawn letters: 6.");
-    expect(changeList(seven)).toBe("Drawn letters: 7.");
+    expect(settingsSummary(one)).toBe("f: your drawing");
+    expect(settingsSummary(six)).toBe("Drawn letters: 6");
     expect(settingsSummary(seven)).toBe("Drawn letters: 7");
     expect(stepChange(six, seven)).toBe("g: your drawing");
   });
 
   it("lists every moved slider as its card shows it, so the two never disagree", () => {
-    expect(changeList(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Weight 400 → 700, Width 100% → 75%.");
+    expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Weight 400 → 700, Width 100% → 75%");
   });
 
-  // Persona round 4, #3: Serifs moved and the sentence said nothing of it.
+  // Persona round 4, #3: Serifs moved and the line of changes said nothing of it.
   it("names Serifs and Softness when they move", () => {
-    expect(changeList(moved(interFont, { SERF: 60 }))).toBe("Serifs 0 → 60.");
-    expect(changeList(moved(interFont, { SOFT: 40, wght: 300 }))).toBe("Weight 400 → 300, Softness 0 → 40.");
+    expect(stepChange(startEditing(interFont), moved(interFont, { SERF: 60 }))).toBe("Serifs 0 → 60");
+    expect(stepChange(startEditing(interFont), moved(interFont, { SOFT: 40, wght: 300 }))).toBe("Weight 400 → 300, Softness 0 → 40");
   });
 
   it("shows Slant leaning right as positive, as its slider does", () => {
-    expect(changeList(moved(robotoFlex, { slnt: -5 }))).toBe("Slant 0° → 5°.");
+    expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { slnt: -5 }))).toBe("Slant 0° → 5°");
     expect(valueList(robotoFlex, { slnt: -5, wdth: 75, YTUC: 700 })).toEqual(["Width 75%", "Slant 5°", "Uppercase height 700"]);
   });
 
   it("puts the big sliders first, then the font's own axes in the font's order", () => {
-    expect(changeList(moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, Uppercase height 712 → 700.");
+    expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, Uppercase height 712 → 700");
   });
 
   it("names the dots, spacing and line height, which are not the font's axes, and says nothing when only the dots box moved", () => {
     const s = setLeading(setWordSpacing(setTracking(moved(interFont, { wght: 700, DOTG: 150, DOTZ: 160 }), 40), -60), 150, 121);
-    expect(changeList(s)).toBe("Weight 400 → 700, Dot height 0 → 150, Dot size 100% → 160%, Letter spacing 0 → 40, Word spacing 0 → -60, Line height 150%.");
+    expect(stepChange(startEditing(interFont), s)).toBe("Weight 400 → 700, Dot height 0 → 150, Dot size 100% → 160%, Letter spacing 0 → 40, Word spacing 0 → -60, Line height 150%");
     expect(hasChanges(startEditing(interFont))).toBe(false);
     expect(hasChanges(moved(interFont, { DOTP: 0 }))).toBe(false);
     expect(hasChanges(setTracking(startEditing(interFont), -20))).toBe(true);
@@ -101,7 +100,7 @@ describe("what changed", () => {
   it("says it in Turkish as the Turkish cards do: percent sign first", () => {
     useLang("tr");
     try {
-      expect(changeList(moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Kalınlık 400 → 700, Genişlik %100 → %75.");
+      expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { wght: 700, wdth: 75 }))).toBe("Kalınlık 400 → 700, Genişlik %100 → %75");
     } finally { useLang("en"); }
   });
 });

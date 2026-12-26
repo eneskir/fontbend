@@ -4,7 +4,7 @@ import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
-import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
+import { breakNotice, breakText, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, oneLine, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, type Key } from "../i18n";
@@ -13,7 +13,7 @@ import { baseFont } from "../core/mixing";
 import type { Store } from "../store";
 import type { Opened } from "./asOpened";
 import type { DrawView } from "./drawView";
-import { compareButton, compareLearned, comparing, onCompare } from "./compare";
+import { compareButton, comparing, onCompare } from "./compare";
 import { h, typedText } from "./dom";
 import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
@@ -84,13 +84,10 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const source = h("p", { class: "source meta" });
   const status = h("p", { class: "status", role: "status" });
   const result = h("span", { class: "status-result" });
-  // The two measured labels after the list of changes (design S5 V7).
+  // What the changes did to the width and the strokes, measured (design S5 V7).
   const labels = h("span", { class: "status-labels" });
   const breaks = h("span", {});
   const fallbackNote = h("span", {});
-  // How to use the compare button (design S1 V3), which has no words of its own. Until it has been held once the hint
-  // stands where the measured labels go, so the row does not grow and the sample does not move.
-  const compareHint = h("span", { class: "status-hint" }, t("preview.compareHint"));
   // The sample line once more at 64 px, in the user's values and the original's, to compare their widths.
   const yours = h("span", {}), original = h("span", {});
   const measure = h("div", { class: "measure", "aria-hidden": "true" }, yours, original);
@@ -102,8 +99,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     return before && after && after > 0 ? after / before : null;
   };
 
-  // Loading the font wins, then drawing Serifs and Softness. Otherwise: what the changes did (or a
-  // hint while there are none), then where letters start to break if a value has passed that point.
+  // Loading the font wins, then drawing Serifs and Softness. Otherwise: what the changes did (or how to
+  // type while there are none), then where letters start to break if a value has passed that point.
   let loadMessage = "";
   // Serifs and Softness of the font on show (core/drawing).
   let drawing: Drawing = NOT_DRAWN;
@@ -127,22 +124,20 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     labels.replaceChildren();
     // Only the sample's own line can be typed into, and an alphabet made from sliders has no original to go back to.
     const kit = !!s.settings.kit;
-    if (!hasChanges(s)) result.textContent = t("preview.asDesigned", { family: s.font.family }) + (view === "sample" ? ` ${t("preview.typeHint")}` : "");
-    else {
-      result.textContent = changeList(s);
+    result.textContent = !hasChanges(s) && view === "sample" ? t("preview.typeHint") : "";
+    if (hasChanges(s)) {
       original.style.fontVariationSettings = s.font.axes.map((a) => `"${a.tag}" ${a.default}`).join(", ");
       const base = original.getBoundingClientRect().width;
       const ratio = base > 0 ? yours.getBoundingClientRect().width / base : 1;
       // Past a break point the stem of H may be one of the strokes that turned inside out.
-      // A space before each label, so a screen reader says them apart from the list and each other.
-      if (compareLearned() && !kit) labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
+      // A space before each label, so a screen reader says them apart.
+      if (!kit) labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
     }
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     const lost = lostLetters(s), blank = undrawn(s);
     lostNote.textContent = lost.length ? ` ${t(blank ? "preview.notDrawn" : "preview.notInFont", { letters: lost.slice(0, 12).join(" ") + (lost.length > 12 ? " …" : "") })}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
-    const hint = hasChanges(s) && !compareLearned() && !kit;
-    status.replaceChildren(result, ...(hint ? [" ", compareHint] : [labels]), breaks, fallbackNote, lostNote);
+    status.replaceChildren(result, labels, breaks, fallbackNote, lostNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.
   // A later font that has the letters brings the sample back.

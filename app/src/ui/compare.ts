@@ -9,21 +9,12 @@ const holdListeners = new Set<(on: boolean) => void>();
 export function onCompare(listener: (on: boolean) => void): void { holdListeners.add(listener); }
 export const comparing = (): boolean => document.documentElement.hasAttribute("data-original");
 
-// Held once, the button is known: its hint gives the status line back to the measured labels, for good.
-const LEARNED_KEY = "fontbend.compareLearned";
-let learned = (() => { try { return localStorage.getItem(LEARNED_KEY) === "1"; } catch { return false; } })();
-export const compareLearned = (): boolean => learned;
-
 /** Shows or stops showing the sample at the font's original values, in the same font file (styles.css). */
 function show(store: Store, on: boolean): void {
   const root = document.documentElement;
   if (on === comparing()) return;
   if (on) root.style.setProperty("--original", drawnSettings(resetAxes(store.get())));
   root.toggleAttribute("data-original", on);
-  if (on && !learned) {
-    learned = true;
-    try { localStorage.setItem(LEARNED_KEY, "1"); } catch { /* the hint comes back on the next visit */ }
-  }
   for (const listener of holdListeners) listener(on);
 }
 

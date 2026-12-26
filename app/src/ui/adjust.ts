@@ -543,7 +543,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const effectGrid = h("div", { class: "start-grid effect-grid" }), effectSliders = h("div", { class: "axis-list" }), effectColours = h("div", { class: "effect-colours" });
   const effectsBox = h("div", { class: "effects" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.effects"), effectsState)),
-    h("p", { class: "meta options-note" }, t("effect.note")), effectGrid, effectSliders, effectColours);
+    effectGrid, effectSliders, effectColours);
   // A tile draws its letters small, so a line or a bridge is wider there than the start gives it, or it would not show.
   const TILE: Record<EffectId, Effect> = { outline: { id: "outline", values: [36] }, inline: { id: "inline", values: [44] }, stencil: { id: "stencil", values: [90] }, shadow: { id: "shadow", values: [90, 30] }, glitch: startingEffect("glitch") };
   // What an effect draws beside the letter, by the name its colour goes by.
@@ -583,8 +583,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       ownBox.classList.toggle("is-on", c !== TEXT);
     } };
   });
-  const coloursNote = h("p", { class: "meta options-note" }, t("effect.coloursNote"));
-  effectColours.append(h("label", { class: "option-row" }, twoBox, h("span", { class: "option-name" }, t("effect.colours"))), ...colourRows.map((r) => r.el), coloursNote);
+  effectColours.append(h("label", { class: "option-row" }, twoBox, h("span", { class: "option-name" }, t("effect.colours"))), ...colourRows.map((r) => r.el));
   let tilesTimer = 0, tilesOf: EditorState | null = null;
   const drawTiles = () => {
     clearTimeout(tilesTimer);
@@ -618,7 +617,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     if (effect) {
       const { colours } = effect;
       twoBox.checked = !!colours;
-      for (const el of [...colourRows.map((r) => r.el), coloursNote]) el.hidden = !colours;
+      for (const { el } of colourRows) el.hidden = !colours;
       if (colours) colourRows.forEach((r, i) => r.set(t(i ? OTHER[effect.id] : "effect.letter"), colours[i]!));
     }
     drawTiles();

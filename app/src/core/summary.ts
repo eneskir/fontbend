@@ -127,11 +127,6 @@ function movedAxes(state: EditorState, brief = false): Moved[] {
 /** Whether the user moved anything the line above the sample names. */
 export const hasChanges = (state: EditorState): boolean => movedAxes(state).length > 0;
 
-/** "Weight 400 → 700, Width 100% → 75%, Line height 150%." */
-export function changeList(state: EditorState): string {
-  return movedAxes(state, true).map((r) => (r.from === null ? `${r.label} ${r.to}`.trim() : `${r.label} ${r.from} → ${r.to}`)).join(", ") + ".";
-}
-
 /** What one step of the history changed, from `before` to `now`: "Weight 400 → 700", "Font: Inter". */
 export function stepChange(before: EditorState, now: EditorState): string {
   // A letter drawn, mixed in or spaced makes a font of its own out of the same one (core/mixing), which is no change of font.

@@ -2,13 +2,16 @@ import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
-import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle } from "../core/editor";
+import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { breakNotice, breakText, changeList, hasChanges, measuredLabels, stemWidth } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, oneLine, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, type Key } from "../i18n";
+import { BLANK_SHA256 } from "../core/blank";
+import { baseFont } from "../core/mixing";
 import type { Store } from "../store";
+import type { Opened } from "./asOpened";
 import type { DrawView } from "./drawView";
 import { compareButton, compareLearned, comparing, onCompare } from "./compare";
 import { h, typedText } from "./dom";
@@ -22,7 +25,7 @@ const OWN = "own";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 /** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
-export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void; readonly closeDraw: () => void } {
+export function preview(store: Store, opened: Opened, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void, pick: (char: string) => void): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void; readonly closeDraw: () => void } {
   // The sample the font could not draw, named in the status line until the user picks a sample or a font has its letters.
   let fellBack: SampleId | null = null;
   // The characters of the font on show, once read.
@@ -36,6 +39,8 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
     if (sampleSelect.value !== OWN) return store.update((s) => ({ ...s, sample: sampleSelect.value as SampleId, text: null }));
     // What the user typed last, else the line as it is, picked whole so the first key replaces it.
     store.update((s) => ({ ...s, text: ownText ?? lineText() }));
+    // Only the sample's line can be typed in.
+    if (view !== "sample") setView("sample");
     main.focus();
     getSelection()?.selectAllChildren(main);
   } },
@@ -102,6 +107,14 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   let loadMessage = "";
   // Serifs and Softness of the font on show (core/drawing).
   let drawing: Drawing = NOT_DRAWN;
+  /** A blank alphabet has a box for every letter; only the drawn ones are there. */
+  const undrawn = (s: EditorState) => !s.settings.kit && baseFont(s.font).local?.sha256 === BLANK_SHA256;
+  /** The letters of the user's own text the font has no shape for, which the sample shows as boxes or in another font. */
+  const lostLetters = (s: EditorState): string[] => {
+    const has = chars, blank = undrawn(s);
+    return s.text === null || !has ? [] : [...new Set(s.text)].filter((c) => /\S/u.test(c) && !(blank ? c in s.settings.drawings : has.has(c.codePointAt(0)!)));
+  };
+  const lostNote = h("span", { class: "status-lost" });
   const setStatus = (message = loadMessage) => {
     loadMessage = message;
     if (view === "draw") return status.replaceChildren(desk.line);
@@ -125,9 +138,11 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
       if (compareLearned() && !kit) labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
     }
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
+    const lost = lostLetters(s), blank = undrawn(s);
+    lostNote.textContent = lost.length ? ` ${t(blank ? "preview.notDrawn" : "preview.notInFont", { letters: lost.slice(0, 12).join(" ") + (lost.length > 12 ? " …" : "") })}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
     const hint = hasChanges(s) && !compareLearned() && !kit;
-    status.replaceChildren(result, ...(hint ? [" ", compareHint] : [labels]), breaks, fallbackNote);
+    status.replaceChildren(result, ...(hint ? [" ", compareHint] : [labels]), breaks, fallbackNote, lostNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.
   // A later font that has the letters brings the sample back.
@@ -165,9 +180,10 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   const fillGlyphs = () => {
     if (glyphBox.hidden || !chars || gridOf === chars) return;
     gridOf = chars;
+    const s = store.get(), blank = undrawn(s);
     glyphGrid.replaceChildren(...glyphList(chars).map((c) => {
       const ch = String.fromCodePoint(c);
-      return h("button", { class: "glyph", type: "button", title: codeName(c), "aria-label": `${ch} ${codeName(c)}` }, ch);
+      return h("button", { class: blank && !(ch in s.settings.drawings) ? "glyph is-undrawn" : "glyph", type: "button", title: codeName(c), "aria-label": `${ch} ${codeName(c)}` }, ch);
     }));
     takenNote.hidden = true;
     const font = store.get().font, grid = chars;
@@ -185,6 +201,7 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   glyphGrid.addEventListener("click", (e) => {
     const cell = (e.target as Element).closest<HTMLElement>(".glyph");
     if (!cell) return;
+    pick(cell.textContent ?? "");
     void navigator.clipboard.writeText(cell.textContent ?? "").then(() => {
       glyphNote.textContent = t("preview.glyphCopied", { char: cell.textContent ?? "", code: cell.title });
     }, () => { /* the browser refused the clipboard: nothing was copied */ });
@@ -244,16 +261,16 @@ export function preview(store: Store, banner: HTMLElement, desk: DrawView, viewe
   const fillCompare = () => {
     if (compareBox.hidden) return;
     // The font without the letters, drawings and pairs the user changed, which are in the font file itself.
-    const original = resetAxes(store.get());
+    const own = baseFont(store.get().font).local?.sha256 === BLANK_SHA256, designed = () => (own ? opened.get() : resetAxes(store.get())), original = designed();
     for (const line of [...originalLines, ...yourLines]) line.textContent = lineText();
-    for (const label of originalLabels) label.textContent = t("preview.original", { family: original.font.family });
+    for (const label of originalLabels) label.textContent = own ? t("preview.opened") : t("preview.original", { family: original.font.family });
     compareGrid.style.setProperty("--original-family", `"${stretchedFamily(original.font)}", "${previewFamily(original.font)}"`);
     compareGrid.style.setProperty("--original-axes", drawnSettings(original));
     fitCompare();
     // Never another font under the original's name: its lines wait for it.
     compareGrid.classList.add("is-waiting");
     loadPreview(original.font).then(() => {
-      if (resetAxes(store.get()).font.id !== original.font.id) return;
+      if (designed().font.id !== original.font.id) return;
       compareGrid.classList.remove("is-waiting");
       fitCompare();
     }, () => { /* the status line says the font did not load */ });

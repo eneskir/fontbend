@@ -13,20 +13,22 @@ import { h } from "./dom";
 /** Whether keys go into a text field, which keeps its own shortcuts. */
 export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
-/** Starts keeping steps from now: what the page opened with is the first state, not a step. */
-export function undoControls(store: Store): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void } {
-  const history = createHistory(Date.now());
+/** `first`: the letter board, whose own cleared letter Undo brings back before any step. Starts keeping steps from now: what the page opened with is the first state, not a step. `stepped` hears of each step back or forward. */
+export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; reset(): void }): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void } {
+  let history = createHistory(Date.now());
   let stepping = false;
   const go = (step: (s: EditorState) => EditorState | null) => {
-    const next = step(store.get());
+    const before = store.get(), next = step(before);
     if (!next) return;
     stepping = true;
     try { store.update(() => next); } finally { stepping = false; }
+    stepped(next, before);
     show();
     render();
   };
-  const undo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Z", title: t("adjust.undo"), onclick: () => go(history.undo) }, h("span", { class: "icon icon-undo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.undo")));
-  const redo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Shift+Z", title: t("adjust.redo"), onclick: () => go(history.redo) }, h("span", { class: "icon icon-redo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.redo")));
+  const back = () => { if (first?.cleared) first.reset(); else go((s) => history.undo(s)); };
+  const undo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Z", title: t("adjust.undo"), onclick: back }, h("span", { class: "icon icon-undo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.undo")));
+  const redo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Shift+Z", title: t("adjust.redo"), onclick: () => go((s) => history.redo(s)) }, h("span", { class: "icon icon-redo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.redo")));
   const list = h("ol", { class: "history-list" });
   const view = h("div", { class: "drawer history-view", id: "drawer-history", role: "tabpanel", "aria-label": t("drawer.history"), hidden: true },
     h("p", { class: "meta history-hint" }, t("history.hint")), list);
@@ -43,24 +45,30 @@ export function undoControls(store: Store): { readonly undo: HTMLButtonElement; 
   };
   let queued = false;
   const show = () => {
-    undo.disabled = !history.canUndo; redo.disabled = !history.canRedo;
+    undo.disabled = !history.canUndo && !first?.cleared; redo.disabled = !history.canRedo;
     if (queued || view.hidden) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; render(); });
   };
+  // What a press of the pointer changes, or its slider once it rests, belongs to that press until the next one, or a key.
+  let presses = 0, press: number | null = null;
+  document.addEventListener("pointerdown", () => { press = ++presses; }, true);
+  document.addEventListener("keydown", () => { press = null; }, true);
   store.subscribe((now, before) => {
     if (stepping) return;
-    history.record(now, before, Date.now());
+    history.record(now, before, Date.now(), press);
     show();
   });
   document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented || typing(document.activeElement)) return;
     const key = e.key.toLowerCase();
-    const back = key === "z" && !e.shiftKey, forward = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
-    if (!back && !forward) return;
+    const undone = key === "z" && !e.shiftKey, forward = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
+    if (!undone && !forward) return;
     e.preventDefault();
-    go(back ? history.undo : history.redo);
+    if (undone) back(); else go((s) => history.redo(s));
   });
   show();
-  return { undo, redo, view, render };
+  /** The page's own font has come after a wait: what it opened with is the first state, not a step. */
+  const begin = () => { history = createHistory(Date.now()); show(); };
+  return { undo, redo, view, render, show, begin };
 }

@@ -6,10 +6,11 @@
 import { codingOffers } from "./coding";
 import { donorLetters, measure } from "./addScript";
 import type { Drawing, Drawings } from "./draw";
-import { outline, type Glyph } from "./glyf";
+import { outline, segments, type Glyph } from "./glyf";
 import { widenGvar, type Written } from "./gvar";
 import { keyText, readKey } from "./ligatures";
 import { advanceOffset, ONE, writeGlyphs } from "./newaxes";
+import { pointAt, united } from "./planar";
 import { readTables, view, writeFont } from "./sfnt";
 import type { Shape } from "./shapes";
 import { readOutline, type Outline, type Pt } from "./svg";
@@ -29,6 +30,14 @@ export const weighs = (key: string): boolean => !/^\p{Co}/u.test(key);
 const AT_ONCE = 0.1;
 /** The letter is this much larger while it is worked on, so the many small steps do not add up what each rounds off. */
 const FINE = 16;
+/** The thinnest a stroke gets, as a share of the capitals' height; one drawn thinner stays as it is. */
+const THIN = 0.03;
+/** Ink or white smaller than this, in square thousandths of an em, is no piece of a letter. */
+const SPECK = 40;
+/** The narrowest white a letter closes in, on average over its length, in thousandths of an em; one drawn narrower may stay so. */
+const EYE = 24;
+/** The weights of one drawing kept at hand. */
+const KNOWN = 12;
 
 /** "61.700,62.400": each key (hex) and its home, in order; "" for none. Only letters that are drawn count. */
 export const homesText = (homes: Homes, drawings: Drawings): string =>
@@ -49,17 +58,42 @@ export function readHomes(text: string): Homes | null {
 /** How a glyph's points move, and how much wider it is, once each edge goes out by `by`. */
 type Moves = { readonly dx: readonly number[]; readonly dy: readonly number[]; readonly width: number };
 
+/** What makes a letter that letter: how many pieces of ink it has, how much white they close in, and how narrow each white is; null where its edges do not say. */
+function looks(glyph: Glyph): { readonly pieces: number; readonly eyes: readonly number[] } | null {
+  const ink = united(segments(glyph));
+  if (!ink) return null;
+  const parts = ink.map((c) => {
+    let area = 0, length = 0;
+    for (const s of c) {
+      const m = pointAt(s, 0.5);
+      area += (s.x0 * m.y - m.x * s.y0 + m.x * s.y1 - s.x1 * m.y) / 2;
+      length += Math.hypot(m.x - s.x0, m.y - s.y0) + Math.hypot(s.x1 - m.x, s.y1 - m.y);
+    }
+    return { area, wide: (2 * Math.abs(area)) / length };
+  }).filter((p) => Math.abs(p.area) > SPECK), most = parts.reduce((a, b) => (Math.abs(b.area) > Math.abs(a.area) ? b : a), { area: 0, wide: 0 });
+  const eyes = parts.filter((p) => p.area * most.area < 0);
+  return { pieces: parts.length - eyes.length, eyes: eyes.map((p) => p.wide).sort((a, b) => a - b) };
+}
+
 function moves(glyph: Glyph, made: Strokes, by: number, advance: number): Moves {
   const steps = Math.max(1, Math.ceil(Math.abs(by) / (AT_ONCE * made.stem)));
   const large = { ...made, xHeight: made.xHeight * FINE, capital: made.capital * FINE };
-  let points = glyph.points.map((p) => ({ ...p, x: p.x * FINE, y: p.y * FINE })), wide = advance * FINE;
+  const step = (points: Glyph["points"], wide: number, k: number) => reweighed({ points, ends: glyph.ends }, { ...large, stem: (made.stem + (2 * by * k) / steps) * FINE }, (by * FINE) / steps, { left: 0, right: wide }, THIN * large.capital);
+  type At = { readonly points: Glyph["points"]; readonly wide: number };
+  const way: At[] = [{ points: glyph.points.map((p) => ({ ...p, x: p.x * FINE, y: p.y * FINE })), wide: advance * FINE }];
   for (let k = 0; k < steps; k++) {
-    const m = reweighed({ points, ends: glyph.ends }, { ...large, stem: (made.stem + (2 * by * k) / steps) * FINE }, (by * FINE) / steps, { left: 0, right: wide });
+    const { points, wide } = way[k]!, m = step(points, wide, k);
     if (!m) break;
-    points = points.map((p, i) => ({ ...p, x: p.x + m.dx[i]!, y: p.y + m.dy[i]! }));
-    wide += m.width;
+    way.push({ points: points.map((p, i) => ({ ...p, x: p.x + m.dx[i]!, y: p.y + m.dy[i]! })), wide: wide + m.width });
   }
-  return { dx: points.map((p, i) => Math.round(p.x / FINE) - glyph.points[i]!.x), dy: points.map((p, i) => Math.round(p.y / FINE) - glyph.points[i]!.y), width: Math.round(wide / FINE) - advance };
+  const whole = ({ points }: At): Glyph => ({ points: points.map((p) => ({ ...p, x: Math.round(p.x / FINE), y: Math.round(p.y / FINE) })), ends: glyph.ends }), first = by ? looks(glyph) : null;
+  const holds = (at: At) => { const now = looks(whole(at)); return !!now && !!first && now.pieces === first.pieces && now.eyes.length === first.eyes.length && now.eyes.every((w, i) => w >= Math.min(EYE, first.eyes[i]!) - 1); };
+  // A letter stops where its strokes would part or run together: a little off its neighbours' weight, but still that letter.
+  // Looked at on the way too, as white that has closed all over looks whole again.
+  let last = way.length - 1;
+  for (let k = first ? 2 - (last % 2) : way.length; k <= last; k += 2) if (!holds(way[k]!)) { last = k > 1 && !holds(way[k - 1]!) ? k - 2 : k - 1; break; }
+  const end = way[Math.max(0, last)]!, { points } = whole(end);
+  return { dx: points.map((p, i) => p.x - glyph.points[i]!.x), dy: points.map((p, i) => p.y - glyph.points[i]!.y), width: Math.round(end.wide / FINE) - advance };
 }
 
 const moved = (glyph: Glyph, m: Moves): Glyph => ({ points: glyph.points.map((p, i) => ({ ...p, x: p.x + m.dx[i]!, y: p.y + m.dy[i]! })), ends: glyph.ends });
@@ -90,12 +124,19 @@ function shapesAt({ points, ends }: Glyph, first: Glyph): Shape[] {
   });
 }
 
+/** Each drawing at the weights it was worked out at, as only the letter just changed needs it anew. */
+const known = new WeakMap<Outline, Map<string, Drawing>>();
+
 /** A drawing with each edge of its strokes `by` further out (thousandths of an em), beside letters like `made`. */
 export function heavier(drawing: Outline, made: Strokes, by: number): Drawing {
+  const all = known.get(drawing) ?? new Map<string, Drawing>(), key = JSON.stringify([made, by]), had = all.get(key);
+  if (had) return had;
   const glyph = readOutline(drawing.d, 1000);
   if (!glyph) return drawing;
-  const m = moves(glyph, made, by, drawing.advance), to = moved(glyph, m);
-  return { d: pathOf(to), shapes: shapesAt(to, glyph), advance: Math.round(drawing.advance + m.width) };
+  const m = moves(glyph, made, by, drawing.advance), to = moved(glyph, m), out: Drawing = { d: pathOf(to), shapes: shapesAt(to, glyph), advance: Math.round(drawing.advance + m.width) };
+  if (all.size >= KNOWN) all.clear();
+  known.set(drawing, all.set(key, out));
+  return out;
 }
 
 /**

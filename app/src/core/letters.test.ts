@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fraunces, inter, recursive } from "./fixtures";
 import { fewer } from "./fewest";
-import { lettersOf } from "./letters";
+import { lettersOf, pairsOf } from "./letters";
 import { pointAt, type Contours } from "./planar";
 import { boxOf } from "./shapeEdit";
 import { readTables, writeFont } from "./sfnt";
@@ -41,6 +41,22 @@ describe("a font's letters", () => {
     // Recursive's fixed width: every letter 600.
     const at = lettersOf(recursive);
     for (const c of "imw") expect(at(c, { MONO: 1, wght: 800 })!.advance).toBeCloseTo(600, 0);
+  });
+});
+
+describe("a font's own pair spacing", () => {
+  it("is read in thousandths of an em, between the last sign of one and the next", () => {
+    const at = pairsOf(inter);
+    expect(at("A", "V")).toBeLessThan(-20);
+    expect(at("HA", "V")).toBe(at("A", "V"));
+    expect(at("H", "H")).toBe(0);
+    expect(at("A", "漢")).toBe(0);
+  });
+
+  it("is none in a font without any", () => {
+    const tables = readTables(inter);
+    tables.delete("GPOS");
+    expect(pairsOf(writeFont(inter, tables))("A", "V")).toBe(0);
   });
 });
 

@@ -6,10 +6,11 @@
  */
 import type { Catalog } from "../core/catalog";
 import { axisValue, featureSettings, movesDrawn, pictured, variationSettings, type EditorState } from "../core/editor";
+import { FAMILY_MAX } from "../core/download";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
 import { baseFont } from "../core/mixing";
-import { byDay, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
+import { byDay, copyName, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { shapesText } from "../core/shapes";
 import { OPEN_MAX } from "../core/open";
@@ -20,7 +21,7 @@ import { drawnFamily, loadPreview, previewFamily, startedLoad } from "./faces";
 import { effectThumb } from "./effectFace";
 import { menuButton } from "./menu";
 import { MB } from "./open";
-import { allFonts } from "./opened";
+import { allFonts, fileOf as ownFile } from "./opened";
 import { currentLang, t } from "../i18n";
 
 const KEY = "fontbend.recent";
@@ -64,13 +65,15 @@ export type MyFonts = {
   count(): number;
   /** Whether an entry was made from the font file with this SHA-256. */
   uses(sha256: string): boolean;
+  /** The user's own font files the entries are made from, the latest entry's first. */
+  files(): string[];
 };
 
 /**
  * `browse` shows the font list; `choose` asks for a font file; `blank` starts a blank alphabet (core/blank), `alphabet` one made from numbers (core/kit).
- * `status` is the box that follows a font file being opened (ui/open), shown under New font.
+ * `status` is the box that follows a font file being opened (ui/open), shown under New font. `opened` hears of each font of the list that opens.
  */
-export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, blank: () => void, alphabet: () => void, status: HTMLElement): MyFonts {
+export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, blank: () => void, alphabet: () => void, status: HTMLElement, opened: () => void): MyFonts {
   let storage = kept();
   const stored = parseRecent(storage?.read() ?? null);
   // A later version's list stays as it is: this one neither shows nor writes it.
@@ -82,7 +85,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const setCurrent = (id: string | null) => { if (id !== current) { current = id; render(); } };
 
   const stateOf = (e: RecentEntry) => entryState(allFonts(catalog), e);
-  // A font file's entry whose file isn't open: the file was never kept, so the user chooses it again.
+  // A font file's entry whose file isn't open: the browser no longer has it, so the user chooses it again.
   const fileOf = (e: RecentEntry) => { const d = decodeSettings(e.link); return d.ok && d.settings.source.kind === "local" ? d.settings.source.sha256 : null; };
   const listed = () => list.entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
 
@@ -94,6 +97,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     // The sample text and size stay as the user left them.
     store.update((now) => ({ ...now, font: s.font, settings: s.settings, name: s.name }));
     opening = false;
+    opened();
     render();
   };
 
@@ -220,6 +224,14 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     save();
     focusRow(i);
   };
+  // A copy to try something on, opened at once; the font it comes from stays as it is.
+  const copy = (e: RecentEntry, s: EditorState) => {
+    const id = crypto.randomUUID(), name = copyName(nameOf(e, s), list.entries.map((x) => nameOf(x, stateOf(x))), FAMILY_MAX), next = { ...e, id, at: Date.now(), name };
+    list = mergeRecent(list, { entries: [next], deleted: [] });
+    save();
+    open(next);
+    focusRow(0);
+  };
   // Delete asks first, in the row itself: the settings can't be brought back.
   const row = (e: RecentEntry, s: EditorState | null, i: number) => {
     const name = nameOf(e, s);
@@ -231,6 +243,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
         h("div", { class: "notice-actions" }, keep, h("button", { class: "text-button", type: "button", onclick: () => remove(e, i) }, t("mine.deleteYes"))));
     }
     return h("div", { class: "mine-row" }, s ? item(e, s) : missing(e),
+      ...(s ? [h("button", { class: "icon-button mine-copy", type: "button", title: t("mine.copy", { name }), "aria-label": t("mine.copy", { name }), onclick: () => copy(e, s) }, h("span", { class: "icon icon-copy", "aria-hidden": "true" }))] : []),
       h("button", { class: "icon-button mine-delete", type: "button", "aria-label": t("mine.delete", { name }), onclick: () => ask(e.id, i) }, h("span", { class: "icon icon-close", "aria-hidden": "true" })));
   };
 
@@ -265,6 +278,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     detach() { setCurrent(null); },
     keep() { if (!current) { add(store.get()); render(); } },
     full: () => full,
+    files: () => list.entries.flatMap((e) => ownFile(e.link) ?? []),
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,
     openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },

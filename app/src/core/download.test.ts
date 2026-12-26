@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withSynthetic } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
-import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, nameHint } from "./download";
+import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, menuName, nameHint, titled } from "./download";
 import { isSloped, settingsCode } from "./settingsCode";
 import { crc32, makeZip } from "./zip";
 
@@ -189,6 +189,12 @@ describe("makeZip", () => {
     expect(b!.name).toBe("Çizgi.ttf");
     expect(b!.method).toBe(0);
     expect(b!.bytes).toEqual(noise);
+  });
+  it("shows a font downloaded alone under the name the user typed, with its weight's name", () => {
+    const names = madeNames({ id: "x", family: "Roboto Flex", files: {} } as CatalogFont, "Marrow Lane", [], {});
+    expect(menuName({ ...names, code: "wght654" })).toBe("Marrow Lane wght654");
+    expect(menuName(titled({ ...names, code: "wght654" }))).toBe("Marrow Lane");
+    expect(menuName(titled({ ...names, code: "Bold SOFT20", weight: 700 }))).toBe("Marrow Lane Bold");
   });
   it("matches the known CRC-32 check value", () => {
     expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);

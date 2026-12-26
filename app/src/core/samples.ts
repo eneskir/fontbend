@@ -106,4 +106,4 @@ export function firstLookDraws(font: CatalogFont, text: string): font is Catalog
 
 /** Sizes of the smaller preview lines under the main one, as in the design. */
 export const WATERFALL = [40, 32, 24, 20] as const;
-export const SIZES = [24, 32, 48, 64, 96, 128, 160] as const;
+export const SIZES = [24, 32, 48, 64, 96, 128, 160, 192, 240] as const;

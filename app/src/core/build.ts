@@ -110,7 +110,7 @@ function attempt<T>(step: () => T): T {
 }
 
 /** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by; `weight`, the OpenType weight written into a font that has no Weight of its own. */
-export type BuildNames = { family: string; style: Style; code?: string; linked?: boolean; signed?: boolean; info?: FontInfo; weight?: number };
+export type BuildNames = { family: string; style: Style; code?: string; menu?: string | undefined; linked?: boolean; signed?: boolean; info?: FontInfo; weight?: number };
 
 /** Makes a font file of one source for any settings. */
 /**
@@ -169,8 +169,9 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const ranges: Record<string, readonly [number, number]> = {};
     const mapped: Record<string, number> = {};
     for (const [tag, s] of Object.entries(balanced)) {
-      const synthetic = source.axes.find((a) => a.tag === tag)?.synthetic;
-      if (synthetic === "switch" || synthetic === "dot") continue;
+      const axis = source.axes.find((a) => a.tag === tag), synthetic = axis?.synthetic;
+      // A Weight set before the alphabet changed may name a slider this font no longer has.
+      if (!axis || synthetic === "switch" || synthetic === "dot") continue;
       if (synthetic === "map") mapped[tag] = s as number;
       else if (synthetic !== "drawn") {
         if (typeof s === "number") pins[tag] = s;

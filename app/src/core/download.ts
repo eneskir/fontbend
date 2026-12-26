@@ -22,10 +22,12 @@ const KIND: Readonly<Record<Category, string>> = { sans: "Sans", serif: "Serif",
 
 /**
  * The suggested name, in the interface's language. A Reserved Font Name may not go on a changed font, and a trademark
- * is outside the license, so such a font gets its kind in place of its name ("My Serif").
+ * is outside the license, so such a font gets its kind in place of its name ("My Serif"). A font made in Fontbend from
+ * nothing keeps the name it was given.
  */
 export function defaultFamily(font: CatalogFont): string {
-  if (font.local?.license === "reserved") return t("download.mineReserved");
+  if (font.local?.license === "reserved" || baseFont(font).local?.sha256 === BLANK_SHA256) return t("download.mineReserved");
+  if (font.local?.license === "own") return font.family;
   return t("download.mine", { family: coversTrademark(font) ? (font.category ? KIND[font.category] : "Font") : font.family });
 }
 
@@ -37,13 +39,17 @@ export function defaultFamily(font: CatalogFont): string {
 export function licenseText(font: CatalogFont): string {
   const license = font.local?.license ?? "ofl";
   const taken = Object.values(font.mixed?.families ?? {});
-  if (license === "unknown") return taken.length ? `${t("download.unknownText")} ${t("download.takenText", { families: taken.join(", ") })}` : t("download.unknownText");
+  if (license === "unknown" || license === "own") {
+    const text = t(license === "own" ? "download.ownText" : "download.unknownText");
+    return taken.length ? `${text} ${t("download.takenText", { families: taken.join(", ") })}` : text;
+  }
   if (license === "reserved") return `${t("download.oflText")} ${t("download.reservedText")}`;
   return font.trademark ? t("download.oflText") : `${t("download.oflText")} ${t("download.sameName")}`;
 }
 
 /** Whether OFL.txt goes with the font: its own license is the OFL, or letters in it come from a font that has it. */
-export const isOfl = (font: CatalogFont): boolean => font.local?.license !== "unknown" || creditsOf(font).length > 0;
+export const isOfl = (font: CatalogFont): boolean => licensed(font) || creditsOf(font).length > 0;
+const licensed = (font: CatalogFont) => font.local?.license !== "unknown" && font.local?.license !== "own";
 
 /** The line under the name field: the font's name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
 export const nameHint = (font: CatalogFont): string | null => (coversTrademark(font) ? t("download.trademarkHint", { family: font.family }) : null);
@@ -55,7 +61,7 @@ export const FAMILY_MAX = 31;
  * `code` is the settings the font was made at ("wght1100 opsz72"), empty when none moved.
  * `signed` writes "Made with Fontbend" in the description, left out for a font whose license Fontbend doesn't know.
  */
-export type MadeNames = { readonly family: string; readonly style: Style; readonly code: string; readonly signed: boolean; readonly info?: FontInfo; readonly weight?: number; readonly linked?: boolean };
+export type MadeNames = { readonly family: string; readonly style: Style; readonly code: string; /** What menus show after the family in place of the code. */ readonly menu?: string; readonly signed: boolean; readonly info?: FontInfo; readonly weight?: number; readonly linked?: boolean };
 /** What is part of an alphabet's design, not another style of it, so its name doesn't tell of them. */
 const DESIGN: readonly string[] = ["SERF", "SOFT", "DOTP", "DOTG", "DOTZ", "DOTS"];
 /** How a font of a family download is named beside the others: by its lean and, with `weights`, by its weight. */
@@ -79,11 +85,17 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   const named = WEIGHT_NAMES[at], bold = (!!linked && at === 700) || stillBold;
   const said = linked ? ["slnt", "ital", ...(named ? ["wght"] : [])] : [], rest = Object.fromEntries(Object.entries(settings).filter(([tag, v]) => !said.includes(tag) && !(alphabet && typeof v === "number" && DESIGN.includes(tag))));
   const code = [named && at !== 400 && !bold ? named : "", settingsCode(axes, rest), own, ...(look.options ?? []), ...spacing, ...effect].filter(Boolean).join(" ");
-  return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...((linked || stillBold || font.local?.italic) && { linked: true }), signed: font.local?.license !== "unknown", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
+  return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...((linked || stillBold || font.local?.italic) && { linked: true }), signed: licensed(font), ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
 }
 
+/** The only font of a download under a name the user typed: menus show that name, and its weight when it has one, without the code. */
+export const titled = (names: MadeNames): MadeNames => {
+  const weight = WEIGHT_NAMES[names.weight ?? 0];
+  return { ...names, menu: weight && names.code.startsWith(weight) ? weight : "" };
+};
+
 /** The family as Word and Windows' menus list the font. */
-export const menuName = (names: MadeNames) => menuFamily(names.family, names.code);
+export const menuName = (names: MadeNames) => menuFamily(names.family, names.menu ?? names.code);
 
 /**
  * The names of a download's fonts whose bold and lean the B and I buttons of Word find: a family with its Regular in it,

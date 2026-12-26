@@ -53,7 +53,7 @@ export function alphabetSection(store: Store): HTMLElement {
   const sliders = h("div", { class: "axis-list" }, ...rulers.map((r) => r.s.el)), note = h("p", { class: "meta alphabet-note" }, t("kit.note"));
   const el = h("div", { class: "starts alphabet" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kit.title"), state)),
-    h("div", { class: "start-grid" }, ...tiles.map(({ tile }) => tile), empty), sliders, note);
+    h("div", { class: "start-grid" }, ...tiles.map(({ tile }) => tile), empty), note, sliders);
 
   let drawn = false;
   const sync = () => {

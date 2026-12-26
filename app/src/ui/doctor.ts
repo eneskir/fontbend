@@ -47,6 +47,13 @@ const words = (f: Finding): { title: string; body: string[] } => {
   };
 };
 
+/** Up to this many missing letters are named themselves, so one rare sign does not read as an alphabet with holes. */
+const NAMED = 6;
+const few = (f: Finding): string | null => {
+  const lost = f.kind === "letters" ? [...f.missing, ...f.never].filter((c) => /[^\s\u00ad]/u.test(c)) : [];
+  return lost.length && lost.length <= NAMED ? t("doctor.lettersFew", { letters: lost.join(" ") }) : null;
+};
+
 export function fontCheck(store: Store, back: () => void) {
   const summary = h("p", { class: "meta" });
   const details = h("button", { class: "text-button", type: "button" }, t("check.details"));
@@ -82,7 +89,7 @@ export function fontCheck(store: Store, back: () => void) {
     now = seen ?? [];
     details.disabled = !now.length;
     const left = now.filter((f) => canFix(f) && !isFixed(s, f));
-    summary.textContent = !seen ? t("doctor.failed") : left.length ? t("doctor.toFix", { faults: left.map((f) => words(f).title).join(", ") }) : now.some((f) => isFixed(s, f)) ? t("doctor.fixed") : t("doctor.good");
+    summary.textContent = !seen ? t("doctor.failed") : left.length ? t("doctor.toFix", { faults: left.map((f) => few(f) ?? words(f).title).join(", ") }) : now.some((f) => isFixed(s, f)) ? t("doctor.fixed") : t("doctor.good");
     all.hidden = left.length < 2;
     // The button pressed is drawn again; the keyboard stays on it.
     const held = [...faults.querySelectorAll("button")].findIndex((b) => b === document.activeElement);

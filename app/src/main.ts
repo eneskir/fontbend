@@ -15,7 +15,8 @@ import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
 import { myFonts, storedLinks } from "./ui/myFonts";
 import { dropFiles, fileOpener } from "./ui/open";
-import { allFonts } from "./ui/opened";
+import { allFonts, fileOf, restoreFonts } from "./ui/opened";
+import { dropFiles as dropKept } from "./ui/keptFiles";
 import { openLink } from "./core/link";
 import { withLocalFont } from "./core/project";
 import { setDonors } from "./ui/faces";
@@ -37,6 +38,7 @@ import { loupe } from "./ui/loupe";
 import { helpMenu, storeBadge } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { BLANK_SHA256 } from "./core/blank";
+import { asOpened } from "./ui/asOpened";
 import { currentLang, t } from "./i18n";
 
 const catalog = parseCatalog(data, drawnBreaks);
@@ -46,6 +48,7 @@ setDonors(() => donorFonts(catalog));
 const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLang()]));
 // An opened file goes on where its latest entry in My fonts left off, shown there; else it starts
 // fresh, shown in the font list.
+const opened = asOpened(store);
 const opener = fileOpener(catalog, (font) => {
   if (mine.openFor(font.local!.sha256)) tabs.select("mine");
   else { store.update((s) => selectFont(s, font)); tabs.select("fonts"); }
@@ -58,13 +61,14 @@ const opener = fileOpener(catalog, (font) => {
   const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
   mine.detach();
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
+  opened.mark();
   tabs.select("fonts");
 }), { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
 const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
 const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(selectFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
-const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), () => void startBlank(), startAlphabet, opener.status);
+const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), () => void startBlank(), startAlphabet, opener.status, () => opened.mark());
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was left, else the latest font in My fonts comes back; all
 // before anything is drawn, so no font is fetched for nothing.
@@ -74,10 +78,16 @@ const start = () => {
   // A new language reloads the page: the start screen comes back in it.
   first = carried ? carried.start === true : mine.count() === 0 && !startSeen();
   if (!comeBack(store, catalog, mine)) mine.openLatest();
+  opened.mark();
 };
-// The blank alphabet is made again first when an entry or the link was made from it, which takes a moment.
-if (mine.uses(BLANK_SHA256) || [location.href, ...pageLink()].some((link) => link.includes(BLANK_SHA256))) void opener.addBlank().then(start, start);
+// The blank alphabet is made again first when an entry or the link was made from it, and the font file the page goes on
+// from opens again, which take a moment; the other files of My fonts follow.
+const files = mine.files(), needed = [...[location.hash.slice(1), ...pageLink()].flatMap((link) => fileOf(link) ?? []), ...files.slice(0, 1)];
+const waits = [...(mine.uses(BLANK_SHA256) || [location.href, ...pageLink()].some((link) => link.includes(BLANK_SHA256)) ? [opener.addBlank()] : []), ...(needed.length ? [restoreFonts(needed, catalog)] : [])];
+if (waits.length) void Promise.allSettled(waits).then(() => { start(); steps.begin(); mine.render(); });
 else start();
+if (files.length) void Promise.allSettled(waits).then(() => restoreFonts(files, catalog)).then(() => mine.render());
+void dropKept([...files, ...needed]);
 leavePage(store, mine);
 
 const dl = download(store, catalog, mine.keep);
@@ -86,11 +96,13 @@ const list = fontList(store, catalog, () => opener.choose()), fonts = list.el;
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
 // Below 900 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
 const narrow = matchMedia("(max-width: 900px)");
-// Undo starts after the page opened its font, so the opened state is where it stops.
-const steps = undoControls(store);
 // The Draw view: its canvas in the sample's place, its letters in the drawer, its panel in Adjust's. The parts it covers
 // hear of the drawing once it closes, so the font is not made again at every step.
-const desk = createDesk(store), backdrop = createBackdrop(), covered = pausable(store);
+opened.mark();
+const desk = createDesk(store, opened), backdrop = createBackdrop(), covered = pausable(store);
+// Undo starts after the page opened its font, so the opened state is where it stops.
+const steps = undoControls(store, (now, before) => desk.follow(now, before), desk);
+desk.subscribe(steps.show);
 const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, backdrop, () => { store.update((s) => setKit(s, KIT)); closeDraw(); });
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
@@ -102,7 +114,7 @@ if (!narrow.matches && ["mine", "fonts", "history"].includes(carried?.tab ?? "")
 
 // Draw opens the drawer's letters and goes back to the list that was there.
 let listBefore = "fonts";
-const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered, links.banner, drawView(store, desk, backdrop, mine.full), (on) => {
+const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered, opened, links.banner, drawView(store, desk, backdrop, mine.full), (on) => {
   covered.pause(on);
   adjust.el.hidden = on;
   panel.hidden = !on;
@@ -111,7 +123,7 @@ const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered
   const open = document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4) ?? "fonts";
   if (on && open !== "letters") listBefore = open;
   if (on || open === "letters") tabs.select(on ? "letters" : listBefore);
-});
+}, (char) => desk.open(char));
 // Close up sits with the other ways of looking at the sample, in the canvas's corner, right below the card it opens (design 24.12).
 guides.prepend(loupe(covered));
 dropFiles(canvas, (file) => void opener.openFile(file), (folder) => void opener.openFolder(folder));

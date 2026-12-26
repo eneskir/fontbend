@@ -3,7 +3,7 @@
  * what came through (core/link).
  */
 import type { Catalog } from "../core/catalog";
-import { resetAxes } from "../core/editor";
+import { resetSettings } from "../core/editor";
 import { linkText, openLink, type Opened } from "../core/link";
 import { axisLabel } from "../core/sliders";
 import { listText, t, tn } from "../i18n";
@@ -44,7 +44,7 @@ export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, 
   const title = h("p", { class: "label" });
   const body = h("p", { class: "banner-body" });
   const code = h("span", { class: "meta notice-code" }, t("common.code", { code: "FB-LINK-01" }));
-  const reset = h("button", { class: "text-button", type: "button", onclick: () => { store.update(resetAxes); hide(); } }, t("adjust.reset"));
+  const reset = h("button", { class: "text-button", type: "button", onclick: () => { store.update(resetSettings); hide(); } }, t("adjust.reset"));
   const close = h("button", { class: "icon-button", type: "button", "aria-label": t("common.close"), onclick: () => hide() }, h("span", { class: "icon icon-close", "aria-hidden": "true" }));
   const banner = h("section", { class: "banner", "aria-label": t("share.label"), hidden: true }, h("div", { class: "banner-texts" }, title, body), reset, close);
   const hide = () => { banner.hidden = true; };

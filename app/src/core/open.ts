@@ -6,7 +6,8 @@ import { withSynthetic, type Axis } from "./axis";
 import { TAG, type CatalogFont } from "./catalog";
 import { cffToTrueType } from "./cff";
 import { isGlyphs, readGlyphs } from "./glyphsRead";
-import { readNames, type NameRecord } from "./names";
+import { BLANK_SHA256 } from "./blank";
+import { MADE_LINE, readNames, type NameRecord } from "./names";
 import { isStatic, seedVariable } from "./seed";
 import { readTables, tagAt, view } from "./sfnt";
 import { sourceFont } from "./source";
@@ -23,9 +24,10 @@ const UNPACKED_MAX = 30 * 1024 * 1024;
 
 /**
  * "ofl": SIL OFL 1.1, so the license travels with the made font. "reserved": OFL 1.1 with a
- * Reserved Font Name, which a changed font may not carry. "unknown": anything else.
+ * Reserved Font Name, which a changed font may not carry. "own": drawn in Fontbend from nothing, so it has
+ * no other maker. "unknown": anything else.
  */
-export type License = "ofl" | "reserved" | "unknown";
+export type License = "ofl" | "reserved" | "own" | "unknown";
 
 export type OpenedFile = {
   /** The font as a plain TrueType file: unpacked from WOFF or WOFF2, PostScript outlines turned into TrueType ones (core/cff). */
@@ -171,6 +173,7 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
 export function licenseOf(copyright: string, license: string): License {
   const ofl = /SIL Open Font License,?\s*(Version\s*|v\.?\s*)?1\.1/i.test(license) || /openfontlicense\.org|scripts\.sil\.org\/OFL/i.test(license);
   const reserved = /reserved\s+font\s+names?/i.test(`${copyright} ${license}`);
+  if (!ofl && !license.trim() && MADE_LINE.test(copyright)) return "own";
   return ofl ? (reserved ? "reserved" : "ofl") : "unknown";
 }
 
@@ -263,7 +266,7 @@ export function openedFont(file: OpenedFile, origin: { readonly sha256: string; 
     files: { upright: { path: origin.url, source: origin.fileName, bytes: file.bytes.length } },
     licenseFile: origin.oflTemplate,
     nameFile: origin.url,
-    local: { sha256: origin.sha256, fileName: origin.fileName, license: file.license, bold: file.bold, italic: file.italic },
+    local: { sha256: origin.sha256, fileName: origin.fileName, license: origin.sha256 === BLANK_SHA256 ? "own" : file.license, bold: file.bold, italic: file.italic },
   };
 }
 

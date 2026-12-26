@@ -7,7 +7,7 @@ import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { printTemplate, readPhoto } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, keepFontOptions, resetAxes, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, setWordSpacing, featureSettings, pictured, spacingStyle, wordSpacingShare, type EditorState } from "../core/editor";
+import { axisValue, isOwnAlphabet, keepFontOptions, resetSettings, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, setWordSpacing, featureSettings, pictured, spacingStyle, wordSpacingShare, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { TEXT } from "../core/colour";
@@ -15,7 +15,7 @@ import { type Effect, EFFECT_IDS, type EffectId, EFFECTS, inColours, leastOf, ST
 import { fitOutline } from "../core/svg";
 import { KERN_RANGE, kernRoom, pairChars, type Pairing } from "../core/kern";
 import { heightsOf } from "../core/metrics";
-import { NO_TWEAK, TWEAK_RANGE, type Tweak } from "../core/tweak";
+import { NO_TWEAK, TWEAKABLE, TWEAK_RANGE, type Tweak } from "../core/tweak";
 import { MIXABLE, baseFont, withOwn } from "../core/mixing";
 import { uprightFont } from "../core/italic";
 import { LEADING, TRACKING, WORD_SPACING, fontLeading, inColumns } from "../core/spacing";
@@ -78,7 +78,7 @@ function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLEl
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
 export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; focusSliders: () => void } {
-  const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetAxes) }, t("adjust.reset"));
+  const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetSettings) });
   // New values inside the range where no letter breaks (core/surprise); Undo takes them back.
   // The sliders Surprise leaves where they are, by tag, kept across fonts and visits; chosen in a menu beside it.
   const KEPT_KEY = "fontbend.surpriseKept";
@@ -282,14 +282,29 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     if (!chars.length || !mixFrom.value) return;
     store.update((s) => chars.reduce((st, c) => setMix(st, c, mixFrom.value, donorFonts(catalog)), s));
     mixLetters.value = "";
+    seeMix();
   };
   mixLetters.addEventListener("keydown", (e) => { if (e.key === "Enter") take(); });
+  // The typed letters as the chosen font draws them, before they are taken.
+  const mixSeen = h("p", { class: "mix-seen", hidden: true });
+  const seeMix = () => {
+    const chars = [...new Set([...mixLetters.value].filter((c) => MIXABLE.test(c)))], donor = donorFonts(catalog).find((f) => f.id === mixFrom.value);
+    mixSeen.textContent = chars.join(" ");
+    mixSeen.hidden = !chars.length || !donor;
+    if (mixSeen.hidden || !donor) return;
+    mixSeen.style.fontFamily = `"${previewFamily(donor)}", "fb-none"`;
+    mixSeen.classList.add("is-coming");
+    const there = () => { if (mixFrom.value === donor.id) mixSeen.classList.remove("is-coming"); };
+    loadPreview(donor).then(there, () => { if (mixFrom.value === donor.id) mixSeen.hidden = true; });
+  };
+  mixLetters.addEventListener("input", seeMix);
+  mixFrom.addEventListener("change", seeMix);
   const mixList = h("div", { class: "mix-list" });
   const mixBox = h("div", { class: "mixing" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("mix.title"))),
     h("p", { class: "meta options-note" }, t("mix.note")),
     h("div", { class: "mix-add" }, mixLetters, h("span", { class: "select-field" }, mixFrom), h("button", { class: "text-button", type: "button", onclick: take }, t("mix.take"))),
-    mixList);
+    mixSeen, mixList);
   // Single letters made bigger, wider, moved or spaced (core/tweak): a letter, five rulers, and the letters changed so far.
   const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("tweak.letter"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
   const tweakRulers = h("div", { class: "axis-list", hidden: true });
@@ -311,13 +326,13 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   tweakRulers.append(...tweakSliders.map((x) => x.s.el));
   const pickTweak = (c: string) => {
     clearTimeout(tweakTimer);
-    tweakChar = MIXABLE.test(c) ? c : "";
+    tweakChar = TWEAKABLE.test(c) ? c : "";
     tweakDraft = (tweakChar && store.get().settings.tweaks[tweakChar]) || NO_TWEAK;
     for (const { key, s } of tweakSliders) s.set(tweakDraft[key]);
     tweakRulers.hidden = !tweakChar;
     if (tweakLetter.value !== tweakChar) tweakLetter.value = tweakChar;
   };
-  tweakLetter.addEventListener("input", () => pickTweak([...tweakLetter.value].filter((c) => MIXABLE.test(c)).pop() ?? ""));
+  tweakLetter.addEventListener("input", () => pickTweak([...tweakLetter.value].filter((c) => TWEAKABLE.test(c)).pop() ?? ""));
   const buildTweaks = () => {
     const tweaks = store.get().settings.tweaks;
     tweakList.replaceChildren(...Object.keys(tweaks).map((c) => h("div", { class: "mix-row" },
@@ -697,7 +712,10 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     syncStarts();
     for (const { tag, sign, s } of sliders) s.set(sign * axisValue(state, tag) + 0); // + 0: no −0 on the Slant ruler
     const { axes: moved, mix, tweaks, drawings, kerns, options, tracking, wordSpacing, leading, pairing, living, coding, figures, oneWidth, scripts, effect, italic } = state.settings;
-    reset.disabled = ![moved, mix, tweaks, drawings, kerns, options, scripts].some((all) => Object.keys(all).length) && tracking === 0 && wordSpacing === 0 && leading === null && !pairing.even && !living && !coding && !figures && !oneWidth && !effect && !italic;
+    const own = isOwnAlphabet(store.get());
+    reset.textContent = t(own ? "adjust.resetOwn" : "adjust.reset");
+    reset.title = own ? t("adjust.resetKeeps") : "";
+    reset.disabled = ![moved, mix, tweaks, options, scripts, ...(own ? [] : [drawings, kerns])].some((all) => Object.keys(all).length) && tracking === 0 && wordSpacing === 0 && leading === null && (own || !pairing.even) && !living && !coding && !figures && !oneWidth && !effect && !italic;
     syncEffects();
     figuresBox.checked = figuresOn(state);
     oneWidthBox.checked = state.settings.oneWidth;

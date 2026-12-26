@@ -31,7 +31,7 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   const redo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Shift+Z", title: t("adjust.redo"), onclick: () => go((s) => history.redo(s)) }, h("span", { class: "icon icon-redo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.redo")));
   const list = h("ol", { class: "history-list" });
   const view = h("div", { class: "drawer history-view", id: "drawer-history", role: "tabpanel", "aria-label": t("drawer.history"), hidden: true },
-    h("p", { class: "meta history-hint" }, t("history.hint")), list);
+    list);
   const time = new Intl.DateTimeFormat(currentLang(), { hour: "2-digit", minute: "2-digit" });
   const render = () => {
     if (view.hidden) return;

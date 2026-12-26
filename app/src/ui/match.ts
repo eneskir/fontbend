@@ -63,14 +63,13 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   })().catch((e: unknown) => { ready = null; throw e; });
 
   const file = h("input", { type: "file", accept: "image/*,.svg", hidden: true });
-  const choose = h("button", { class: "secondary-button", type: "button", onclick: () => file.click() }, h("span", { class: "icon icon-picture", "aria-hidden": "true" }), t("match.choose"));
   const picture = h("div", { class: "match-picture", hidden: true });
   const says = h("input", { class: "field", type: "text", maxLength: 40, spellcheck: false, autocomplete: "off", "aria-label": t("match.says"), placeholder: t("match.says") });
   const find = h("button", { class: "primary-button", type: "submit" }, t("match.find"));
   const bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": t("match.open") });
   const form = h("form", { class: "match-form", hidden: true }, h("p", { class: "meta" }, t("match.boxes")), says, find);
-  const hint = h("p", { class: "meta" }), list = h("ul", { class: "match-list" }), results = h("div", { class: "match-results", hidden: true }, h("h4", { class: "meta" }, t("match.results")), list, hint);
-  const box = h("section", { class: "match", hidden: true, id: "match-box", "aria-label": t("match.open") }, h("p", { class: "meta" }, t("match.note")), choose, file, picture, form, bar, status, results);
+  const list = h("ul", { class: "match-list" }), results = h("div", { class: "match-results", hidden: true }, h("h4", { class: "meta" }, t("match.results")), list);
+  const box = h("section", { class: "match", hidden: true, "aria-label": t("match.open") }, file, picture, form, bar, status, results);
   let searching = false;
 
   /** The picture with a frame around each letter found; one left out is crossed through. */
@@ -95,6 +94,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
 
   const open = async (blob: Blob) => {
     const mine = ++turn;
+    box.hidden = false;
     results.hidden = true;
     say(t("desk.pictureReading"));
     prepare().catch(() => {}); // the search asks again and says so
@@ -105,7 +105,6 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
       draw();
       picture.hidden = false;
       form.hidden = boxes.length === 0;
-      choose.lastChild!.textContent = t("match.another");
       say(boxes.length ? "" : t("match.blank"));
       says.value = "";
       if (boxes.length) says.focus();
@@ -151,7 +150,6 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
       if (mine === turn) say(t("match.finding", { n }));
       const near = (await askAll({ says: text, out: [...left] })).flatMap((r) => ("near" in r ? r.near : [])).sort((a, b) => a.off - b.off).slice(0, SHOWN);
       if (mine !== turn) return;
-      hint.textContent = t("match.hint", { n });
       list.replaceChildren(...near.map(row));
       results.hidden = near.length === 0;
       say(near.length ? "" : t("match.none"));
@@ -164,10 +162,9 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   box.addEventListener("drop", (e) => { const f = pictureOf(e.dataTransfer?.files); if (f) { e.preventDefault(); e.stopPropagation(); void open(f); } });
   document.addEventListener("paste", (e) => { const f = box.checkVisibility() ? pictureOf(e.clipboardData?.files) : undefined; if (f && !e.defaultPrevented) { e.preventDefault(); void open(f); } });
 
-  const button = h("button", { class: "secondary-button match-open", type: "button", "aria-expanded": "false", "aria-controls": "match-box", onclick: () => { box.hidden = !box.hidden; button.setAttribute("aria-expanded", String(!box.hidden)); } }, h("span", { class: "icon icon-picture", "aria-hidden": "true" }), t("match.open"));
-  /** Opens the box on a picture, or on the choice of one. */
+  const button = h("button", { class: "secondary-button match-open", type: "button", onclick: () => file.click() }, h("span", { class: "icon icon-picture", "aria-hidden": "true" }), t("match.open"));
+  /** Searches by a picture, or asks for one. */
   const start = (picture?: File) => {
-    if (box.hidden) button.click();
     if (picture) void open(picture); else file.click();
     button.scrollIntoView({ block: "nearest" });
   };

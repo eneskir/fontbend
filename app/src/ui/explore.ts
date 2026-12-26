@@ -32,7 +32,7 @@ export function exploreMenu(store: Store, kept: () => ReadonlySet<string>, sampl
   };
   const again = h("button", { class: "text-button", type: "button", onclick: fill }, t("explore.again"));
   const menu = menuButton("explore-menu", t("adjust.explore"), [t("adjust.explore")],
-    [h("p", { class: "meta menu-note" }, t("explore.note")), grid, again], "text-button");
+    [grid, again], "text-button");
   menu.querySelector(".menu")!.classList.add("explore");
   menu.querySelector(".menu")!.addEventListener("beforetoggle", (e) => { if ((e as ToggleEvent).newState === "open") fill(); });
   return menu;

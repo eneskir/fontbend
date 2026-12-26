@@ -54,16 +54,13 @@ function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLEl
     const body = `section-${name}`;
     const button = h("button", { class: "fold-button", type: "button", "aria-controls": body }, ...title.childNodes);
     title.replaceChildren(button);
-    // A folded section says in one line what it holds, so a first look tells the sections apart (persona round 20.12).
-    const summary = h("p", { class: "meta fold-summary" }, t(`adjust.about.${name}` as Key));
     const rest = h("div", { class: "fold-body", id: body }, ...[...box.children].filter((c) => !c.contains(title)));
-    box.append(summary, rest);
+    box.append(rest);
     box.classList.add("section");
     const key = OPEN_AT_FIRST.has(name) ? `-${name}` : name;
     const show = () => {
       const on = open.has(key) !== OPEN_AT_FIRST.has(name);
       rest.hidden = !on;
-      summary.hidden = on;
       button.setAttribute("aria-expanded", String(on));
     };
     button.addEventListener("click", () => {
@@ -163,7 +160,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   // Ctrl with an arrow key belongs to macOS there; Option does the same here (ui/slider.ts).
   const keys = h("p", { class: "meta slider-keys", id: "slider-keys" }, t("adjust.keys", { key: t(/Mac|iPhone|iPad/.test(navigator.platform) ? "key.option" : "key.ctrl") }));
   // Letter dots kept clear of their letter (core/dots): on by default.
-  const dotsBox = h("input", { type: "checkbox", class: "check", "aria-describedby": "dots-note",
+  const dotsBox = h("input", { type: "checkbox", class: "check",
     onchange: () => store.update((st) => setAxis(st, DOTP.tag, dotsBox.checked ? 1 : 0)) }) as HTMLInputElement;
   // Dot height and size (core/dots), shown once the font in hand is known to have dots of their own.
   const dotSliders = [{ axis: DOTG, label: "adjust.dotGap" as const, unit: "" }, { axis: DOTZ, label: "adjust.dotSize" as const, unit: "%" }, { axis: DOTS, label: "adjust.dotSquare" as const, unit: "%" }].map((d) =>
@@ -173,7 +170,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const dots = h("div", { class: "dots" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.dotsTitle"), dotsState)),
     h("label", { class: "dots-label" }, dotsBox, h("span", {}, t("adjust.dots"))),
-    h("p", { class: "meta dots-note", id: "dots-note" }, t("adjust.dotsNote")), dotList);
+    dotList);
   let dotsFor: object | null = null;
   const buildDots = () => {
     const font = store.get().font;
@@ -190,7 +187,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const optionList = h("div", { class: "option-list" });
   const optionsBox = h("div", { class: "options", hidden: true },
     h("div", { class: "panel-head is-sub" }, optionsTitle),
-    h("p", { class: "meta options-note" }, t("adjust.optionsNote")), optionList);
+    optionList);
   let optionRows: { tag: string; box: HTMLInputElement; letters: HTMLElement[] }[] = [];
   const optionName = (o: LetterOption) => {
     if (o.tag === "zero" || o.tag === "onum" || o.tag === "tnum" || o.tag === "smcp") return t(`option.${o.tag}`);
@@ -235,12 +232,12 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   let figureWay: ReturnType<typeof figureOffer> = null;
   const figuresOn = ({ settings }: EditorState) => settings.figures || settings.options.includes("tnum");
   const figuresBox = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => (figureWay === "tnum" ? setOption(s, "tnum", figuresBox.checked) : setFigures(s, figuresBox.checked))) }) as HTMLInputElement;
-  const figuresRow = h("label", { class: "figures-row coding-all", hidden: true }, figuresBox, h("span", {}, t("option.tnum"), h("span", { class: "meta" }, t("adjust.figuresNote"))));
+  const figuresRow = h("label", { class: "figures-row coding-all", hidden: true }, figuresBox, h("span", {}, t("option.tnum")));
   const oneWidthBox = h("input", { type: "checkbox", class: "check", onchange: () => store.update((s) => setOneWidth(s, oneWidthBox.checked)) }) as HTMLInputElement;
-  const oneWidthRow = h("label", { class: "figures-row coding-all", hidden: true }, oneWidthBox, h("span", {}, t("adjust.oneWidth"), h("span", { class: "meta" }, t("adjust.oneWidthNote"))));
+  const oneWidthRow = h("label", { class: "figures-row coding-all", hidden: true }, oneWidthBox, h("span", {}, t("adjust.oneWidth")));
   const spacingBox = h("div", { class: "spacing", hidden: true },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.spacing"))),
-    h("p", { class: "meta options-note" }, t("adjust.spacingNote")), spacingList, figuresRow, oneWidthRow);
+    spacingList, figuresRow, oneWidthRow);
   let spacing: { tracking: Slider; words: Slider; leading: Slider; own: number; columns: boolean } | null = null;
   let spacingFor: object | null = null;
   const buildSpacing = () => {
@@ -302,11 +299,10 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const mixList = h("div", { class: "mix-list" });
   const mixBox = h("div", { class: "mixing" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("mix.title"))),
-    h("p", { class: "meta options-note" }, t("mix.note")),
     h("div", { class: "mix-add" }, mixLetters, h("span", { class: "select-field" }, mixFrom), h("button", { class: "text-button", type: "button", onclick: take }, t("mix.take"))),
     mixSeen, mixList);
   // Single letters made bigger, wider, moved or spaced (core/tweak): a letter, five rulers, and the letters changed so far.
-  const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("tweak.letter"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
+  const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
   const tweakRulers = h("div", { class: "axis-list", hidden: true });
   const tweakList = h("div", { class: "mix-list" });
   let tweakChar = "", tweakDraft: Tweak = NO_TWEAK, tweakTimer = 0;
@@ -342,7 +338,6 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   const tweakBox = h("div", { class: "mixing tweaking" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("tweak.title"))),
-    h("p", { class: "meta options-note" }, t("tweak.note")),
     h("div", { class: "mix-add" }, tweakLetter), tweakRulers, tweakList);
   // Pair spacing (core/kern): two characters and the room between them; the preview sets it too, with Alt and the arrows.
   const kernPair = h("input", { class: "input tweak-letter", id: "kern-pair", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("kern.pair"), "aria-label": t("kern.pair") }) as HTMLInputElement;
@@ -378,8 +373,6 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     return { box, row: h("label", { class: "option-row", hidden: true }, box, h("span", { class: "option-name" }, t(label))) };
   };
   const kernAccents = pairingBox("accents", "kern.accents"), kernEven = pairingBox("even", "kern.even");
-  const kernEvenNote = h("p", { class: "meta options-note", id: "kern-even-note", hidden: true }, t("kern.evenNote"));
-  kernEven.box.setAttribute("aria-describedby", "kern-even-note");
   const uneven = unevenList(store, (pair) => { pickKern(pair); kernSlider.focus(); });
   /** Looks for uneven pairs where a font has pair spacing to be uneven: its own, or evened out. */
   const syncUneven = async () => {
@@ -393,8 +386,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     kernAccents.box.checked = pairing.accents;
     kernAccents.row.hidden = !Object.keys(kerns).length;
     kernEven.box.checked = pairing.even;
-    const show = (on: boolean) => { kernEven.row.hidden = kernEvenNote.hidden = !on; };
-    kernEvenNote.textContent = t(kit ? "kern.evenKit" : "kern.evenNote");
+    const show = (on: boolean) => { kernEven.row.hidden = !on; };
     if (kit) { evenFor = null; show(!!Object.keys(drawings).length); return; }
     if (evenFor === base) return;
     evenFor = base;
@@ -405,8 +397,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   const kernBox = h("div", { class: "mixing kerning" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kern.title"))),
-    h("p", { class: "meta options-note" }, t("kern.note")),
-    h("div", { class: "mix-add" }, kernPair), kernRuler, kernAccents.row, kernList, kernEven.row, kernEvenNote, uneven.el);
+    h("div", { class: "mix-add" }, kernPair), h("p", { class: "meta options-note" }, t("kern.note")), kernRuler, kernAccents.row, kernList, kernEven.row, uneven.el);
   // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
   const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
   const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
@@ -471,7 +462,6 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   handFile.addEventListener("change", () => { const f = [...(handFile.files ?? [])]; if (f.length) void takePhotos(f); });
   const handRow = h("div", { class: "draw-hand" },
-    h("p", { class: "meta" }, t("hand.note")),
     h("div", { class: "draw-hand-buttons" },
       h("button", { class: "text-button", type: "button", onclick: printTemplate }, t("hand.print")),
       h("button", { class: "text-button", type: "button", onclick: () => { handFile.value = ""; handFile.click(); } }, t("hand.photo"))),
@@ -505,7 +495,6 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   const drawBox = h("div", { class: "mixing drawing" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("draw.title"))),
-    h("p", { class: "meta options-note" }, t("draw.note")),
     h("div", { class: "mix-add draw-add" }, drawChar, chooseSvg), freeSlot, handRow, slots, drawFile, drawNote, drawList);
   // An SVG dropped on the box goes to the character typed there.
   drawBox.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.stopPropagation(); } });

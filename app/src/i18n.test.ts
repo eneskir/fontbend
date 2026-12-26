@@ -28,6 +28,12 @@ describe("interface languages", () => {
     }
   });
 
+  it("explains nothing at length", () => {
+    // The screen shows what a control does; a text names it, warns or says what went wrong, in one short line.
+    const long = Object.entries(MESSAGES.en).filter(([, text]) => text.length > 90);
+    expect(long).toEqual([]);
+  });
+
   it("gives every counted text both forms", () => {
     const bases = Object.keys(MESSAGES.en).filter((k) => k.endsWith(".one")).map((k) => k.slice(0, -4));
     for (const b of bases) expect(MESSAGES.en, b).toHaveProperty(`${b}.other`);

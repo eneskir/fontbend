@@ -24,7 +24,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
   const reset = h("button", { class: "text-button", type: "button", onclick: () => desk.reset() }, t("desk.reset"));
   const note = h("p", { class: "meta" });
   const followsBox = h("input", { type: "checkbox", class: "check", onchange: () => desk.setFollows(followsBox.checked) }) as HTMLInputElement;
-  const follows = h("label", { class: "coding-all letter-follows", hidden: true }, followsBox, h("span", {}, t("desk.follows"), h("span", { class: "meta" }, t("desk.followsNote"))));
+  const follows = h("label", { class: "coding-all letter-follows", hidden: true }, followsBox, h("span", {}, t("desk.follows")));
   const rooms = h("div", { class: "axis-list" });
   let sliders: { left: Slider; right: Slider } | null = null, resting = 0, sliding = false, from = "";
   // The ruler's mark stands where the drawing left the room; only the slider's own moves count from it.
@@ -98,10 +98,10 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
   // The tool in hand: how wide the brush is, how the picture shows.
   const number = (key: Key, axis: { min: number; default: number; max: number }, unit: string, onInput: (v: number) => void) => slider({ label: t(key), unit, showRange: true, axis: { tag: key, ...axis, synthetic: "drawn" }, onInput });
   const nib = number("desk.nib", { min: 10, default: 80, max: 240 }, "", (v) => desk.setNib(v));
-  const brushBox = h("div", { class: "axis-list", hidden: true }, nib.el, h("p", { class: "meta" }, t("desk.nibNote")));
+  const brushBox = h("div", { class: "axis-list", hidden: true }, nib.el);
   const fade = number("desk.pictureShows", { min: 10, default: 50, max: 100 }, "%", (v) => backdrop.fade(v / 100)), lean = number("desk.pictureTurn", { min: -20, default: 0, max: 20 }, "°", (v) => backdrop.put({ ...backdrop.place, a: (v * Math.PI) / 180 }));
   const pictureBox = h("div", { class: "letter-picture", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.picture")), h("button", { class: "text-button", type: "button", onclick: () => backdrop.remove() }, t("desk.pictureRemove"))),
-    h("p", { class: "meta" }, t("desk.pictureNote")), h("div", { class: "axis-list" }, fade.el, lean.el));
+    h("div", { class: "axis-list" }, fade.el, lean.el));
 
   const plus = () => h("span", { class: "icon icon-plus", "aria-hidden": "true" });
   const another = h("button", { class: "text-button letter-another", type: "button", onclick: () => { const key = desk.another; if (key) desk.open(key); } }, plus(), t("desk.another"));
@@ -124,7 +124,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
     reset.hidden = desk.blank ? !desk.changedSinceOpened : !drawn && shapes.length > 0;
     reset.textContent = t(desk.changedSinceOpened ? "desk.reset" : "desk.resetOwn");
     another.hidden = !desk.ready || !desk.another || (desk.blank && !shapes.length);
-    note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : desk.blank ? (shapes.length ? "" : t("desk.start")) : drawn ? (desk.home ? t("desk.yoursAt", { weight: num(desk.home) }) : t("desk.yours")) : t("desk.fonts");
+    note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : !desk.blank && drawn && desk.home ? t("desk.yoursAt", { weight: num(desk.home) }) : "";
     note.hidden = !note.textContent;
     follows.hidden = desk.follows === null;
     followsBox.checked = desk.follows === true;

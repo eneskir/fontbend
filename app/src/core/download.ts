@@ -44,7 +44,7 @@ export function licenseText(font: CatalogFont): string {
     return taken.length ? `${text} ${t("download.takenText", { families: taken.join(", ") })}` : text;
   }
   if (license === "reserved") return `${t("download.oflText")} ${t("download.reservedText")}`;
-  return font.trademark ? t("download.oflText") : `${t("download.oflText")} ${t("download.sameName")}`;
+  return t("download.oflText");
 }
 
 /** Whether OFL.txt goes with the font: its own license is the OFL, or letters in it come from a font that has it. */

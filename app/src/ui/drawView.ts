@@ -227,7 +227,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (tool === "brush" && at && !touches.length) out.push(`<circle class="draw-nib" cx="${n1(X(at.x))}" cy="${n1(Y(at.y))}" r="${n1((desk.nib / 2) * view.k)}"/>`);
     svg.innerHTML = out.join("");
     svg.setAttribute("aria-label", t("desk.letter", { char }));
-    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : replaces === desk.drawn && tool === "picture" ? t("desk.pictureReplace", { char }) : !shapes.length && tool === "move" ? t("desk.empty") : "";
+    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : replaces === desk.drawn && tool === "picture" ? t("desk.pictureReplace", { char }) : "";
     // An empty letter has no edge to double-click.
     line.textContent = unsaved() ? t("mine.full") : tool === "move" && !desk.drawn.shapes.length ? "" : t(HELP[tool]);
     note.hidden = !text;

@@ -1,9 +1,9 @@
-/** What the user moved, in words: the line above the sample with its measured labels and break warning, and the summary on a My fonts card. */
+/** What the user moved, in words: the break warning under the sample, the steps of the history, and the summary on a My fonts card. */
 import { TEXT } from "./colour";
 import { SCRIPT_IDS } from "./scripts";
 import type { CatalogFont } from "./catalog";
 import { charName } from "./draw";
-import { num, t, withUnit } from "../i18n";
+import { num, t } from "../i18n";
 import { breakPast, brokenLetters, DOTG, DOTS, DOTZ, type Axis } from "./axis";
 import { axisValue, type EditorState } from "./editor";
 import { baseFont } from "./mixing";
@@ -184,19 +184,4 @@ export function breakText(notice: BreakNotice): string {
   if (letters.length === 0) return t(other, { value });
   const shown = letters.slice(0, NAMED_AT_MOST).join(" ");
   return letters.length > NAMED_AT_MOST ? t(more, { value, letters: shown, n: letters.length - NAMED_AT_MOST }) : t(one, { value, letters: shown });
-}
-
-/**
- * "Line length +3%", "Strokes 1.6× thicker": the sample line's length at one size against the original's, and the stem of H
- * against the original's. A part too small to see is left out, and so are strokes not measured (null).
- */
-export function measuredLabels(widthRatio: number, strokeRatio: number | null): string[] {
-  const signed = (n: number) => withUnit(`${n < 0 ? "-" : "+"}${num(Math.abs(n))}`, "%");
-  const percent = Math.round((widthRatio - 1) * 100);
-  const line = percent === 0 ? [] : [t("summary.line", { change: signed(percent) })];
-  const stroke = strokeRatio === null ? []
-    : strokeRatio >= 1.05 ? [t("summary.strokesTimes", { ratio: num(Number(strokeRatio.toFixed(1)), 1) })]
-    : strokeRatio <= 0.95 ? [t("summary.strokesLess", { change: withUnit(num(Math.min(99, Math.round((1 - strokeRatio) * 100))), "%") })] // a stroke still drawn is never 100% thinner
-    : [];
-  return [...line, ...stroke];
 }

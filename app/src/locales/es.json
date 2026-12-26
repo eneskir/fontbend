@@ -138,9 +138,6 @@
   "sample.alphabet": "Alfabeto",
   "sample.legibility": "Legibilidad",
   "sample.code": "Código",
-  "summary.line": "Longitud de línea {change}",
-  "summary.strokesTimes": "Trazos {ratio}× más gruesos",
-  "summary.strokesLess": "Trazos {change} más finos",
 
   "adjust.title": "Ajustar",
   "adjust.reset": "Restablecer todo",

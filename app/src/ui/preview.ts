@@ -4,7 +4,7 @@ import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
-import { breakNotice, breakText, hasChanges, measuredLabels, stemWidth } from "../core/summary";
+import { breakNotice, breakText, hasChanges } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, oneLine, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { num, t, type Key } from "../i18n";
@@ -15,7 +15,7 @@ import type { Opened } from "./asOpened";
 import type { DrawView } from "./drawView";
 import { compareButton, comparing, onCompare } from "./compare";
 import { h, typedText } from "./dom";
-import { drawnSettings, drawnValues, letterH, loadStems } from "./drawn";
+import { drawnSettings, drawnValues, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
 import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, standsInColumns, StretchError, stretchedFamily } from "./faces";
@@ -84,21 +84,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const source = h("p", { class: "source meta" });
   const status = h("p", { class: "status", role: "status" });
   const result = h("span", { class: "status-result" });
-  // What the changes did to the width and the strokes, measured (design S5 V7).
-  const labels = h("span", { class: "status-labels" });
   const breaks = h("span", {});
   const fallbackNote = h("span", {});
-  // The sample line once more at 64 px, in the user's values and the original's, to compare their widths.
-  const yours = h("span", {}), original = h("span", {});
-  const measure = h("div", { class: "measure", "aria-hidden": "true" }, yours, original);
-  // H as the stretched font draws it: its stem says how thick the strokes got.
-  const strokeRatio = (s: ReturnType<Store["get"]>) => {
-    const H = letterH(s.font);
-    if (!H) return null;
-    const before = stemWidth(H({})), after = stemWidth(H(drawnValues(s)));
-    return before && after && after > 0 ? after / before : null;
-  };
-
   // Loading the font wins, then drawing Serifs and Softness. Otherwise: what the changes did (or how to
   // type while there are none), then where letters start to break if a value has passed that point.
   let loadMessage = "";
@@ -121,23 +108,13 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     if (loadMessage || drawMessage) { status.textContent = loadMessage || drawMessage; return; }
     if (comparing()) { status.textContent = t("preview.comparing", { family: s.font.family }); return; }
     const broken = breakNotice(s);
-    labels.replaceChildren();
-    // Only the sample's own line can be typed into, and an alphabet made from sliders has no original to go back to.
-    const kit = !!s.settings.kit;
+    // Only the sample's own line can be typed into.
     result.textContent = !hasChanges(s) && view === "sample" ? t("preview.typeHint") : "";
-    if (hasChanges(s)) {
-      original.style.fontVariationSettings = s.font.axes.map((a) => `"${a.tag}" ${a.default}`).join(", ");
-      const base = original.getBoundingClientRect().width;
-      const ratio = base > 0 ? yours.getBoundingClientRect().width / base : 1;
-      // Past a break point the stem of H may be one of the strokes that turned inside out.
-      // A space before each label, so a screen reader says them apart.
-      if (!kit) labels.replaceChildren(...measuredLabels(ratio, broken ? null : strokeRatio(s)).flatMap((text) => [" ", h("span", { class: "status-label" }, text)]));
-    }
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     const lost = lostLetters(s), blank = undrawn(s);
     lostNote.textContent = lost.length ? ` ${t(blank ? "preview.notDrawn" : "preview.notInFont", { letters: lost.slice(0, 12).join(" ") + (lost.length > 12 ? " …" : "") })}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
-    status.replaceChildren(result, labels, breaks, fallbackNote, lostNote);
+    status.replaceChildren(result, breaks, fallbackNote, lostNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.
   // A later font that has the letters brings the sample back.
@@ -401,8 +378,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     h("div", { class: "row" }, h("span", { class: "size meta" }, "16"), h("div", {}, paragraph, source)),
     glyphBox,
     usageBox,
-    compareBox,
-    measure);
+    compareBox);
 
   const toolbar = h("div", { class: "toolbar" },
     h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
@@ -419,7 +395,6 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     const text = lineText();
     if (document.activeElement !== main && main.textContent !== text) main.textContent = text;
     for (const line of waterfall) line.textContent = text;
-    yours.textContent = original.textContent = text;
     paragraph.textContent = SAMPLES[s.sample].paragraph;
     source.textContent = SAMPLES[s.sample].source;
     source.hidden = !SAMPLES[s.sample].source;

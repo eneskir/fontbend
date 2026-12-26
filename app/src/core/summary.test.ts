@@ -6,7 +6,7 @@ import { parseCatalog, type CatalogFont } from "./catalog";
 import { setAxis, setDrawing, setKern, setLeading, setMix, setTracking, setWordSpacing, startEditing } from "./editor";
 import { fraunces, inter, recursive } from "./fixtures";
 import { stretchFont } from "./stretch";
-import { breakNotice, breakText, hasChanges, measuredLabels, settingsSummary, stemWidth, stepChange, valueList } from "./summary";
+import { breakNotice, breakText, hasChanges, settingsSummary, stemWidth, stepChange, valueList } from "./summary";
 import { variableGlyph } from "./variation";
 
 const H = 0x48;
@@ -203,31 +203,6 @@ describe("break notice", () => {
       expect(text("roboto-flex", { XOPQ: -7 })).toBe("1 değerinin altında harfler bozuluyor: I K R i l x İ ı ve 2 harf daha.");
       expect(text("roboto-flex", { YOPQ: 2 })).toBe("4 değerinin altında harfler bozuluyor: Q.");
       expect(text("literata", { SERF: -86 })).toBe("-85 değerinin altında bazı karakterler bozuluyor. A-\u2060Z ve 0-9 sağlam.");
-    } finally { useLang("en"); }
-  });
-});
-
-describe("measured labels", () => {
-  it("gives the line's length and the strokes the way the design does", () => {
-    expect(measuredLabels(1.03, 1.6)).toEqual(["Line length +3%", "Strokes 1.6× thicker"]);
-    expect(measuredLabels(0.95, 0.6)).toEqual(["Line length -5%", "Strokes 40% thinner"]);
-  });
-
-  it("leaves out a part too small to see", () => {
-    expect(measuredLabels(1.004, 1.02)).toEqual([]);
-    expect(measuredLabels(1.12, 1.02)).toEqual(["Line length +12%"]);
-  });
-
-  it("never calls strokes 100% thinner while they are drawn, nor names them before they are measured", () => {
-    expect(measuredLabels(0.82, 0.003)).toEqual(["Line length -18%", "Strokes 99% thinner"]);
-    expect(measuredLabels(0.9, null)).toEqual(["Line length -10%"]);
-  });
-
-  it("says it in Turkish as the Turkish design does: decimal comma, percent sign first", () => {
-    useLang("tr");
-    try {
-      expect(measuredLabels(1.03, 1.6)).toEqual(["Satır uzunluğu +%3", "Çizgiler 1,6 kat kalın"]);
-      expect(measuredLabels(1.004, 0.6)).toEqual(["Çizgiler %40 ince"]);
     } finally { useLang("en"); }
   });
 });

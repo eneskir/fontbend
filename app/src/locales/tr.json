@@ -138,9 +138,6 @@
   "sample.alphabet": "Alfabe",
   "sample.legibility": "Okunurluk",
   "sample.code": "Kod",
-  "summary.line": "Satır uzunluğu {change}",
-  "summary.strokesTimes": "Çizgiler {ratio} kat kalın",
-  "summary.strokesLess": "Çizgiler {change} ince",
 
   "adjust.title": "Ayarla",
   "adjust.reset": "Tümünü sıfırla",

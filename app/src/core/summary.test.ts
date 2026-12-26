@@ -65,7 +65,7 @@ describe("what changed", () => {
     const start = startEditing(fonts.find((f) => f.id === "inter")!), six = draw(start, "abcdef"), seven = draw(six, "g");
     expect(changeList(six)).toContain("f: your drawing");
     expect(changeList(seven)).toBe("Drawn letters: 7.");
-    expect(settingsSummary(seven)).toBe("Letters you drew: 7");
+    expect(settingsSummary(seven)).toBe("Drawn letters: 7");
     expect(stepChange(six, seven)).toBe("g: your drawing");
   });
 

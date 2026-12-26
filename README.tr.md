@@ -2,36 +2,36 @@
 
 [English](README.md) | Türkçe
 
-Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Yaklaşık 450 açık fonttan birini seç, sürgülerle biçim ver, hangi dilleri desteklediğine bak ve lisansıyla birlikte indir. Sürgüler fontun kalınlığını, genişliğini ve eğimini değiştirir, levha tırnak ekler ya da tırnaklı bir fontun tırnaklarını gövdesine katlar ve köşelerini yuvarlar.
+Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Yaklaşık 450 açık fonttan birini sürgülerle değiştir, lisansıyla birlikte indir.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/shape-tr-dark.png">
   <img src=".github/pictures/shape-tr-light.png" alt="Fraunces ile yazılmış Pazar Sabahı, Kalınlık sürgüsü fontun kendi sınırını geçmiş">
 </picture>
 
-Çiz görünümünde her harfi nokta nokta değiştirir ya da kalemle, fırçayla sıfırdan bir alfabe çizersin. Harfin altına bir eskiz ya da yazı fotoğrafı koyup içindeki harfe tıklayınca o harf çizilir. Bütün alfabeyi sekiz sürgüyle de yapabilirsin.
+Ya da kendi harflerini nokta nokta veya fırçayla çiz. Yazı fotoğrafındaki bir harfe tıklayınca o harf çizilir.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/draw-tr-dark.png">
   <img src=".github/pictures/draw-tr-light.png" alt="Çiz görünümünde noktalarıyla açılmış a harfi">
 </picture>
 
-Efektler her harfi kontur olarak çizer, gölge üstüne oturtur ya da dilimlere ayırır; tek renkli ya da iki renkli olabilirler. Harfler tekrar ettikçe biçim değiştirebilir; örneğin "elli"deki iki l, el yazısındaki gibi birbirinden farklı olur. Eş genişlikli bir font `->` ve `!=` gibi kod işaretlerini birleştirebilir, terminalin çerçeve ve bloklarını da alır. Kiril ya da Yunan alfabesi olmayan bir fonta bu alfabeler eklenebilir: eksik harfler katalogdaki başka bir fonttan gelir, fontun boyuna, kalınlığına ve genişliğine uydurulur.
-
-Kendi dosyalarını da açar: TTF, OTF, WOFF ve WOFF2 fontlar, UFO ve Glyphs kaynakları, eski PostScript Type 1 fontlar, içinde font olan zip dosyaları. Dosyaların bilgisayarından çıkmaz. Tek kalınlığı olan bir font da en inceden en kalına giden bir Kalınlık sürgüsü alır. Font kontrolü, kullanırken ortaya çıkan kusurları bulup düzeltir: eksik harfler, harf çifti aralığının olmaması, düğmede aşağıda duran yazı. Eksik aksanlı harfleri fontun kendi harflerinden kurar. Fontbend bir fontta göze batan harf çiftlerini de, örneğin fazla açık kalmış bir LW'yi, bulup düzeltir. İndirdiğin her fontta, küçük yazının Windows'ta net görünmesini sağlayan talimatlar vardır.
-
-Bir tabelada ya da logoda beğendiğin bir yazı mı var? Resmini ver, ne yazdığını söyle. Fontbend 333 fontu arasından en yakınlarını bulur, sürgülerini de ona göre ayarlar.
+Bir tabelada beğendiğin bir yazı mı var? Resmini ver, Fontbend 333 font arasından en yakınlarını bulsun.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-tr-dark.png">
   <img src=".github/pictures/find-tr-light.png" alt="Harbour yazan bir resim ve ona en yakın fontlar, en başta Oswald">
 </picture>
 
-Web sitesi için indirilen zip'te fontun yanında CSS ve bir deneme sayfası da var. Font dillere bölünebilir: o zaman İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler. Font yüklenirken sayfada genişliği ve yüksekliği ona göre ayarlanmış bir sistem fontu görünür, yani yazı yerinden oynamaz.
-
-Çizici, lazer ve kesim makineleri harfin kenarını dolaşır, yazı içi boş çıkar. Onlar için tek çizgili font da indirilir: her kol, ortasından geçen tek bir çizgi olur (TTF ve SVG font).
-
-Aynı pencereden paylaşım için resim (PNG ya da SVG) ve fontu müşteriye ya da matbaaya gösteren bir PDF de alınır: yazdığın metin 96 puntodan 6 puntoya, akan metin, öteki kalınlıklar ve karakter tablosu.
+- Her fontta kalınlık, genişlik, eğim, tırnak ve yumuşaklık sürgüleri, fontun kendi sınırlarının da ötesinde
+- Kontur, şablon ve gölge gibi efektler, tek ya da iki renkli
+- El yazısındaki gibi, tekrar ettikçe değişen harfler
+- Kiril ya da Yunan alfabesi olmayan fonta başka bir fonttan uyarlanmış harfler
+- TTF, OTF, WOFF, UFO, Glyphs ve Type 1 dosyalarını açar, dosyaların bilgisayarından çıkmaz
+- Eksik harfleri ve düzensiz aralıkları bulup düzelten font kontrolü
+- TTF, WOFF2, OTF, UFO ve çiziciler, lazerler için tek çizgili font indirme
+- Web siteleri için dillere bölünebilen CSS: İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler
+- Fontu gösteren bir resim ya da PDF
 
 Arayüz Türkçe ve İngilizce. Almanca, İspanyolca, Fransızca, Endonezce, Portekizce ve Rusça makine çevirisi, henüz kimse gözden geçirmedi. Düzeltmeleri [çeviri formuyla](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) gönderebilirsin.
 
@@ -50,7 +50,7 @@ node fontbend.mjs check liman.json
 node fontbend.mjs make liman.json
 ```
 
-`liman.json` fontun kaynağıdır. Sekiz sayıyla kurulan bir alfabeden ya da açık bir fonttan başlar. Yapay zekâ kendi harflerini aynı dosyada, birkaç satır yazıyla bunun üstüne çizer. `look` fontun resmini çıkarır, `check` aksayan yerleri sayılarla söyler, `make` fontu ve Fontbend projesini kaydeder. Projeyi fontbend.com'da açıp noktaları sürükleyebilir ve kaydedebilirsin. `take` bu değişiklikleri `liman.json` dosyasına geri alır ve listeler.
+`liman.json` fontu yazı olarak tutar: başlanan alfabe ya da açık font ile üstüne çizilen harfler. `look` resmini çıkarır, `check` aksayan yerleri söyler, `make` fontu ve projesini kaydeder. Projeyi fontbend.com'da açıp değiştirebilirsin, `take` değişikliklerini `liman.json` dosyasına yazar.
 
 `node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar.
 

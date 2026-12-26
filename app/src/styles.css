@@ -681,7 +681,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .draw-canvas:not([data-tool="move"]) { cursor: crosshair; }
 .draw-canvas.is-panning { cursor: grab; }
 .draw-foot { flex: none; position: relative; border-top: 1px solid var(--line); }
-.draw-words { display: block; width: calc(100% - 216px); height: 132px; }
+.draw-words { display: block; width: 100%; height: 132px; }
 .draw-foot .draw-typed { position: absolute; top: 12px; right: 16px; width: 184px; }
 .draw-word { fill: var(--ink); }
 .draw-word.is-small { fill: var(--ink-muted); }
@@ -1117,7 +1117,7 @@ label.file:has(:disabled) { cursor: default; }
   .canvas { order: 1; }
   .stage { padding: 16px 16px 32px; }
   .draw-board { flex: none; height: 62dvh; min-height: 280px; }
-  .draw-words { width: 100%; height: 72px; }
+  .draw-words { height: 72px; }
   .draw-foot .draw-typed { display: none; }
   .draw-tools { top: 8px; left: 8px; }
   /* As wide as the letter's room, so it covers a line's name whole and not half of it. */

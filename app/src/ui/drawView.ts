@@ -245,14 +245,16 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const drawn = (c: string) => { const o = desk.look(c); return o?.d && !o.empty ? o : null; };
     const chars = [...new Set([STEMS.find(drawn) ?? "", ...rows.flatMap(([row]) => [...row])])], letters = Object.fromEntries(chars.flatMap((c) => { const o = c && drawn(c); return o ? [[c, o]] : []; })), kin = accentKin(chars);
     const pairs = kit ? kitPairs(kit, drawings, undefined, pairing.even) : pairing.even ? { kin, pairs: evenPairs(letters, kin) } : null, own = pairing.accents ? followed(kerns, chars, (c) => letters[c] ?? null) : kerns;
+    // The first line stops before the field beside it, the one below runs under it.
+    const beside = typed.offsetLeft ? typed.offsetLeft - 16 : width;
     for (const [row, size, y, cls] of rows) {
-      const k = size / 1000;
+      const k = size / 1000, end = cls ? width : beside;
       let x = 32, last = "";
       for (let i = 0; i < row.length;) {
         const c = joined.find((j) => row.startsWith(j, i)) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c === other?.char ? open : c);
         i += c.length;
         x += (pairs ? pairRoom(pairs, own, last, c) : desk.pairRoom(last, c) + (own[last + c] ?? 0)) * k;
-        if (x > width) break;
+        if (x > width || (end < width && x + (look?.advance ?? 0) * k > end)) break;
         if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
         x += ((look?.advance ?? 250) + s.settings.tracking + (c === " " || c === "\u{A0}" ? room : 0)) * k;
         last = c;

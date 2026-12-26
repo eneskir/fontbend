@@ -53,6 +53,14 @@ test("a letter drawn by hand is paired as it is drawn, and the user's own pairs 
   expect("To Tö Tó ÁV AV xy".split(" ").map((p) => pairRoom(made, { AV: 10, xy: 5 }, p[0]!, p[1]!))).toEqual([-90, -40, -90, -50, -40, 5]);
 });
 
+test("a dash between figures keeps the same room on both sides, one between letters may come near", () => {
+  for (const kit of Object.values(KITS)) {
+    const made = kitPairs(kit, {});
+    for (const p of ["7–", "–7", "5–", "–1", "7-", "-4"]) expect(pairRoom(made, {}, p[0]!, p[1]!), p).toBe(0);
+  }
+  expect(pairRoom(kitPairs(KITS.plain, {}), {}, "T", "-")).toBeLessThan(-10);
+});
+
 test("accented letters share their letter's pairs in the font, but an accent stays clear of its neighbour", () => {
   const letters = kitDrawings(KIT), made = kitPairs(KIT, {}), font = withKitPairs(drawLetters(blankFont(), letters), made), tables = readTables(font), map = glyphMap(tables.get("cmap")!);
   const rows = kernRows(tables.get("GPOS"), advances(tables).length), gid = (c: string) => map.get(c.codePointAt(0)!)!, room = (p: string) => rows.get(gid(p[0]!))?.[gid(p[1]!)] ?? 0;

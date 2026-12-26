@@ -138,9 +138,6 @@
   "sample.alphabet": "Alfabet",
   "sample.legibility": "Keterbacaan",
   "sample.code": "Kode",
-  "summary.line": "Panjang baris {change}",
-  "summary.strokesTimes": "Goresan {ratio}× lebih tebal",
-  "summary.strokesLess": "Goresan {change} lebih tipis",
 
   "adjust.title": "Atur",
   "adjust.reset": "Setel ulang semua",

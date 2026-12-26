@@ -138,9 +138,6 @@
   "sample.alphabet": "Алфавит",
   "sample.legibility": "Различимость",
   "sample.code": "Код",
-  "summary.line": "Длина строки {change}",
-  "summary.strokesTimes": "Штрихи в {ratio} раза толще",
-  "summary.strokesLess": "Штрихи на {change} тоньше",
 
   "adjust.title": "Настройка",
   "adjust.reset": "Сбросить всё",

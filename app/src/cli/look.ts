@@ -14,7 +14,7 @@ export type Look = {
   readonly letters?: readonly string[];
   /** The shapes a letter was drawn with. Its points are shown as they stand once these are joined, so a step where two meet can be seen. */
   readonly shapes?: (letter: string) => readonly Shape[] | null;
-  /** Lines of display text. */
+  /** Lines of display text, shown at the reading sizes too. */
   readonly text?: readonly string[];
   /** The font as it was: its large letters lie behind these in red, their edge on top, so what went and what came both show. */
   readonly before?: Uint8Array;
@@ -83,18 +83,19 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
   }
   for (const line of ALPHABET) row(line, fit(line, 84));
   y += 16;
-  for (const line of text.flatMap((all) => all.split(/\r?\n/)).filter((l) => l.trim())) row(line, fit(line, 120));
+  const own = text.flatMap((all) => all.split(/\r?\n/)).filter((l) => l.trim());
+  for (const line of own) row(line, fit(line, 120));
   y += 10;
-  for (const size of small) {
+  for (const size of small) for (const said of [WORDS, ...own]) {
     const most = WIDE - 2 * EDGE, room = width(" ");
     let line = "", w = 0;
-    for (const word of WORDS.split(" ")) {
+    for (const word of said.split(" ")) {
       const more = width(word);
-      if (line && (w + room + more) * size > most) { row(line, size); line = ""; w = 0; }
+      if (line && (w + room + more) * size > most) { row(line, fit(line, size)); line = ""; w = 0; }
       w += (line ? room : 0) + more;
       line += (line ? " " : "") + word;
     }
-    row(line, size);
+    row(line, fit(line, size));
     y += 8;
   }
   const p = pixels(WIDE, Math.ceil(y + 16));

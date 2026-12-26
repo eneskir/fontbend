@@ -55,6 +55,14 @@ describe("the commands", () => {
     expect(f.files.get("mine.ttf")!.length).toBeGreaterThan(50000);
   }, 60000);
 
+  it("say that the picture is an earlier one when a new one fails", async () => {
+    const f = folder();
+    await f.run("new", "a.json");
+    await expect(f.run("look", "a.json", "--letters", "Ж")).rejects.toThrow(/Ж$/);
+    await f.run("look", "a.json");
+    await expect(f.run("look", "a.json", "--letters", "Ж")).rejects.toThrow("a.png still shows the font as it was");
+  });
+
   it("say what is wrong and what to do", async () => {
     const f = folder();
     await f.run("new", "a.json");
@@ -63,6 +71,7 @@ describe("the commands", () => {
     await expect(f.run("new", "b.json", "--font", "helvetica")).rejects.toThrow("fontbend fonts lists them");
     await expect(f.run("draw", "a.json")).rejects.toThrow('there is no "draw"');
     await expect(f.run("look")).rejects.toThrow("look needs the font's file");
+    await expect(f.run("look", "a.json", "--letters", "C:/Program Files/Git/+=")).rejects.toThrow("MSYS_NO_PATHCONV=1");
     await expect(f.run("look", "a.json", "--size", "9")).rejects.toThrow("there is no --size");
     await expect(f.run("look", "a.json", "--letters", "Ж")).rejects.toThrow("the font has no Ж");
     await expect(f.run("letter", "a.json", "Ж")).rejects.toThrow("the font has no Ж");

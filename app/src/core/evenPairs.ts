@@ -6,7 +6,7 @@
 import { glyphMap } from "./cmap";
 import type { Drawings } from "./draw";
 import { outline } from "./glyf";
-import { hasPairs, plainOf, type Kerns } from "./kern";
+import { hasPairs, plainOf, TICKED, type Kerns } from "./kern";
 import { kitDrawings, kitKin, kitText, type Kit } from "./kit";
 import { lettersOf } from "./letters";
 import { withPairs } from "./pairGroups";
@@ -19,8 +19,8 @@ import type { Outline } from "./svg";
 const BAND = 20, LOW = -240, BANDS = 60;
 /** Shares of the room between two stems: how far in the eye still reads the gap, how near ink may come when a pair closes up, and how near is touching. */
 const DEEP = 2.5, CLOSEST = 0.68, TOUCHING = 0.12;
-/** How much of the spare room a pair gives up, and the most, as a share of the room between two stems: a point stays clear of the P before it. */
-const SHARE = 0.75, MOST = 0.6;
+/** How much of the spare room a pair gives up, and the most, as a share of the room between two stems: what 29 open fonts give AV, AT, To and the like on average. */
+const SHARE = 0.75, MOST = 0.42;
 /**
  * Two letters stand as two stems do, and stay, where they are hardly further apart (in thousandths of an em) over this
  * share of the height they have in common: the white over the arch of h beside l is h's own, as over n. With this and
@@ -28,8 +28,8 @@ const SHARE = 0.75, MOST = 0.6;
  * on average, not 20.
  */
 const STRAIGHT = 0.35, HARDLY = 20;
-/** Numbers keep their figures and points evenly apart. */
-const NUMBER = /^[0-9.,:]{2}$/;
+/** Numbers keep their figures, points and dashes evenly apart. */
+const NUMBER = /^[0-9.,:–-]{2}$/;
 /** Sums, raised figures and the like stand evenly in any text. */
 const PAIRED = /^(?![ªº])[\p{L}0-9.,:;!?'"‘’“”‚„‹›«»()&…·–—-]$/u;
 /** How near an accent may come to the letter beside it, as a share of the room between two stems. */
@@ -113,10 +113,12 @@ export function evened(A: Edges, B: Edges, { least, middle: usual }: StemRoom): 
   const near = nearest(A, B), deep = usual * DEEP;
   if (near === Infinity) return 0;
   if (near < least * TOUCHING) return Math.round(least * TOUCHING * 2 - near);
+  // Letters with serifs come as near as halfway between what their serifs and their stems leave.
+  const closest = ((usual + least) / 2) * CLOSEST;
   let sum = 0, bands = 0, narrow = 0;
   for (let i = Math.max(A.from, B.from); i <= Math.min(A.to, B.to); i++) { const room = A.right[i]! + B.left[i]!; sum += Math.min(deep, room); bands++; if (room <= usual + HARDLY) narrow++; }
   if (narrow > bands * STRAIGHT) return 0;
-  return -Math.round(Math.min(usual * MOST, Math.max(0, (bands ? sum / bands : deep) - usual * 1.15) * SHARE, Math.max(0, near - usual * CLOSEST)));
+  return -Math.round(Math.min(usual * MOST, Math.max(0, (bands ? sum / bands : deep) - usual * 1.15) * SHARE, Math.max(0, near - closest)));
 }
 
 /** Accented letter → the letter whose pairs it shares. */
@@ -153,6 +155,19 @@ export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin =
         const move = Math.round(usual.least * CLEAR - near);
         if (move - (out[shared] ?? 0) >= SEEN) out[pair] = move;
       }
+    }
+  }
+  // The tick beside ď and ľ makes them wider: what stands lower goes in under it, as near as it stands to d and l.
+  for (const c of TICKED) {
+    const C = edge.get(c), base = plainOf(c), under = edge.get(base), wider = C && under ? letters[c]!.advance - letters[base]!.advance : 0;
+    if (!C || !under || wider < SEEN) continue;
+    const tick = [...C.right.keys()].filter((i) => C.right[i]! - wider < under.right[i]! - 1);
+    for (const [x, X] of sides) {
+      if ((yours[c] && yours[x]) || (scriptOf(x) >= 0 && scriptOf(x) !== scriptOf(c))) continue;
+      const shared = out[base + x] ?? out[base + (kin.get(x) ?? x)] ?? 0;
+      let clear = Infinity;
+      for (const i of tick) for (let j = Math.max(X.from, i - 2); j <= Math.min(X.to, i + 2); j++) clear = Math.min(clear, C.right[i]! + X.left[j]!);
+      out[c + x] = Math.round(Math.max(shared - wider, usual.least * CLEAR - clear));
     }
   }
   return out;

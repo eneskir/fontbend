@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { edges, evenPairs, kitPairs, pairRoom, withKitPairs } from "./evenPairs";
+import { edges, evenPairs, kitPairs, nearest, pairRoom, roomOf, withKitPairs } from "./evenPairs";
 import { blankFont } from "./blank";
 import { glyphMap } from "./cmap";
 import { drawLetters } from "./draw";
@@ -23,10 +23,10 @@ test("open pairs close up, straight and round ones stay, in every ready alphabet
   }
 });
 
-test("a wider alphabet keeps its pairs under six tenths of the room between two stems", () => {
+test("a wider alphabet keeps its pairs under half the room between two stems", () => {
   const letters = kitDrawings({ ...KIT, room: 180 }), n = [...letters.H!.d.matchAll(/-?[0-9]+/g)].map(Number).filter((_, i) => i % 2 === 0);
   const usual = letters.H!.advance - (Math.max(...n) - Math.min(...n));
-  expect(Math.min(...Object.values(evenPairs(letters)))).toBeGreaterThanOrEqual(-Math.ceil(usual * 0.6));
+  expect(Math.min(...Object.values(evenPairs(letters)))).toBeGreaterThanOrEqual(-Math.ceil(usual * 0.5));
 });
 
 test("letters whose ink would touch move apart; one without ink or without a measure moves nothing", () => {
@@ -59,10 +59,19 @@ test("accented letters share their letter's pairs in the font, but an accent sta
   for (const p of ["AV", "ÁV", "ÀV", "To", "Tø", "Vą", "Va", "HH", "Hé", "Tö", "Tï", "Tî", "fî"]) expect(room(p), p).toBe(pairRoom(made, {}, p[0]!, p[1]!));
   expect([room("ÁV"), room("Vą")]).toEqual([room("AV"), room("Va")]);
   expect(room("To")).toBeLessThan(-25);
-  // î is wider than ı above it, where the T is.
-  expect(room("Tî")).toBeGreaterThan(room("Tı"));
+  // ï is wider than ı above it, where the T is.
+  expect(room("Tï")).toBeGreaterThan(room("Tı"));
   // The pairs of all 353 characters stay small.
   expect(tables.get("GPOS")!.length).toBeLessThan(40000);
+});
+
+test("small letters stand under the tick of ď and ľ as near as beside d and l, tall ones clear of it", () => {
+  for (const [id, kit] of Object.entries(KITS)) {
+    const letters = kitDrawings(kit), { pairs } = kitPairs(kit, {}), stem = roomOf(edges(letters.H!)).least;
+    const wide = (p: string) => letters[p[0]!]!.advance + (pairs[p] ?? 0), near = (p: string) => nearest(edges(letters[p[0]!]!), edges(letters[p[1]!]!)) + (pairs[p] ?? 0);
+    for (const p of ["ďa", "ďo", "ľa", "ľu"]) expect(wide(p) - wide(p.normalize("NFD")[0]! + p[1]!), `${id} ${p}`).toBeLessThan(stem * 0.25);
+    for (const p of ["ďh", "ľb", "ľk", "ľú"]) expect(near(p), `${id} ${p}`).toBeGreaterThan(stem * 0.35);
+  }
 });
 
 test("measures a letter inside its own outline", () => {

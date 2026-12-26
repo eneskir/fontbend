@@ -39,6 +39,11 @@ describe("a picture of a font", () => {
     expect(count([box(100, 300), box(200, 500)])).toBe(count([box(100, 500)]));
   });
 
+  it("sets each line of a text with line breaks on its own", () => {
+    const high = (text: string[]) => look(shape, inter, { text }).pixels.height;
+    expect(high(["Pier 7\n\nHarbor Lane"])).toBe(high(["Pier 7", "Harbor Lane"]));
+  });
+
   it("keeps a long line inside the picture", () => {
     const p = look(shape, inter, { text: ["W".repeat(60)] }).pixels;
     for (let y = 0; y < p.height; y++) expect(p.at(p.width - 10, y)[0]).toBe(255);

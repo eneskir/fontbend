@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import data from "../catalog.json";
 import { BLANK_SHA256, blankFont } from "./blank";
 import { parseCatalog } from "./catalog";
-import { resetAxes, setDrawing, setKit, startEditing } from "./editor";
+import { resetAxes, resetSettings, setAxis, setDrawing, setKit, startEditing } from "./editor";
 import { linkText, openLink } from "./link";
 import { openedFont, readFontFile } from "./open";
 import { pointAt } from "./planar";
@@ -67,7 +67,7 @@ test("a curve that leaves a stem runs into it whole: no dent beside the stem, an
   // Halfway up, n is its two stems and nothing more; the same for u, and r is one stem.
   for (const [c, stems] of [["n", 2], ["h", 2], ["u", 2], ["m", 3], ["r", 1]] as const) expect(cuts(plain[c]!.d, 250.5).map(Math.round), c).toEqual(Array(stems).fill(90));
   // A notch beside the stem leaves no tooth of ink: just under the arch there is the stem and the arch's own leg.
-  for (const kit of [KITS.heavy, KITS.narrow, { ...KIT, notch: 60 }]) expect(cuts(kitDrawings(kit).n!.d, kit.small + 11 - kit.bar - 3.5), kitText(kit)).toHaveLength(2);
+  for (const kit of [{ ...KITS.heavy, notch: 50 }, { ...KITS.narrow, notch: 45 }, { ...KIT, notch: 60 }]) expect(cuts(kitDrawings(kit).n!.d, kit.small + 11 - kit.bar - 3.5), kitText(kit)).toHaveLength(2);
   // With a thin second stroke or the deepest notch, d and its like are still one piece of ink around one space.
   const deepest = [KIT, ...Object.values(KITS), ...(["stem", "bar", "width", "round", "second"] as const).flatMap((k) => [{ ...KIT, [k]: KIT_RANGE[k].min }, { ...KIT, [k]: KIT_RANGE[k].max }])].map((kit) => ({ ...kit, notch: 100 }));
   for (const kit of [KITS.deco, { ...KIT, second: 20 }, { ...KIT, stem: 20 }, ...deepest]) {
@@ -187,4 +187,11 @@ test("only the blank alphabet takes the numbers; a share link brings them back, 
   const drawn = setDrawing(made, "a", { d: "M0 0L0 500L100 500L100 0Z", advance: 100 });
   expect(resetAxes(drawn).settings.drawings).toEqual({});
   expect(resetAxes(drawn).font).toBe(made.font);
+  // The button leaves the letters the user drew, on this alphabet only.
+  const moved = setAxis(drawn, "SOFT", 40), back = resetSettings(moved);
+  expect([back.settings.axes, back.settings.drawings, back.font.id]).toEqual([{}, drawn.settings.drawings, drawn.font.id]);
+  const own = setDrawing(inter, "a", { d: "M0 0L0 500L100 500L100 0Z", advance: 100 });
+  expect(resetSettings(own).settings.drawings).toEqual({});
+  // Weight moves the drawn letters, so the font has it once there is one.
+  expect([made.font, drawn.font].map((f) => f.axes.some((a) => a.tag === "wght"))).toEqual([false, true]);
 });

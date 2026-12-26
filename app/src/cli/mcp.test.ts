@@ -29,7 +29,7 @@ describe("the tools", () => {
 
   it("make a font from nothing, and give its picture as a picture", async () => {
     const c = client();
-    expect((await c.call("new", { file: "harbor.json", like: "narrow" })).content[0]!.text).toContain("alphabet  makes every letter you don't draw");
+    expect((await c.call("new", { file: "harbor.json", like: "narrow" })).content[0]!.text).toContain("alphabet  what you don't draw");
     expect((await c.call("change", { file: "harbor.json", set: { name: "Harbor Line", alphabet: { stem: 110 }, letters: { l: { sides: [60, 50], shapes: ["0,0 0,740 110,740 110,0"] } }, pairs: { AV: -20 } } })).content[0]!.text).toBe("name, stem, l, AV changed in harbor.json");
     expect(JSON.parse(c.text("harbor.json"))).toMatchObject({ name: "Harbor Line", alphabet: { stem: 110, width: 58 }, pairs: { AV: -20 } });
     await c.call("change", { file: "harbor.json", set: { pairs: { AV: null } } });

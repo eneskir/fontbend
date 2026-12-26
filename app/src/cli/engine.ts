@@ -87,7 +87,7 @@ export function engine({ fonts, read, instancer }: Around) {
     }
     if (source.space !== undefined) {
       const own = await spaceOf(state), asked = Math.round(sizeOf(source.space, sizesIn(source.sizes))), most = own + WORD_SPACING.max, least = Math.max(0, own + WORD_SPACING.min);
-      if (inColumns(readTables(await assembled(state)))) throw new Error("space: every letter of this font is as wide as the next, and so is its space");
+      if (asked !== own && inColumns(readTables(await assembled(state)))) throw new Error("space: every letter of this font is as wide as the next, and so is its space");
       if (asked < least || asked > most) throw new Error(`space: it is ${asked}; in this font it goes from ${least} to ${most}`);
       state = setWordSpacing(state, asked - own);
     }

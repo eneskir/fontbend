@@ -95,9 +95,10 @@ export function inkOf(shapes: readonly Shape[]): Contours | null {
 
 /** A clean edge as an Outline's path, in whole units, clockwise around the ink. */
 export const outlineOf = (ink: Contours): string => {
-  const n = Math.round;
-  return reversed(ink).map((contour) => `M${n(contour[0]!.x0)} ${n(contour[0]!.y0)}`
-    + contour.map((s) => (s.cx === null ? `L${n(s.x1)} ${n(s.y1)}` : `Q${n(s.cx)} ${n(s.cy!)} ${n(s.x1)} ${n(s.y1)}`)).join("") + "Z").join("");
+  const n = Math.round, whole = (s: Segment): Segment => ({ x0: n(s.x0), y0: n(s.y0), cx: s.cx === null ? null : n(s.cx), cy: s.cy === null ? null : n(s.cy), x1: n(s.x1), y1: n(s.y1) });
+  // On whole units a short piece can end where it starts, and a sliver between two edges can lose all it holds.
+  return reversed(ink).map((contour) => contour.map(whole).filter((s) => s.x0 !== s.x1 || s.y0 !== s.y1)).filter((contour) => contour.length && !sliver(contour)).map((contour) => `M${contour[0]!.x0} ${contour[0]!.y0}`
+    + contour.map((s) => (s.cx === null ? `L${s.x1} ${s.y1}` : `Q${s.cx} ${s.cy} ${s.x1} ${s.y1}`)).join("") + "Z").join("");
 };
 
 /** The letter the shapes make; null when they leave no ink or do not close. */
@@ -113,6 +114,9 @@ const area = (contour: readonly Segment[]) => contour.reduce((n, s) => {
   const cx = s.cx ?? s.x1, cy = s.cy ?? s.y1;
   return n + s.x0 * cy - cx * s.y0 + cx * s.y1 - s.x1 * cy;
 }, 0);
+
+/** Whether a closed contour is less than a unit wide, all along. */
+const sliver = (contour: readonly Segment[]) => Math.abs(area(contour)) < contour.reduce((n, s) => n + Math.hypot(s.x1 - s.x0, s.y1 - s.y0), 0);
 
 /** A clean edge, its ink on the left, taken apart to be edited: its ink as shapes that add, its holes as shapes that cut. */
 export function shapesFrom({ ink, advance }: { readonly ink: Contours; readonly advance: number }): Drawn {

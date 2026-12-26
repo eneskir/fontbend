@@ -31,22 +31,22 @@ export type Answer = { readonly say: string; readonly data: unknown };
 const USAGE = `fontbend makes a font from a small text file.
 
   help drawing                     good fonts in numbers: read first
-  new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start a file
+  new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start one
   letter <file> <letters>          letters as they stand, to change
-  change <file> '{"letters": ...}' puts these into the file; or edit it yourself
+  change <file> '{"letters": ...}' puts these in; or edit the file
   look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
-                                   letters large with their points, the alphabet, your lines
+                                   large letters with points, the alphabet, your lines
   check <file>                     what is off, in numbers
-  make <file>                      <file>.ttf, and <file>.fontbend, which a person changes on fontbend.com
-  take <file> <their.fontbend>     brings back what they changed and lists it
+  make <file>                      <file>.ttf, and <file>.fontbend for a person on fontbend.com
+  take <file> <their.fontbend>     takes in what they changed
   fonts [word]                     open fonts to start from
   mcp [folder]                     the same as tools for an AI
-  licenses                         of all that is inside
+  licenses                         of what is inside
   --json                           the answer as data`;
 
 /** How a font's file is written. */
 export const FORMAT = `The file:
-{ "name": "Harbor", "alphabet": { "stem": 90, "bar": 78 },
+{ "name": "Harbor", "alphabet": { "stem": 90 },
   "sizes": { "S": 90, "B": 78, "x": 500, "top": "x+10" },
   "parts": { "stem": "0,0 0,x S,x S,0" },
   "letters": {
@@ -55,23 +55,23 @@ export const FORMAT = `The file:
     "v": { "advance": 460, "shapes": ["stroke S,B 59,x 229,0", "stroke S,B 399,x 229,0"] } },
   "space": 240, "pairs": { "AV": -30 } }
 
-alphabet  makes every letter you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
+alphabet  what you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
           Or an open font: "font": "inter", "axes": { "wght": 700 }
 sizes     names for numbers; sums too: x-B, S*.5+10
 letters   in thousandths of an em, y up: baseline 0, capitals 700, b d h k l 740. "advance", or "sides": room [left, right].
-          á ç ñ follow their base letter.
-shapes    closed outlines, added or "cut", in order; overlaps are joined.
-          Corners: x,y or x,y/radius, or x,y/90,200: 90 back along the edge before it, 200 on along the next; ~70 after it: squarer, ~58,70 for each side.
-          Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too, y up.
-          @name: a part or letter. x,y moves it by that, mirror and flip turn it over in place: 9 is "@6 mirror flip".
-strokes   S thick where upright, B where level, ends cut level or upright.
+          á “ : ½ © are made from yours.
+shapes    closed outlines, added or "cut", in order; a cut cuts all before it.
+          Corners: x,y, x,y/radius or x,y/90,200: 90 back along the edge before, 200 on along the next; ~70 after it: squarer, ~58,70 for each side.
+          Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too.
+          @name: a part or letter. x,y moves it; mirror, flip, 90% and 30deg change it in place: 9 is "@6 mirror flip".
+strokes   S thick where upright, B where level, ends cut level or upright; S,B round: half circles.
           ring S,B ...            the outside of a closed one: O
           stroke S,B outside ...  its outer edge, turning one way: C J U
           arch S,B 0,0 380,top    from a stem's foot to the far corner: n h m r. u: 380,x 0,-10
           bowl S,B 0,-10 430,top  the same all round: b p. d q g: 430,-10 0,top. The far corner takes a radius
           stroke S,B ...          its middle: S s, diagonals; or left, right: the side its ink lies on
-pairs     are spaced already; numbers here add to that`;
+pairs     are spaced already; numbers here add; "evenPairs": false: only them. One "advance" for all: a font for code`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
 export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most lie.
 
@@ -130,19 +130,20 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
     return { say: `${path} written. Next: fontbend look ${path}`, data: { file: path } };
   }
 
-  const source = await open(path), app = engine({ fonts: source.font === undefined && source.settings === undefined ? [] : await fonts(), read: around.font, instancer: around.instancer });
   if (command === "change") {
     if (!rest[0]) throw new Error(`what changes? fontbend change ${path} '{"alphabet": {"stem": 120}}'`);
-    const { source: next, touched } = changed(source, rest[0]);
+    const { source: next, touched } = changed(new TextDecoder().decode(await around.read(path)), rest[0]);
     await around.write(path, writeSource(next));
     return { say: `${touched.join(", ")} changed in ${path}`, data: { file: path, touched } };
   }
+
+  const source = await open(path), app = engine({ fonts: source.font === undefined && source.settings === undefined ? [] : await fonts(), read: around.font, instancer: around.instancer });
   if (command === "letter") {
     if (!rest.join("")) throw new Error(`which letter? fontbend letter ${path} R`);
     const asked = [...rest.join("")], found = await Promise.all(asked.map((c) => app.letter(source, c))), lost = asked.filter((_, i) => !found[i]);
-    if (lost.length) throw new Error(`the font has no ${lost.join(" ")}`);
-    const letters = Object.fromEntries(asked.map((c, i) => [c, found[i]!]));
-    return { say: lettersIn(writeSource({ name: "", letters })), data: letters };
+    if (lost.length === asked.length) throw new Error(`the font has no ${lost.join(" ")}`);
+    const letters = Object.fromEntries(asked.flatMap((c, i) => (found[i] ? [[c, found[i]]] : [])));
+    return { say: lettersIn(writeSource({ name: "", letters })) + (lost.length ? `\nthe font has no ${lost.join(" ")}` : ""), data: letters };
   }
   if (command === "take") {
     if (!rest[0]) throw new Error(`which project of theirs? fontbend take ${path} theirs.fontbend`);
@@ -167,7 +168,7 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   }
   if (command === "check") {
     const tight: Record<string, Parameters<Less>[0][]> = {}, shapes = Object.fromEntries(Object.keys(source.letters).map((c) => [c, drawnLetter(source, c, (corner) => { if (corner.got < corner.asked * 0.9) (tight[c] ??= []).push(corner); })!.shapes]));
-    const found = check(bytes, await around.shaper(), shapes, tight, [...`ßẞæÆœŒþÞðŋŊ${source.alphabet ? "" : "łŁđĐøØħĦŧŦ"}`].filter((c) => charsOf(bytes).has(c.codePointAt(0)!)));
+    const found = check(bytes, await around.shaper(), shapes, tight, [...`ßẞæÆœŒþÞðŋŊ${source.alphabet ? "" : "łŁđĐøØħĦŧŦ"}@#%&€£$¥+*?!/`].filter((c) => charsOf(bytes).has(c.codePointAt(0)!)));
     return { say: found.length ? found.map((f) => `${f.kind} ${f.of}: ${f.say}`).join("\n") : "nothing stands out", data: found };
   }
   const files = [`${stem}.ttf`, `${stem}.fontbend`] as const;

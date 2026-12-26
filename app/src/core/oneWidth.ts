@@ -12,6 +12,7 @@ import { glyphNames } from "./glyphNames";
 import { readGsub, writeGsub, writeSingles } from "./gsub";
 import { widenGvar, type Written } from "./gvar";
 import { advanceOffset, fvarTags, writeGlyphs } from "./newaxes";
+import { sayCells } from "./cells";
 import { readTables, view, writeFont } from "./sfnt";
 import { area, polygons } from "./polygons";
 import { inkAt, stemAt } from "./stem";
@@ -97,7 +98,7 @@ export function oneWidth(font: Uint8Array): Uint8Array {
   const n = map.get(codeOf("n"))!, beside = wdth >= 0 ? [n] : [];
 
   const chars = charsOf(map, glyphNames(tables)), replaced = new Map<number, { data: Uint8Array; lsb: number }>(), varied = new Map<number, readonly Written[]>(), wide = new Map<number, number>();
-  const post = tables.get("post")?.slice(), inCell = drawer(letters(Array.from({ length: axes }, () => 0)), Math.abs(own.small.lean) > 0.06 && !(post && view(post).getInt32(4)));
+  const post = tables.get("post"), inCell = drawer(letters(Array.from({ length: axes }, () => 0)), Math.abs(own.small.lean) > 0.06 && !(post && view(post).getInt32(4)));
   for (const g of taking) {
     const { places: at, read, written } = masters(tables, [g, ...beside]), glyph = read(g), here = at.map(placeAt);
     if (!glyph || here.some((p) => !p)) continue;
@@ -122,10 +123,7 @@ export function oneWidth(font: Uint8Array): Uint8Array {
     const whole = gsub.lookups.map((l) => (l.type === MULTIPLE ? { type: 1, flag: 0, markSet: null, data: [writeSingles([[0, 0]])] } : l));
     out.set("GSUB", writeGsub({ ...gsub, lookups: whole, features: gsub.features.map((f) => (LIGATURES.has(f.tag) ? { ...f, lookups: [] } : f)) }));
   }
-  const os2 = tables.get("OS/2")?.slice();
-  if (post) { view(post).setUint32(12, 1); out.set("post", post); }
-  // PANOSE of a text font: every letter as wide (9).
-  if (os2) { view(os2).setInt16(2, cell); if (os2[32]! <= 2) { os2[32] = 2; os2[35] = 9; } out.set("OS/2", os2); }
+  sayCells(out, cell);
   return writeFont(font, out);
 }
 

@@ -7,11 +7,14 @@
  * the letter's variations it moves with the letter's centre, and an accent above with its top.
  */
 import { glyphMap } from "./cmap";
+import { toGlyph } from "./cut";
+import { roomInLine } from "./draw";
 import { flatten } from "./flatten";
-import { glyphData, type Glyph } from "./glyf";
+import { glyphData, segments, type Glyph } from "./glyf";
 import { widenGvar, type Written } from "./gvar";
 import { advanceOffset, writeGlyphs } from "./newaxes";
 import { SIGN, WITH_COMMA } from "./ownAccents";
+import { united } from "./planar";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
 
@@ -104,9 +107,10 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
     return Math.abs(x0 - x1) <= slack && Math.abs(y0 - y1) <= slack && Math.abs(view(was.hmtx).getUint16(advanceOffset(was.hhea, o)) - view(hmtx).getUint16(advanceOffset(hhea, b))) <= slack;
   };
   const still = new Map<string, boolean>();
+  let highest = 0, lowest = 0;
 
   for (const code of map.keys()) {
-    const c = String.fromCodePoint(code), a = accentOf(c), sign = a && !OTHER_SIGN.includes(c) ? SIGN[a.mark]?.[0] : undefined, own = sign !== undefined && changed.has(sign);
+    const c = String.fromCodePoint(code), a = accentOf(c), sign = a && !OTHER_SIGN.includes(c) ? SIGN[a.mark] : undefined, own = sign !== undefined && changed.has(sign);
     if (!a || kept.has(c) || !(changed.has(a.base) || own)) continue;
     const g = gid(c), b = gid(a.base), m = own ? gid(sign) : map.get(signOf(c, a.mark)), ticked = TICKED.includes(c);
     if (g === undefined || b === undefined || m === undefined || replaced.has(g)) continue;
@@ -142,7 +146,11 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
       // The accent's own, with the letter's metrics left alone.
       ...mark.tuples.map((t) => ({ peak: t.peak, start: t.start, end: t.end, points: null, dx: [...zeros(nb), ...t.dx.slice(0, nm), ...zeros(4)], dy: [...zeros(nb), ...t.dy.slice(0, nm), ...zeros(4)] })),
     ]);
-    const data = encodeSimple(glyph, true);
+    for (const y of ys(glyph)) { highest = Math.max(highest, y); lowest = Math.min(lowest, y); }
+    // An accent that grows out of its letter becomes one shape with it, where neither changes along an axis.
+    const one = below && !base.tuples.length && !mark.tuples.length ? united(segments(glyph)) : null, joined = one && one.length < glyph.ends.length;
+    if (joined) tuples.set(g, []);
+    const data = encodeSimple(joined ? toGlyph(one) : glyph, true);
     replaced.set(g, { data, lsb: view(data).getInt16(2) });
     const advance = view(hmtx).getUint16(advanceOffset(hhea, b));
     advances.set(g, ticked ? Math.max(advance, Math.round(Math.max(...xs(mark.glyph)) + dx + em * 0.02)) : advance);
@@ -154,5 +162,6 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
   for (const [g, adv] of advances) view(metrics).setUint16(advanceOffset(hhea, g), adv);
   out.set("gvar", widenGvar(gvar, 0, new Map(), tuples));
   for (const tag of ["HVAR", "VVAR"]) out.delete(tag);
+  roomInLine(out, highest, lowest);
   return writeFont(font, out);
 }

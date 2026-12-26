@@ -44,6 +44,8 @@ const PEAK = [0.4, 0.75] as const;
 const STEP = [1.5, 16] as const, SAME_WAY = 25;
 /** The most pairs named. */
 const PAIRS = 12;
+/** Letters without a straight stem: an upright edge in them thinner than this share of the usual stem is the end of a serif. */
+const CURVED = new Set("SsCcGgZzae23567"), SERIF = 0.35;
 /** Pairs of the rarest letters are named only where they stand out by this much, in thousandths of an em. */
 const RARE = /[jqx]/i, RARELY = 60;
 
@@ -71,7 +73,7 @@ function undrawn(shapes: Readonly<Record<string, readonly Shape[]>>, own: readon
   const rare = own.filter((c) => !shapes[c]);
   return [
     ...(left.length ? [{ kind: "undrawn" as const, of: left.join(""), say: "you drew most letters and figures, these come as they are from what you started with; see that they fit beside yours" }] : []),
-    ...(rare.length ? [{ kind: "undrawn" as const, of: rare.join(""), say: "letters of other languages that follow none of yours and come as they are from what you started with; so do signs you did not draw, such as % # + €" }] : []),
+    ...(rare.length ? [{ kind: "undrawn" as const, of: rare.join(""), say: "these follow none of yours and come as they are from what you started with; see that they fit beside yours" }] : []),
   ];
 }
 
@@ -136,7 +138,7 @@ function strokes(known: ReadonlyMap<string, Contours>): Finding[] {
   const meant = (w: number) => groups.flat().filter(([, v]) => Math.abs(v - w) <= Math.max(1, w * 0.04)).length > 2;
   return groups.flatMap((all) => {
     const usual = middle(all.map(([, w]) => w));
-    return all.filter(([, w]) => Math.abs(w - usual) > Math.max(6, usual * STROKE) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest upright stroke is ${n(w)}, most others' ${n(usual)}` }));
+    return all.filter(([c, w]) => Math.abs(w - usual) > Math.max(6, usual * STROKE) && !(CURVED.has(c) && w < usual * SERIF) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest upright stroke is ${n(w)}, most others' ${n(usual)}` }));
   });
 }
 
@@ -364,6 +366,7 @@ function pairs(font: Uint8Array, shape: Shaper, known: ReadonlyMap<string, Conto
   const room = new Map(both.map((p, i) => { const [a, b] = [...p] as [string, string]; return [p, widths[i]!.width * k - wide.get(a)! - wide.get(b)!]; }));
   const letters = Object.fromEntries(chars.map((c) => [c, { d: outlineOf(known.get(c)!), advance: n(wide.get(c)!) }]));
   const all = unevenPairs(letters, (a, b) => room.get(a + b) ?? 0, (a, b) => !own(a, b)).filter((u) => !RARE.test(u.pair) || Math.abs(u.move) >= RARELY), shown = all.slice(0, PAIRS);
-  if (!all.length) return [];
+  // In a font for code every pair keeps its place.
+  if (!all.length || new Set(chars.map((c) => n(wide.get(c)!))).size === 1) return [];
   return [{ kind: "pair", of: shown.map((u) => u.pair).join(" "), say: `${all.length} pair${all.length > 1 ? "s stand" : " stands"} out; what "pairs" needs to put ${all.length > PAIRS ? "the worst" : "them"} right: ${shown.map((u) => `${u.pair} ${u.move > 0 ? "+" : ""}${u.move}${u.why === "touching" ? " (they touch)" : ""}`).join(", ")}` }];
 }

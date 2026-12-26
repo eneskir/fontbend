@@ -7,6 +7,7 @@ import { setAxis, setDrawing, setKern, setKit, setPairing, setWordSpacing, type 
 import { loadInstancer, type Instancer } from "../core/harfbuzz";
 import { drawnOf, KITS } from "../core/kit";
 import { lettersOf } from "../core/letters";
+import { readTables, view } from "../core/sfnt";
 import { drawnOutline } from "../core/shapes";
 import { charsOf, engine, pathIn } from "./engine";
 import { readSource, writeSource, type Source } from "./source";
@@ -33,6 +34,16 @@ describe("a font file made into a font", () => {
     expect([..."AbldğŞ7"].every((c) => pathIn(bytes, c))).toBe(true);
     expect(pathIn(bytes, "l")).toBe("M50 700L150 700L150 0L50 0L50 700Z");
     expect(charsOf(bytes).size).toBeGreaterThan(100);
+  });
+
+  it("stands in columns once every letter and figure is drawn to one width", async () => {
+    const letters = Object.fromEntries([..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"].map((c) => [c, { advance: 600, shapes: ["200,0 200,500 400,500 400,0"] }]));
+    const flags = async (s: Source) => { const { bytes } = await app.make(await app.stateOf(s)), t = readTables(bytes); return { fixed: view(t.get("post")!).getUint32(12), panose: t.get("OS/2")![35], pairs: t.has("GPOS"), all: lettersOf(bytes) }; };
+    const even = await flags(source({ alphabet: KITS.plain, letters, space: 600 }));
+    expect([even.fixed, even.panose, even.pairs]).toEqual([1, 9, false]);
+    for (const c of ["a", " ", "!", "%", "…", "½", "Å", "Æ"]) expect(even.all(c, {})!.advance, c).toBe(600);
+    const uneven = await flags(source({ alphabet: KITS.plain, letters: { ...letters, m: { advance: 800, shapes: ["200,0 200,500 600,500 600,0"] } } }));
+    expect([uneven.fixed, uneven.pairs]).toEqual([0, true]);
   });
 
   it("is the same font once it went through a project and back", async () => {

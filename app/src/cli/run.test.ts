@@ -39,6 +39,11 @@ describe("the commands", () => {
     expect(say).toMatch(/^Drawing letters[.]/);
     expect(say.length).toBeLessThan(3072);
     expect((await f.run("help")).say).toContain("help drawing");
+    const one = (await f.run("help", "look")).say;
+    expect(one).toMatch(/^look <file>/);
+    expect(one).toContain("the alphabet, your lines");
+    expect(one).not.toContain("check <file>");
+    expect((await f.run("help", "change")).say).toContain("The file:");
   });
 
   it("list open fonts and start from one", async () => {

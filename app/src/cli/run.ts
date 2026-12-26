@@ -111,7 +111,7 @@ const fonts = () => every ??= import("../library.json").then(({ default: library
 
 export async function run(args: readonly string[], around: Around): Promise<Answer> {
   const { words, options } = parted(args), [command = "help", path, ...rest] = words;
-  if (command === "help") { const say = path === "drawing" ? DRAWING : HELP; return { say, data: { help: say } }; }
+  if (command === "help") { const say = path === "drawing" ? DRAWING : linesOf(path) || HELP; return { say, data: { help: say } }; }
   const open = async (file: string) => readSource(new TextDecoder().decode(await around.read(file)));
   if (command === "fonts") return listed((path ?? "").toLowerCase());
   if (!COMMANDS.includes(command)) throw new Error(`there is no "${command}"; it knows ${COMMANDS.join(", ")}, fonts and help`);
@@ -185,6 +185,16 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   await around.write(files[1], await app.projectOf(state));
   const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
   return { say: say.join("\n"), data: { files, bytes: bytes.length, name: menu, ...(kept && { kept }) } };
+}
+
+/** What the help says of one command; the letters' own lines come with the two that take them. */
+function linesOf(command = ""): string {
+  const lines = USAGE.split("\n"), from = lines.findIndex((l) => l.startsWith(`  ${command} `));
+  if (!command || from < 0) return "";
+  let to = from + 1;
+  while (/^ {5}/.test(lines[to] ?? "")) to++;
+  const own = lines.slice(from, to).map((l) => l.slice(2)).join("\n");
+  return command === "change" || command === "letter" ? `${own}\n\n${FORMAT}` : own;
 }
 
 const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take"];

@@ -42,8 +42,8 @@ export const KIT: Kit = { stem: 90, bar: 78, width: 100, round: 100, small: 500,
 /** Alphabets to start from, each far enough from the others to be a look of its own. */
 export const KITS = {
   plain: KIT,
-  narrow: { ...KIT, stem: 122, bar: 104, width: 58, notch: 45 },
-  heavy: { ...KIT, stem: 205, bar: 158, width: 78, notch: 50 },
+  narrow: { ...KIT, stem: 122, bar: 104, width: 58 },
+  heavy: { ...KIT, stem: 205, bar: 158, width: 78 },
   square: { ...KIT, stem: 108, bar: 92, width: 92, round: 14 },
   deco: { ...KIT, stem: 178, bar: 34, width: 88, second: 24, small: 470 },
 } as const satisfies Record<string, Kit>;
@@ -263,7 +263,9 @@ function tools(kit: Kit) {
     return [stroke([[w - S2 / 2, m + 1], [w - S2 / 2, t], [S / 2, t], [S / 2, b], [w - S2 / 2, b], [w - S2 / 2, m - 1]], { mid: w / 2, bar, tall: height - foot }), gap(w, 1, m - h, m + h)];
   };
   const loop = (w: number, low: number, high: number, bar: number, reach = 1) => stroke([[S / 2, high - bar / 2], [w - S2 / 2, high - bar / 2], [w - S2 / 2, low + bar / 2], [S / 2, low + bar / 2]], { mid: w / 2, bar, reach });
-  const pee = (w: number, bar = H) => [loop(w, CAP * 0.42, CAP, bar), box(0, 0, S, CAP)];
+  /** Where the bowl of P and R ends: lower with a heavy bar, so its space stays a space and not a slit. */
+  const under = (bar: number) => Math.max(CAP * 0.3, Math.min(CAP * 0.42, CAP - bar * 2.8));
+  const pee = (w: number, bar = H) => [loop(w, under(bar), CAP, bar), box(0, 0, S, CAP)];
 
   // ---- figures
   const F = S + inside * 1.06 + S2, f3 = three(CAP + 2 * over);
@@ -294,7 +296,7 @@ function tools(kit: Kit) {
 
   return {
     S, S2, H, X, N, C, O, OC, F, CAP, TALL, LOW, inside, wide, narrow, small, round, over, deep, notched, top, ct, tail, hook, c3, f3, dotHigh, aboveDot, dotAt, B, three,
-    bend, box, poly, contour, letter, stroke, bowl, notch, mapped, moved, mirrored, turned, slant, slantTo, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, pee, six, two, treble, five, eight, reach,
+    bend, box, poly, contour, letter, stroke, bowl, notch, mapped, moved, mirrored, turned, slant, slantTo, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, under, pee, six, two, treble, five, eight, reach,
     accents: () => accentsOf(kit),
   };
 }
@@ -316,7 +318,7 @@ export const kitMark = (kit: Kit, c: string, width: number): Outline | null => {
 
 function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
   const parts = tools(kit), { bend, S, S2, H, X, N, C, O, OC, F, inside, wide, narrow, over, deep, notched, top, ct, tail, c3, f3, dotHigh, aboveDot, B,
-    letter, stroke, bowl, notch, mirrored, turned, slant, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, pee, six, two, treble, five, eight } = parts, { slantTo } = parts, T = top - H / 2, x3 = parts.three(X + 2 * over);
+    letter, stroke, bowl, notch, mirrored, turned, slant, lean, dot, gap, arch, cup, stemmed, crook, smallA, smallE, vee, zed, kay, round2, loop, under, pee, six, two, treble, five, eight } = parts, { slantTo } = parts, T = top - H / 2, x3 = parts.three(X + 2 * over);
   const with2 = (base: Letter, more: readonly Shape[]): Letter => ({ shapes: [...base.shapes, ...more], sides: base.sides });
 
   const table: Record<string, () => Letter> = {
@@ -363,7 +365,7 @@ function letters(kit: Kit): Readonly<Record<string, () => Letter>> {
     O: () => letter(bowl(0, -over, OC, ct), "round"),
     P: () => letter(pee(narrow + S2 * 0.9), "flat", "round"),
     Q: () => { const d = Math.min(S, S2 * 2) * 0.95, { rx, ry } = bend(OC, ct + over); const [ring, space] = bowl(0, -over, OC, ct); return letter([ring, slant(OC * 0.98 - d * 0.1, -CAP * 0.09, OC - rx * 0.29 - S2 * 0.45, ry * 0.29 - over + H * 0.3, d), space], "round"); },
-    R: () => { const w = narrow + S2 * 0.95, low = CAP * 0.42, d = lean(w * 0.3, low, S2); return letter([loop(w * 0.98, low, CAP, H), slant(w * 1.02 - d / 2, 0, w * 0.52, low + H * 0.5, d), box(0, 0, S, CAP)], "flat", "slant"); },
+    R: () => { const w = narrow + S2 * 0.95, low = under(H), d = lean(w * 0.3, low, S2); return letter([loop(w * 0.98, low, CAP, H), slant(w * 1.02 - d / 2, 0, w * 0.52, low + H * 0.5, d), box(0, 0, S, CAP)], "flat", "slant"); },
     S: () => letter(crook(narrow + S2 * 0.95, ct, -over, c3, 0.46, 0.52), "round"),
     T: () => { const w = C * 0.98; return letter([box(0, CAP - H, w, CAP), box(w / 2 - S / 2, 0, w / 2 + S / 2, CAP)], "open"); },
     U: () => letter([stroke([[S / 2, CAP], [S / 2, B], [C - S2 / 2, B], [C - S2 / 2, CAP]], { mid: C / 2 })], "flat"),

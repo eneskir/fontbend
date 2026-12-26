@@ -4,16 +4,16 @@
  * accent, letters and figures hard to tell apart, pairs that stand out. The limits are what well-made open fonts keep to, so what is told of is worth a look.
  */
 import type { Segment } from "../core/glyf";
-import { fewer } from "../core/fewest";
+import { needed } from "../core/fewest";
 import { lettersOf, type Letter } from "../core/letters";
 import { examine } from "../core/doctor";
 import type { Shaper } from "../core/shaper";
 import { readTables, view } from "../core/sfnt";
 import { edgeOf, outlineOf, type Shape } from "../core/shapes";
-import { ownWay, unevenPairs } from "../core/uneven";
+import { ownWay, roomBetween, unevenPairs } from "../core/uneven";
 
 type Contours = NonNullable<Letter["ink"]>;
-export type Finding = { readonly kind: "missing" | "undrawn" | "crossed" | "place" | "stroke" | "height" | "accent" | "arch" | "step" | "waist" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
+export type Finding = { readonly kind: "missing" | "undrawn" | "crossed" | "place" | "stroke" | "height" | "accent" | "arch" | "step" | "waist" | "gap" | "foot" | "dark" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
 
 const CAPITALS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], SMALL = [..."abcdefghijklmnopqrstuvwxyz"], FIGURES = [..."0123456789"], MARKS = [...".,'’-"];
 /** Letters whose upright strokes are thin ones where a font has thick and thin, and those with none. */
@@ -23,9 +23,11 @@ const ROUND = new Set("CGOSQUacegors");
 /** Letters with two bowls that meet at a waist. */
 const WAISTED = ["B", "3", "8"];
 /** How much an upright stroke may differ from those of its group, as a share. */
-const STROKE = 0.16, LIGHT = 0.6;
+const STROKE = 0.16, SPINE = 0.22, LIGHT = 0.6;
 /** How much thicker a level stroke may be, dots are none, and g has many. */
-const LEVEL = 0.35, NO_LEVEL = new Set("gij");
+const LEVEL = 0.35, NO_LEVEL = new Set("gijvwxkyVWXKYM");
+/** In letters of thick and thin strokes, where level ones are under this share of the upright ones, the flag of 5 and the foot of 2 are up to twice as thick as a bar. */
+const HAIR = 0.65, FLAGS = 1;
 /** How far a round top may go past the line a flat one stands on, and how far off a flat one may be before it reads as another height, in thousandths of an em. */
 const PAST = 26, ANOTHER = 40;
 /** The share of a letter's ink that may lie outside its width; the hooks of f and j do. */
@@ -40,12 +42,22 @@ const RISES = 0.14, ALIKE = 0.5;
 const MIXED = { "06": 0.89, "08": 0.845, "09": 0.88, "68": 0.845, "89": 0.815, DO: 0.91, uv: 0.72 }, HEAVY = 180, HEAVIER = 0.045;
 /** Where the space under an arch may be highest, as shares of its width from the stem the arch grows out of. */
 const PEAK = [0.4, 0.75] as const;
+/** A letter leans where its stem moves this far sideways for each unit up; the space in it is highest further on then. */
+const LEANS = 0.08, ITALIC = 0.12;
 /** A step in an edge is an edge this long at most, in thousandths of an em, across two that run the same way within this many degrees. */
-const STEP = [1.5, 16] as const, SAME_WAY = 25;
+const STEP = [1.5, 16] as const, SAME_WAY = 25, SMOOTH = 12;
+/** Two parts of a letter nearer to each other than this were meant to meet; how far a serif may hang out further on one side. */
+const GAP = 6, UNEVEN = 5;
+/** The most of the space around an asterisk that may be ink; the room accents keep from what stands beside them. */
+const FILLED = 0.85, CLEAR = 15;
 /** The most pairs named. */
 const PAIRS = 12;
-/** Letters without a straight stem: an upright edge in them thinner than this share of the usual stem is the end of a serif. */
-const CURVED = new Set("SsCcGgZzae23567"), SERIF = 0.35;
+/** Letters whose thick stroke is no straight stem: it is measured across the way it runs, and an upright edge in them may be the end of a serif. */
+const CURVED = new Set("SsCcGe2356");
+/** Letters where strokes run together in many places. */
+const MANY = new Set("Qg");
+/** Letters that stand on a point, and how far past the line that may reach. */
+const POINTED = new Set("AVWvwMN"), POINT = 16;
 /** Pairs of the rarest letters are named only where they stand out by this much, in thousandths of an em. */
 const RARE = /[jqx]/i, RARELY = 60;
 
@@ -56,7 +68,10 @@ export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<s
   const em = view(readTables(font).get("head")!).getUint16(18), k = 1000 / em, letterAt = lettersOf(font);
   const known = new Map<string, Contours>(), wide = new Map<string, number>();
   for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
-  return [...missing(font), ...undrawn(shapes, own), ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known), ...light(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k)];
+  // Where O has small round corners, a tight curve beside a waist is one more of them.
+  const square = known.has("O") && known.get("O")!.flat().some((s) => s.cx !== null && bendOf(s) < BEND * 1.5);
+  const even = new Set([..."imWo"].map((c) => n(wide.get(c) ?? 0))).size === 1;
+  return [...missing(font), ...undrawn(shapes, own), ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known, even), ...light(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!, square) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...[...known].flatMap(([c, ink]) => (/[a-z0-9]/i.test(c) ? gaps(c, ink) : [])), ...feet(known), ...dark(letterAt("*", {})?.ink ?? []), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k), ...(even ? [] : meeting(font, shape, k))];
 }
 
 function missing(font: Uint8Array): Finding[] {
@@ -132,13 +147,52 @@ function upright(ink: Contours, whole = false): number | null {
   return found.map(({ w }) => w).sort((a, b) => b - a).find((w) => (long(w) * (top - low)) / 20 > w) ?? null;
 }
 
-function strokes(known: ReadonlyMap<string, Contours>): Finding[] {
-  const groups = [CAPITALS, SMALL, FIGURES].map((group) => group.filter((c) => !SLANTED.has(c) && !THIN.has(c)).flatMap((c) => { const w = known.has(c) ? upright(known.get(c)!) : null; return w === null ? [] : [[c, w] as const]; }));
+/** The letter without its dot, which is as thick as it likes. */
+const bodyOf = (c: string, ink: Contours): Contours => { if (!/[ij]/.test(c)) return ink; const { top } = boxOf([ink.reduce((a, b) => (boxOf([b]).low < boxOf([a]).low ? b : a))]); return ink.filter((ring) => boxOf([ring]).low < top); };
+
+/**
+ * The thickest stroke of a letter, straight across the way it runs: from places along its edge to the edge facing them,
+ * where these run side by side for `run` times as long as they lie apart. Level strokes are none of these.
+ */
+export function thickest(ink: Contours, run = 1): number | null {
+  const lines = ink.map((ring) => ring.flatMap((s) => { const long = Math.hypot(s.x1 - s.x0, s.y1 - s.y0), steps = Math.max(1, Math.ceil(long / 12)); return Array.from({ length: steps }, (_, i) => placeOn(s, i / steps)); }));
+  const edges = lines.flatMap((line) => line.map((a, i) => { const b = line[(i + 1) % line.length]!, long = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { a, b, long, x: (b.x - a.x) / long, y: (b.y - a.y) / long }; }));
+  const found: { readonly w: number; readonly long: number }[] = [];
+  for (const e of edges) {
+    if (Math.abs(e.y) < LYING) continue;
+    const p = { x: (e.a.x + e.b.x) / 2, y: (e.a.y + e.b.y) / 2 };
+    // Both ways across: ink is on the side from which the way out meets an odd number of edges.
+    for (const s of [1, -1]) {
+      const nx = -e.y * s, ny = e.x * s;
+      let near = Infinity, facing = false, count = 0;
+      for (const f of edges) {
+        if (f === e) continue;
+        const one = (f.a.x - p.x) * ny - (f.a.y - p.y) * nx, two = (f.b.x - p.x) * ny - (f.b.y - p.y) * nx;
+        if ((one <= 0) === (two <= 0)) continue;
+        const t = one / (one - two), d = (f.a.x + (f.b.x - f.a.x) * t - p.x) * nx + (f.a.y + (f.b.y - f.a.y) * t - p.y) * ny;
+        if (d <= 0.5) continue;
+        count++;
+        if (d < near) { near = d; facing = e.x * f.x + e.y * f.y < -FACING; }
+      }
+      if (count % 2 && facing) found.push({ w: near, long: e.long });
+    }
+  }
+  return found.map(({ w }) => w).sort((a, b) => b - a).find((w) => found.reduce((sum, v) => sum + (Math.abs(v.w - w) < w * 0.08 ? v.long : 0), 0) > w * 2 * run) ?? null;
+}
+/** An edge that rises by less than this share of its way is level; two face each other where their ways differ by less than 20 degrees. */
+const LYING = 0.35, FACING = 0.94;
+/** The place on a piece of an edge that many parts along. */
+const placeOn = (s: Segment, t: number): Place => (s.cx === null || s.cy === null ? { x: s.x0 + (s.x1 - s.x0) * t, y: s.y0 + (s.y1 - s.y0) * t } : { x: (1 - t) ** 2 * s.x0 + 2 * t * (1 - t) * s.cx + t * t * s.x1, y: (1 - t) ** 2 * s.y0 + 2 * t * (1 - t) * s.cy + t * t * s.y1 });
+
+function strokes(known: ReadonlyMap<string, Contours>, /** Every letter is as wide as the others, so m has thinner stems. */ even: boolean): Finding[] {
+  const groups = [CAPITALS, SMALL, FIGURES].map((group) => group.filter((c) => !SLANTED.has(c) && !THIN.has(c) && !(even && c === "m") && !MANY.has(c)).flatMap((c) => { const w = known.has(c) ? CURVED.has(c) ? thickest(known.get(c)!) : upright(bodyOf(c, known.get(c)!)) : null; return w === null ? [] : [[c, w] as const]; }));
   // A thickness that three letters or more share was meant, as in a font of thick and thin strokes.
   const meant = (w: number) => groups.flat().filter(([, v]) => Math.abs(v - w) <= Math.max(1, w * 0.04)).length > 2;
   return groups.flatMap((all) => {
     const usual = middle(all.map(([, w]) => w));
-    return all.filter(([c, w]) => Math.abs(w - usual) > Math.max(6, usual * STROKE) && !(CURVED.has(c) && w < usual * SERIF) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest upright stroke is ${n(w)}, most others' ${n(usual)}` }));
+    // The spine of a heavy S is as thick as it should be for a short way only.
+    const spine = (c: string, w: number) => CURVED.has(c) && w < usual && (thickest(known.get(c)!, 0.5) ?? 0) > usual * (1 - SPINE);
+    return all.filter(([c, w]) => !spine(c, w) && Math.abs(w - usual) > Math.max(6, usual * (CURVED.has(c) ? SPINE : STROKE)) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest ${CURVED.has(c) ? "" : "upright "}stroke is ${n(w)}, most others' ${n(usual)}` }));
   });
 }
 
@@ -170,7 +224,7 @@ export function peak(c: string, ink: Contours): number | null {
   if (sides.length !== 4) return null;
   const one = sides[1]!.x - sides[0]!.x, two = sides[3]!.x - sides[2]!.x;
   if (Math.min(one, two) < 0.6 * Math.max(one, two)) return null;
-  const l = sides[1]!.x, free = sides[2]!.x - l, at = Array.from({ length: 39 }, (_, i) => { const edges = met(turned, l + (free * (i + 1)) / 40 + 0.01).map((p) => p.x); return c === "u" ? -(edges.at(-1) ?? 0) : edges[0] ?? 0; });
+  const l = sides[1]!.x, free = sides[2]!.x - l, at = Array.from({ length: 39 }, (_, i) => { const edges = met(turned, l + (free * (i + 1)) / 40 + 0.01).map((p) => p.x); return edges.length ? c === "u" ? -edges.at(-1)! : edges[0]! : -Infinity; });
   if (c === "u") at.reverse();
   const most = Math.max(...at);
   if (most - Math.max(...at.slice(8)) > 4) return null;
@@ -180,31 +234,85 @@ export function peak(c: string, ink: Contours): number | null {
 
 /** An arch whose inside has a corner at the stem and a curve at the other side: the letter leans. */
 function arch(c: string, ink: Contours): Finding[] {
-  const at = peak(c, ink);
-  if (at === null || (at >= PEAK[0] && at <= PEAK[1])) return [];
+  const at = peak(c, ink), { top, low } = boxOf(ink), leans = met(ink, low + (top - low) * 0.3 + 0.37)[0]?.lean ?? 0;
+  if (at === null || (at >= PEAK[0] && at <= PEAK[1] + (leans > LEANS ? ITALIC : 0))) return [];
   return [{ kind: "arch", of: c, say: `the space inside is ${c === "u" ? "deepest" : "highest"} at ${n(at * 100)} % of its width from the stem its arch grows out of, in good fonts at 48 to 64; the shape "arch" does that` }];
 }
 
 /** Where an edge jumps sideways and runs on: two shapes that were meant to meet, a few units apart. */
 export function step(ink: Contours): Place | null {
-  for (const ring of ink) for (const [i, s] of ring.entries()) {
-    const long = Math.hypot(s.x1 - s.x0, s.y1 - s.y0), p = ring.at(i - 1)!, q = ring[(i + 1) % ring.length]!;
-    if (s.cx !== null || long < STEP[0] || long > STEP[1] || ring.length < 5) continue;
-    const way = (x: number, y: number) => (Math.atan2(y, x) * 180) / Math.PI, apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
-    const before = way(p.x1 - (p.cx ?? p.x0), p.y1 - (p.cy ?? p.y0)), after = way((q.cx ?? q.x1) - q.x0, (q.cy ?? q.y1) - q.y0), here = way(s.x1 - s.x0, s.y1 - s.y0);
-    const size = (e: Segment) => Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
-    if (apart(before, after) < SAME_WAY && apart(here, before) > 40 && apart(here, before) < 140 && Math.min(size(p), size(q)) > STEP[1]) return { x: s.x0, y: s.y0 };
+  const way = (x: number, y: number) => (Math.atan2(y, x) * 180) / Math.PI, apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+  const starts = (s: Segment) => (s.cx === null || s.cy === null || (s.cx === s.x0 && s.cy === s.y0) ? way(s.x1 - s.x0, s.y1 - s.y0) : way(s.cx - s.x0, s.cy - s.y0)), stops = (s: Segment) => (s.cx === null || s.cy === null || (s.cx === s.x1 && s.cy === s.y1) ? way(s.x1 - s.x0, s.y1 - s.y0) : way(s.x1 - s.cx, s.y1 - s.cy)), size = (s: Segment) => Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+  for (const ring of ink) {
+    const N = ring.length, at = (i: number) => ring[((i % N) + N) % N]!;
+    if (N < 5) continue;
+    /** How far the edge runs on from piece `i` without a corner, up to what is long enough to be an edge of its own. */
+    const long = (i: number, by: 1 | -1) => { let sum = 0; for (let k = 0; k < N && sum <= STEP[1]; k++) { const s = at(i + k * by); if (k && apart(stops(at(i + (by > 0 ? k - 1 : -k))), starts(at(i + (by > 0 ? k : 1 - k)))) > SMOOTH) break; sum += size(s); } return sum; };
+    for (const [i, s] of ring.entries()) {
+      if (size(s) < STEP[0] || size(s) > STEP[1]) continue;
+      const before = stops(at(i - 1)), after = starts(at(i + 1)), here = way(s.x1 - s.x0, s.y1 - s.y0);
+      if (apart(before, after) < SAME_WAY && [starts(s), stops(s), here].every((a) => apart(a, before) > 40 && apart(a, before) < 140) && Math.min(long(i - 1, -1), long(i + 1, 1)) > STEP[1]) return { x: s.x0, y: s.y0 };
+    }
   }
   return null;
+}
+
+/** Where two parts of a letter end a few units before they meet: a stem in two pieces, or a bar that stops short of its stem. */
+function gaps(c: string, ink: Contours): Finding[] {
+  const rings = ink.map((ring) => ring.flatMap(places)), inside = rings.map((line, i) => rings.some((other, j) => i !== j && around(other, line[0]!) !== 0));
+  for (let i = 0; i < rings.length; i++) for (let j = i + 1; j < rings.length; j++) {
+    if (inside[i] || inside[j]) continue;
+    const [a, b] = [rings[i]!, rings[j]!], edge = (line: readonly Place[]) => line.flatMap((p, k) => { const q = line[(k + 1) % line.length]!, steps = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 10)); return Array.from({ length: steps }, (_, m) => ({ x: p.x + ((q.x - p.x) * m) / steps, y: p.y + ((q.y - p.y) * m) / steps })); });
+    const near = nearestOf(edge(a), b), other = nearestOf(edge(b), a), least = near.off < other.off ? near : other;
+    if (least.off > 0 && least.off <= GAP) return [{ kind: "gap", of: c, say: `two parts of it stand ${least.off < 1 ? "less than 1" : n(least.off)} apart at ${n(least.at.x)},${n(least.at.y)}; let them overlap, or open the gap to 30 and more` }];
+  }
+  return [];
+}
+/** The place of a line nearest to another closed line. */
+const nearestOf = (from: readonly Place[], line: readonly Place[]) => from.reduce((best, p) => {
+  const off = Math.min(...line.map((a, i) => { const b = line[(i + 1) % line.length]!, x = b.x - a.x, y = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y || 1))); return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t); }));
+  return off < best.off ? { off, at: p } : best;
+}, { off: Infinity, at: { x: 0, y: 0 } as Place });
+
+/** How far the serif at the foot of each stem hangs out on either side; empty without serifs. */
+function overhangs(ink: Contours): (readonly [number, number])[] {
+  const { top, low } = boxOf(ink), foot = met(ink, low + 4.37), stems = met(ink, low + (top - low) * 0.3 + 0.37);
+  if (foot.length !== stems.length || foot.length % 2 || Math.abs(stems[0]?.lean ?? 1) > 0.02) return [];
+  return Array.from({ length: foot.length / 2 }, (_, i) => [stems[i * 2]!.x - foot[i * 2]!.x, foot[i * 2 + 1]!.x - stems[i * 2 + 1]!.x] as const);
+}
+/** Feet that hang out further on one side, where most hang out as far on both. */
+function feet(known: ReadonlyMap<string, Contours>): Finding[] {
+  const all = [..."HITYhiln"].flatMap((c) => (known.has(c) ? overhangs(known.get(c)!).map((o) => [c, o] as const) : [])).filter(([, [l, r]]) => Math.min(l, r) > 8), odd = all.filter(([, [l, r]]) => Math.abs(l - r) > UNEVEN);
+  return all.length < 5 || odd.length > all.length * 0.25 ? [] : [...new Map(odd).entries()].map(([c, [l, r]]) => ({ kind: "foot", of: c, say: `the serif at its foot hangs out ${n(l)} at the left and ${n(r)} at the right, most others as far on both sides` }));
+}
+
+/** How much of the space a cord around the letter would hold is ink. */
+export function hullShare(ink: Contours): number {
+  const line = ink.flat().flatMap(places).sort((a, b) => a.x - b.x || a.y - b.y), size = (ps: readonly Place[]) => Math.abs(ps.reduce((sum, a, i) => { const b = ps[(i + 1) % ps.length]!; return sum + a.x * b.y - b.x * a.y; }, 0)) / 2;
+  const half = (ps: readonly Place[]) => { const out: Place[] = []; for (const p of ps) { while (out.length > 1) { const a = out.at(-2)!, b = out.at(-1)!; if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0) break; out.pop(); } out.push(p); } return out.slice(0, -1); };
+  return (grid(ink).size * 100) / (size([...half(line), ...half([...line].reverse())]) || Infinity);
+}
+/** An asterisk whose arms have run together. */
+function dark(ink: Contours): Finding[] {
+  const share = hullShare(ink);
+  return share > FILLED ? [{ kind: "dark", of: "*", say: `its arms have run together: ink fills ${n(share * 100)}% of the space around it, in good fonts under ${n(FILLED * 100)}; draw them thinner or fewer` }] : [];
+}
+
+/** Letters whose accents run into those beside them. */
+function meeting(font: Uint8Array, shape: Shaper, k: number): Finding[] {
+  const letterAt = lettersOf(font), drawn = new Map([..."fTVWYFïîíĭďľťìĩ"].flatMap((c) => { const l = letterAt(c, {}); return l?.ink.length ? [[c, { d: outlineOf(l.ink), advance: n(l.advance) }] as const] : []; })), own = ownWay(font);
+  const pairs = [...drawn.keys()].flatMap((a) => [..."ïîìíĩĭ"].filter((b) => drawn.has(b) && !own(a, b)).map((b) => a + b)), wide = shape(font, "en", pairs), met = pairs.flatMap((p, i) => { const [a, b] = [...p] as [string, string], room = roomBetween(drawn.get(a)!, drawn.get(b)!) + wide[i]!.width * k - drawn.get(a)!.advance - drawn.get(b)!.advance; return room < 0 ? [[p, room] as const] : []; }).sort((a, b) => a[1] - b[1]);
+  return met.length ? [{ kind: "pair", of: met.slice(0, PAIRS).map(([p]) => p).join(" "), say: `the accents run into the letter beside them; what "pairs" needs at least: ${met.slice(0, PAIRS).map(([p, by]) => `${p} +${n(CLEAR - by)}`).join(", ")}` }] : [];
 }
 
 /** Level strokes thicker than most: a bar that is thinner is often drawn so, one that is thicker makes a dark spot. */
 function levels(known: ReadonlyMap<string, Contours>): Finding[] {
   const groups = [CAPITALS, SMALL, FIGURES].map((group) => group.flatMap((c) => { const w = known.has(c) && !NO_LEVEL.has(c) ? upright(lying(known.get(c)!), true) : null; return w === null ? [] : [[c, w] as const]; }));
+  const stem = middle([..."HInlE"].flatMap((c) => { const w = known.has(c) ? upright(known.get(c)!) : null; return w === null ? [] : [w]; }));
   return groups.flatMap((all) => {
     if (all.length < 4) return [];
     const usual = middle(all.map(([, w]) => w)), meant = (w: number) => groups.flat().filter(([, v]) => Math.abs(v - w) <= Math.max(1, w * 0.04)).length > 2;
-    return all.filter(([, w]) => w - usual > Math.max(8, usual * LEVEL) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest level stroke is ${n(w)}, most others' ${n(usual)}` }));
+    return all.filter(([, w]) => w - usual > Math.max(8, usual * (usual < stem * HAIR ? FLAGS : LEVEL)) && !meant(w)).map(([c, w]) => ({ kind: "stroke" as const, of: c, say: `its thickest level stroke is ${n(w)}, most others' ${n(usual)}` }));
   });
 }
 
@@ -276,6 +384,7 @@ function heights(known: ReadonlyMap<string, Contours>, shapes: Readonly<Record<s
           if (shapes[c] && like < 3) out.push({ kind: "height", of: c, say: `its ${end} is at ${n(at)}, far from ${to}` });
           continue;
         }
+        if (flat && POINTED.has(c) && by > 0 && by <= POINT) continue;
         if (flat && Math.abs(by) > 3) out.push({ kind: "height", of: c, say: `its flat ${end} is at ${n(at)}, ${by > 0 ? "past" : "short of"} ${to}` });
         else if (!flat && by > PAST) out.push({ kind: "height", of: c, say: `its round ${end} is at ${n(at)}; that is ${n(by)} past ${to}, where 8 to 15 is usual` });
         else if (!flat && by < -3) out.push({ kind: "height", of: c, say: `its round ${end} is at ${n(at)}, short of ${to}; a round one goes 8 to 15 past, or it looks small` });
@@ -286,7 +395,8 @@ function heights(known: ReadonlyMap<string, Contours>, shapes: Readonly<Record<s
 }
 
 /** A waist with a curve beside it that bends tighter than well-made letters let it, so that it looks pinched to a point. */
-function waist(c: string, ink: Contours): Finding[] {
+function waist(c: string, ink: Contours, square: boolean): Finding[] {
+  if (square) return [];
   for (const ring of ink) {
     const N = ring.length;
     for (let i = 0; i < N; i++) {
@@ -300,6 +410,14 @@ function waist(c: string, ink: Contours): Finding[] {
   return [];
 }
 
+/** The smallest radius of a curve. */
+const bendOf = (s: Segment): number => { let least = Infinity; for (let i = 0; i <= 8; i++) least = Math.min(least, radiusAt(s, i / 8)); return least; };
+/** The radius the edge bends with that many parts along a piece of it. */
+function radiusAt(s: Segment, t: number): number {
+  const cx = s.cx ?? (s.x0 + s.x1) / 2, cy = s.cy ?? (s.y0 + s.y1) / 2, dx = 2 * (1 - t) * (cx - s.x0) + 2 * t * (s.x1 - cx), dy = 2 * (1 - t) * (cy - s.y0) + 2 * t * (s.y1 - cy), ax = 2 * (s.x0 - 2 * cx + s.x1), ay = 2 * (s.y0 - 2 * cy + s.y1), cross = Math.abs(dx * ay - dy * ax);
+  return cross > 1e-6 ? Math.hypot(dx, dy) ** 3 / cross : Infinity;
+}
+
 /** The tightest bend of the edge near where contour piece `i` starts, going one way. */
 function tightest(ring: readonly Segment[], i: number, way: 1 | -1): number {
   const N = ring.length, from = ring[i]!;
@@ -309,8 +427,7 @@ function tightest(ring: readonly Segment[], i: number, way: 1 | -1): number {
     for (let step = 0; step <= 12; step++) {
       const t = way > 0 ? step / 12 : 1 - step / 12, cx = s.cx ?? (s.x0 + s.x1) / 2, cy = s.cy ?? (s.y0 + s.y1) / 2;
       if (Math.hypot((1 - t) ** 2 * s.x0 + 2 * t * (1 - t) * cx + t * t * s.x1 - from.x0, (1 - t) ** 2 * s.y0 + 2 * t * (1 - t) * cy + t * t * s.y1 - from.y0) > BESIDE) return least;
-      const dx = 2 * (1 - t) * (cx - s.x0) + 2 * t * (s.x1 - cx), dy = 2 * (1 - t) * (cy - s.y0) + 2 * t * (s.y1 - cy), ax = 2 * (s.x0 - 2 * cx + s.x1), ay = 2 * (s.y0 - 2 * cy + s.y1), cross = Math.abs(dx * ay - dy * ax);
-      if (cross > 1e-6) least = Math.min(least, Math.hypot(dx, dy) ** 3 / cross);
+      least = Math.min(least, radiusAt(s, t));
     }
   }
   return least;
@@ -356,7 +473,7 @@ function alike(known: ReadonlyMap<string, Contours>): Finding[] {
 /** Letters drawn with more points than the same shape takes. */
 function points(shapes: Readonly<Record<string, readonly Shape[]>>): Finding[] {
   return Object.entries(shapes).flatMap(([c, all]): Finding[] => {
-    const has = all.reduce((sum, s) => sum + s.nodes.length, 0), needs = all.reduce((sum, s) => sum + Math.min(s.nodes.length, fewer(edgeOf(s)).length), 0);
+    const has = all.reduce((sum, s) => sum + s.nodes.length, 0), needs = all.reduce((sum, s) => sum + Math.min(s.nodes.length, needed(edgeOf(s))), 0);
     return has > needs + 2 && has > needs * 1.25 ? [{ kind: "points", of: c, say: `${has} points draw it, ${needs} draw the same` }] : [];
   });
 }

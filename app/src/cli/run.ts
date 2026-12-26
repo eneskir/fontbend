@@ -6,8 +6,10 @@ import catalogData from "../catalog.json";
 import { parseCatalog, type CatalogFont, type FontFile } from "../core/catalog";
 import type { Instancer } from "../core/harfbuzz";
 import { KITS, KIT_IDS, type KitId } from "../core/kit";
+import { lettersOf } from "../core/letters";
 import { parseLibrary } from "../core/library";
 import type { Shaper } from "../core/shaper";
+import { shapesFrom, type Shape } from "../core/shapes";
 import { check } from "./check";
 import { charsOf, engine, savedByHand } from "./engine";
 import { look } from "./look";
@@ -32,16 +34,16 @@ const USAGE = `fontbend makes a font from a small text file.
 
   help drawing                     good fonts in numbers: read first
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start one
-  letter <file> <letters>          letters as they stand, to change
-  change <file> '{"letters": ...}' puts these in; or edit the file
-  look <file> [--letters RQa] [--text "..."] [--before <earlier file>] [-o out.png]
-                                   large letters with points, the alphabet, your lines
+  letter <file> <letters>          letters as they stand
+  change <file> '{"letters": ...}' puts these in
+  look <file> [--letters RQa] [--text "..."] [--only] [--before <earlier file>] [-o out.png]
+                                   letters with points, the alphabet, your lines; --only: just your lines, large
   check <file>                     what is off, in numbers
-  make <file>                      <file>.ttf, and <file>.fontbend for a person on fontbend.com
+  make <file>                      <file>.ttf, and .fontbend for a person on fontbend.com
   take <file> <their.fontbend>     takes in what they changed
   fonts [word]                     open fonts to start from
-  mcp [folder]                     the same as tools for an AI
-  licenses                         of what is inside
+  mcp [folder]                     the same tools for an AI
+  licenses                         of its parts
   --json                           the answer as data`;
 
 /** How a font's file is written. */
@@ -58,19 +60,20 @@ export const FORMAT = `The file:
 alphabet  what you don't draw: stem 20-260 upright strokes, bar 20-220 level ones, width 40-180 %, round 0-100 corners,
           small 380-640 height of x, second 20-100 % thin strokes, notch 0-100 cuts at joins, room 40-200 % spacing.
           Or an open font: "font": "inter", "axes": { "wght": 700 }
-sizes     names for numbers; sums too: x-B, S*.5+10
+sizes     names for numbers, and sums: x-B, S*.5+10
 letters   in thousandths of an em, y up: baseline 0, capitals 700, b d h k l 740. "advance", or "sides": room [left, right].
           á “ : ½ © are made from yours.
-shapes    closed outlines, added or "cut", in order; a cut cuts all before it.
-          Corners: x,y, x,y/radius or x,y/90,200: 90 back along the edge before, 200 on along the next; ~70 after it: squarer, ~58,70 for each side.
+shapes    closed outlines, added or "cut"; a cut cuts all before it.
+          Corners: x,y, x,y/radius or x,y/90,200: 90 back along the edge before, 200 along the next; ~70 after it: squarer; ~58,70: each side.
           Between two corners a free curve: x,y (x,y x,y) x,y. SVG paths too.
-          @name: a part or letter. x,y moves it; mirror, flip, 90% and 30deg change it in place: 9 is "@6 mirror flip".
-strokes   S thick where upright, B where level, ends cut level or upright; S,B round: half circles.
-          ring S,B ...            the outside of a closed one: O
+          @name: a part or letter. x,y moves it; mirror, flip, 90%, 30deg change it: 9 is "@6 mirror flip".
+strokes   S thick where upright, B where level; then level, upright, across or round: its ends.
+          ring S,B ...            a closed one's outside: O
           stroke S,B outside ...  its outer edge, turning one way: C J U
           arch S,B 0,0 380,top    from a stem's foot to the far corner: n h m r. u: 380,x 0,-10
           bowl S,B 0,-10 430,top  the same all round: b p. d q g: 430,-10 0,top. The far corner takes a radius
-          stroke S,B ...          its middle: S s, diagonals; or left, right: the side its ink lies on
+          stroke S,B ...          its middle: S s, diagonals; or left, right: its ink's side
+          stroke S,B to 40,34 ... thinner towards its end
 pairs     are spaced already; numbers here add; "evenPairs": false: only them. One "advance" for all: a font for code`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
 export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most lie.
@@ -173,7 +176,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     if (!/[.]png$/i.test(out)) throw new Error(`-o ${out}: the picture's name ends in .png`);
     const earlier = options.before === undefined ? undefined : await open(options.before);
     const { pixels } = look(await around.shaper(), bytes, {
-      letters, shapes: (c) => drawnLetter(source, c)?.shapes ?? null, text: options.text ?? [source.name],
+      letters, shapes: (c) => drawnLetter(source, c)?.shapes ?? worn(source, bytes, c), only: options.only === true, text: options.text ?? [source.name],
       ...(earlier && { before: (await app.make(await app.stateOf(earlier))).bytes }),
     });
     await around.write(out, pixels.png(around.deflate));
@@ -212,24 +215,32 @@ function linesOf(command = ""): string {
 
 const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take"];
 
-type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string };
+type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string; readonly only?: boolean };
 const ONE = ["like", "font", "letters", "before", "o"];
 
 function parted(args: readonly string[]): { readonly words: string[]; readonly options: Options } {
   const words: string[] = [], text: string[] = [], one: Record<string, string> = {};
+  let only = false;
   // Every sign is a letter to ask for, - too.
   if (args[0] === "letter") return { words: args.filter((a) => a !== "--json"), options: {} };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!, name = /^--?([a-z]+)$/.exec(a)?.[1];
     if (!name) { words.push(a); continue; }
     if (name === "json") continue;
+    if (name === "only") { only = true; continue; }
     if (name === "help" || name === "h") return { words: ["help"], options: {} };
     if (name !== "text" && !ONE.includes(name)) throw new Error(`there is no ${a}; fontbend help shows what there is`);
     const value = args[++i];
     if (value === undefined) throw new Error(`${a} needs something after it`);
     if (name === "text") text.push(value); else one[name] = value;
   }
-  return { words, options: { ...one, ...(text.length && { text }) } };
+  return { words, options: { ...one, ...(text.length && { text }), ...(only && { only }) } };
+}
+
+/** The shapes of a letter with an accent that was made from a drawn one. */
+function worn(source: Source, font: Uint8Array, c: string): readonly Shape[] | null {
+  const plain = [...c.normalize("NFD")][0]!, letter = plain !== c && drawnLetter(source, plain) ? lettersOf(font)(c, {}) : null;
+  return letter ? shapesFrom(letter).shapes : null;
 }
 
 /** The path without its extension, and the name a file gives the font it starts. */

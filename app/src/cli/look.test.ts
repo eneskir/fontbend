@@ -53,4 +53,12 @@ describe("a picture of a font", () => {
     const p = look(shape, inter, { text: ["W".repeat(60)] }).pixels;
     for (let y = 0; y < p.height; y++) expect(p.at(p.width - 10, y)[0]).toBe(255);
   });
+
+  it("shows nothing but a pair when asked for it alone, and large", () => {
+    const only = look(shape, inter, { text: ["AV"], only: true }).pixels, all = look(shape, inter, { text: ["AV"] }).pixels;
+    const tall = (p: typeof only) => { let run = 0, most = 0; for (let y = 0; y < p.height; y++) { run = dark(p, y, y + 1) > 0 ? run + 1 : 0; most = Math.max(most, run); } return most; };
+    expect(tall(only)).toBeGreaterThan(tall(all) * 3);
+    expect(only.height).toBeLessThan(all.height + 100);
+    expect(only.height).toBeLessThan(tall(only) * 2.4);
+  });
 });

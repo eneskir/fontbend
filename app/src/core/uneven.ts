@@ -63,6 +63,9 @@ export function ownWay(font: Uint8Array): (a: string, b: string) => boolean {
   return (a, b) => { const x = gid(a), y = gid(b); return x === undefined || y === undefined || changed.has(x) || changed.has(y) || joined.has(`${x} ${y}`); };
 }
 
+/** The least room between two letters' ink at one height as they stand side by side, below 0 where they run into each other. */
+export const roomBetween = (a: Outline, b: Outline): number => gap(edges(a), edges(b));
+
 /**
  * The pairs of `letters` that stand out most, the worst first. `room`: what the font, and the user, give a pair already.
  * `meets`: whether two letters that run into each other are a slip; in handwriting, and where the font joins the pair itself, they are not.

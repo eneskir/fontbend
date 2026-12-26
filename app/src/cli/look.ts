@@ -18,10 +18,14 @@ export type Look = {
   readonly text?: readonly string[];
   /** The font as it was: its large letters lie behind these in red, their edge on top, so what went and what came both show. */
   readonly before?: Uint8Array;
+  /** Nothing but the letters and the text, its lines as large as there is room: for a pair or a word on its own. */
+  readonly only?: boolean;
   /** The sizes running text is shown at, in pixels. */
   readonly small?: readonly number[];
 };
 
+/** How large a line stands that is looked at on its own, in pixels. */
+const LARGE = 520;
 const WIDE = 1400, EDGE = 40, BLACK: Ink = [17, 17, 17], LINE: Ink = [221, 51, 51], POINT: Ink = [0, 102, 204], HANDLE: Ink = [51, 153, 255], WHITE: Ink = [255, 255, 255], GONE: Ink = [255, 184, 184];
 const ALPHABET = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123456789 &?!.,:;()"];
 const WORDS = "Boarding closes five minutes before departure. The quick brown fox jumps over a lazy dog; sphinx of black quartz, judge my vow (1234567890).";
@@ -33,7 +37,7 @@ function edge(s: Segment, line: (x0: number, y0: number, x1: number, y1: number)
 }
 
 /** The picture, and the heights in thousandths of an em its lines were drawn at. */
-export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, text = [], small = [28, 18], before }: Look): { readonly pixels: Pixels; readonly lines: readonly number[] } {
+export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, text = [], small = [28, 18], before, only = false }: Look): { readonly pixels: Pixels; readonly lines: readonly number[] } {
   const t = readTables(font), em = view(t.get("head")!).getUint16(18), os2 = view(t.get("OS/2")!), known = new Map<number, Segment[][]>();
   const hhea = view(t.get("hhea")!), up = Math.max(hhea.getInt16(4), os2.getUint16(74)) / em, down = Math.max(-hhea.getInt16(6), os2.getUint16(76)) / em;
   const drawn = (gid: number) => { let l = known.get(gid); if (!l) { const o = outline(t, gid); known.set(gid, l = o ? segments(o) : []); } return l; };
@@ -81,12 +85,12 @@ export function look(shape: Shaper, font: Uint8Array, { letters = [], shapes, te
     });
     y += Math.max(0, -Math.min(0, ...ends)) * k + 12;
   }
-  for (const line of ALPHABET) row(line, fit(line, 84));
+  if (!only) for (const line of ALPHABET) row(line, fit(line, 84));
   y += 16;
   const own = text.flatMap((all) => all.split(/\r?\n/)).filter((l) => l.trim());
-  for (const line of own) row(line, fit(line, 120));
+  for (const line of own) row(line, fit(line, only ? LARGE : 120));
   y += 10;
-  for (const size of small) for (const said of [WORDS, ...own]) {
+  for (const size of only ? [] : small) for (const said of [WORDS, ...own]) {
     const most = WIDE - 2 * EDGE, room = width(" ");
     let line = "", w = 0;
     for (const word of said.split(" ")) {

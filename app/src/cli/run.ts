@@ -110,7 +110,19 @@ let every: Promise<readonly CatalogFont[]> | null = null;
 const fonts = () => every ??= import("../library.json").then(({ default: library }) => { const own = parseCatalog(catalogData).fonts; return [...own, ...parseLibrary(library, own.map((f) => f.id))]; });
 
 export async function run(args: readonly string[], around: Around): Promise<Answer> {
-  const { words, options } = parted(args), [command = "help", path, ...rest] = words;
+  const asked = parted(args), [command, path] = asked.words;
+  try { return await answer(asked, around); } catch (e) {
+    // A picture of an earlier try must not pass for this one.
+    const out = command === "look" && path ? pictureOf(path, asked.options) : "";
+    if (!(e instanceof Error) || !/[.]png$/i.test(out) || !(await around.exists(out))) throw e;
+    throw new Error(`${e.message}; ${out} still shows the font as it was`);
+  }
+}
+
+const pictureOf = (path: string, options: Options) => options.o ?? `${stemOf(path)}.png`;
+
+async function answer({ words, options }: ReturnType<typeof parted>, around: Around): Promise<Answer> {
+  const [command = "help", path, ...rest] = words;
   if (command === "help") { const say = path === "drawing" ? DRAWING : linesOf(path) || HELP; return { say, data: { help: say } }; }
   const open = async (file: string) => readSource(new TextDecoder().decode(await around.read(file)));
   if (command === "fonts") return listed((path ?? "").toLowerCase());
@@ -154,7 +166,8 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
 
   const state = await app.stateOf(source), { bytes, menu } = await app.make(state), stem = stemOf(path);
   if (command === "look") {
-    const letters = [...(options.letters ?? "")], has = charsOf(bytes), lost = letters.filter((c) => !has.has(c.codePointAt(0)!)), out = options.o ?? `${stem}.png`;
+    if (/^[A-Z]:[/].*[/]/i.test(options.letters ?? "")) throw new Error("Git Bash made a path of --letters: put MSYS_NO_PATHCONV=1 before the command");
+    const letters = [...(options.letters ?? "")], has = charsOf(bytes), lost = letters.filter((c) => !has.has(c.codePointAt(0)!)), out = pictureOf(path, options);
     lost.push(...new Set([...(options.text ?? []).join("")].filter((c) => c.trim() && !has.has(c.codePointAt(0)!))));
     if (lost.length) throw new Error(`the font has no ${lost.join(" ")}`);
     if (!/[.]png$/i.test(out)) throw new Error(`-o ${out}: the picture's name ends in .png`);

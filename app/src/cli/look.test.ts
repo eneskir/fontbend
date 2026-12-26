@@ -44,6 +44,11 @@ describe("a picture of a font", () => {
     expect(high(["Pier 7\n\nHarbor Lane"])).toBe(high(["Pier 7", "Harbor Lane"]));
   });
 
+  it("shows the text it is given at the reading sizes too", () => {
+    const high = (small: number[], text: string[]) => look(shape, inter, { small, text }).pixels.height;
+    expect(high([18], ["Pier 7"]) - high([], ["Pier 7"])).toBeGreaterThan(high([18], []) - high([], []) + 18);
+  });
+
   it("keeps a long line inside the picture", () => {
     const p = look(shape, inter, { text: ["W".repeat(60)] }).pixels;
     for (let y = 0; y < p.height; y++) expect(p.at(p.width - 10, y)[0]).toBe(255);

@@ -67,7 +67,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   const says = h("input", { class: "field", type: "text", maxLength: 40, spellcheck: false, autocomplete: "off", "aria-label": t("match.says"), placeholder: t("match.says") });
   const find = h("button", { class: "primary-button", type: "submit" }, t("match.find"));
   const bar = h("progress", { max: 1, value: 0, hidden: true, "aria-label": t("match.open") });
-  const form = h("form", { class: "match-form", hidden: true }, h("p", { class: "meta" }, t("match.boxes")), says, find);
+  const form = h("form", { class: "match-form", hidden: true }, says, find);
   const list = h("ul", { class: "match-list" }), results = h("div", { class: "match-results", hidden: true }, h("h4", { class: "meta" }, t("match.results")), list);
   const box = h("section", { class: "match", hidden: true, "aria-label": t("match.open") }, file, picture, form, bar, status, results);
   let searching = false;

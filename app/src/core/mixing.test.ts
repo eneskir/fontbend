@@ -11,7 +11,7 @@ import { mixLetters } from "./mix";
 import { creditsOf, mixText, readMix } from "./mixing";
 import { addCopyright, readNames, writeNames } from "./names";
 import { readTables } from "./sfnt";
-import { changeList } from "./summary";
+import { stepChange } from "./summary";
 import { NO_TWEAK } from "./tweak";
 import { variableGlyph } from "./variation";
 
@@ -59,7 +59,7 @@ describe("letters from another font in a link", () => {
     s = setMix(s, "g", "fraunces", fonts);
     expect(s.font.id).toBe("inter~fraunces.ag");
     expect(s.font.files.upright.path).toBe("mix:inter~fraunces.ag");
-    expect(changeList(s)).toBe("a g from Fraunces.");
+    expect(stepChange(startEditing(font("inter")), s)).toBe("a g from Fraunces");
     const { state, opened } = openLink(fonts, linkText(s));
     expect(state.font).toBe(s.font);
     expect(opened).toEqual({ kind: "shared", changes: 2 });

@@ -44,9 +44,11 @@ describe("points", () => {
 
   it("are removed with the edge kept as near to where it was as it gets", () => {
     // A point put on a round and taken away again leaves the round.
-    const back = removeNodes(addNode([round], { shape: 0, node: 0 }, 0.4), [{ shape: 0, node: 1 }]);
-    expect(back[0]!.nodes).toHaveLength(4);
-    for (const s of edgeOf(back[0]!)) for (const t of [0, 0.5]) { const p = pointAt(s, t); expect(nearestEdge([round], p)!.far, `${p.x},${p.y}`).toBeLessThan(2); }
+    for (const at of [0.15, 0.4, 0.8]) {
+      const back = removeNodes(addNode([round], { shape: 0, node: 0 }, at), [{ shape: 0, node: 1 }]), off = edgeOf(back[0]!).flatMap((s) => [0, 0.5].map((t) => nearestEdge([round], pointAt(s, t))!.far));
+      expect(back[0]!.nodes).toHaveLength(4);
+      expect(Math.max(...off), `put at ${at}`).toBeLessThan(2);
+    }
     // A straight side stays straight, and a smooth point's handle keeps its line.
     expect(removeNodes(addNode([box], { shape: 0, node: 1 }, 0.5), [{ shape: 0, node: 2 }])).toEqual([box]);
     const open = removeNodes([round], [{ shape: 0, node: 1 }]), at = open[0]!.nodes[0]!;

@@ -30,6 +30,8 @@ export type History = {
   entries(current: EditorState): { readonly list: readonly Entry[]; readonly here: number };
   /** The state at `index` of `entries`, or null when that is where the font already is. */
   goTo(index: number, current: EditorState): EditorState | null;
+  /** The steps kept from the last visit (core/keptSteps), `here` being the state this history starts from; those undone then come back only where nothing was done since. */
+  bring(list: readonly Entry[], here: number): void;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
 };
@@ -70,6 +72,15 @@ export function createHistory(startedAt = 0): History {
       while (state && index < past.length) { state = undo(state); moved = true; }
       while (state && index > past.length) { state = redo(state); moved = true; }
       return moved ? state : null;
+    },
+    bring(list, here) {
+      const first = list[here];
+      if (!first) return;
+      if (past.length) past[0] = { ...past[0]!, at: first.at };
+      else currentAt = first.at;
+      if (!past.length && !future.length) future.push(...list.slice(here + 1).reverse());
+      past.unshift(...list.slice(0, here));
+      if (past.length > STEPS_KEPT) past.splice(0, past.length - STEPS_KEPT);
     },
     get canUndo() { return past.length > 0; },
     get canRedo() { return future.length > 0; },

@@ -12,7 +12,7 @@ import type { Pt } from "./svg";
 /** A stretch of the edge, places along it with both its ends, and the line or curve that draws it. */
 export type Piece = { readonly points: readonly Pt[]; readonly curve: Curve; /** It starts at a corner, whatever its curves say. */ readonly corner?: boolean };
 /** `loose`: how far the edge may stray from where it was; `size`: the letter's, against which a straight line is long; both in thousandths of an em. */
-export type Room = { readonly loose: number; readonly size: number; /** How rough a traced edge is, as a pixel of the picture it came from; 0 for a drawn one. */ readonly grain?: number };
+export type Room = { readonly loose: number; readonly size: number; /** How rough a traced edge is, as a pixel of the picture it came from; 0 for a drawn one. */ readonly grain?: number; /** How far the edge may stray where two points stand so close that they look like one. */ readonly tiny?: number };
 
 /** Edges that meet at a sharper angle than this, in radians, meet at a corner, which stays. */
 const KINK = 0.2;
@@ -26,6 +26,7 @@ const LONG = 0.22, LEVEL = 0.12;
 export const meantStraight = (long: number, way: Pt, size: number) => long > (Math.min(Math.abs(way.x), Math.abs(way.y)) < 0.03 ? LEVEL : LONG) * size;
 
 const minus = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y });
+const whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
 const far = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const unit = (p: Pt): Pt => { const n = Math.hypot(p.x, p.y) || 1; return { x: p.x / n, y: p.y / n }; };
 /** The way a curve leaves its start and reaches its end. */
@@ -116,7 +117,7 @@ function settle(pieces: Piece[], loose: number, stays: (i: number) => boolean): 
 }
 
 /** The closed edge with every point taken out that it can do without, the one whose loss shows least first. */
-export function fewest(pieces: readonly Piece[], { loose, size, grain = 0 }: Room): Piece[] {
+export function fewest(pieces: readonly Piece[], { loose, size, grain = 0, tiny = 0 }: Room): Piece[] {
   const slight = Math.max(SLIGHT, loose), still = Math.max(loose / 6, 0.55 * grain);
   const now = [...pieces], next = (i: number) => (i + 1) % now.length, before = (i: number) => (i + now.length - 1) % now.length;
   const turnAt = (i: number) => turn(arrives(now[before(i)]!.curve), leaves(now[i]!.curve));
@@ -165,12 +166,91 @@ export function fewest(pieces: readonly Piece[], { loose, size, grain = 0 }: Roo
   thin();
   // A point in its better place may leave one beside it with nothing to hold.
   if (settle(now, loose, (i) => isCorner(i) || isFurthest(i))) thin();
+  if (tiny) paired(now, tiny, [...pieces.flatMap((p) => p.points), pieces[0]!.points[0]!]);
   return now;
 }
 
+/** A stretch shorter than this, in thousandths of an em, is too small to be seen as a side of its own. */
+const TINY = 45;
+
+/** Where the straight way on from `a` meets the straight way back from `b`; null when it lies behind either. */
+function meeting(a: Curve, b: Curve): Pt | null {
+  const p = a.to, u = arrives(a), q = b.from, v = leaves(b), across = u.x * v.y - u.y * v.x;
+  if (Math.abs(across) < 0.05) return null;
+  const t = ((q.x - p.x) * v.y - (q.y - p.y) * v.x) / across, w = ((q.x - p.x) * u.y - (q.y - p.y) * u.x) / across;
+  return t >= -0.01 && w <= 0.01 ? { x: p.x + u.x * t, y: p.y + u.y * t } : null;
+}
+
+/** Places along a curve, its ends among them. */
+const places = ({ from, out, in: back, to }: Curve): Pt[] => Array.from({ length: 33 }, (_, i) => {
+  const t = i / 32, u = 1 - t, b = out ?? from, c = back ?? to, at = (k: "x" | "y") => out || back ? u * u * u * from[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * to[k] : from[k] * u + to[k] * t;
+  return { x: at("x"), y: at("y") };
+});
+
+/** The curve as it ends up, on whole units. */
+const set = ({ from, out, in: back, to }: Curve): Curve => ({ from: whole(from), out: out && whole(out), in: back && whole(back), to: whole(to) });
+
+/** How far a place lies from the nearest stretch between the places. */
+const near = (q: Pt, points: readonly Pt[]) => Math.min(...points.slice(1).map((b, i) => {
+  const a = points[i]!, way = minus(b, a), long = way.x ** 2 + way.y ** 2, k = long ? Math.max(0, Math.min(1, ((q.x - a.x) * way.x + (q.y - a.y) * way.y) / long)) : 0;
+  return far(q, { x: a.x + k * way.x, y: a.y + k * way.y });
+}));
+
+/**
+ * Two points that stand so close that they look like one become one where the edge moves by `loose` or less: a corner
+ * a little rounded or cut, a short straight stretch before a curve or between two rounds.
+ */
+function paired(now: Piece[], loose: number, old: readonly Pt[]): void {
+  for (let i = 0; i < now.length && now.length > 3; i++) {
+    const h = (i + now.length - 1) % now.length, j = (i + 1) % now.length, a = now[h]!, at = now[i]!, b = now[j]!;
+    if (far(at.curve.from, at.curve.to) > TINY) continue;
+    type Way = { readonly set: readonly (readonly [number, Piece])[]; readonly off: number };
+    const ways: Way[] = [];
+    const first = a.corner ? { corner: true as const } : {}, own = at.corner ? { corner: true as const } : {};
+    const x = meeting(a.curve, b.curve);
+    if (x) {
+      const off = near(x, at.points), before = [...a.points, x], after = [x, ...b.points];
+      const one = single(before, [leaves(a.curve)], [arrives(a.curve)], loose), two = single(after, [leaves(b.curve)], [arrives(b.curve)], loose);
+      if (off <= loose && one && two) ways.push({ off: Math.max(off, one.off, two.off), set: [[h, { points: before, curve: one.curve, ...first }], [j, { points: after, curve: two.curve }]] });
+    }
+    // Drawn on into the curve after it or before it, from the corner at its other end.
+    if (!at.curve.out && b.curve.out && turn(arrives(at.curve), leaves(b.curve)) < BLUNT) {
+      const points = [...at.points, ...b.points.slice(1)], one = single(points, slopes(points), [arrives(b.curve)], loose);
+      if (one) ways.push({ off: one.off, set: [[j, { points, curve: one.curve, ...own }]] });
+    }
+    if (!at.curve.out && a.curve.out && turn(arrives(a.curve), leaves(at.curve)) < BLUNT) {
+      const points = [...a.points, ...at.points.slice(1)], one = single(points, [leaves(a.curve)], slopes([...points].reverse()).map((p) => ({ x: -p.x, y: -p.y })), loose);
+      if (one) ways.push({ off: one.off, set: [[h, { points, curve: one.curve, ...first }]] });
+    }
+    // One point in the middle of a level or upright stretch between two rounds.
+    const way = leaves(at.curve);
+    if (!at.curve.out && a.curve.out && b.curve.out && Math.min(Math.abs(way.x), Math.abs(way.y)) < 0.01 && turn(arrives(a.curve), way) < KINK && turn(way, leaves(b.curve)) < KINK) {
+      for (const share of [0.5, 0.3, 0.7]) {
+        const { from, to } = at.curve, middle = { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+        const before = [...a.points, middle], after = [middle, ...b.points], one = single(before, [leaves(a.curve)], [way], loose), two = one && single(after, [way], [arrives(b.curve)], loose);
+        if (one?.curve.out && two?.curve.out) ways.push({ off: Math.max(one.off, two.off), set: [[h, { points: before, curve: one.curve, ...first }], [j, { points: after, curve: two.curve }]] });
+      }
+    }
+    // Several such steps in a row must not add up: each is measured against the edge as it came.
+    const best = ways.sort((p, q) => p.off - q.off).find((way) => way.set.every(([, { points, curve }]) => {
+      const line = places(set(curve));
+      return line.every((p) => near(p, old) <= loose) && points.every((p) => near(p, line) <= loose);
+    }));
+    if (!best) continue;
+    for (const [k, piece] of best.set) now[k] = piece;
+    now.splice(i, 1);
+    i = -1;
+  }
+}
+
+/** The ways an edge may leave its start, as shorter and longer stretches of it say. */
+const slopes = (points: readonly Pt[]): Pt[] => {
+  const long = far(points[0]!, points.at(-1)!);
+  return [0.12, 0.18, 0.25, 0.32, 0.4, 0.5].flatMap((share) => { const p = points.find((q) => far(q, points[0]!) >= share * long); return p ? [unit(minus(p, points[0]!))] : []; });
+};
+
 /** The curves of a closed edge as a shape's points, on whole units; handles that meet at less than `bend` radians run through their point in one line. */
 export function nodesOn(curves: readonly Curve[], bend: number): Node[] {
-  const whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
   return curves.map(({ from, out, to }, i): Node => {
     const before = curves.at(i - 1)!, a = before.in ?? before.from, b = out ?? to, at = whole(from);
     const smooth = (before.in || out) && turn(minus(from, a), minus(b, from)) < bend;
@@ -182,6 +262,8 @@ export function nodesOn(curves: readonly Curve[], bend: number): Node[] {
 
 /** How far a font's letter may stray from its edge when it is taken apart, in thousandths of an em. Nearer costs points that show nowhere; further saves few more. */
 const FONT = 1.5;
+/** The same where two points stand so close that they look like one. */
+const SEEN = 2;
 
 /** The segment in parts that each only rise or fall, and only go left or right. */
 function parted(s: Segment): Segment[] {
@@ -207,4 +289,4 @@ export function parts(contour: readonly Segment[]): { readonly pieces: Piece[]; 
 }
 
 /** The closed contour of a font's letter as lines and as few cubic curves as its form needs. */
-export const fewer = (contour: readonly Segment[]): Curve[] => { const { pieces, size } = parts(contour); return fewest(pieces, { loose: FONT, size }).map((p) => p.curve); };
+export const fewer = (contour: readonly Segment[]): Curve[] => { const { pieces, size } = parts(contour); return fewest(pieces, { loose: FONT, size, tiny: SEEN }).map((p) => p.curve); };

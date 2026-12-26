@@ -86,7 +86,8 @@ const files = mine.files(), needed = [...[location.hash.slice(1), ...pageLink()]
 const waits = [...(mine.uses(BLANK_SHA256) || [location.href, ...pageLink()].some((link) => link.includes(BLANK_SHA256)) ? [opener.addBlank()] : []), ...(needed.length ? [restoreFonts(needed, catalog)] : [])];
 if (waits.length) void Promise.allSettled(waits).then(() => { start(); steps.begin(); mine.render(); });
 else start();
-if (files.length) void Promise.allSettled(waits).then(() => restoreFonts(files, catalog)).then(() => mine.render());
+const restored = Promise.allSettled(waits).then(() => files.length ? restoreFonts(files, catalog).then(() => mine.render()) : undefined);
+void restored.then(() => knowFonts(catalog, steps.links)).then(() => steps.bring(allFonts(catalog)));
 void dropKept([...files, ...needed]);
 leavePage(store, mine);
 

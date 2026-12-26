@@ -24,3 +24,9 @@ it("draws a letter with them, and the file keeps their names", () => {
   expect(readSource(writeSource(source))).toEqual(source);
   expect(writeSource(source)).toContain('"I": { "sides": ["side", "side-10"], "shapes": ["stroke S,80 0,0 0,700"] }');
 });
+
+it("may be called level, upright or to, though a stroke has these words too", () => {
+  const sizes = sizesIn({ upright: 90, level: 70, to: 30 });
+  expect(sized("stroke upright,level level to to,to 0,upright 300,level", sizes)).toBe("stroke 90,70 level to 30,30 0,90 300,70");
+  expect(sized("stroke upright upright 0,0 300,300", sizes)).toBe("stroke 90 upright 0,0 300,300");
+});

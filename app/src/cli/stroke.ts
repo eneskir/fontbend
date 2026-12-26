@@ -12,18 +12,22 @@ import type { Pt } from "../core/svg";
 export type Pen = { readonly upright: number; readonly level: number; readonly inside: number };
 /** Where a stroke's ink lies: inside the turns its way makes, so that the way is its outer edge, or on one side of it. */
 export const SIDES = ["outside", "left", "right"] as const;
-/** The word for a stroke whose ends are half circles; they reach as far as its way does. */
-export const ROUND_ENDS = "round";
+/** How a stroke ends: in half circles that reach as far as its way does, cut level, upright, or straight across its way. */
+export const ENDS = ["round", "level", "upright", "across"] as const;
+/** Without any of these words an end is cut level or upright, whichever is nearer to across. */
+export type Ends = "nearer" | (typeof ENDS)[number];
 /** Without any of these words its way runs along its middle. */
 export type Side = "middle" | (typeof SIDES)[number];
 
 /** A straight or curved piece of an edge, with the ways it leaves and arrives and how far its handles reach along them. */
-type Piece = { readonly from: Pt; readonly to: Pt; readonly leaves: Pt; readonly arrives: Pt; readonly reach: readonly [number, number] | null };
+export type Piece = { readonly from: Pt; readonly to: Pt; readonly leaves: Pt; readonly arrives: Pt; readonly reach: readonly [number, number] | null };
 /** A place on an edge, and the way the stroke goes there. */
-type Spot = { readonly p: Pt; readonly way: Pt };
+export type Spot = { readonly p: Pt; readonly way: Pt };
 
-const add = (a: Pt, b: Pt, k = 1): Pt => ({ x: a.x + b.x * k, y: a.y + b.y * k }), sub = (a: Pt, b: Pt): Pt => add(a, b, -1), mix = (a: Pt, b: Pt, t: number): Pt => add(a, sub(b, a), t);
-const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y, cross = (a: Pt, b: Pt) => a.x * b.y - a.y * b.x, long = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y), unit = (a: Pt): Pt => { const l = Math.hypot(a.x, a.y) || 1; return { x: a.x / l, y: a.y / l }; };
+export const sub = (a: Pt, b: Pt): Pt => add(a, b, -1);
+const add = (a: Pt, b: Pt, k = 1): Pt => ({ x: a.x + b.x * k, y: a.y + b.y * k }), mix = (a: Pt, b: Pt, t: number): Pt => add(a, sub(b, a), t);
+export const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y, cross = (a: Pt, b: Pt) => a.x * b.y - a.y * b.x;
+export const long = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y), unit = (a: Pt): Pt => { const l = Math.hypot(a.x, a.y) || 1; return { x: a.x / l, y: a.y / l }; };
 
 /** Where the line from `p` along `u` meets the one from `q` along `v`; null where they run side by side. */
 function meet(p: Pt, u: Pt, q: Pt, v: Pt): Pt | null {
@@ -32,13 +36,13 @@ function meet(p: Pt, u: Pt, q: Pt, v: Pt): Pt | null {
 }
 
 /** Across the whole stroke, from its right edge to its left, where it goes along `way`. */
-function across({ upright: s, level: b }: Pen, way: Pt): Pt {
+export function across({ upright: s, level: b }: Pen, way: Pt): Pt {
   const n = { x: -way.y, y: way.x }, l = Math.hypot(s * n.x, b * n.y) || 1;
   return { x: (s * s * n.x) / l, y: (b * b * n.y) / l };
 }
 
 const pointsOf = ({ from, to, leaves, arrives, reach }: Piece): readonly [Pt, Pt, Pt, Pt] => [from, add(from, leaves, reach?.[0] ?? 0), add(to, arrives, -(reach?.[1] ?? 0)), to];
-function at(piece: Piece, t: number): Spot {
+export function at(piece: Piece, t: number): Spot {
   if (!piece.reach) return { p: mix(piece.from, piece.to, t), way: piece.leaves };
   const [a, b, c, d] = pointsOf(piece), u = 1 - t, sum = (i: number, j: number, k: number, l: number): Pt => ({ x: i * a.x + j * b.x + k * c.x + l * d.x, y: i * a.y + j * b.y + k * c.y + l * d.y });
   const way = sum(-u * u, u * u - 2 * u * t, 2 * u * t - t * t, t * t);
@@ -52,7 +56,7 @@ function parted(piece: Piece, t: number): [Piece, Piece] {
 }
 
 /** The way the points give, as pieces; its handles lie on the lines it leaves and arrives by. */
-function piecesOf(nodes: readonly Node[], closed: boolean): Piece[] {
+export function piecesOf(nodes: readonly Node[], closed: boolean): Piece[] {
   return nodes.slice(0, closed ? nodes.length : -1).flatMap((a, i): Piece[] => {
     const b = nodes[(i + 1) % nodes.length]!, straight = unit(sub(b, a));
     if (a.x === b.x && a.y === b.y) return [];
@@ -119,7 +123,7 @@ function cornered(piece: Piece, spots: readonly Spot[], pen: Pen, open: readonly
 }
 
 /** A curve parted where it runs level or upright on its way, as the points of a letter lie. */
-function atTurns(piece: Piece): Piece[] {
+export function atTurns(piece: Piece): Piece[] {
   if (!piece.reach) return [piece];
   const ps = pointsOf(piece), turns = (["x", "y"] as const).flatMap((k) => {
     // Where the curve's slope along this axis is zero.
@@ -164,9 +168,16 @@ function drawn(spots: readonly Spot[], piece: Piece, pen: Pen, wrong: Wrong, ope
   return [...drawn(spots.slice(0, half + 1), piece, pen, wrong, open, deep + 1), ...drawn(spots.slice(half), piece, pen, wrong, open, deep + 1)];
 }
 
+/** Whether an end is cut level. An end cut the way the stroke runs would never come to a close. */
+function levelCut(way: Pt, ends: Ends): boolean {
+  if (ends !== "level" && ends !== "upright") return Math.abs(way.y) >= Math.abs(way.x);
+  if (Math.abs(ends === "level" ? way.y : way.x) < 0.25) throw new Error(`the stroke runs nearly ${ends} where it ends, so it can't be cut ${ends} there`);
+  return ends === "level";
+}
+
 /** The places up to where they reach the level or upright line through `through`, or on along their last way until they do; null where all of them lie past it. */
-function cutOff(spots: readonly Spot[], through: Pt, way: Pt): Spot[] | null {
-  const k = Math.abs(way.y) >= Math.abs(way.x) ? "y" as const : "x" as const, past = (p: Pt) => (p[k] - through[k]) * Math.sign(way[k]);
+export function cutOff(spots: readonly Spot[], through: Pt, way: Pt, ends: Ends = "nearer"): Spot[] | null {
+  const k = levelCut(way, ends) ? "y" as const : "x" as const, past = (p: Pt) => (p[k] - through[k]) * Math.sign(way[k]);
   if (past(spots[0]!.p) > 0) return null;
   const out = [...spots];
   while (out.length > 2 && past(out.at(-2)!.p) >= 0) out.pop();
@@ -181,14 +192,14 @@ const other = (spots: readonly Spot[]): Spot[] => [...spots].reverse().map(({ p,
 const POINTED = 3;
 
 /** The straight edge from a place on to an end of the stroke that lies less far past a turn than it is thick: there the stroke is cut across the way it has at that place. */
-function stub({ p, way }: Spot, end: Pt): Piece[] | null {
-  const to = meet(end, Math.abs(way.x) > Math.abs(way.y) ? { x: 0, y: 1 } : { x: 1, y: 0 }, p, way);
+function stub({ p, way }: Spot, end: Pt, ends: Ends = "nearer"): Piece[] | null {
+  const to = meet(end, levelCut(way, ends) ? { x: 1, y: 0 } : { x: 0, y: 1 }, p, way);
   return to && dot(sub(to, p), way) > 0 ? [{ from: p, to, leaves: way, arrives: way, reach: null }] : null;
 }
 
 /** What a way does between two of its pieces. */
 type Turn = "on" | "corner" | "back";
-function turnOf(a: Pt, b: Pt): Turn {
+export function turnOf(a: Pt, b: Pt): Turn {
   if (Math.abs(Math.atan2(cross(a, b), dot(a, b))) < ON) return "on";
   const upright = (w: Pt) => Math.abs(w.y) >= Math.abs(w.x);
   return upright(a) !== upright(b) ? "corner" : (upright(a) ? a.y * b.y : a.x * b.x) < 0 ? "back" : "corner";
@@ -209,7 +220,7 @@ function crossing(a: Piece, b: Piece): readonly [number, number] | null {
 /** A corner that is all that is left of a piece. */
 const lone = (p: Piece) => p.from === p.to;
 /** The same pieces the other way round. */
-const flipped = (chain: readonly Piece[]): Piece[] => [...chain].reverse().map(({ from, to, leaves, arrives, reach }) => ({ from: to, to: from, leaves: { x: -arrives.x, y: -arrives.y }, arrives: { x: -leaves.x, y: -leaves.y }, reach: reach && [reach[1], reach[0]] }));
+export const flipped = (chain: readonly Piece[]): Piece[] => [...chain].reverse().map(({ from, to, leaves, arrives, reach }) => ({ from: to, to: from, leaves: { x: -arrives.x, y: -arrives.y }, arrives: { x: -leaves.x, y: -leaves.y }, reach: reach && [reach[1], reach[0]] }));
 /** Two runs of pieces, the first with a lone corner at its end, that meet where the line to that corner crosses the curve after it; null where it does not. */
 function trimmed(one: readonly Piece[], two: readonly Piece[]): [Piece[], Piece[]] | null {
   const a = one.at(-1)!, before = one.at(-2), curve = two[0]!, lying = (p: Pt, along: Pt): Piece => ({ from: add(p, along, -2000), to: add(p, along, 2000), leaves: along, arrives: along, reach: null });
@@ -223,7 +234,7 @@ function trimmed(one: readonly Piece[], two: readonly Piece[]): [Piece[], Piece[
 }
 
 /** The way without its last bit, half as long as the stroke is thick there: a round end takes its place. */
-function shortened(way: readonly Piece[], pen: Pen, wrong: () => Error): Piece[] {
+export function shortened(way: readonly Piece[], pen: Pen, wrong: () => Error): Piece[] {
   const out = [...way], last = out.at(-1)!, a = across(pen, last.arrives);
   for (let rest = Math.hypot(a.x, a.y) / 2; ;) {
     const p = out.pop();
@@ -237,7 +248,8 @@ function shortened(way: readonly Piece[], pen: Pen, wrong: () => Error): Piece[]
 }
 
 /** One edge of the stroke: every piece moved `by` its thickness to the left, and joined again. `cut`: whether its ends are cut level or upright. */
-function edge(way: readonly Piece[], pen: Pen, by: number, closed: boolean, wrong: Wrong, cut = true): Node[] {
+function edge(way: readonly Piece[], pen: Pen, by: number, closed: boolean, wrong: Wrong, ends: Ends = "nearer"): Node[] {
+  const cut = ends !== "round" && ends !== "across", cutBy = (i: number): Ends => (joint(i) === "end" ? ends : "nearer");
   const N = way.length, joint = (i: number): Turn | "end" => (!closed && (i < 0 || i === N - 1) ? "end" : turnOf(way[(i + N) % N]!.arrives, way[(i + 1) % N]!.leaves));
   /** Whether this edge lies on the inner side of the corner after piece `i`. */
   const within = (i: number) => cross(way[(i + N) % N]!.arrives, way[(i + 1) % N]!.leaves) * by > 0;
@@ -251,8 +263,8 @@ function edge(way: readonly Piece[], pen: Pen, by: number, closed: boolean, wron
     const one = shared(i - 1), two = shared(i);
     if (one) spots[0] = { p: one.p, way: piece.leaves };
     if (two) spots[spots.length - 1] = { p: two.p, way: piece.arrives };
-    if (cutAt(i)) { const cut = cutOff(spots, piece.to, piece.arrives); if (!cut) return stub(spots[0]!, piece.to) ?? fail(piece); spots = cut; }
-    if (cutAt(i - 1)) { const back = other(spots), cut = cutOff(back, piece.from, { x: -piece.leaves.x, y: -piece.leaves.y }), short = cut ? null : stub(back[0]!, piece.from); if (!cut) return short ? flipped(short) : fail(piece); spots = other(cut); }
+    if (cutAt(i)) { const cut = cutOff(spots, piece.to, piece.arrives, cutBy(i)); if (!cut) return stub(spots[0]!, piece.to, cutBy(i)) ?? fail(piece); spots = cut; }
+    if (cutAt(i - 1)) { const back = other(spots), cut = cutOff(back, piece.from, { x: -piece.leaves.x, y: -piece.leaves.y }, cutBy(i - 1)), short = cut ? null : stub(back[0]!, piece.from, cutBy(i - 1)); if (!cut) return short ? flipped(short) : fail(piece); spots = other(cut); }
     if (piece.reach) return drawn(spots, piece, pen, wrong, [joint(i - 1) === "end", joint(i) === "end"]);
     return [{ ...piece, from: spots[0]!.p, to: spots.at(-1)!.p }];
   });
@@ -310,7 +322,7 @@ function edge(way: readonly Piece[], pen: Pen, by: number, closed: boolean, wron
  * A round end from the last point of one edge to the first of the other, for a stroke that arrives there along `way`:
  * half a circle, with points where it reaches furthest left, right, up or down.
  */
-function capped(left: Node[], right: Node[], way: Pt): Node[] {
+export function capped(left: Node[], right: Node[], way: Pt): Node[] {
   const l = left.at(-1)!, r = right[0]!, half = { x: (l.x - r.x) / 2, y: (l.y - r.y) / 2 }, far = Math.hypot(half.x, half.y), whole = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
   const place = (t: number) => add(add(add(r, half), half, Math.cos(t)), way, far * Math.sin(t)), ahead = (t: number): Pt => ({ x: far * way.x * Math.cos(t) - half.x * Math.sin(t), y: far * way.y * Math.cos(t) - half.y * Math.sin(t) });
   const furthest = (k: "x" | "y") => { const t = Math.atan(far * way[k] / half[k]); return t < 0 ? t + Math.PI : t; };
@@ -324,7 +336,7 @@ function capped(left: Node[], right: Node[], way: Pt): Node[] {
 /** A furthest place that lies this near the half circle's own ends, in radians, needs no point beside them. */
 const BESIDE_END = 0.2;
 
-const turned = (nodes: readonly Node[]): Node[] => [...nodes].reverse().map(({ in: a, out: b, ...p }) => ({ ...p, ...(b && { in: b }), ...(a && { out: a }) }));
+export const turned = (nodes: readonly Node[]): Node[] => [...nodes].reverse().map(({ in: a, out: b, ...p }) => ({ ...p, ...(b && { in: b }), ...(a && { out: a }) }));
 const area = (nodes: readonly Pt[]) => nodes.reduce((n, p, i) => { const q = nodes[(i + 1) % nodes.length]!; return n + p.x * q.y - q.x * p.y; }, 0);
 
 /** The side a way turns to; an error where it turns to both, or to none. */
@@ -380,9 +392,12 @@ function proven(shapes: readonly Shape[], way: readonly Piece[], pen: Pen, by: r
   return [...shapes];
 }
 
+/** The place among those written that lies nearest to `p`, as text. */
+export const nearestName = (written: readonly Pt[], p: Pt): string => { const { x, y } = written.reduce((a, b) => (long(b, p) < long(a, p) ? b : a)); return `${Math.round(x)},${Math.round(y)}`; };
+
 /** The ink a pen leaves along the way through `nodes`. `written`: the places its text names, for what an error says. */
-export function strokeOf(nodes: readonly Node[], pen: Pen, where: Side, closed: boolean, written: readonly Pt[] = nodes, round = false): Shape[] {
-  const name = (p: Pt) => { const { x, y } = written.reduce((a, b) => (long(b, p) < long(a, p) ? b : a)); return `${Math.round(x)},${Math.round(y)}`; };
+export function strokeOf(nodes: readonly Node[], pen: Pen, where: Side, closed: boolean, written: readonly Pt[] = nodes, ends: Ends = "nearer"): Shape[] {
+  const name = (p: Pt) => nearestName(written, p), round = ends === "round";
   const wrong: Wrong = (what, a, b = a) => new Error(name(a) === name(b) ? `at ${name(a)} ${what}` : `between ${name(a)} and ${name(b)} ${what}`);
   const pieces = piecesOf(nodes, closed);
   if (!pieces.length) throw new Error("a stroke needs two points");
@@ -391,7 +406,7 @@ export function strokeOf(nodes: readonly Node[], pen: Pen, where: Side, closed: 
   const whole = (p: Piece) => { const folded = p.reach ? by.map((k) => beside(p, pen, k)).filter((spots) => foldsOf(spots).some((b) => b)) : []; return folded.length > 0 && folded.every((spots) => alike(p, spots, pen) ?? cornered(p, spots, pen, [false, false])?.length === 1); };
   const all = pieces.flatMap((p) => (whole(p) ? [p] : atTurns(p))), short = () => wrong("the stroke is too short for two round ends", all[0]!.from, all.at(-1)!.to);
   const way = round && !closed ? flipped(shortened(flipped(shortened(all, pen, short)), pen, short)) : all;
-  const [left, right] = by.map((k) => edge(way, pen, k, closed, wrong, !round)) as [Node[], Node[]];
+  const [left, right] = by.map((k) => edge(way, pen, k, closed, wrong, ends)) as [Node[], Node[]];
   if (round && !closed) {
     const back = turned(right), first = way[0]!.leaves, end = capped(left, back, way.at(-1)!.arrives), start = capped(back, left, { x: -first.x, y: -first.y });
     return proven([{ ink: "add", nodes: [...left, ...end, ...back, ...start] }], way, pen, by, closed, wrong);

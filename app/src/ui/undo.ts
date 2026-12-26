@@ -3,18 +3,22 @@
  * Mac) anywhere but a text field, which keeps its own undo. The History view lists the same steps,
  * newest first, and a click on one takes the font there.
  */
-import { createHistory } from "../core/undo";
+import type { CatalogFont } from "../core/catalog";
 import type { EditorState } from "../core/editor";
+import { packSteps, readSteps, stepsFrom } from "../core/keptSteps";
+import { createHistory } from "../core/undo";
 import { stepChange } from "../core/summary";
 import { currentLang, t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 
+const KEY = "fontbend.history";
+
 /** Whether keys go into a text field, which keeps its own shortcuts. */
 export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
 /** `first`: the letter board, whose own cleared letter Undo brings back before any step. Starts keeping steps from now: what the page opened with is the first state, not a step. `stepped` hears of each step back or forward. */
-export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; reset(): void }): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void } {
+export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; reset(): void }): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void; readonly links: string[]; readonly bring: (fonts: readonly CatalogFont[]) => void } {
   let history = createHistory(Date.now());
   let stepping = false;
   const go = (step: (s: EditorState) => EditorState | null) => {
@@ -32,7 +36,8 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   const list = h("ol", { class: "history-list" });
   const view = h("div", { class: "drawer history-view", id: "drawer-history", role: "tabpanel", "aria-label": t("drawer.history"), hidden: true },
     list);
-  const time = new Intl.DateTimeFormat(currentLang(), { hour: "2-digit", minute: "2-digit" });
+  const time = new Intl.DateTimeFormat(currentLang(), { hour: "2-digit", minute: "2-digit" }), day = new Intl.DateTimeFormat(currentLang(), { day: "numeric", month: "short" });
+  const when = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? time : day).format(at);
   const render = () => {
     if (view.hidden) return;
     const current = store.get(), { list: entries, here } = history.entries(current);
@@ -40,7 +45,7 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
     list.replaceChildren(...entries.map((e, i) => {
       const what = i === 0 ? t("history.start", { family: e.step.font.family }) : stepChange(states[i - 1]!, states[i]!);
       return h("li", {}, h("button", { class: `history-item${i > here ? " is-undone" : ""}`, type: "button", "aria-current": i === here ? "step" : "false", onclick: () => go((s) => history.goTo(i, s)) },
-        h("span", { class: "history-what" }, what), h("span", { class: "history-time" }, time.format(e.at))));
+        h("span", { class: "history-what" }, what), h("span", { class: "history-time" }, when(e.at))));
     }).reverse());
   };
   let queued = false;
@@ -70,5 +75,24 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   show();
   /** The page's own font has come after a wait: what it opened with is the first state, not a step. */
   const begin = () => { history = createHistory(Date.now()); show(); };
-  return { undo, redo, view, render, show, begin };
+  let kept: ReturnType<typeof readSteps> = null;
+  try { kept = readSteps(localStorage.getItem(KEY)); } catch { /* this browser keeps nothing */ }
+  /** The steps of the last visit, once the fonts they need are here. */
+  const bring = (fonts: readonly CatalogFont[]) => {
+    const found = stepsFrom(fonts, kept, history.entries(store.get()).list[0]!.step);
+    kept = null;
+    if (!found) return;
+    history.bring(found.list, found.here);
+    show();
+    render();
+  };
+  // Until they are back, leaving the page must not write over them.
+  const leave = () => {
+    if (kept) return;
+    const { list, here } = history.entries(store.get());
+    try { localStorage.setItem(KEY, packSteps(list, here)); } catch { /* no room: the next visit starts without */ }
+  };
+  window.addEventListener("pagehide", leave);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leave(); });
+  return { undo, redo, view, render, show, begin, links: kept?.list.map((e) => e.link) ?? [], bring };
 }

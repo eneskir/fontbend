@@ -3,6 +3,7 @@
  * turned over, resized and set apart. Every function gives new shapes and leaves the ones it was given; every
  * coordinate it gives is whole.
  */
+import { along, turn as angle } from "./fit";
 import { pointAt } from "./planar";
 import type { Segment } from "./glyf";
 import { edgeOf, inkOf, type Drawn, type Node, type Shape } from "./shapes";
@@ -106,12 +107,36 @@ export function nearestEdge(shapes: readonly Shape[], p: Pt): (Spot & { readonly
   return best;
 }
 
-/** The shapes without these points; a shape left with nothing inside it goes too. */
+/** The handles of one curve in place of those from node `from` to node `to`, as near to them as one gets; null where all of them are straight or none fits. */
+function rejoined(s: Shape, from: number, to: number): { readonly out: Pt; readonly in: Pt } | null {
+  const { nodes } = s, count = nodes.length, places: Pt[] = [], a = nodes[from]!, b = nodes[to]!;
+  let bent = false;
+  for (let i = from; i !== to; i = (i + 1) % count) {
+    const [p0, p1, p2, p3] = cubic(s, i), curved = !!nodes[i]!.out || !!nodes[(i + 1) % count]!.in;
+    bent ||= curved;
+    for (let k = 1; k <= 12; k++) { const t = k / 12, u = between(p0, p1, t), v = between(p1, p2, t), w = between(p2, p3, t); places.push(curved ? between(between(u, v, t), between(v, w, t), t) : between(p0, p3, t)); }
+  }
+  places.pop();
+  if (!bent) return null;
+  const way = (p: Pt, q: Pt): Pt => { const l = far(p, q) || 1; return { x: (q.x - p.x) / l, y: (q.y - p.y) / l }; };
+  const leave = way(a, a.out && far(a, a.out) ? a.out : places[0]!), arrive = way(b.in && far(b, b.in) ? b.in : places.at(-1)!, b);
+  const { curve } = along(places, a, leave, b, arrive);
+  return curve?.out && curve.in && angle(leave, way(a, curve.out)) < 0.1 ? { out: whole(curve.out), in: whole(curve.in) } : null;
+}
+
+/** The shapes without these points, the edge as near to where it was as it gets without them; a shape left with nothing inside it goes too. */
 export function removeNodes(shapes: readonly Shape[], spots: readonly Spot[]): Shape[] {
   return shapes.flatMap((s, i) => {
     const own = new Set(spots.filter((p) => p.shape === i).map((p) => p.node));
     if (!own.size) return [s];
-    const nodes = s.nodes.filter((_, k) => !own.has(k));
+    const kept = s.nodes.flatMap((_, k) => (own.has(k) ? [] : [k])), changed = s.nodes.map((p): Node => p);
+    if (kept.length > 1) kept.forEach((from, k) => {
+      const to = kept[(k + 1) % kept.length]!;
+      if ((from + 1) % s.nodes.length === to) return;
+      const one = rejoined(s, from, to);
+      if (one) { changed[from] = { ...changed[from]!, out: one.out }; changed[to] = { ...changed[to]!, in: one.in }; }
+    });
+    const nodes = kept.map((k) => changed[k]!);
     return nodes.length > 2 || (nodes.length === 2 && nodes.some((p) => p.in || p.out)) ? [{ ...s, nodes }] : [];
   });
 }

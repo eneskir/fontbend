@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addNode, boxOf, flipped, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, reordered, resized, roomOf, setRoom, setTurn, turnOf, tweaked } from "./shapeEdit";
-import { drawnOutline, type Node, type Shape } from "./shapes";
+import { pointAt } from "./planar";
+import { drawnOutline, edgeOf, type Node, type Shape } from "./shapes";
 
 const box = rectangle("add", { x: 50, y: 0 }, { x: 170, y: 700 }), round = oval("add", { x: 0, y: 0 }, { x: 400, y: 500 });
 const turned = (n: Node) => { const a = Math.atan2(n.y - n.in!.y, n.x - n.in!.x), b = Math.atan2(n.out!.y - n.y, n.out!.x - n.x); return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); };
@@ -39,6 +40,18 @@ describe("points", () => {
     const flat = (s: readonly Shape[]) => nearestEdge(s, { x: 341, y: 427 })!.far;
     expect(Math.abs(flat(more) - flat([round]))).toBeLessThan(1);
     expect(addNode([box], { shape: 0, node: 3 }, 0.5)[0]!.nodes[4]).toEqual({ x: 50, y: 350 });
+  });
+
+  it("are removed with the edge kept as near to where it was as it gets", () => {
+    // A point put on a round and taken away again leaves the round.
+    const back = removeNodes(addNode([round], { shape: 0, node: 0 }, 0.4), [{ shape: 0, node: 1 }]);
+    expect(back[0]!.nodes).toHaveLength(4);
+    for (const s of edgeOf(back[0]!)) for (const t of [0, 0.5]) { const p = pointAt(s, t); expect(nearestEdge([round], p)!.far, `${p.x},${p.y}`).toBeLessThan(2); }
+    // A straight side stays straight, and a smooth point's handle keeps its line.
+    expect(removeNodes(addNode([box], { shape: 0, node: 1 }, 0.5), [{ shape: 0, node: 2 }])).toEqual([box]);
+    const open = removeNodes([round], [{ shape: 0, node: 1 }]), at = open[0]!.nodes[0]!;
+    expect(at.out?.x).toBe(at.x);
+    expect(boxOf(open)?.t).toBeGreaterThan(330);
   });
 
   it("are removed, and an empty shape with them", () => {

@@ -1,0 +1,79 @@
+/**
+ * The steps of History as text, for the browser to keep until the next visit. Each state is the text My fonts keeps of
+ * a font; of all but the latest only what differs from the one after it is written, as a drawn alphabet's text is long
+ * and a step changes one letter of it.
+ */
+import type { CatalogFont } from "./catalog";
+import { linkText } from "./link";
+import { entryState } from "./recent";
+import { shapesText } from "./shapes";
+import type { Entry, Step } from "./undo";
+import type { EditorState } from "./editor";
+
+/** The most text kept; the oldest steps go first. */
+export const TEXT_KEPT = 400_000;
+
+type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number };
+/** How much of the next text's start and end this one shares, and what stands between. */
+type Part = readonly [number, string, number];
+
+const known = new WeakMap<Step["settings"], { readonly link: string; readonly shapes: string }>();
+/** A state's settings as text, made once. */
+function textOf(step: Step): { readonly link: string; readonly shapes: string } {
+  let text = known.get(step.settings);
+  if (!text) known.set(step.settings, text = { link: linkText(step as EditorState), shapes: shapesText(step.settings.drawings) });
+  return text;
+}
+
+function part(text: string, next: string): Part {
+  const most = Math.min(text.length, next.length);
+  let start = 0, end = 0;
+  while (start < most && text[start] === next[start]) start++;
+  while (end < most - start && text[text.length - 1 - end] === next[next.length - 1 - end]) end++;
+  return [start, text.slice(start, text.length - end), end];
+}
+const whole = ([start, middle, end]: Part, next: string) => next.slice(0, start) + middle + next.slice(next.length - end);
+
+/** `here`: the state the font is in. "" when there is nothing to keep. */
+export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT): string {
+  const steps: string[] = [];
+  let next = { link: "", shapes: "" }, size = 0, from = list.length;
+  while (from > 0) {
+    const { step, at } = list[from - 1]!, text = textOf(step), line = JSON.stringify([part(text.link, next.link), part(text.shapes, next.shapes), step.name, at]);
+    if ((size += line.length + 1) > most) break;
+    steps.push(line);
+    next = text;
+    from--;
+  }
+  return steps.length > 1 && from <= here ? `{"v":1,"here":${here - from},"steps":[${steps.join(",")}]}` : "";
+}
+
+const isPart = (x: unknown): x is Part => Array.isArray(x) && Number.isInteger(x[0]) && typeof x[1] === "string" && Number.isInteger(x[2]) && x[0] >= 0 && x[2] >= 0;
+
+/** The states kept, oldest first; null for text that can't be read. */
+export function readSteps(text: string | null): { readonly list: readonly Kept[]; readonly here: number } | null {
+  let data: unknown;
+  try { data = JSON.parse(text ?? ""); } catch { return null; }
+  const { v, here, steps } = (data ?? {}) as { v?: unknown; here?: unknown; steps?: unknown };
+  if (v !== 1 || !Array.isArray(steps) || !Number.isInteger(here)) return null;
+  const list: Kept[] = [];
+  for (const step of steps as unknown[]) {
+    if (!Array.isArray(step)) return null;
+    const [link, shapes, name, at] = step as unknown[], next = list[0] ?? { link: "", shapes: "" };
+    if (!isPart(link) || !isPart(shapes) || !(name === null || typeof name === "string") || typeof at !== "number") return null;
+    list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at });
+  }
+  return list[here as number] ? { list, here: here as number } : null;
+}
+
+/** The kept states as steps again, if `now` is the one the page was left in; a state whose font is not here is left out. */
+export function stepsFrom(fonts: readonly CatalogFont[], kept: ReturnType<typeof readSteps>, now: Step): { readonly list: readonly Entry[]; readonly here: number } | null {
+  const left = kept?.list[kept.here], own = textOf(now);
+  if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes) return null;
+  const steps = kept.list.map((e, i): Entry | null => {
+    if (i === kept.here) return { step: now, at: e.at };
+    const s = entryState(fonts, { id: "", ...e });
+    return s && { step: { font: s.font, settings: s.settings, name: s.name }, at: e.at };
+  });
+  return { list: steps.filter((e) => e !== null), here: steps.slice(0, kept.here).filter((e) => e !== null).length };
+}

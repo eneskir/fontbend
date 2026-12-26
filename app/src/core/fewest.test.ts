@@ -61,6 +61,13 @@ describe("the points of an edge", () => {
     }
   });
 
+  it("are one where two would look like one, and two where a corner is round", () => {
+    const at = lettersOf(recursive), line = (p: readonly (readonly [number, number])[]): Segment[] => p.map(([x0, y0], i) => { const [x1, y1] = p[(i + 1) % p.length]!; return { x0, y0, cx: null, cy: null, x1, y1 }; });
+    expect(at("a", { wght: 800 })!.ink.map((c) => fewer(c).length)).toEqual([16, 5]);
+    // A corner cut by 2 lies 1.4 from its point, one cut by 3 lies 2.1 from it.
+    for (const [cut, points] of [[2, 4], [3, 5], [12, 5]] as const) expect(fewer(line([[cut, 0], [300, 0], [300, 500], [0, 500], [0, cut]])), `cut by ${cut}`).toHaveLength(points);
+  });
+
   it("are as many as a brush's stroke needs, whatever the hand shakes", () => {
     const way = (at: (t: number) => readonly [number, number]) => Array.from({ length: 90 }, (_, i) => { const [x, y] = at(i / 89); return { x: x + 1.3 * Math.sin(i * 1.7), y: y + 1.3 * Math.cos(i * 2.3), wide: 0.9 + 0.15 * Math.sin(i / 9) }; });
     const ways = { line: way((t) => [100, 100 + 600 * t]), ess: way((t) => [300 + 170 * Math.sin(6.2 * t), 700 - 650 * t]), wave: way((t) => [80 + 640 * t, 300 + 120 * Math.sin(12 * t)]) };

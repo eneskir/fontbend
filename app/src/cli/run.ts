@@ -15,7 +15,7 @@ import type { Shaper } from "../core/shaper";
 import { shapesFrom, type Shape } from "../core/shapes";
 import { licenseText, openLicense } from "./about";
 import { check } from "./check";
-import { charsOf, engine, savedByHand } from "./engine";
+import { charsOf, engine, savedByHand, type Engine, type Own } from "./engine";
 import { look } from "./look";
 import type { Less } from "./shapeText";
 import { changed, drawnLetter, readSource, writeSource, type Source } from "./source";
@@ -30,6 +30,8 @@ export type Around = {
   readonly deflate: (bytes: Uint8Array) => Uint8Array;
   readonly instancer: () => Promise<Instancer>;
   readonly shaper: () => Promise<Shaper>;
+  /** The font files someone opened on the page that is connected (cli/live). */
+  readonly own?: () => readonly Own[];
 };
 /** What a command answers: a few lines, and the same for a program (`--json`). */
 export type Answer = { readonly say: string; readonly data: unknown };
@@ -97,7 +99,7 @@ tf=1    figures of one width; mono=1: every letter
 lvl=1   lines as tall on every system
 sub     what stays: all, western-turkish, western, basic, or text with subt=ABC
 
-Sliders go into "axes", the rest has its own key in the file.`;
+Sliders go into "axes", the rest has its own key in the file. "alphabet": "none" leaves only the letters you draw.`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
 export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most lie.
 
@@ -134,6 +136,9 @@ const LISTED = 40;
 /** The fonts to start from; the library is read only once it is asked for. */
 let every: Promise<readonly CatalogFont[]> | null = null;
 const fonts = () => every ??= import("../library.json").then(({ default: library }) => { const own = withOwnFonts(parseCatalog(catalogData), ownFonts).fonts; return [...own, ...parseLibrary(library, own.map((f) => f.id))]; });
+
+/** `alone`: the font takes nothing from another, so the library stays unread. */
+export const engineOf = async (around: Around, alone = false): Promise<Engine> => engine({ fonts: alone ? [] : await fonts(), read: around.font, instancer: around.instancer, own: around.own?.() });
 
 export async function run(args: readonly string[], around: Around): Promise<Answer> {
   const asked = parted(args), [command, path] = asked.words;
@@ -175,7 +180,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     return { say: `${touched.join(", ")} changed in ${path}`, data: { file: path, touched } };
   }
 
-  const source = await open(path), app = engine({ fonts: source.font === undefined && source.settings === undefined ? [] : await fonts(), read: around.font, instancer: around.instancer });
+  const source = await open(path), app = await engineOf(around, source.font === undefined && source.settings === undefined);
   if (command === "letter") {
     if (!rest.join("")) throw new Error(`which letter? fontbend letter ${path} R`);
     const asked = [...rest.join("")], found = await Promise.all(asked.map((c) => app.letter(source, c))), lost = asked.filter((_, i) => !found[i]);

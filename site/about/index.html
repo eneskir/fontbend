@@ -141,6 +141,7 @@ main { padding: 48px 32px 48px 96px; }
 section { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 h1, h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
 .muted { color: var(--ink-muted); }
+.say { padding: 12px; border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
 .link {
   display: flex;
   align-items: center;
@@ -215,7 +216,7 @@ h1, h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
 </section>
 <section id="privacy">
 <h2>Privacy</h2>
-<p>The fonts you open are never uploaded. No accounts, no tracking.</p>
+<p>The fonts you open are never uploaded. No accounts, no tracking. An AI you connect gets the font you have open.</p>
 <p class="muted">My fonts are kept in this browser. Clearing its data deletes them.</p>
 </section>
 <section id="windows">
@@ -228,7 +229,9 @@ h1, h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
 </section>
 <section id="ai">
 <h2>For AI tools</h2>
-<p>Give your AI this address and ask it for a font: https://fontbend.com/fontbend.mjs. It needs Node.js.</p>
+<p>An AI can make fonts with Fontbend or work with you on the one you have open. Write this to it once:</p>
+<p class="say">Download https://fontbend.com/fontbend.mjs and add it as an MCP server: node fontbend.mjs mcp, then a folder for my fonts.</p>
+<p>It needs Node.js.</p>
 <a class="link" href="/fontbend.mjs" download>Download fontbend.mjs</a>
 </section>
 <section id="source-code">

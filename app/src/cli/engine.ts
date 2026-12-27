@@ -9,7 +9,8 @@ import { fontMaker } from "../core/build";
 import type { CatalogFont, FontFile } from "../core/catalog";
 import { codingChars } from "../core/coding";
 import { withDrawings } from "../core/colour";
-import { fileStem, madeNames, menuName } from "../core/download";
+import { homesText } from "../core/drawnWeight";
+import { defaultFamily, fileStem, madeNames, menuName } from "../core/download";
 import { setAxis, setDrawings, setKerns, setKit, setPairing, setWordSpacing, startEditing, withShapes, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
@@ -17,6 +18,7 @@ import { keptVariable, slidingFont } from "../core/family";
 import type { Instancer } from "../core/harfbuzz";
 import { drawnOf, KIT_PARTS, kitLetters } from "../core/kit";
 import { lettersOf } from "../core/letters";
+import { keyText, readKey } from "../core/ligatures";
 import { linkText, openLink } from "../core/link";
 import { openedFont, readFontFile } from "../core/open";
 import { readProject, writeProject } from "../core/project";
@@ -24,7 +26,7 @@ import { scriptChars } from "../core/scripts";
 import { seedVariable } from "../core/seed";
 import { readTables } from "../core/sfnt";
 import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "../core/shapes";
-import { lookOf } from "../core/settings";
+import { decodeSettings, lookOf } from "../core/settings";
 import { inColumns, WORD_SPACING } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
 import { infoOf, type About } from "./about";
@@ -40,7 +42,10 @@ export type Around = {
   readonly read: (file: FontFile) => Promise<Uint8Array>;
   /** HarfBuzz's subset build (core/harfbuzz). */
   readonly instancer: () => Promise<Instancer>;
+  /** The font files someone opened on the page while it is connected (cli/live). */
+  readonly own?: readonly Own[] | undefined;
 };
+export type Own = { readonly font: CatalogFont; readonly bytes: Uint8Array };
 export type Engine = ReturnType<typeof engine>;
 
 /** What a project says that no one has saved on the page: the page writes it without this line. */
@@ -51,14 +56,40 @@ export const savedByHand = (project: string): boolean => !project.startsWith(`{$
 /** The link's keys that the font file has a place of its own for. */
 const PLACED = ["v", "f", "kit", "dr", "kn", "kg", "wsp"];
 
-export function engine({ fonts, read, instancer }: Around) {
+/**
+ * The weight each drawn letter was drawn at, from where it follows the font's Weight; null for one that stays as it is. A
+ * letter of the file belongs to the weight the file gives; "dw" in its settings names the others, 0 for null.
+ */
+type Homes = Readonly<Record<string, number | null>>;
+export const homesOf = ({ settings: { drawings, homes } }: EditorState): Homes => Object.fromEntries(Object.keys(drawings).map((c) => [c, homes[c] ?? null]));
+function homesIn(state: EditorState, dw: string): string {
+  const homes = { ...state.settings.homes };
+  for (const part of dw.split(",")) {
+    const [key = "", weight = ""] = part.split("."), c = readKey(key);
+    if (!c || !/^[0-9]{1,4}$/.test(weight)) throw new Error(`settings: "${part}" in dw is no letter and weight`);
+    if (Number(weight)) homes[c] = Number(weight); else delete homes[c];
+  }
+  return homesText(homes, state.settings.drawings);
+}
+
+/** The font file in a project, as the page has it open; null for one of a catalog font. */
+export async function ownOf(project: string): Promise<Own | null> {
+  const p = readProject(project), link = p && decodeSettings(p.link);
+  if (!p?.font || !link?.ok || link.settings.source.kind !== "local" || link.settings.source.sha256 === BLANK_SHA256) return null;
+  const opened = await readFontFile(p.font.bytes as Uint8Array<ArrayBuffer>, async (b) => b);
+  if (!opened.ok) throw new Error("the font file they have open can't be read");
+  return { font: openedFont(opened.file, { sha256: link.settings.source.sha256, fileName: p.font.fileName, url: `own:${link.settings.source.sha256}`, oflTemplate: "" }), bytes: opened.file.bytes };
+}
+
+export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
+  const fonts = own.length ? [...listed, ...own.map((o) => o.font)] : listed;
   let blank: Promise<{ readonly font: CatalogFont; readonly bytes: Uint8Array }> | null = null;
   const blankOf = () => blank ??= (async () => {
     const opened = await readFontFile(blankFont() as Uint8Array<ArrayBuffer>, async (b) => b);
     if (!opened.ok) throw new Error("the empty alphabet did not open");
     return { font: openedFont(opened.file, { sha256: BLANK_SHA256, fileName: `${BLANK_FAMILY}.ttf`, url: "blank:", oflTemplate: "" }), bytes: opened.file.bytes };
   })();
-  const fileOf = async (file: FontFile) => { const b = await blankOf(); return file.path === b.font.files.upright.path ? b.bytes : seedVariable(await read(file)); };
+  const fileOf = async (file: FontFile) => { const theirs = own.find((o) => o.font.files.upright.path === file.path); if (theirs) return theirs.bytes; const b = await blankOf(); return file.path === b.font.files.upright.path ? b.bytes : seedVariable(await read(file)); };
 
   /** The state the page would have with this font open. */
   async function stateOf(source: Source): Promise<EditorState> {
@@ -85,7 +116,9 @@ export function engine({ fonts, read, instancer }: Around) {
       const text = new URLSearchParams(linkText(state));
       for (const [k, v] of new URLSearchParams(source.settings)) {
         if (PLACED.includes(k)) throw new Error(`settings: "${k}" has a place of its own in the file`);
-        text.set(k, v);
+        if (k !== "dw") { text.set(k, v); continue; }
+        const homes = homesIn(state, v);
+        if (homes) text.set(k, homes); else text.delete(k);
       }
       const { state: whole, opened } = openLink([...fonts, (await blankOf()).font], text.toString());
       if (opened.kind !== "shared") throw new Error(`settings: ${opened.kind === "damaged" ? opened.reason : opened.kind === "older" ? `${opened.skipped.join(", ")} can't be read` : "they can't be read"}`);
@@ -117,9 +150,9 @@ export function engine({ fonts, read, instancer }: Around) {
     return { bytes: withDrawings(bytes), stem: fileStem(names), menu: menuName(names) };
   }
 
-  /** The project a person opens on the page. */
-  const projectOf = async (state: EditorState): Promise<string> =>
-    writeProject(state, linkText(state), state.font.local ? { fileName: `${BLANK_FAMILY}.ttf`, bytes: (await blankOf()).bytes } : null).replace("{", `{${MADE}`);
+  /** The project a person opens on the page; without `file`, for a page that has the font file open. */
+  const projectOf = async (state: EditorState, file = true): Promise<string> =>
+    writeProject(state, linkText(state), file && state.font.local ? { fileName: `${BLANK_FAMILY}.ttf`, bytes: (await blankOf()).bytes } : null).replace("{", `{${MADE}`);
 
   /** The state a project holds. */
   async function openProject(text: string): Promise<EditorState> {
@@ -143,10 +176,30 @@ export function engine({ fonts, read, instancer }: Around) {
   async function take(source: Source, project: string): Promise<Taken> {
     const mine = await stateOf(source), theirs = await openProject(project), { wordSpacing: was } = mine.settings, { wordSpacing: is } = theirs.settings;
     const spaces = source.space === undefined && !is ? null : [(await spaceOf(mine)) + was, (await spaceOf(theirs)) + is] as const;
-    return taken(source, mine, theirs, spaces);
+    const { source: made, changes: said } = taken(source, mine, theirs, spaces), before = homesOf(mine), homes = homesOf(theirs), changes = [...said];
+    for (const [c, now] of Object.entries(homes)) if (c in before && before[c] !== now) changes.push(`${c}: ${now === null ? "stays as it is at every weight" : `follows the weight from ${now}`}`);
+    return { changes, source: await homed(made, homes) };
   }
 
-  return { stateOf, make, projectOf, openProject, letter, take };
+  /** The font file with the letters in `homes` drawn at those weights; the others belong to the weight it gives. */
+  async function homed(source: Source, homes: Homes): Promise<Source> {
+    const text = new URLSearchParams(source.settings);
+    text.delete("dw");
+    const { settings: _s, ...rest } = source, bare: Source = { ...rest, ...(text.size > 0 && { settings: text.toString() }) }, given = homesOf(await stateOf(bare));
+    const others = Object.entries(given).flatMap(([c, home]) => (c in homes && homes[c] !== home ? [`${keyText(c)}.${homes[c] ?? 0}`] : []));
+    if (!others.length) return bare;
+    text.set("dw", others.join(","));
+    return { ...rest, settings: text.toString() };
+  }
+
+  /** The font file of a project someone began on the page. */
+  async function sourceOf(project: string): Promise<Source> {
+    const theirs = await openProject(project), from = theirs.settings.source, { kit } = theirs.settings;
+    const start = from.kind === "catalog" ? { font: from.id } : from.sha256 !== BLANK_SHA256 ? { font: theirs.font.id } : kit ? { alphabet: kit } : {};
+    return (await take({ name: theirs.name ?? defaultFamily(theirs.font), ...start, letters: {} }, project)).source;
+  }
+
+  return { stateOf, make, projectOf, openProject, sourceOf, homed, letter, take };
 }
 
 /** An alphabet of one's own has no pairs but Fontbend's; an open font brings its own. */
@@ -223,7 +276,7 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
   // The rest is told as the link writes it, sliders by their axis.
   const p = new URLSearchParams(linkText(mine)), q = new URLSearchParams(linkText(theirs)), axes: Record<string, number> = { ...source.axes }, settings = new URLSearchParams(source.settings);
   for (const k of new Set([...p.keys(), ...q.keys()])) {
-    if (PLACED.includes(k) || p.get(k) === q.get(k)) continue;
+    if (PLACED.includes(k) || k === "dw" || p.get(k) === q.get(k)) continue;
     const slider = theirs.font.axes.some((x) => x.tag === k), value = b.axes[k];
     said(slider ? `slider ${k}` : `setting ${k}`, p.get(k), q.get(k));
     delete axes[k]; settings.delete(k);

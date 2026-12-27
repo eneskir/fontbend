@@ -2,6 +2,7 @@
 /** The `fontbend` command: the commands (run.ts) with this computer's files, and the site's fonts kept once they were asked for. */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -11,7 +12,9 @@ import subsetWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
 import own from "../../../LICENSE?raw";
 import harfbuzz from "../../public/licenses/harfbuzz.txt?raw";
 import { loadInstancer } from "../core/harfbuzz";
+import { LONGEST, PORTS, SITE as PAGE } from "../core/liveCode";
 import { loadShaper } from "../core/shaper";
+import { frame, frames } from "./frames";
 import { server } from "./mcp";
 import { run } from "./run";
 
@@ -52,9 +55,35 @@ const around = (folder) => ({
   shaper: () => loadShaper(async (imports) => (await WebAssembly.instantiate(wasm(shaperWasm), imports)).instance),
 });
 
+/** Waits for a page of the site and no other, on this computer alone. */
+const listen = async (met) => {
+  for (const [at, port] of PORTS.entries()) {
+    const server = createServer((_, answer) => answer.writeHead(404).end());
+    server.maxConnections = 4;
+    server.on("upgrade", ({ headers }, socket, first) => {
+      socket.on("error", () => socket.destroy());
+      const key = headers["sec-websocket-key"];
+      // The host too: a site whose name was pointed at this computer has another.
+      if (headers.origin !== PAGE || headers.host !== `127.0.0.1:${port}` || headers["sec-websocket-version"] !== "13" || !key) return socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      const accept = createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+      const line = { send: (text) => socket.writable && socket.write(frame(text)), close: () => socket.end(), said() {}, gone() {} };
+      const take = frames(LONGEST, { said: (text) => line.said(text), answer: (bytes) => socket.write(bytes), closed: () => socket.end() });
+      socket.on("data", (piece) => { try { take(piece); } catch { socket.destroy(); } });
+      socket.on("close", () => line.gone());
+      socket.unref();
+      met(line);
+      if (first.length) socket.emit("data", first);
+    });
+    const here = await new Promise((ok) => { server.once("error", () => ok(false)); server.listen(port, "127.0.0.1", () => ok(true)); });
+    if (here) { server.unref(); return { at, close: () => server.close() }; }
+  }
+  throw new Error("eight programs wait for a page already; close one");
+};
+
 const args = process.argv.slice(2), json = args.includes("--json");
 if (args[0] === "mcp") {
-  const answer = server(around(args[1] ?? "."), VERSION);
+  const answer = server(around(args[1] ?? "."), VERSION, listen);
   // One after the other: two tools never write the same file at once.
   for await (const line of createInterface({ input: process.stdin })) {
     const out = line.trim() && await answer(line);

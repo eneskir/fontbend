@@ -19,6 +19,7 @@ type Size = number | string;
 export type LetterText = { readonly advance?: Size; readonly sides?: readonly [Size, Size]; readonly shapes: readonly string[] };
 export type Source = {
   readonly name: string;
+  /** The numbers of the letters no one drew; the file says "none" where the font has only those drawn. */
   readonly alphabet?: Kit;
   readonly font?: string;
   readonly axes?: Readonly<Record<string, number>>;
@@ -64,7 +65,7 @@ export function readSource(text: string): Source {
   if (evenPairs !== undefined && typeof evenPairs !== "boolean") throw new Error("evenPairs: true or false");
   const source: Source = {
     name,
-    ...(font === undefined && { alphabet: readAlphabet(alphabet) }),
+    ...(font === undefined && alphabet !== "none" && { alphabet: readAlphabet(alphabet) }),
     ...(font !== undefined && { font }),
     ...(axes !== undefined && { axes: numbers("axes", axes) }),
     ...(sizes !== undefined && { sizes: readSizes(sizes) }),
@@ -233,7 +234,7 @@ export function writeSource(s: Source): string {
   for (let i = 0; i < pairs.length; i += 8) wide.push(pairs.slice(i, i + 8).join(", "));
   const rows = [
     `"name": ${q(s.name)}`,
-    s.alphabet && `"alphabet": ${row(s.alphabet)}`,
+    s.alphabet ? `"alphabet": ${row(s.alphabet)}` : s.font === undefined && '"alphabet": "none"',
     s.font !== undefined && `"font": ${q(s.font)}`,
     s.axes && `"axes": ${row(s.axes)}`,
     s.sizes && `"sizes": ${row(s.sizes)}`,

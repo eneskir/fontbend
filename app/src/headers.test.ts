@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import text from "../public/_headers?raw";
+import { PORTS } from "./core/liveCode";
 
 /** One header's values for a path, rules in file order; "! Name" removes what earlier rules gave (Cloudflare Pages). */
 function valuesFor(path: string, header: string): string[] {
@@ -24,6 +25,10 @@ const sources = (policy: string, directive: string) =>
   policy.split(";").map((d) => d.trim().split(/\s+/)).find(([name]) => name === directive)?.slice(1) ?? [];
 
 describe("_headers", () => {
+  it("lets the page reach itself and an AI's program on this computer, and nothing else", () => {
+    expect(sources(policyFor("/")[0]!, "connect-src")).toEqual(["'self'", "blob:", ...PORTS.map((port) => `ws://127.0.0.1:${port}`)]);
+  });
+
   it("never lets the page run strings or inline scripts as code", () => {
     for (const path of ["/", "/index.html", "/assets/index-abc.js", "/assets/build.worker-abc.js"]) {
       const [policy, ...more] = policyFor(path);

@@ -13,7 +13,8 @@ export function menuButton(id: string, label: string, buttonContent: readonly (N
     const gap = 4, edge = 8;
     const above = r.top - gap - edge, below = window.innerHeight - r.bottom - gap - edge;
     const up = above >= below;
-    const width = parseFloat(getComputedStyle(menu).width);
+    // 0 for a menu as wide as its words, which are known once it shows; such a one is narrow.
+    const width = parseFloat(getComputedStyle(menu).width) || 0;
     menu.style.left = `${Math.max(edge, Math.min(r.left, document.documentElement.clientWidth - width - edge))}px`;
     menu.style.top = up ? "auto" : `${r.bottom + gap}px`;
     menu.style.bottom = up ? `${window.innerHeight - r.top + gap}px` : "auto";

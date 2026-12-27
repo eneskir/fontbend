@@ -2,10 +2,17 @@
  * The commands as tools of the Model Context Protocol, for AI programs without a terminal: one JSON-RPC message in,
  * one out or none. Speaks the version without a handshake (2026-07-28) and those that begin with `initialize`.
  */
+import { live, type Listen } from "./live";
 import { FORMAT, run, type Around } from "./run";
 
 const NOW = "2026-07-28", EARLIER = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const VERSION_KEY = "io.modelcontextprotocol/protocolVersion", SERVER_KEY = "io.modelcontextprotocol/serverInfo";
+const VERSION_KEY = "io.modelcontextprotocol/protocolVersion", SERVER_KEY = "io.modelcontextprotocol/serverInfo", CLIENT_KEY = "io.modelcontextprotocol/clientInfo";
+/** What the page calls the AI that joined it: its program's name without the technical part. */
+const KNOWN = ["Claude", "Codex", "ChatGPT", "Gemini", "Cursor", "Copilot"];
+const nameOf = (info: unknown): string | null => {
+  const said = isObject(info) ? [info.title, info.name].find((n): n is string => typeof n === "string" && !!n.trim()) : undefined;
+  return said ? KNOWN.find((k) => said.toLowerCase().includes(k.toLowerCase())) ?? said.trim().slice(0, 24) : null;
+};
 /** The list never changes while the program runs. */
 const LASTS = { ttlMs: 3600000, cacheScope: "public" };
 const ABOUT = "Makes fonts. A font is one small JSON file: help first, new, then change and look until it is right, check, make. A person can open the project in Fontbend, drag points, and take brings it back.";
@@ -28,8 +35,11 @@ const TOOLS: readonly Tool[] = [
   { name: "take", description: "Brings what a person changed in Fontbend back into the file, and lists it.", takes: { file: FILE, project: ["text", "the .fontbend file they saved"] }, needs: ["file", "project"], args: (a) => [a.file as string, a.project as string] },
   { name: "fonts", description: "Open fonts to start from, by name or kind (serif, sans, slab, display, mono, handwriting).", takes: { word: ["text", "a part of the name, or a kind"] }, needs: [], reads: true, args: (a) => (a.word === undefined ? [] : [a.word as string]) },
 ];
+/** The one tool that needs a program around it to wait for a page. */
+const CONNECT: Tool = { name: "connect", description: "Works on the font a person has open on fontbend.com, live: gives a code they enter there. Use it when they ask to connect to Fontbend. A new file gets their font; one that is there opens on their page.", takes: { file: FILE }, needs: ["file"] };
+const WRITES = ["change", "take"];
 const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" }, yes: { type: "boolean" } };
-const LIST = TOOLS.map(({ name, description, takes, needs, reads }) => ({
+const listed = (tools: readonly Tool[]) => tools.map(({ name, description, takes, needs, reads }) => ({
   name, description, annotations: { readOnlyHint: !!reads, destructiveHint: false, openWorldHint: false },
   inputSchema: { type: "object", properties: Object.fromEntries(Object.entries(takes).map(([k, [kind, says]]) => [k, { ...SCHEMAS[kind], description: says }])), required: needs, additionalProperties: false },
 }));
@@ -46,12 +56,16 @@ export function inside(path: string): string {
 
 type Content = { readonly type: "text"; readonly text: string } | { readonly type: "image"; readonly data: string; readonly mimeType: string };
 
-async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
+function checked(tool: Tool, a: Args): void {
   for (const k of tool.needs) if (a[k] === undefined) throw new Error(`${tool.name} needs "${k}": ${tool.takes[k]![1]}`);
   for (const [k, v] of Object.entries(a)) {
     if (!tool.takes[k]) throw new Error(`${tool.name} takes no "${k}"; it takes ${Object.keys(tool.takes).join(", ")}`);
     if (!fits[tool.takes[k][0]](v)) throw new Error(`"${k}" must be ${SAYS[tool.takes[k][0]]}`);
   }
+}
+
+async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
+  checked(tool, a);
   if (tool.name === "read") return [{ type: "text", text: `${new TextDecoder().decode(await around.read(a.file as string))}\n${FORMAT}` }];
   const { say, data } = await run([tool.name, ...tool.args!(a)], around);
   if (tool.name === "new") return [{ type: "text", text: `${say}\n\n${FORMAT}` }];
@@ -63,8 +77,16 @@ async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
 }
 
 /** Answers one line of the protocol; null where it asks for no answer. */
-export function server(around: Around, version: string): (line: string) => Promise<string | null> {
+export function server(around: Around, version: string, listen?: Listen): (line: string) => Promise<string | null> {
   const about = { name: "fontbend", version }, kept: Around = { ...around, read: async (p) => around.read(inside(p)), write: async (p, data) => around.write(inside(p), data), exists: async (p) => around.exists(inside(p)) };
+  const page = listen ? live(kept, listen) : null, tools = page ? [...TOOLS, CONNECT] : TOOLS, list = listed(tools);
+  let who = "AI";
+  const answered = async (tool: Tool, a: Args): Promise<Content[]> => {
+    if (tool === CONNECT) { checked(tool, a); return [{ type: "text", text: await page!.connect(inside(a.file as string), who) }]; }
+    if (!page?.holds(a.file)) return called(tool, a, kept);
+    const { said, made } = await page.step(WRITES.includes(tool.name), () => called(tool, a, page.around));
+    return said ? [{ type: "text", text: `On their page: ${said}` }, ...made] : made;
+  };
   return async (line) => {
     let m: unknown;
     const answer = (id: unknown, rest: object) => JSON.stringify({ jsonrpc: "2.0", id, ...rest }), wrong = (id: unknown, code: number, message: string, data?: object) => answer(id, { error: { code, message, ...(data && { data }) } });
@@ -73,15 +95,16 @@ export function server(around: Around, version: string): (line: string) => Promi
     const { id, method } = m, params = isObject(m.params) ? m.params : {}, asked = isObject(params._meta) ? params._meta[VERSION_KEY] : undefined;
     if (id === undefined) return null;
     if (asked !== undefined && asked !== NOW) return wrong(id, -32022, "Unsupported protocol version", { supported: [NOW], requested: asked });
+    who = nameOf(params.clientInfo ?? (isObject(params._meta) ? params._meta[CLIENT_KEY] : undefined)) ?? who;
     const reply = (result: object) => answer(id, { result: asked === undefined ? result : { resultType: "complete", ...result, _meta: { [SERVER_KEY]: about } } });
     if (method === "server/discover") return answer(id, { result: { resultType: "complete", supportedVersions: [NOW], capabilities: { tools: {} }, instructions: ABOUT, ...LASTS, _meta: { [SERVER_KEY]: about } } });
     if (method === "initialize") return reply({ protocolVersion: EARLIER.includes(params.protocolVersion as string) ? params.protocolVersion : EARLIER[0], capabilities: { tools: {} }, serverInfo: about, instructions: ABOUT });
     if (method === "ping") return reply({});
-    if (method === "tools/list") return reply({ tools: LIST, ...(asked !== undefined && LASTS) });
+    if (method === "tools/list") return reply({ tools: list, ...(asked !== undefined && LASTS) });
     if (method !== "tools/call") return wrong(id, -32601, `Method not found: ${method}`);
-    const tool = TOOLS.find((t) => t.name === params.name);
+    const tool = tools.find((t) => t.name === params.name);
     if (!tool) return wrong(id, -32602, `Unknown tool: ${String(params.name)}`);
-    try { return reply({ content: await called(tool, isObject(params.arguments) ? params.arguments : {}, kept), isError: false }); }
+    try { return reply({ content: await answered(tool, isObject(params.arguments) ? params.arguments : {}), isError: false }); }
     catch (e) { return reply({ content: [{ type: "text", text: (e as Error).message }], isError: true }); }
   };
 }

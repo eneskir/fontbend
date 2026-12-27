@@ -75,7 +75,7 @@ export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = [])
     "",
     "[fontbend.mjs](/fontbend.mjs) is Fontbend as one file for Node.js 22 or later, with nothing to install. Download it from https://fontbend.com/fontbend.mjs and run `node fontbend.mjs help`, which is all the documentation there is. A font is one small JSON file: an alphabet set by eight numbers or one of the fonts below, and the letters you draw over it. `new` starts the file and `look` draws a picture of the font. `check` names what is off. `make` writes the font (.ttf) and a project (.fontbend).",
     "",
-    "A person opens the project at https://fontbend.com/ (My fonts, or dropped on the page), drags points and saves it. `take` brings their changes back into the JSON file. For a program without a terminal, `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol.",
+    "A person opens the project at https://fontbend.com/ (My fonts, or dropped on the page), drags points and saves it. `take` brings their changes back into the JSON file. `hand` reads letters from photos (JPEG, PNG) of the handwriting sheet that fontbend.com prints. For a program without a terminal, `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol.",
     "",
     "## Settings links",
     "",

@@ -50,9 +50,21 @@ node fontbend.mjs check harbor.json
 node fontbend.mjs make harbor.json
 ```
 
-`harbor.json` holds the font as text: an alphabet or an open font to start from, and the letters drawn over it. `look` draws a picture, `check` names what is off and `make` writes the font and a project. A person can open the project on fontbend.com and change it, and `take` brings the changes back.
+`harbor.json` holds the font as text: an alphabet or an open font to start from, and the letters drawn over it. `look` draws a picture, `check` names what is off and `make` writes the font and a project. A person can open the project on fontbend.com and change it, and `take` brings the changes back. `hand` turns photos of the printed handwriting sheet into letters.
 
-`node fontbend.mjs help` explains every command and how letters are written. `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol. Through it, **Connect an AI** on fontbend.com lets an AI work on the font you have open, in Chrome, Edge and Brave.
+`node fontbend.mjs help` explains every command and how letters are written. `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol. Through it, **Connect an AI** on fontbend.com lets an AI work on the font you have open, in Chrome, Edge and Brave. In an AI app, add it to the MCP settings with your own folders:
+
+
+```json
+{
+  "mcpServers": {
+    "fontbend": {
+      "command": "node",
+      "args": ["C:/Tools/fontbend.mjs", "mcp", "C:/My fonts"]
+    }
+  }
+}
+```
 
 fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every build makes both from the repository's `app/src/catalog.json`, `app/src/own.json` and `app/src/library.json`, so they are not copies of them.
 
@@ -93,7 +105,7 @@ Enes Kır designs Fontbend and approves every change. Claude Code writes the cod
 ## License
 
 - Code: [MIT License](LICENSE).
-- Fonts: each font keeps its own license, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). A font you make from an SIL Open Font License font stays under that license. Catalog fonts reserve no font names. When a font file you open reserves its name, Fontbend asks you for a new one.
+- Fonts: each font keeps its own license, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). A font you draw from scratch is yours, and you can sell it. A font you make from an SIL Open Font License font, or that takes letters from one, stays under that license and can't be sold by itself. Catalog fonts reserve no font names. When a font file you open reserves its name, Fontbend asks you for a new one.
 - The Fontbend name and logo are not licensed under the MIT License. See [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Contributing

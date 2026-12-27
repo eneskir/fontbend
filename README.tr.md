@@ -50,9 +50,20 @@ node fontbend.mjs check liman.json
 node fontbend.mjs make liman.json
 ```
 
-`liman.json` fontu yazı olarak tutar: başlanan alfabe ya da açık font ile üstüne çizilen harfler. `look` resmini çıkarır, `check` aksayan yerleri söyler, `make` fontu ve projesini kaydeder. Projeyi fontbend.com'da açıp değiştirebilirsin, `take` değişikliklerini `liman.json` dosyasına yazar.
+`liman.json` fontu yazı olarak tutar: başlanan alfabe ya da açık font ile üstüne çizilen harfler. `look` resmini çıkarır, `check` aksayan yerleri söyler, `make` fontu ve projesini kaydeder. Projeyi fontbend.com'da açıp değiştirebilirsin, `take` değişikliklerini `liman.json` dosyasına yazar. `hand`, yazdırdığın el yazısı sayfasının fotoğraflarını harflere çevirir.
 
-`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar. fontbend.com'daki **Yapay zeka bağla** düğmesiyle yapay zeka, açık olan fontun üzerinde çalışır (Chrome, Edge ve Brave).
+`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar. fontbend.com'daki **Yapay zeka bağla** düğmesiyle yapay zeka, açık olan fontun üzerinde çalışır (Chrome, Edge ve Brave). Bir yapay zeka uygulamasının MCP ayarlarına kendi klasörlerinle şöyle eklenir:
+
+```json
+{
+  "mcpServers": {
+    "fontbend": {
+      "command": "node",
+      "args": ["C:/Araclar/fontbend.mjs", "mcp", "C:/Fontlarim"]
+    }
+  }
+}
+```
 
 fontbend.com kökünde `/llms.txt` ve `/catalog.json` dosyalarını da sunar. İkisi de her derlemede depodaki `app/src/catalog.json` ile `app/src/library.json`'dan üretilir.
 
@@ -72,7 +83,7 @@ Fontbend'i Enes Kır tasarlıyor ve her değişikliği onaylıyor. Kodu Claude C
 ## Lisans
 
 - Kod: [MIT Lisansı](LICENSE).
-- Fontlar: her font kendi lisansını korur. Lisanslar [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dosyasında yer alıyor. SIL Open Font License'lı bir fonttan yaptığın yeni font da aynı lisansı taşır. Katalogdaki fontların saklı adı yok. Açtığın font dosyası adını saklı tutuyorsa Fontbend senden yeni bir ad ister.
+- Fontlar: her font kendi lisansını korur. Lisanslar [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dosyasında yer alıyor. Sıfırdan çizdiğin font senindir ve satabilirsin. SIL Open Font License'lı bir fonttan yaptığın ya da içine öyle bir fonttan harf aldığın font aynı lisansı taşır ve tek başına satılamaz. Katalogdaki fontların saklı adı yok. Açtığın font dosyası adını saklı tutuyorsa Fontbend senden yeni bir ad ister.
 - Fontbend adının ve logosunun kullanımını MIT Lisansı değil, [TRADEMARKS.md](TRADEMARKS.md) belirliyor.
 
 ## Katkı

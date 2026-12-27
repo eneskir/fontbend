@@ -232,6 +232,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       const set = joins(c) || (blank() && !drawingOf(c)) ? undefined : Array.from({ length: SHAPES_MAX }, (_, i) => variantKey(c, i + 1)).find((k) => !drawingOf(k));
       return set && set !== char ? set : null;
     },
+    get drawnKeys() { return Object.keys(store.get().settings.drawings); },
     /** The letters the user joined into one drawing, the longest first. */
     get joined() { return Object.keys(store.get().settings.drawings).filter(joins).sort((a, b) => b.length - a.length); },
     /** Starts reading the font; until then nothing is fetched or worked out. */

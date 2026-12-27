@@ -169,7 +169,9 @@ function lead(tables: Map<string, Uint8Array>, leading: number, upm: number, lev
   const h = view(hhea), o = view(os2);
   const ascender = h.getInt16(4), descender = h.getInt16(6), gap = h.getInt16(8);
   const extra = Math.round((leading / 100) * upm) - (ascender - descender + gap);
-  const total = ascender - descender + gap + extra, cap = level ? capTop(tables) : null;
+  const total = ascender - descender + gap + extra, told = os2.length >= 90 && o.getUint16(0) >= 2 ? o.getInt16(88) : 0;
+  // A font cut to a few letters may lack the H.
+  const cap = level ? capTop(tables) ?? (told > 0 ? told : null) : null;
   const above = cap === null ? ascender + Math.round((gap + extra) / 2) : Math.round((total + cap) / 2);
   const below = above - total;
   h.setInt16(4, above);

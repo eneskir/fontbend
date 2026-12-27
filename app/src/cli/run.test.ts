@@ -223,4 +223,27 @@ describe("photos of the handwriting sheet", () => {
     await expect(f.run("hand", "a.json", "desk.png")).rejects.toThrow("desk.png: no sheet found");
     await expect(f.run("hand", "a.json")).rejects.toThrow("which photos");
   }, 60000);
+
+  it("leave the file as it was when a change can't be made, and take an option's value after a sign", async () => {
+    const f = folder(), box = "60,0 60,740 150,740 150,0";
+    await f.put("a.json", JSON.stringify({ name: "A", font: "jetbrains-mono" }));
+    const was = f.text("a.json");
+    await expect(f.run("change", "a.json", JSON.stringify({ space: 900 }))).rejects.toThrow("every letter of this font is");
+    expect(f.text("a.json")).toBe(was);
+    await expect(f.run("show", "a.json", "n")).rejects.toThrow("takes one file");
+    await expect(f.run("look", "a.json", "--before", "a.json")).rejects.toThrow("--letters");
+    await f.put("b.json", JSON.stringify({ name: "B", alphabet: {}, letters: { l: { advance: 210, shapes: [box] } } }));
+    await f.run("make", "b.json", "--weights=true");
+    expect(axisRanges(readTables(f.files.get("b.ttf")!)).map((a) => a.tag)).toEqual(["wght"]);
+    await f.run("make", "b.json", "--weights=false");
+    expect(readTables(f.files.get("b.ttf")!).has("fvar")).toBe(false);
+  }, 60000);
+
+  it("name the letters that stop before the ends of a Weight slider", async () => {
+    const f = folder(), block = "0,0 0,700 400,700 400,0", slit = "cut 100,335 300,335 300,365 100,365";
+    await f.put("a.json", JSON.stringify({ name: "A", alphabet: { stem: 90 }, letters: { O: { advance: 420, shapes: [block, slit] } } }));
+    expect((await f.run("make", "a.json", "--weights")).say).toMatch(/O: stopped before Black/);
+    await f.put("b.json", JSON.stringify({ name: "B", alphabet: { stem: 90 }, letters: { l: { advance: 210, shapes: ["60,0 60,740 150,740 150,0"] } } }));
+    expect((await f.run("make", "b.json", "--weights")).say).not.toContain("stopped");
+  }, 60000);
 });

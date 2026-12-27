@@ -14,7 +14,7 @@ import { pointAt, united } from "./planar";
 import { readTables, view, writeFont } from "./sfnt";
 import type { Shape } from "./shapes";
 import { readOutline, type Outline, type Pt } from "./svg";
-import { reweighed } from "./thicken";
+import { reweighed, signOf } from "./thicken";
 import { encodeSimple } from "./transform";
 import { axisRanges, readTuples } from "./variation";
 
@@ -56,7 +56,7 @@ export function readHomes(text: string): Homes | null {
 }
 
 /** How a glyph's points move, and how much wider it is, once each edge goes out by `by`. */
-type Moves = { readonly dx: readonly number[]; readonly dy: readonly number[]; readonly width: number };
+type Moves = { readonly dx: readonly number[]; readonly dy: readonly number[]; readonly width: number; /** It stopped on the way. */ readonly short?: boolean };
 
 /** What makes a letter that letter: how many pieces of ink it has, how much white they close in, and how narrow each white is; null where its edges do not say. */
 function looks(glyph: Glyph): { readonly pieces: number; readonly eyes: readonly number[] } | null {
@@ -95,7 +95,7 @@ function moves(glyph: Glyph, made: Strokes, by: number, advance: number): Moves 
   }, letter = alone(apart[0]), over = alone(apart[1]);
   const middle = ({ points, m }: Part, share: number) => { const xs = points.map((p, i) => p.x + m.dx[i]! * share); return (Math.min(...xs) + Math.max(...xs)) / 2; }, shift = Math.round(middle(letter, 1) - middle(letter, 0) - middle(over, 1) + middle(over, 0));
   for (const [{ at, m }, x] of [[letter, 0], [over, shift]] as const) at.forEach((to, i) => { dx[to] = m.dx[i]! + x; dy[to] = m.dy[i]!; });
-  const out = { dx, dy, width: letter.m.width }, was = looks(glyph), now = looks(moved(glyph, out));
+  const out = { dx, dy, width: letter.m.width, short: !!letter.m.short || !!over.m.short }, was = looks(glyph), now = looks(moved(glyph, out));
   return was && now && was.pieces === now.pieces && was.eyes.length === now.eyes.length ? out : movesOf(glyph, made, by, advance);
 }
 type Part = { readonly at: readonly number[]; readonly points: Glyph["points"]; readonly m: Moves };
@@ -103,7 +103,8 @@ type Part = { readonly at: readonly number[]; readonly points: Glyph["points"]; 
 function movesOf(glyph: Glyph, made: Strokes, by: number, advance: number): Moves {
   const steps = Math.max(1, Math.ceil(Math.abs(by) / (AT_ONCE * made.stem)));
   const large = { ...made, xHeight: made.xHeight * FINE, capital: made.capital * FINE };
-  const step = (points: Glyph["points"], wide: number, k: number) => reweighed({ points, ends: glyph.ends }, { ...large, stem: (made.stem + (2 * by * k) / steps) * FINE }, (by * FINE) / steps, { left: 0, right: wide }, THIN * large.capital);
+  const sign = signOf({ points: glyph.points.map((p) => ({ ...p, x: p.x * FINE, y: p.y * FINE })), ends: glyph.ends }, large);
+  const step = (points: Glyph["points"], wide: number, k: number) => reweighed({ points, ends: glyph.ends }, { ...large, stem: (made.stem + (2 * by * k) / steps) * FINE }, (by * FINE) / steps, { left: 0, right: wide }, THIN * large.capital, sign);
   type At = { readonly points: Glyph["points"]; readonly wide: number };
   const way: At[] = [{ points: glyph.points.map((p) => ({ ...p, x: p.x * FINE, y: p.y * FINE })), wide: advance * FINE }];
   for (let k = 0; k < steps; k++) {
@@ -118,7 +119,7 @@ function movesOf(glyph: Glyph, made: Strokes, by: number, advance: number): Move
   let last = way.length - 1;
   for (let k = first ? 2 - (last % 2) : way.length; k <= last; k += 2) if (!holds(way[k]!)) { last = k > 1 && !holds(way[k - 1]!) ? k - 2 : k - 1; break; }
   const end = way[Math.max(0, last)]!, { points } = whole(end);
-  return { dx: points.map((p, i) => p.x - glyph.points[i]!.x), dy: points.map((p, i) => p.y - glyph.points[i]!.y), width: Math.round(end.wide / FINE) - advance };
+  return { dx: points.map((p, i) => p.x - glyph.points[i]!.x), dy: points.map((p, i) => p.y - glyph.points[i]!.y), width: Math.round(end.wide / FINE) - advance, short: last < steps };
 }
 
 const moved = (glyph: Glyph, m: Moves): Glyph => ({ points: glyph.points.map((p, i) => ({ ...p, x: p.x + m.dx[i]!, y: p.y + m.dy[i]! })), ends: glyph.ends });
@@ -151,6 +152,9 @@ function shapesAt({ points, ends }: Glyph, first: Glyph): Shape[] {
 
 /** Each drawing at the weights it was worked out at, as only the letter just changed needs it anew. */
 const known = new WeakMap<Outline, Map<string, Drawing>>();
+const short = new WeakSet<Drawing>();
+/** Whether a drawing that `heavier` made stopped before its weight, as its strokes would have parted or run together. */
+export const stopped = (d: Drawing): boolean => short.has(d);
 
 /** A drawing with each edge of its strokes `by` further out (thousandths of an em), beside letters like `made`. */
 export function heavier(drawing: Outline, made: Strokes, by: number): Drawing {
@@ -159,6 +163,7 @@ export function heavier(drawing: Outline, made: Strokes, by: number): Drawing {
   const glyph = readOutline(drawing.d, 1000);
   if (!glyph) return drawing;
   const m = moves(glyph, made, by, drawing.advance), to = moved(glyph, m), out: Drawing = { d: pathOf(to), shapes: shapesAt(to, glyph), advance: Math.round(drawing.advance + m.width) };
+  if (m.short) short.add(out);
   if (all.size >= KNOWN) all.clear();
   known.set(drawing, all.set(key, out));
   return out;

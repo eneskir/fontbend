@@ -5,6 +5,7 @@ import data from "../catalog.json";
 import { parseCatalog } from "../core/catalog";
 import { catalogFiles } from "../core/fixtures";
 import { loadInstancer } from "../core/harfbuzz";
+import { glyphMap } from "../core/cmap";
 import { KITS } from "../core/kit";
 import { readTables, view } from "../core/sfnt";
 import { loadShaper } from "../core/shaper";
@@ -190,5 +191,12 @@ describe("the check of a font", () => {
     expect(await said({ letters: { 9: { advance: 500, shapes: ["@6 mirror flip"] } } }, "place")).toEqual([]);
     expect(await said({ letters: { "¨": { advance: 300, shapes: [box(20, 400, 120, 500), box(160, 400, 260, 500)] } } }, "accent")).toEqual([expect.stringContaining("accent ¨: it starts at 400")]);
     expect(await said({ letters: { "¨": { advance: 300, shapes: [box(20, 580, 120, 680), box(160, 580, 260, 680)] } } }, "accent")).toEqual([]);
+  });
+
+  it("names the one letter of another width in a font of one width", () => {
+    const font = file("jetbrains-mono").slice(), t = readTables(font), g = glyphMap(t.get("cmap")!).get(0x6e)!;
+    view(t.get("hmtx")!).setUint16(g * 4, 700);
+    const odd = async (bytes: Uint8Array) => check(bytes, await shaper).filter((f) => f.kind === "width").map((f) => f.of);
+    return Promise.all([odd(font), odd(file("jetbrains-mono")), odd(file("inter"))]).then((all) => expect(all).toEqual([["n"], [], []]));
   });
 });

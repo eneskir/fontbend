@@ -209,16 +209,18 @@ function bounds(polys: readonly Poly[]): Box {
 }
 
 /** A glyph of its own outline at one end of the axis. */
-function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: number; readonly right: number }, least = 0): Shape | null {
+function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: number; readonly right: number }, least = 0, was?: Sign): Shape | null {
   const upright = made.lean ? { points: glyph.points.map((p) => ({ ...p, x: p.x - made.lean * p.y })), ends: glyph.ends } : glyph;
   const polys = polygons(upright);
   if (!polys.some((p) => Math.abs(area(p)) > 1)) return null;
   const box = bounds(polys), wide = box.x1 - box.x0, high = box.y1 - box.y0;
   if (!(wide > 0 && high > 0)) return null;
-  const side = inkSide(polys), x = move.x;
+  const side = inkSide(polys), sign = was === undefined ? small(polys, box, made) : was, x = sign === "dash" ? 0.02 * move.y : move.x;
   const rows = Array.from({ length: ROWS - 1 }, (_, k) => inkRuns(polys, box.y0 + ((k + 1) / ROWS) * high + 0.1, "y"));
   const stems = Math.max(1, rows.map((r) => r.length).sort((a, b) => a - b)[rows.length >> 1]!);
-  const heights = keepHeights(inkRuns(polys, box.x0 + wide / 2, "x"), box, made, move.y), y = heights.by;
+  // A dot grows as much every way and stays on its line, a dash grows thicker and stays as long; a letter keeps its height.
+  const heights = !sign ? keepHeights(inkRuns(polys, box.x0 + wide / 2, "x"), box, made, move.y) : { knots: [], by: sign === "dash" ? move.y : x };
+  const y = heights.by;
   const gaps = keepGaps(rows, x);
   const pts = upright.points, to = pts.map((p) => ({ x: p.x, y: p.y }));
   // Where three strokes or more stand side by side, a slanted one grows less than the uprights, as the white beside it has no more to give.
@@ -229,6 +231,10 @@ function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: nu
   // Points that came to meet go on together.
   for (const ids of met) for (const moves of [dx, dy]) { const mean = ids.reduce((n, i) => n + moves[i]!, 0) / ids.length; for (const i of ids) moves[i] = mean; }
   to.forEach((p, i) => { p.x += dx[i]!; p.y += dy[i]!; });
+  if (sign === "dot" && (Math.abs(box.y0) <= 0.05 * made.capital || box.y0 > 0.7 * made.xHeight)) {
+    const up = Math.min(...pts.map((p) => p.y)) - Math.min(...to.map((p) => p.y));
+    for (const p of to) p.y += up;
+  }
   const advance = frame.right - frame.left, extra = gaps.knots.at(-1)?.[1] ?? 0;
   const width = made.fixed || !(advance > 0) ? 0 : Math.round(2 * x * (ROOM + ROOM_EACH * stems) + extra);
   if (made.fixed && x > 0 && advance > 0) keepInside(to, box, frame);
@@ -237,13 +243,29 @@ function drawn(glyph: Glyph, made: Build, move: Move, frame: { readonly left: nu
   return { dx: to.map((p, i) => Math.round(p.x + shift - glyph.points[i]!.x)), dy: to.map((p, i) => Math.round(p.y - pts[i]!.y)), width, shift: made.fixed ? 0 : width / 2 };
 }
 
-/** Moves of the points of a letter whose edges go out of its ink by `by` (into it: negative), in a font measured as `made`; no stroke gets thinner than `least`. */
-export const reweighed = (glyph: Glyph, made: Omit<Build, "weight">, by: number, frame: { readonly left: number; readonly right: number }, least = 0): Pick<Shape, "dx" | "dy" | "width"> | null =>
-  drawn(glyph, { ...made, weight: 0 }, { x: by, y: by * LEVEL * made.level ** LEVEL_BEND }, frame, least);
+/** Moves of the points of a letter whose edges go out of its ink by `by` (into it: negative), in a font measured as `made`; no stroke gets thinner than `least`. `sign`: what `signOf` said of it before it moved. */
+export const reweighed = (glyph: Glyph, made: Omit<Build, "weight">, by: number, frame: { readonly left: number; readonly right: number }, least = 0, sign?: Sign): Pick<Shape, "dx" | "dy" | "width"> | null =>
+  drawn(glyph, { ...made, weight: 0 }, { x: by, y: by * LEVEL * made.level ** LEVEL_BEND }, frame, least, sign);
 
 /** The same along x only, for a letter in a cell of one width whose level strokes stay as they are. */
 export const rewidened = (glyph: Glyph, made: Omit<Build, "weight" | "fixed">, by: number, frame: { readonly left: number; readonly right: number }): readonly number[] | null =>
   drawn(glyph, { ...made, fixed: true, weight: 0 }, { x: by, y: 0 }, frame)?.dx ?? null;
+
+/** Whether a glyph is a dot, or dots side by side, or a dash below the height accents stand at: far lower than the letters, and as wide as high or wider. */
+function small(polys: readonly Poly[], box: Box, made: Omit<Build, "weight">): Sign {
+  const high = box.y1 - box.y0, near = 0.05 * made.capital;
+  const each = polys.map((p) => bounds([p]));
+  if (high > 0.35 * made.xHeight || each.some((b) => b.x1 - b.x0 < 0.8 * high || Math.abs(b.y0 - box.y0) > near || Math.abs(b.y1 - box.y1) > near)) return null;
+  if (each.every((b) => b.x1 - b.x0 <= 1.5 * high)) return "dot";
+  return each.length === 1 && box.y0 <= 0.7 * made.xHeight ? "dash" : null;
+}
+
+export type Sign = "dot" | "dash" | null;
+/** What `small` says of a whole glyph, for a letter that grows step by step: a dot stays one however large it gets. */
+export function signOf(glyph: Glyph, made: Omit<Build, "weight">): Sign {
+  const polys = polygons(glyph);
+  return polys.length ? small(polys, bounds(polys), made) : null;
+}
 
 /** How far places move, by where they are: even between two knots, as at the end knot past the ends. */
 type Knots = readonly (readonly [place: number, move: number])[];

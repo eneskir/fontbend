@@ -111,14 +111,21 @@ function attempt<T>(step: () => T): T {
 
 /**
  * Says in OS/2 how tall the letters stand once their heights moved, as apps that match one font's size to another's
- * read there, and leaves room for the tallest, which Windows cuts off otherwise. A height kept as a slider stays as named.
+ * read there, and leaves room for the tallest, which Windows cuts off otherwise. A height kept as a slider starts at the place nearest its own.
  */
 function tellHeights(os2: Uint8Array, head: Uint8Array, drawn: readonly string[], settings: Readonly<Record<string, AxisSetting>>): void {
-  const v = view(os2), h = view(head);
+  const v = view(os2);
   if (v.getUint16(0) >= 2) for (const [tag, at] of [["YTLC", 86], ["YTUC", 88]] as const) {
     const s = settings[tag];
-    if (drawn.includes(tag) && typeof s === "number") v.setInt16(at, Math.round((v.getInt16(at) * s) / 100));
+    if (!drawn.includes(tag) || s === undefined) continue;
+    v.setInt16(at, Math.round((v.getInt16(at) * (typeof s === "number" ? s : Math.min(s[1], Math.max(s[0], 100)))) / 100));
   }
+  tellRoom(os2, head);
+}
+
+/** Leaves room for letters as tall and deep as `head` says. */
+function tellRoom(os2: Uint8Array, head: Uint8Array): void {
+  const v = view(os2), h = view(head);
   v.setUint16(74, Math.max(v.getUint16(74), h.getInt16(42)));
   v.setUint16(76, Math.max(v.getUint16(76), -h.getInt16(38)));
 }
@@ -208,7 +215,12 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
     const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);
     if (names.weight) view(os2).setUint16(4, names.weight);
-    if (HEIGHT_AXES.some((a) => drawn.includes(a.tag))) tellHeights(os2, head, drawn, balanced);
+    if (HEIGHT_AXES.some((a) => drawn.includes(a.tag))) {
+      const tops = HEIGHT_AXES.flatMap(({ tag }) => (drawn.includes(tag) && ranges[tag] ? [[tag, ranges[tag][1]] as const] : []));
+      const tallest = tops.length ? readTables(attempt(() => hb.instance(instance, Object.fromEntries(tops)))).get("head") : undefined;
+      tellHeights(os2, head, drawn, balanced);
+      if (tallest) tellRoom(os2, tallest);
+    }
     tables.set("OS/2", os2);
     tables.set("head", names.info?.version ? writeRevision(head, names.info.version) : head);
     const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));

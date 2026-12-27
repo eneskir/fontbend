@@ -563,7 +563,7 @@
   "download.ownText": "Disegnato in Fontbend. Chi l’ha creato decide come si può usare.",
   "download.yoursText": "Questo font è tuo. Puoi venderlo.",
   "download.freeText": "Puoi usarlo, modificarlo e venderlo.",
-  "download.takenText": "Le lettere di {families} hanno licenza OFL. Includi OFL.txt e non venderlo mai da solo.",
+  "download.takenText": "Lettere di {families} sotto OFL. Includi OFL.txt e non vendere il font da solo.",
   "download.fullLicense": "La licenza completa è in OFL.txt nello ZIP e su {link}.",
   "download.making": "Creazione del file del font",
   "download.makingWoff2": "Creazione del file WOFF2",

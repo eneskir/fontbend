@@ -328,6 +328,10 @@ describe("fontMaker with Serifs and Softness", () => {
     expect(now).toMatchObject({ small: Math.round(was.small * 1.1), capital: Math.round(was.capital * 1.3), axes: [] });
     expect(now.room).toBeGreaterThanOrEqual(0);
     expect(told({ YTLC: [75, 120] })).toMatchObject({ small: was.small, axes: ["YTLC"] });
+    // A slider that no longer reaches the font's own height starts nearest to it, and its tallest place is left room for.
+    const high = instrument.make({ YTUC: [115, 130] }), top = view(readTables(hb.instance(high, { YTUC: 130 })).get("head")!).getInt16(42);
+    expect(told({ YTUC: [115, 130] }).capital).toBe(Math.round(was.capital * 1.15));
+    expect(view(readTables(high).get("OS/2")!).getUint16(74)).toBeGreaterThanOrEqual(top);
   });
 
   it("leaves no two points of a contour on each other", () => {

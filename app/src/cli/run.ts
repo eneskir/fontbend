@@ -2,6 +2,7 @@
  * The commands of `fontbend`: a font file started, looked at, checked, made and handed to a person. Nothing here knows
  * of a disk or a screen; the program that runs it gives those (main.mjs, a test, a server for AI tools).
  */
+import { stopShort } from "../core/kitWeights";
 import catalogData from "../catalog.json";
 import ownFonts from "../own.json";
 import { parseCatalog, type CatalogFont, type FontFile } from "../core/catalog";
@@ -172,6 +173,9 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   // What the commands write stands beside the file, under its name.
   if (/[.](ttf|otf|fontbend|png)$/i.test(path)) throw new Error(`${path}: the font's file is text and ends in .json; the font, the project and the pictures are made from it`);
 
+  if (["show", "new", "look", "check", "make"].includes(command) && rest.length) throw new Error(`${command} takes one file; what is ${rest.join(" ")} for? fontbend help ${command}`);
+  if (command === "look" && options.before !== undefined && !options.letters) throw new Error("--before shows an earlier letter behind the new one: say which with --letters");
+
   if (command === "show") {
     const say = new TextDecoder().decode(await around.read(path)).trimEnd();
     return { say, data: JSON.parse(say) };
@@ -190,6 +194,8 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   if (command === "change") {
     if (!rest[0]) throw new Error(`what changes? fontbend change ${path} '{"alphabet": {"stem": 120}}'`);
     const { source: next, touched } = changed(new TextDecoder().decode(await around.read(path)), rest[0]);
+    // What can't be made is not kept: the file stays as good as it was.
+    await (await engineOf(around, next.font === undefined && next.settings === undefined)).stateOf(next);
     await around.write(path, writeSource(next));
     return { say: `${touched.join(", ")} changed in ${path}`, data: { file: path, touched } };
   }
@@ -276,7 +282,11 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   const text = source.about?.license ? licenseText(source.about) : isOfl(state.font) ? openLicense([state.font.copyright, ...creditsOf(state.font)]) : null;
   const own = !text && saleOf(state.font).may ? ownTerms(state.name ?? stem, infoOf(source.about ?? {})) : null, terms = text ? `${stem}-OFL.txt` : own && `${stem}-License.txt`;
   if (terms) await around.write(terms, (text ?? own)!);
-  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [text ? `${terms}, the license; it goes wherever the font goes` : `${terms}, which says that the font's rights are its maker's`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
+  // The plain letters and signs say it for the rest.
+  const plain = Object.fromEntries(Object.entries(state.settings.drawings).filter(([c]) => /^[A-Za-z0-9.,:;!?&@#$%-]$/.test(c)));
+  const short = options.weights && source.alphabet ? stopShort(source.alphabet, plain) : { light: [], heavy: [] };
+  const stops = [...(short.light.length ? [`${short.light.join(" ")}: stopped before Thin`] : []), ...(short.heavy.length ? [`${short.heavy.join(" ")}: stopped before Black`] : [])].map((l) => `${l}, where strokes would part or run together; wider gaps and thicker joins let them go on`);
+  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [text ? `${terms}, the license; it goes wherever the font goes` : `${terms}, which says that the font's rights are its maker's`] : []), ...stops, ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
   return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }) } };
 }
 
@@ -302,14 +312,14 @@ function parted(args: readonly string[]): { readonly words: string[]; readonly o
   // Every sign is a letter to ask for, - too.
   if (args[0] === "letter") return { words: args.filter((a) => a !== "--json"), options: {} };
   for (let i = 0; i < args.length; i++) {
-    const a = args[i]!, name = /^--?([a-z]+)$/.exec(a)?.[1];
+    const a = args[i]!, [, name, given] = /^--?([a-z]+)(?:=(.*))?$/s.exec(a) ?? [];
     if (!name) { words.push(a); continue; }
     if (name === "json") continue;
-    if (name === "only") { only = true; continue; }
-    if (name === "weights") { weights = true; continue; }
+    if (name === "only") { only = given !== "false"; continue; }
+    if (name === "weights") { weights = given !== "false"; continue; }
     if (name === "help" || name === "h") return { words: ["help"], options: {} };
     if (name !== "text" && !ONE.includes(name)) throw new Error(`there is no ${a}; fontbend help shows what there is`);
-    const value = args[++i];
+    const value = given ?? args[++i];
     if (value === undefined) throw new Error(`${a} needs something after it`);
     if (name === "text") text.push(value); else one[name] = value;
   }

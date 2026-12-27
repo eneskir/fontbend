@@ -32,7 +32,7 @@ import { inColumns, WORD_SPACING } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
 import type { Outline } from "../core/svg";
 import { infoOf, type About } from "./about";
-import { drawnLetter, letterText, type LetterText, type Source } from "./source";
+import { drawnLetter, each, letterText, type LetterText, type Source } from "./source";
 import { sized, sizeOf, sizesIn } from "./sizes";
 import { writeShape } from "./shapeText";
 
@@ -107,7 +107,7 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
       if (value < min || value > max) throw new Error(`axes: ${tag} is ${value}; in ${font.family} it goes from ${axis.min} to ${axis.max}${min < axis.min || max > axis.max ? `, stretched from ${min} to ${max}` : ""}`);
       state = setAxis(state, tag, value);
     }
-    state = setDrawings(state, Object.fromEntries(Object.keys(source.letters).map((c) => {
+    state = setDrawings(state, Object.fromEntries(each(Object.keys(source.letters), (c) => {
       const drawn = drawnLetter(source, c)!, made = drawnOutline(drawn);
       if (!made) throw new Error(`${c}: its shapes leave no ink`);
       return [c, { ...made, shapes: drawn.shapes }];
@@ -128,7 +128,7 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     }
     if (source.space !== undefined) {
       const own = await spaceOf(state), asked = Math.round(sizeOf(source.space, sizesIn(source.sizes))), most = own + WORD_SPACING.max, least = Math.max(0, own + WORD_SPACING.min);
-      if (asked !== own && inColumns(readTables(await assembled(state)))) throw new Error("space: every letter of this font is as wide as the next, and so is its space");
+      if (asked !== own && inColumns(readTables(await assembled(state)))) throw new Error(`space: every letter of this font is ${own} wide, and so is its space; write ${own}, or take "space" away`);
       if (asked < least || asked > most) throw new Error(`space: it is ${asked}; in this font it goes from ${least} to ${most}`);
       state = setWordSpacing(state, asked - own);
     }
@@ -168,7 +168,9 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
   /** A letter as it stands in the font, to draw on from. */
   async function letter(source: Source, c: string): Promise<LetterText | null> {
     if (source.letters[c]) return source.letters[c]!;
-    const own = source.alphabet && kitLetters(source.alphabet, {}, [c]).get(c);
+    // An accented letter stands on the plain one of the file, where that has one.
+    const drawn = source.alphabet && Object.hasOwn(source.letters, [...c.normalize("NFD")][0]!) ? (await stateOf(source)).settings.drawings : {};
+    const own = source.alphabet && kitLetters(source.alphabet, drawn, [c]).get(c);
     if (own) return letterText(own, true);
     const state = await stateOf(source), found = lettersOf(await assembled(state))(c, numbersOf(state));
     return found && found.ink.length ? letterText(shapesFrom(found), true) : null;

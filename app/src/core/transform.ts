@@ -69,6 +69,9 @@ export type Source =
   | { kind: "simple"; glyph: Glyph; overlap: boolean }
   | { kind: "composite"; parts: Part[] };
 
+/** The widths OS/2's classes 1 to 9 stand for, in percent. */
+const WIDTHS = [50, 62.5, 75, 87.5, 100, 112.5, 125, 150, 200];
+
 export function transformFont(input: Uint8Array, t: Shear): Uint8Array {
   if (!(t.a > 0)) fail("the scale must be positive");
   const tables = readTables(input);
@@ -159,6 +162,10 @@ export function transformFont(input: Uint8Array, t: Shear): Uint8Array {
     const o = os2.slice();
     const v = view(o);
     v.setInt16(2, Math.round(t.a * v.getInt16(2))); // xAvgCharWidth
+    if (t.a !== 1) {
+      const now = (WIDTHS[v.getUint16(6) - 1] ?? 100) * t.a;
+      v.setUint16(6, 1 + WIDTHS.reduce((best, w, i) => (Math.abs(w - now) < Math.abs(WIDTHS[best]! - now) ? i : best), 0));
+    }
     // Sub- and superscripts move with the map; a subscript's y offset counts downward.
     v.setInt16(14, Math.round(t.a * v.getInt16(14) - t.b * v.getInt16(16)));
     v.setInt16(22, Math.round(t.a * v.getInt16(22) + t.b * v.getInt16(24)));

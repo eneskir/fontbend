@@ -182,4 +182,9 @@ describe("transformFont", () => {
     expect(a.map((g) => g.gid)).toEqual(b.map((g) => g.gid));
     a.forEach((g, i) => expect(Math.abs(g.adv - 1.2 * b[i]!.adv)).toBeLessThanOrEqual(1));
   });
+
+  it("says how wide the font is once it is narrowed", () => {
+    const width = (a: number) => view(readTables(transformFont(catalogFiles.find(([name]) => name.startsWith("inter."))![1], { a, b: 0, c: 0 })).get("OS/2")!).getUint16(6);
+    expect([width(1), width(0.8), width(1.25)]).toEqual([5, 3, 7]);
+  });
 });

@@ -60,11 +60,11 @@ export function fontCheck(store: Store, back: () => void) {
   const row = h("div", { class: "download-field" }, h("div", { class: "field-head" }, h("p", { class: "meta" }, t("doctor.title")), details), summary);
 
   const backButton = h("button", { class: "back-button", type: "button", onclick: back }, t("check.back"));
-  const faults = h("ul", { class: "doctor-list" });
+  const faults = h("ul", { class: "doctor-list" }), none = h("p", { class: "meta", role: "status" });
   let now: readonly Finding[] = [];
   const all = h("button", { class: "primary-button is-wide", type: "button", onclick: () => store.update((s) => now.filter(canFix).reduce((state, f) => put(state, f, true), s)) }, t("doctor.fixAll"));
   const panel = h("div", { class: "check-view", hidden: true }, backButton,
-    h("div", {}, h("h2", { class: "title" }, t("doctor.title"))), faults, all);
+    h("div", {}, h("h2", { class: "title" }, t("doctor.title"))), none, faults, all);
 
   /** The missing letters, in the font itself once it has them. */
   const letters = (s: EditorState, f: Extract<Finding, { kind: "letters" }>) => {
@@ -88,6 +88,8 @@ export function fontCheck(store: Store, back: () => void) {
     if (id !== asked) return;
     now = seen ?? [];
     details.disabled = !now.length;
+    none.hidden = !!now.length;
+    none.textContent = t(seen ? "doctor.good" : "doctor.failed");
     const left = now.filter((f) => canFix(f) && !isFixed(s, f));
     summary.textContent = !seen ? t("doctor.failed") : left.length ? t("doctor.toFix", { faults: left.map((f) => few(f) ?? words(f).title).join(", ") }) : now.some((f) => isFixed(s, f)) ? t("doctor.fixed") : t("doctor.good");
     all.hidden = left.length < 2;

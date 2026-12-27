@@ -53,7 +53,8 @@ const SAYS: Readonly<Record<Kind, string>> = { text: "text", texts: "a list of t
 /** A file of the folder the server was started for: no way out of it. */
 export function inside(path: string): string {
   if (!path || /[:\0]/.test(path) || path.split(/[/\\]/).some((part, i) => part === ".." || (part === "" && i === 0))) throw new Error(`${path || "the file"} must be in the folder Fontbend was started for, by its name alone`);
-  return path;
+  // One name for one file, however it was written, as the page stands behind a file by its name.
+  return path.split(/[/\\]/).filter((part) => part && part !== ".").join("/");
 }
 
 type Content = { readonly type: "text"; readonly text: string } | { readonly type: "image"; readonly data: string; readonly mimeType: string };
@@ -83,7 +84,8 @@ export function server(around: Around, version: string, listen?: Listen): (line:
   const about = { name: "fontbend", version }, kept: Around = { ...around, read: async (p) => around.read(inside(p)), write: async (p, data) => around.write(inside(p), data), exists: async (p) => around.exists(inside(p)) };
   const page = listen ? live(kept, listen) : null, tools = page ? [...TOOLS, CONNECT] : TOOLS, list = listed(tools);
   let who = "AI";
-  const answered = async (tool: Tool, a: Args): Promise<Content[]> => {
+  const answered = async (tool: Tool, given: Args): Promise<Content[]> => {
+    const a = typeof given.file === "string" ? { ...given, file: inside(given.file) } : given;
     if (tool === CONNECT) {
       checked(tool, a);
       const said = await page!.connect(inside(a.file as string), (a.code ?? "") as string, who, a.open === true);

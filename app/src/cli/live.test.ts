@@ -401,4 +401,13 @@ describe("frames", () => {
     r.take(masked("sixsix", 0x01));
     expect(() => r.take(masked("sixsix", 0x80))).toThrow("too long");
   });
+
+  it("reaches the page however the file's name is written", async () => {
+    const s = setting(), app = await engineOf(s.around), page = s.page(await app.projectOf(await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), false));
+    page.join(await s.connect("harbor.json"));
+    await s.settled(() => page.heard.length > 0);
+    await s.call("change", { file: "./harbor.json", set: { pairs: { AV: -20 } } });
+    expect((await app.openProject(page.heard.at(-1)!.set!)).settings.kerns).toEqual({ AV: -20 });
+    expect([...s.files.keys()]).not.toContain("./harbor.json");
+  }, 60000);
 });

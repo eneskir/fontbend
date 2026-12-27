@@ -15,8 +15,11 @@ SRC = os.path.join(ROOT, "app", "src")
 LETTERS = "HOaegnorstRGMSbdkvy"
 CAP, WIDE, TALL, BASE = 60, 128, 112, 78
 # How far apart two kinds are, as a share of the ink that lies elsewhere.
-# Its diamond dots show at once where a plain sans was, so an equally close plain one goes first.
-MARKED = {"chiselwood": 0.06}
+# Diamond dots and round ends show at once where a plain sans was, so an equally close plain one goes first.
+MARKED = {"chiselwood": 0.06, "soupladle-round": 0.04}
+# Fonts drawn to stand in for an open one.
+DRAWN = {"inter": "evenkeel-sans", "open-sans": "orchardgate-sans", "montserrat": "waterwheel-sans", "oswald": "stairwell-narrow", "jetbrains-mono": "toolshed-mono", "nunito": "soupladle-round", "playfair": "operabox",
+         "literata": "bookbarrow", "hepta-slab": "grainstore-slab", "space-grotesk": "lampbracket-sans", "cormorant": "rosewindow", "exo-2": "pumphouse-square", "shantell-sans": "seedpacket-hand"}
 KIN = {frozenset(p): v for p, v in ((("sans", "mono"), 0.2), (("serif", "slab"), 0.08), (("display", "handwriting"), 0.05), (("sans", "display"), 0.15), (("serif", "display"), 0.2), (("slab", "display"), 0.15))}
 
 
@@ -58,7 +61,7 @@ def main() -> None:
             both = np.minimum(ink, a).sum((1, 2)) / np.maximum(np.maximum(ink, a).sum((1, 2)), 1)
             return 1 - both.mean() + 0.25 * np.abs(wide - w).mean() + (0 if kind == own[o] else KIN.get(frozenset((kind, own[o])), 0.3)) + MARKED.get(o, 0)
         ranked = sorted((off(o), o) for o in own)
-        twins[i] = ranked[0][1]
+        twins[i] = DRAWN.get(i, ranked[0][1])
         if "--show" in sys.argv:
             print(i, " ".join(f"{o}:{v:.2f}" for v, o in ranked[:3]))
     text = "{\n" + ",\n".join(f"{json.dumps(i)}:{json.dumps(t)}" for i, t in twins.items()) + "\n}\n"

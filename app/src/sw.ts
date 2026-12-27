@@ -35,20 +35,23 @@ const keyOf = (request: Request) => {
 };
 
 async function answer(request: Request, way: NonNullable<ReturnType<typeof route>>): Promise<Response> {
-  const cache = await caches.open(CACHE);
+  // Where the browser has no room the page still comes from the network, only not kept.
+  const cache = await caches.open(CACHE).catch(() => null), keptAs = async (key: RequestInfo) => cache?.match(key).catch(() => undefined);
   if (way === "kept") {
-    const kept = await cache.match(request);
+    const kept = await keptAs(request);
     if (kept) return kept;
   }
+  const key = way === "page" ? keyOf(request) : request;
+  let response: Response;
   try {
-    const response = await fetch(request);
-    // A page is kept once, without its query; a redirected answer cannot stand in for a page.
-    if (response.ok && response.type === "basic" && !response.redirected) await cache.put(way === "page" ? keyOf(request) : request, response.clone());
-    return response;
+    response = await fetch(request);
   } catch (error) {
     // A shared link or a language choice is a page with a query; a page never kept falls back to the app.
-    const kept = (await cache.match(way === "page" ? keyOf(request) : request)) ?? (way === "page" ? await cache.match("/") : undefined);
+    const kept = (await keptAs(key)) ?? (way === "page" ? await keptAs("/") : undefined);
     if (kept) return kept;
     throw error;
   }
+  // A page is kept once, without its query; a redirected answer cannot stand in for a page.
+  if (response.ok && response.type === "basic" && !response.redirected) await cache?.put(key, response.clone()).catch(() => {});
+  return response;
 }

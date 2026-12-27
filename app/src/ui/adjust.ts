@@ -7,7 +7,7 @@ import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
 import { handwritingRow } from "./handwriting";
 import { menuButton } from "./menu";
-import { axisValue, isOwnAlphabet, keepFontOptions, resetSettings, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, setWordSpacing, featureSettings, pictured, spacingStyle, wordSpacingShare, type EditorState } from "../core/editor";
+import { axisValue, isOwnAlphabet, keepFontOptions, resetSettings, sameWork, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, setWordSpacing, featureSettings, pictured, spacingStyle, wordSpacingShare, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { TEXT } from "../core/colour";
@@ -29,6 +29,7 @@ import type { Store } from "../store";
 import { alphabetSection } from "./alphabet";
 import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
+import { afterPause } from "./pause";
 import { slider, type Slider } from "./slider";
 import { drawnSettings, loadStems } from "./drawn";
 import { effectFace } from "./effectFace";
@@ -206,8 +207,10 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     optionRows = [];
     optionList.replaceChildren();
     optionsBox.hidden = true;
-    fontBytes(font.files.upright).then(letterOptions, () => []).then((list) => {
+    fontBytes(font.files.upright).then(letterOptions, () => null).then((list) => {
       if (store.get().font !== font) return;
+      // A font that did not load says nothing of its options: the ones chosen stay, and the next change asks again.
+      if (!list) { optionsFor = null; return; }
       store.update((s) => keepFontOptions(s, list.map((o) => o.tag)));
       const rows = list.filter((o) => o.tag !== "tnum"); // beside Spacing
       optionRows = rows.map((o) => {
@@ -305,7 +308,8 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
   const tweakRulers = h("div", { class: "axis-list", hidden: true });
   const tweakList = h("div", { class: "mix-list" });
-  let tweakChar = "", tweakDraft: Tweak = NO_TWEAK, tweakTimer = 0;
+  let tweakChar = "", tweakDraft: Tweak = NO_TWEAK;
+  const tweaking = afterPause(store, 200);
   const KEYS = ["size", "width", "up", "left", "right"] as const;
   const tweakSliders = KEYS.map((key) => {
     const r = TWEAK_RANGE[key];
@@ -313,15 +317,13 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       onInput: (v) => {
         tweakDraft = { ...tweakDraft, [key]: Math.round(v) };
         tweakSliders.find((x) => x.key === key)!.s.set(tweakDraft[key]);
-        // Each change makes the font again, so a drag waits for a pause.
-        clearTimeout(tweakTimer);
         const c = tweakChar, d = tweakDraft;
-        tweakTimer = window.setTimeout(() => store.update((s) => setTweak(s, c, d)), 200);
+        tweaking.later((s) => setTweak(s, c, d));
       } }) };
   });
   tweakRulers.append(...tweakSliders.map((x) => x.s.el));
   const pickTweak = (c: string) => {
-    clearTimeout(tweakTimer);
+    tweaking.now();
     tweakChar = TWEAKABLE.test(c) ? c : "";
     tweakDraft = (tweakChar && store.get().settings.tweaks[tweakChar]) || NO_TWEAK;
     for (const { key, s } of tweakSliders) s.set(tweakDraft[key]);
@@ -342,17 +344,17 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   // Pair spacing (core/kern): two characters and the room between them; the preview sets it too, with Alt and the arrows.
   const kernPair = h("input", { class: "input tweak-letter", id: "kern-pair", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("kern.pair"), "aria-label": t("kern.pair") }) as HTMLInputElement;
   const kernList = h("div", { class: "mix-list kern-list" });
-  let kernNow = "", kernTimer = 0;
+  let kernNow = "";
+  const kerning = afterPause(store, 200);
   const kernSlider = slider({ label: t("kern.room"), axis: { tag: "kern", min: KERN_RANGE.min, default: 0, max: KERN_RANGE.max, synthetic: "drawn" as const }, unit: "", showRange: true,
     onInput: (v) => {
       const room = Math.round(v), pair = kernNow;
       kernSlider.set(room);
-      clearTimeout(kernTimer);
-      kernTimer = window.setTimeout(() => store.update((s) => setKern(s, pair, room)), 200);
+      kerning.later((s) => setKern(s, pair, room));
     } });
   const kernRuler = h("div", { class: "axis-list", hidden: true }, kernSlider.el);
   const pickKern = (pair: string) => {
-    clearTimeout(kernTimer);
+    kerning.now();
     kernNow = pairChars(pair) ? pair : "";
     const { kerns, pairing } = store.get().settings;
     kernSlider.set(kernNow ? kernRoom(kerns, pairing.accents, ...pairChars(kernNow)!) : 0);
@@ -421,7 +423,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     return heights?.capHeight ? (heights.capHeight * 1000) / heights.em : 700;
   };
   const takeSvgs = async (files: readonly File[]) => {
-    const typed = files.length === 1 ? drawTarget() : "";
+    const typed = files.length === 1 ? drawTarget() : "", before = store.get();
     const cap = await capOf();
     const drawn: Record<string, Drawings[string]> = {}, notes: string[] = [];
     let unnamed = 0, skipped = 0;
@@ -436,7 +438,8 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     if (unnamed) notes.push(t(files.length === 1 ? "draw.needChar" : "draw.unnamed", { n: unnamed }));
     if (skipped) notes.push(t("draw.skipped", { n: skipped }));
     say(notes.join(" "));
-    if (Object.keys(drawn).length) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
+    // Another font opened while they were read has no place for them.
+    if (Object.keys(drawn).length && sameWork(store.get(), before)) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
   };
   drawFile.addEventListener("change", () => { const f = [...(drawFile.files ?? [])]; if (f.length) void takeSvgs(f); });
   const handRow = handwritingRow(store, capOf, say);

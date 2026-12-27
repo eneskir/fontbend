@@ -3,7 +3,7 @@ import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import { BLANK_SHA256 } from "../core/blank";
 import { parseCatalog } from "../core/catalog";
-import { selectFont, setDrawing, setKit, setTweak, startEditing } from "../core/editor";
+import { selectFont, setAxis, setDrawing, setFollows, setKit, setTweak, startEditing } from "../core/editor";
 import { inter } from "../core/fixtures";
 import { KIT, kitLetters } from "../core/kit";
 import { withOwn } from "../core/mixing";
@@ -107,6 +107,22 @@ describe("the letter on the desk", () => {
     desk.reset();
     expect(store.get().settings.drawings.a).toBe(mine);
     expect(desk.laidAside).toBeNull();
+  });
+
+  it("brings a drawing back at the weight it was drawn beside", async () => {
+    const { store, desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    desk.editShapes(desk.drawn.shapes.slice(0, 1));
+    expect(store.get().settings.homes).toEqual({ a: 400 });
+    store.update((s) => setAxis(s, "wght", 800));
+    desk.reset();
+    desk.reset();
+    expect(store.get().settings.homes).toEqual({ a: 400 });
+    // One that stays as drawn stays so.
+    store.update((s) => setFollows(s, "a", false));
+    desk.reset();
+    desk.reset();
+    expect(store.get().settings.homes).toEqual({});
   });
 
   it("goes back to the font's own with Reset", async () => {

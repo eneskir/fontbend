@@ -30,11 +30,13 @@ const SAVE_AFTER = 400;
 
 type Kept = { read(): string | null; write(text: string): void };
 
-/** This browser's storage, or null when it keeps nothing (a private window, blocked site data). */
+/** This browser's storage, or null when it keeps nothing (a private window, blocked site data); a full one still gives what it holds. */
 function kept(): Kept | null {
   try {
-    localStorage.setItem(`${KEY}.probe`, "1");
-    localStorage.removeItem(`${KEY}.probe`);
+    if (localStorage.getItem(KEY) === null) {
+      localStorage.setItem(`${KEY}.probe`, "1");
+      localStorage.removeItem(`${KEY}.probe`);
+    }
     return { read: () => localStorage.getItem(KEY), write: (text) => localStorage.setItem(KEY, text) };
   } catch {
     return null;
@@ -67,6 +69,8 @@ export type MyFonts = {
   uses(sha256: string): boolean;
   /** The user's own font files the entries are made from, the latest entry's first. */
   files(): string[];
+  /** Whether `files` is all of them: a list that could not be read, or is empty where something was kept, names none. */
+  readonly whole: boolean;
 };
 
 /**
@@ -75,7 +79,7 @@ export type MyFonts = {
  */
 export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, blank: () => void, alphabet: () => void, status: HTMLElement, opened: () => void): MyFonts {
   let storage = kept();
-  const stored = parseRecent(storage?.read() ?? null);
+  const text = storage?.read() ?? null, stored = parseRecent(text), whole = storage !== null && stored !== null && (text === null || stored.entries.length > 0);
   // A later version's list stays as it is: this one neither shows nor writes it.
   if (stored === null) storage = null;
   let list: RecentList = stored ?? NO_FONTS;
@@ -95,7 +99,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     opening = true;
     current = e.id;
     // The sample text and size stay as the user left them.
-    store.update((now) => ({ ...now, font: s.font, settings: s.settings, name: s.name }));
+    store.update((now) => ({ ...now, font: s.font, settings: s.settings, name: s.name, work: s.work }));
     opening = false;
     opened();
     render();
@@ -278,6 +282,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     detach() { setCurrent(null); },
     keep() { if (!current) { add(store.get()); render(); } },
     full: () => full,
+    whole,
     files: () => list.entries.flatMap((e) => ownFile(e.link) ?? []),
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,

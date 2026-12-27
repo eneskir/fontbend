@@ -4,7 +4,7 @@ import ownFonts from "./own.json";
 import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
 import { withOwnFonts } from "./core/library";
-import { selectFont, setKit, startEditing, startFont, withShapes } from "./core/editor";
+import { sameWork, selectFont, setKit, startEditing, startFont, withShapes } from "./core/editor";
 import { KIT } from "./core/kit";
 import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
@@ -52,6 +52,7 @@ const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLan
 // An opened file goes on where its latest entry in My fonts left off, shown there; else it starts
 // fresh, shown in the font list.
 const opened = asOpened(store);
+let projects = 0;
 const opener = fileOpener(catalog, (font) => {
   if (mine.openFor(font.local!.sha256)) tabs.select("mine");
   else { store.update((s) => selectFont(s, font)); tabs.select("fonts"); }
@@ -59,14 +60,16 @@ const opener = fileOpener(catalog, (font) => {
   // The start screen makes room for what the file says of itself, on a phone too, where the drawer is folded.
   if (welcome.open()) { welcome.hide(); tabs.unfold(); }
   tabs.select("mine");
-}, (p, font) => void knowFonts(catalog, [p.link]).then(() => {
+}, (p, font) => { const turn = ++projects, before = store.get(); void knowFonts(catalog, [p.link]).then(() => {
+  // Another project, or another font, was opened while this one's fonts came.
+  if (turn !== projects || !sameWork(store.get(), before)) return;
   // A project goes on as a new entry in My fonts, with its own name, sample, text and size.
   const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
   mine.detach();
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   opened.mark();
   tabs.select("fonts");
-}), { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
+}); }, { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
 const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => startFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); if (!narrow.matches) tabs.select("letters"); scrollTo(0, 0); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
@@ -91,7 +94,7 @@ if (waits.length) void Promise.allSettled(waits).then(() => { start(); steps.beg
 else start();
 const restored = Promise.allSettled(waits).then(() => files.length ? restoreFonts(files, catalog).then(() => mine.render()) : undefined);
 void restored.then(() => knowFonts(catalog, steps.links)).then(() => steps.bring(allFonts(catalog)));
-void dropKept([...files, ...needed]);
+if (mine.whole) void dropKept([...files, ...needed]);
 leavePage(store, mine);
 
 const dl = download(store, catalog, mine.keep);

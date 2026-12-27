@@ -3,6 +3,7 @@ import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
+import { afterPause } from "./pause";
 import { withAccented } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { breakNotice, breakText, hasChanges } from "../core/summary";
@@ -19,7 +20,7 @@ import { h, typedText } from "./dom";
 import { drawnSettings, drawnValues, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
-import { drawnFamily, firstLookFamily, fontChars, fontTaken, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, standsInColumns, StretchError, stretchedFamily } from "./faces";
+import { drawnFamily, firstLookFamily, fontChars, fontTaken, letGoWithFont, loadDrawn, loadFirstLook, loadPreview, loadStretched, onArrival, previewFamily, standsInColumns, StretchError, stretchedFamily } from "./faces";
 
 /** The first row of the list of samples. */
 const OWN = "own";
@@ -55,7 +56,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   try { main.contentEditable = "plaintext-only"; } catch { /* "true" stays */ }
   main.addEventListener("input", () => store.update((s) => ({ ...s, text: typedText(main) })));
   // Alt with ← or → at the caret between two characters: their room 10 units narrower or wider, 50 with Shift (core/kern).
-  let kernDraft: { pair: string; room: number } | null = null, kernTimer = 0;
+  let kernDraft: { pair: string; room: number } | null = null;
+  const kerning = afterPause(store, 150);
   main.addEventListener("keydown", (e) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     const sel = getSelection();
@@ -69,11 +71,11 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     // Alt with an arrow is also the browser's Back and Forward.
     e.preventDefault();
     const step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 50 : 10);
+    if (kernDraft?.pair !== pair || !kerning.waiting) { kerning.now(); kernDraft = null; }
     const room = (kernDraft?.pair === pair ? kernDraft.room : kernRoom(store.get().settings.kerns, store.get().settings.pairing.accents, ...pairChars(pair)!)) + step;
     kernDraft = { pair, room: Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)) };
-    clearTimeout(kernTimer);
     const d = kernDraft;
-    kernTimer = window.setTimeout(() => { kernDraft = null; store.update((s) => setKern(s, d.pair, d.room)); }, 150);
+    kerning.later((s) => { kernDraft = null; return setKern(s, d.pair, d.room); });
   });
   // The size's number, then a mark with no size of its own that sits on the main line's first baseline (the row
   // lines its cells up by baseline): where the metric guides are drawn from.
@@ -298,7 +300,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   // Metric guides: lines on the main line where its letters reach (core/metrics), always there and following every
   // change; how strongly they show is the user's (0 hides them), kept between visits (design 19.12).
   const guides = h("div", { class: "guides", "aria-hidden": "true", hidden: true });
-  const heights = new Map<string, ((values: Readonly<Record<string, number>>) => Heights) | null>();
+  const heights = letGoWithFont(new Map<string, ((values: Readonly<Record<string, number>>) => Heights) | null>());
   const GUIDES = [
     ["ascender", "axis.YTAS"], ["capHeight", "axis.YTUC"], ["xHeight", "axis.YTLC"], ["baseline", "preview.baseline"], ["descender", "axis.YTDE"],
   ] as const;
@@ -412,10 +414,13 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const fillSize = () => {
     const size = sizeFor(store.get().size, shortWindow.matches);
     main.style.setProperty("--size", `${size}px`);
-    sizeNumber.textContent = String(size);
     sizeSelect.value = String(size);
+    showSize();
     fitCompare();
   };
+  // A phone draws the line smaller than the size picked (styles.css); the number says what shows.
+  const showSize = () => { sizeNumber.textContent = String(Math.round(parseFloat(getComputedStyle(main).fontSize)) || sizeFor(store.get().size, shortWindow.matches)); };
+  new ResizeObserver(showSize).observe(mainRow);
   // Each new axis value makes the browser lay out every line again, once per size: about 13 ms
   // for the whole sample against 5 ms for the main line (measured 22.11 on Roboto Flex and Fraunces).
   // While a slider moves, the main line follows every value and the smaller lines catch up

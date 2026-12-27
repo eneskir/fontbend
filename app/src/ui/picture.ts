@@ -72,6 +72,8 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
   let own: string | null = null;
   let face: FontFace | null = null;
   let file: Uint8Array | null = null;
+  /** Whether `face` and `file` are of the font as it is now, so a picture of the one before is never saved. */
+  let fresh = false;
   /** What is on the canvas, as the SVG needs it; the name's font joins it at the download. */
   let shown: Picture | null = null;
   /** What Try again does. */
@@ -150,8 +152,8 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
     };
     const named = choice.named && !shape.trim;
     const set = fitText(words, { width: shape.width - 2 * shape.pad.x, height: shape.height - shape.pad.top - shape.pad.bottom - (named ? NAME_SIZE + NAME_GAP : 0) }, measure, s.settings.leading);
-    save.disabled = !set;
-    saveSvg.disabled = !set || writing || lacks.length > 0;
+    save.disabled = !set || !fresh;
+    saveSvg.disabled = save.disabled || writing || lacks.length > 0;
     if (!set) return;
     canvas.width = shape.trim ? Math.ceil(set.ink.right - set.ink.left) + 2 * SOFT_EDGE : shape.width;
     canvas.height = shape.trim ? Math.ceil(set.ink.bottom - set.ink.top) + 2 * SOFT_EDGE : shape.height;
@@ -198,6 +200,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
   async function remake() {
     retry = () => void remake();
     const id = ++job;
+    fresh = false;
     clearTimeout(timer);
     progress.hidden = false;
     notice.hidden = true;
@@ -210,6 +213,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
       if (face) document.fonts.delete(face);
       document.fonts.add((face = next));
       file = bytes;
+      fresh = true;
       progress.hidden = true;
       draw();
     } catch (error) {
@@ -225,6 +229,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
     hide: () => { el.hidden = true; stop(); },
     // Moving a slider remakes the font after a short pause, as in the Font tab.
     changed: (again) => {
+      if (again) fresh = false;
       fill();
       draw();
       if (!again) return;

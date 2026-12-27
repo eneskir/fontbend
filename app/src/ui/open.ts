@@ -84,6 +84,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     const id = ++job;
     say(file.name, false, h("p", { class: "meta", role: "status" }, t("open.reading")));
     if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) {
+      if (file.size > PROJECT_MAX) return failed({ kind: "too-big", bytes: file.size }, file.name);
       const p = readProject(await file.text());
       if (id !== job) return;
       if (!p) return failed({ kind: "broken", why: "not a Fontbend project file" }, file.name);
@@ -123,7 +124,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
 /** Several files opened at once: a Type 1 font keeps its pairs in a file beside it, so the two go in as one; of others, the first. */
 async function together(files: readonly File[]): Promise<File | undefined> {
   const font = files.find((f) => /\.pf[ab]$/i.test(f.name));
-  return font && files.length > 1 ? zipped(files.map((file) => ({ name: file.name, file })), font.name) : font ?? files[0];
+  return font && files.length > 1 && files.reduce((n, f) => n + f.size, 0) <= OPEN_MAX ? zipped(files.map((file) => ({ name: file.name, file })), font.name) : font ?? files[0];
 }
 
 async function zipped(files: { name: string; file: File }[], name: string): Promise<File> {
@@ -132,6 +133,8 @@ async function zipped(files: { name: string; file: File }[], name: string): Prom
   return new File([(await makeZip(entries, new Date(2000, 0, 1))) as BlobPart], name);
 }
 
+/** The largest project file read: its font file, written as text, and the letters drawn. */
+const PROJECT_MAX = OPEN_MAX * 2;
 /** The most a dropped folder may hold, unpacked: a large family's sources. */
 const FOLDER_MAX = OPEN_MAX * 5;
 

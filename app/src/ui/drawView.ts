@@ -235,7 +235,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     svg.setAttribute("aria-label", t("desk.letter", { char }));
     const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : replaces === desk.drawn && tool === "picture" ? t("desk.pictureReplace", { char }) : "";
     // An empty letter has no edge to double-click.
-    line.textContent = unsaved() ? t("mine.full") : tool === "move" && !desk.drawn.shapes.length ? "" : t(HELP[tool]);
+    line.textContent = unsaved() ? t("mine.full") : tool === "move" && !desk.drawn.shapes.length ? "" : t(tool === "move" && matchMedia("(pointer: coarse)").matches ? "desk.help.tap" : HELP[tool]);
     note.hidden = !text;
     note.textContent = text;
   }
@@ -255,12 +255,18 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const beside = typed.offsetLeft ? typed.offsetLeft - 16 : width;
     for (const [row, size, y, cls] of rows) {
       const k = size / 1000, end = cls ? width : beside;
-      let x = 32, last = "";
+      let x = 32, last = "", whole = out.length;
+      const start = whole;
       for (let i = 0; i < row.length;) {
         const c = joined.find((j) => row.startsWith(j, i)) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c === other?.char ? open : c);
         i += c.length;
         x += (pairs ? pairRoom(pairs, own, last, c) : desk.pairRoom(last, c) + (own[last + c] ?? 0)) * k;
-        if (x > width || (end < width && x + (look?.advance ?? 0) * k > end)) break;
+        // The line that stops before the field ends with a whole word.
+        if (end < width && c === " ") whole = out.length;
+        if (x > width || (end < width && x + (look?.advance ?? 0) * k > end)) {
+          if (end < width && whole > start) out.length = whole;
+          break;
+        }
         if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
         x += ((look?.advance ?? 250) + s.settings.tracking + (c === " " || c === "\u{A0}" ? room : 0)) * k;
         last = c;

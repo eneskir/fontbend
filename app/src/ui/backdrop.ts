@@ -64,7 +64,10 @@ export function createBackdrop() {
       news = "reading";
       tell();
       try {
-        const { canvas: next, gray } = await pixelsOf(file), { width, height } = gray, reply = await ask({ read: gray } satisfies TraceJob, [gray.data.buffer as ArrayBuffer]);
+        const { canvas: next, gray } = await pixelsOf(file), { width, height } = gray;
+        // The worker keeps the picture it got last, so an older one that took longer to read never goes there.
+        if (mine !== turn) return;
+        const reply = await ask({ read: gray } satisfies TraceJob, [gray.data.buffer as ArrayBuffer]);
         if (mine !== turn || !("parts" in reply)) return;
         canvas = next;
         news = null;

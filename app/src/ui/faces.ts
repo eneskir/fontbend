@@ -1,5 +1,5 @@
 import type { CatalogFont, FontFile } from "../core/catalog";
-import { assemble, donorFile, type Mixed, type OneWidth, type Steps } from "../core/assemble";
+import { assemble, donorFile, type OneWidth, type Steps } from "../core/assemble";
 import { codePoints } from "../core/cmap";
 import { canEven } from "../core/evenPairs";
 import { hasPairs } from "../core/kern";
@@ -32,10 +32,19 @@ const arriving = new Map<string, Set<Heard>>();
  * A font file as bytes, read as it arrives so the preview can say how much has come. `size`: the file's own size,
  * which the catalog has for a font's file; without it the server's length, unless the server compressed the file.
  */
-const readFile = async (path: string, size: number | null) => {
+/** The first looks asked for, by the path of the font they stand for. */
+const looks = new Map<string, Promise<void>>();
+
+/** `after`: waits for the font's first look, which comes alone so it does not share a slow line with the font. */
+const readFile = async (path: string, size: number | null, after = false) => {
   const heard = new Set<Heard>();
   arriving.set(path, heard);
   try {
+    if (after) {
+      // Parts of the page ask for the font before the preview, in the same turn, asks for its first look.
+      await new Promise((r) => setTimeout(r));
+      await looks.get(path)?.catch(() => { /* the font itself still comes */ });
+    }
     const r = await fetch(url(path));
     if (!r.ok) throw new Error(`${r.status} ${path}`);
     const whole = size ?? (r.headers.has("Content-Encoding") ? null : Number(r.headers.get("Content-Length")) || null);
@@ -54,7 +63,7 @@ const fontFiles = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  * its own, as bytes handed to a worker are taken from everyone else. A font of one drawing gets its empty
  * variation tables here, as an opened one does (core/open).
  */
-export const fontBytes = (file: FontFile): Promise<Uint8Array<ArrayBuffer>> => once(fontFiles, file.path, () => (file.path.startsWith("mix:") ? mixedBytes(file.path) : readFile(file.path, file.bytes).then(seedVariable))).then((b) => b.slice());
+export const fontBytes = (file: FontFile): Promise<Uint8Array<ArrayBuffer>> => once(fontFiles, file.path, () => (file.path.startsWith("mix:") ? mixedBytes(file.path) : readFile(file.path, file.bytes, true).then(seedVariable))).then((b) => b.slice());
 
 let catalogFonts: () => readonly CatalogFont[] = () => [];
 /** The catalog and library fonts letters may come from (core/mixing). */
@@ -65,12 +74,12 @@ const evenJob = jobWorker<EvenReply, Uint8Array>(
   (r) => ("font" in r ? r.font : new Error(r.error)),
   () => new Error("the pair spacing worker stopped"),
 );
-let lastEven: { readonly of: readonly unknown[]; readonly font: Promise<Uint8Array> } | null = null;
+let lastEven: { readonly drawn: Uint8Array; readonly own: string; readonly font: Promise<Uint8Array> } | null = null;
 /** `drawn` with its pairs evened out; the last one is kept, so the user's own pairs move without the wait. */
-function evened({ base, mix, tweaks, drawings, homes }: Mixed, drawn: Uint8Array, own: readonly string[] | null): Promise<Uint8Array> {
-  const of = [base, mix, tweaks, drawings, homes];
-  if (!lastEven || lastEven.of.some((o, i) => o !== of[i])) {
-    const made = { of, font: evenJob({ font: drawn, own } satisfies Omit<EvenRequest, "id">) };
+function evened(drawn: Uint8Array, own: readonly string[] | null): Promise<Uint8Array> {
+  const mine = own?.join() ?? "";
+  if (lastEven?.own !== mine || !sameBytes(lastEven.drawn, drawn)) {
+    const made = { drawn, own: mine, font: evenJob({ font: drawn, own } satisfies Omit<EvenRequest, "id">) };
     made.font.catch(() => { if (lastEven === made) lastEven = null; });
     lastEven = made;
   }
@@ -192,8 +201,11 @@ const job = (font: CatalogFont, draw: boolean) => fontBytes(font.files.upright)
 
 /** The font's first look, every axis and the letters of the Latin samples (scripts/build-catalog.py), while the font itself comes. */
 export const firstLookFamily = (font: CatalogFont) => `fb-fl-${font.id}`;
-export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } }) =>
-  load(firstLookFamily(font), () => readFile(font.firstLook.path, null), false, weights(font));
+export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } }): Promise<void> => {
+  const loaded = load(firstLookFamily(font), () => readFile(font.firstLook.path, null), false, weights(font));
+  looks.set(font.files.upright.path, loaded);
+  return loaded;
+};
 
 /** The whole variable font as it ships, for the preview while the stretched one is made. */
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;
@@ -243,9 +255,14 @@ export const forgetFont = (font: CatalogFont) => {
   for (const kept of [stretchedBytes, drawnBytes, charSets, uneven]) kept.delete(font.id);
 };
 
+/** What else holds something read from a font's bytes, by the font's id. */
+const readers: { delete(id: string): unknown }[] = [];
+export const letGoWithFont = <T>(kept: Map<string, T>): Map<string, T> => { readers.push(kept as { delete(id: string): unknown }); return kept; };
+
 /** Lets a font made on the way to a later one go, its faces too; one asked for again is made again. */
 export const releaseFont = (font: CatalogFont) => {
   forgetFont(font);
+  for (const kept of readers) kept.delete(font.id);
   for (const family of [previewFamily(font), stretchedFamily(font), drawnFamily(font)]) {
     faces.delete(family);
     for (const face of [...document.fonts]) if (face.family.replace(/["']/g, "") === family) document.fonts.delete(face);

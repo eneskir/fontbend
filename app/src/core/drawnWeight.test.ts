@@ -70,6 +70,16 @@ describe("letters drawn by hand at the font's other weights", () => {
     expect(Math.abs(side(ring + dots) - side(ring))).toBeLessThan(2);
   });
 
+  it("keeps the bars of a sign as long as each other", () => {
+    const made = { xHeight: 500, capital: 700, stem: 100, level: 1, fixed: false, lean: 0 };
+    const bars = (ys: readonly number[]) => ys.map((y) => `M50 ${y}L50 ${y + 80}L450 ${y + 80}L450 ${y}Z`).join("");
+    for (const [c, ys] of [["=", [160, 380]], ["\u2261", [100, 270, 440]]] as const) for (const by of [-25, 30]) {
+      const g = readOutline(heavier({ d: bars(ys), advance: 500 }, made, by, c).d, 1000)!;
+      const long = g.ends.map((end, k) => { const xs = g.points.slice(k ? g.ends[k - 1]! + 1 : 0, end + 1).map((p) => p.x); return [Math.min(...xs), Math.max(...xs)]; });
+      for (const l of long) for (const side of [0, 1]) expect(Math.abs(l[side]! - long[0]![side]!), `${c} ${by}`).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("thickens a letter cut into bands as one that is whole, and none of its bands as a dash", () => {
     const made = { xHeight: 500, capital: 700, stem: 100, level: 1, fixed: false, lean: 0 };
     const box = (l: number, b: number, r: number, t: number) => `M${l} ${b}L${l} ${t}L${r} ${t}L${r} ${b}Z`;

@@ -44,7 +44,9 @@ const pageOf = (store: Store, mine: Pick<MyFonts, "currentId">): Page => {
 };
 
 /** Leaves the page for the one that a language change loads; false where the browser keeps nothing. */
-export function carryPage(store: Store, mine: Pick<MyFonts, "currentId">, more: Pick<Page, "start" | "tab" | "keys">): boolean {
+export function carryPage(store: Store, mine: Pick<MyFonts, "currentId" | "save">, more: Pick<Page, "start" | "tab" | "keys">): boolean {
+  // First, so the entry the page names is this tab's own and not one another tab went on with.
+  mine.save();
   try { sessionStorage.setItem(CARRY, JSON.stringify({ ...pageOf(store, mine), ...more, shapes: shapesText(store.get().settings.drawings) } satisfies Page)); return true; } catch { return false; }
 }
 
@@ -61,7 +63,7 @@ export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "op
   if (typeof page?.link !== "string") return false;
   let there = typeof page.entry === "string" && mine.openId(page.entry);
   // My fonts may have had no room for the last changes, which a language change brings along.
-  if (!there || (carried && (linkText(store.get()) !== page.link || store.get().name !== (page.name ?? null)))) {
+  if (!there || (carried && (linkText(store.get()) !== page.link || store.get().name !== (page.name ?? null) || (typeof page.shapes === "string" && shapesText(store.get().settings.drawings) !== page.shapes)))) {
     const { state, opened } = openLink(allFonts(catalog), page.link);
     // A changed font without its entry was deleted from My fonts: the next visit doesn't bring it back there.
     const good = opened.kind === "shared" ? !!carried || opened.changes === 0 : opened.kind === "older" && !!carried;

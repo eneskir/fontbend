@@ -91,7 +91,7 @@ export function changed(file: string, text: string): { readonly source: Source; 
   let set: unknown;
   try { set = JSON.parse(text); } catch (e) { throw new Error(`the change is not JSON: ${(e as Error).message}`); }
   if (!isObject(set) || !Object.keys(set).length) throw new Error(`write the change with the file's own keys: ${list(KEYS)}`);
-  const next = dataOf(file), touched: string[] = [];
+  const next = dataOf(file), touched: string[] = [], leaves = !!set.alphabet && !set.font && next.font !== undefined;
   for (const [key, value] of Object.entries(set)) {
     if (value === null && next[key] === undefined) throw new Error(`there is no "${key}" to take away`);
     if (!isObject(value)) { if (value === null) delete next[key]; else next[key] = value; touched.push(key); continue; }
@@ -105,7 +105,10 @@ export function changed(file: string, text: string): { readonly source: Source; 
   }
   // One start takes the other's place.
   if (set.font && !set.alphabet) delete next.alphabet;
-  if (set.alphabet && !set.font && next.font !== undefined) { delete next.font; if (!set.axes) delete next.axes; }
+  if (leaves) {
+    delete next.font;
+    if (isObject(set.axes)) next.axes = Object.fromEntries(Object.entries(set.axes).filter(([, v]) => v !== null)); else delete next.axes;
+  }
   return { source: readSource(JSON.stringify(next)), touched };
 }
 

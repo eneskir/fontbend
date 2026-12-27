@@ -118,6 +118,30 @@ describe("work kept in My fonts", () => {
     expect(a.mine.versions().map((v) => v.label)).toEqual(["Draft"]);
   });
 
+  it("leaves a font another tab changed as it is when Undo goes back to it", () => {
+    const { a, first } = two();
+    a.mine.openId(kept().find((e) => e.id !== first)!.id); rest();
+    const b = tab();
+    b.mine.openId(first); b.space(42); rest(); a.told();
+    a.steps.undo.click(); rest();
+    expect(a.at).toBe(10);
+    expect(spaces()).toEqual([10, 20, 42]);
+  });
+
+  it("keeps both where another tab changed the font just before a language change", async () => {
+    const a = tab();
+    a.space(10); rest();
+    const b = tab(), page = await import("./page");
+    b.mine.openLatest(); rest();
+    a.space(42); rest();
+    expect(page.carryPage(b.store, b.mine, {})).toBe(true);
+    vi.resetModules();
+    const again = await import("./page"), c = tab();
+    expect(again.comeBack(c.store, catalog, c.mine)).toBe(true); rest();
+    expect(c.at).toBe(10);
+    expect(spaces()).toEqual([10, 42]);
+  });
+
   it("is written as soon as the page is hidden", () => {
     const a = tab();
     a.space(55); a.say("visibilitychange");

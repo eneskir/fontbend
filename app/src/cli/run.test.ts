@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readEffect } from "../core/effects";
+import { paper, photo, WRITTEN } from "../core/handPaper.fixture";
+import type { Gray } from "../core/handwriting";
 import { lettersOf } from "../core/letters";
 import { readTables } from "../core/sfnt";
 import { axisRanges } from "../core/variation";
+import { variantKey } from "../core/variants";
 import { charsOf } from "./engine";
 import { folder } from "./folder.fixture";
 import { HELP } from "./run";
@@ -157,5 +160,49 @@ describe("the commands", () => {
     await f.run("change", "a.json", '{"name": "B"}');
     expect(JSON.parse(f.text("a.json"))).toMatchObject({ name: "B", space: 300 });
     expect((await f.run("make", "a.json")).say).toMatch(/listed in programs as "B wsp[0-9]+"/);
+  }, 60000);
+});
+
+describe("photos of the handwriting sheet", () => {
+  /** A grey PNG, as the folder's own inflate takes it: not packed. */
+  const png = ({ width, height, data }: Gray) => {
+    const rows = new Uint8Array((width + 1) * height), part = (type: string, body: Uint8Array) => { const out = new Uint8Array(body.length + 12); new DataView(out.buffer).setUint32(0, body.length); out.set([...type].map((c) => c.charCodeAt(0)), 4); out.set(body, 8); return out; };
+    for (let y = 0; y < height; y++) rows.set(data.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
+    const head = new Uint8Array(13), v = new DataView(head.buffer);
+    v.setUint32(0, width); v.setUint32(4, height); head[8] = 8;
+    const parts = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), part("IHDR", head), part("IDAT", rows), part("IEND", new Uint8Array())], out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+  const page = (n: number, written: typeof WRITTEN) => png(photo(paper(n, written, "pt"), 1000, 1400, [{ x: 80, y: 90 }, { x: 900, y: 80 }, { x: 920, y: 1290 }, { x: 100, y: 1300 }], n + 1));
+
+  it("become a font of those letters, which take turns where they were written twice", async () => {
+    const f = folder(), second = variantKey("l", 1);
+    await f.around.write("1.png", page(0, { O: WRITTEN.O!, l: WRITTEN.l! }));
+    await f.around.write("2.png", page(1, { [second]: WRITTEN.i! }));
+    await f.around.write("3.jpg", new Uint8Array(30));
+    const { say, data } = await f.run("hand", "my-hand.json", "1.png", "2.png", "3.jpg");
+    expect(say).toContain("3 letters from 2 pages are in my-hand.json");
+    expect(say).toContain("3.jpg: it is not a JPEG or PNG photo");
+    expect((data as { letters: string[] }).letters.sort()).toEqual(["O", "l", second].sort());
+    const file = JSON.parse(f.text("my-hand.json"));
+    expect(file).toMatchObject({ name: "My Hand", alphabet: "none" });
+    expect(file.settings).toContain("live=hand");
+    await f.run("make", "my-hand.json");
+    const font = f.files.get("my-hand.ttf")!;
+    expect(charsOf(font).has(79)).toBe(true);
+    expect(new TextDecoder("latin1").decode(readTables(font).get("GSUB")!)).toContain("calt");
+  }, 60000);
+
+  it("change only the letters they show in a font that is there, and say what is wrong with them", async () => {
+    const f = folder();
+    await f.run("new", "a.json");
+    await f.around.write("1.png", page(0, { O: WRITTEN.O! }));
+    await f.run("hand", "a.json", "1.png");
+    expect(JSON.parse(f.text("a.json"))).toMatchObject({ alphabet: { stem: expect.any(Number) }, letters: { O: { shapes: expect.any(Array) } } });
+    await f.around.write("desk.png", png({ width: 60, height: 60, data: new Uint8Array(3600).fill(200) }));
+    await expect(f.run("hand", "a.json", "desk.png")).rejects.toThrow("desk.png: no sheet found");
+    await expect(f.run("hand", "a.json")).rejects.toThrow("which photos");
   }, 60000);
 });

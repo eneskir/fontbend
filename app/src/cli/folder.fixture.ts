@@ -14,6 +14,7 @@ export function folder() {
     exists: async (path) => files.has(path),
     font: async (file) => catalogFiles.find(([name]) => file.path.endsWith(`/${name}`))![1],
     deflate: (bytes) => bytes,
+    inflate: (bytes) => bytes,
     instancer: () => initSubset({}).then(loadInstancer),
     shaper: () => loadShaper(initShaper),
   };

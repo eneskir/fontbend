@@ -13,3 +13,6 @@ declare module "node:fs" {
   export function readFileSync(file: URL): Uint8Array;
   export function statSync(path: URL): { readonly size: number };
 }
+declare module "node:zlib" {
+  export function inflateSync(data: Uint8Array): Uint8Array;
+}

@@ -33,11 +33,12 @@ const TOOLS: readonly Tool[] = [
   { name: "check", description: "What is off, in numbers: strokes, heights, pinched bends, points too many, pairs that stand out.", takes: { file: FILE }, needs: ["file"], reads: true, args: (a) => [a.file as string] },
   { name: "make", description: "Makes the font (.ttf) and the project (.fontbend) a person opens on fontbend.com.", takes: { file: FILE, weights: ["yes", "with a Weight slider, thin to black"] }, needs: ["file"], args: (a) => [a.file as string, ...(a.weights ? ["--weights"] : [])] },
   { name: "take", description: "Brings what a person changed in Fontbend back into the file, and lists it.", takes: { file: FILE, project: ["text", "the .fontbend file they saved"] }, needs: ["file", "project"], args: (a) => [a.file as string, a.project as string] },
+  { name: "hand", description: "Letters from photos (JPEG, PNG) of the handwriting sheet printed on fontbend.com. A new file gets only those.", takes: { file: FILE, photos: ["texts", "files in the folder, such as page-1.jpg"] }, needs: ["file", "photos"], args: (a) => [a.file as string, ...(a.photos as string[])] },
   { name: "fonts", description: "Open fonts to start from, by name or kind (serif, sans, slab, display, mono, handwriting).", takes: { word: ["text", "a part of the name, or a kind"] }, needs: [], reads: true, args: (a) => (a.word === undefined ? [] : [a.word as string]) },
 ];
 /** The one tool that needs a program around it to wait for a page. */
 const CONNECT: Tool = { name: "connect", description: "Works on the font a person has open on fontbend.com, live: gives a code they enter there. Use it when they ask to connect to Fontbend. A new file gets their font; one that is there opens on their page.", takes: { file: FILE }, needs: ["file"] };
-const WRITES = ["change", "take"];
+const WRITES = ["change", "take", "hand"];
 const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" }, yes: { type: "boolean" } };
 const listed = (tools: readonly Tool[]) => tools.map(({ name, description, takes, needs, reads }) => ({
   name, description, annotations: { readOnlyHint: !!reads, destructiveHint: false, openWorldHint: false },

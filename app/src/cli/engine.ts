@@ -4,14 +4,14 @@
  */
 import { assemble, inPlace } from "../core/assemble";
 import { reach } from "../core/axis";
-import { blankFont, BLANK_FAMILY, BLANK_SHA256 } from "../core/blank";
+import { blankFont, BLANK_FAMILY, BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import { fontMaker } from "../core/build";
 import type { CatalogFont, FontFile } from "../core/catalog";
 import { codingChars } from "../core/coding";
 import { withDrawings } from "../core/colour";
 import { homesText } from "../core/drawnWeight";
 import { defaultFamily, fileStem, madeNames, menuName } from "../core/download";
-import { setAxis, setDrawings, setKerns, setKit, setPairing, setWordSpacing, startEditing, withShapes, type EditorState } from "../core/editor";
+import { setAxis, setDrawings, setHandwriting, setKerns, setKit, setPairing, setWordSpacing, startEditing, withShapes, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
 import { keptVariable, slidingFont } from "../core/family";
@@ -20,6 +20,7 @@ import { drawnOf, KIT_PARTS, kitLetters } from "../core/kit";
 import { lettersOf } from "../core/letters";
 import { keyText, readKey } from "../core/ligatures";
 import { linkText, openLink } from "../core/link";
+import { heightsOf } from "../core/metrics";
 import { openedFont, readFontFile } from "../core/open";
 import { readProject, writeProject } from "../core/project";
 import { scriptChars } from "../core/scripts";
@@ -29,6 +30,7 @@ import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "..
 import { decodeSettings, lookOf } from "../core/settings";
 import { inColumns, WORD_SPACING } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
+import type { Outline } from "../core/svg";
 import { infoOf, type About } from "./about";
 import { drawnLetter, letterText, type LetterText, type Source } from "./source";
 import { sized, sizeOf, sizesIn } from "./sizes";
@@ -173,8 +175,18 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
   }
 
   /** The font file with what a person changed in its project. */
-  async function take(source: Source, project: string): Promise<Taken> {
-    const mine = await stateOf(source), theirs = await openProject(project), { wordSpacing: was } = mine.settings, { wordSpacing: is } = theirs.settings;
+  const take = async (source: Source, project: string): Promise<Taken> => into(source, await openProject(project));
+  /** The font file with letters written by hand, as the sheet's reader outlines them (core/handwriting). */
+  const write = async (source: Source, letters: Readonly<Record<string, Outline>>): Promise<Taken> => into(source, setHandwriting(await stateOf(source), letters));
+  /** How tall the font's capitals are, in thousandths of an em. */
+  async function capOf(source: Source): Promise<number> {
+    if (source.font === undefined) return BLANK_HEIGHTS.capHeight!;
+    const state = await stateOf(source), heights = heightsOf(await assembled(state))?.(numbersOf(state));
+    return heights?.capHeight ? (heights.capHeight * 1000) / heights.em : BLANK_HEIGHTS.capHeight!;
+  }
+
+  async function into(source: Source, theirs: EditorState): Promise<Taken> {
+    const mine = await stateOf(source), { wordSpacing: was } = mine.settings, { wordSpacing: is } = theirs.settings;
     const spaces = source.space === undefined && !is ? null : [(await spaceOf(mine)) + was, (await spaceOf(theirs)) + is] as const;
     const { source: made, changes: said } = taken(source, mine, theirs, spaces), before = homesOf(mine), homes = homesOf(theirs), changes = [...said];
     for (const [c, now] of Object.entries(homes)) if (c in before && before[c] !== now) changes.push(`${c}: ${now === null ? "stays as it is at every weight" : `follows the weight from ${now}`}`);
@@ -199,7 +211,7 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     return (await take({ name: theirs.name ?? defaultFamily(theirs.font), ...start, letters: {} }, project)).source;
   }
 
-  return { stateOf, make, projectOf, openProject, sourceOf, homed, letter, take };
+  return { stateOf, make, projectOf, openProject, sourceOf, homed, letter, take, write, capOf };
 }
 
 /** An alphabet of one's own has no pairs but Fontbend's; an open font brings its own. */

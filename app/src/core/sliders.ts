@@ -112,3 +112,28 @@ export function flipped(axis: Axis): Axis {
     ...(axis.synthetic ? { synthetic: axis.synthetic } : {}),
   };
 }
+
+/** How far a finger goes, in pixels, before it is clear whether it slides or scrolls. */
+const SURE = 6;
+
+/**
+ * A finger on a slider. The browser moves a slider the moment it is touched, so a page scrolled by a swipe that
+ * starts on one would change its number. The number waits: a finger that goes sideways slides, one that is lifted
+ * where it came down sets it there, and one that scrolls changes nothing.
+ */
+export function fingerHold(): { down(x: number, y: number): void; move(x: number, y: number): void; holds(value: number): boolean; up(): number | null; cancel(): void } {
+  let from: readonly [number, number] | null = null, scrolls = false, wanted: number | null = null;
+  const cancel = () => { from = wanted = null; scrolls = false; };
+  return {
+    down: (x, y) => { cancel(); from = [x, y]; },
+    move: (x, y) => {
+      if (!from || scrolls) return;
+      const dx = Math.abs(x - from[0]), dy = Math.abs(y - from[1]);
+      if (Math.max(dx, dy) < SURE) return;
+      if (dx > dy) cancel(); else scrolls = true;
+    },
+    holds: (value) => { if (!from) return false; wanted = value; return true; },
+    up: () => { const v = scrolls ? null : wanted; cancel(); return v; },
+    cancel,
+  };
+}

@@ -31,7 +31,7 @@ import { picturePanel } from "./picture";
 import { sheetPanel } from "./sheet";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
-import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, glyphCount, sampleFamilies, startedLoad } from "./faces";
+import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, glyphCount, loadPreview, loadStretched, sampleFamilies, startedLoad } from "./faces";
 import { MakeError, convertFont, cutFont, lineFiles, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -482,6 +482,15 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
   const webFaces = (web: string): readonly WebFace[] => made!.fonts.map((f) => (web === "otf" ? f.fixed : { names: f.names, settings: f.settings, ...(web === "woff2" && f.parts && inParts() ? { parts: f.parts } : {}) }));
   const cssNow = (web: NonNullable<ReturnType<typeof webFormat>>) => webCss(webFaces(web), source().axes, store.get().font.category, web, made!.stands);
 
+  // While a letter is drawn the sample does not load the font made of it, so the name asks for it here, unseen until it is there.
+  let named = "";
+  const nameIn = (font: CatalogFont) => {
+    named = font.id;
+    preview.style.visibility = "hidden";
+    const seen = () => { if (named === font.id) preview.style.visibility = ""; };
+    loadPreview(font).then(() => { seen(); return loadStretched(font); }).catch(seen);
+  };
+
   const show = () => {
     const s = store.get();
     readChoices();
@@ -497,6 +506,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
     preview.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
+    if (named !== s.font.id) nameIn(s.font);
     preview.style.fontVariationSettings = drawnSettings(s);
     preview.style.fontFeatureSettings = featureSettings(s);
     const stem = fileStem(names);

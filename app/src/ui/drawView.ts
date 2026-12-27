@@ -312,11 +312,22 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     drag = move;
     dropped = done;
   };
+  // Where the page is longer than the screen and the whole letter shows, an upright swipe scrolls the page.
+  const scrolling = (e: PointerEvent) => {
+    const from = !own && document.documentElement.scrollHeight > innerHeight + 1 ? scrollY : null;
+    let scrolls: boolean | null = from === null ? false : null;
+    return (m: PointerEvent): boolean => {
+      const dx = Math.abs(m.clientX - e.clientX), dy = Math.abs(m.clientY - e.clientY);
+      if (scrolls === null && Math.max(dx, dy) > 6) scrolls = dy > 1.5 * dx;
+      if (scrolls) scrollTo(0, from! - (m.clientY - e.clientY));
+      return !!scrolls;
+    };
+  };
   // By touch only what is chosen moves: a swipe over anything else moves the canvas, and a tap chooses it.
   const swipe = (e: PointerEvent, tap: () => void) => {
-    const from = view;
+    const from = view, page = scrolling(e);
     let moved = false;
-    begin(e, (_, m) => { if (!(moved ||= Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 6)) return; view = { ...from, x: from.x + m.clientX - e.clientX, y: from.y + m.clientY - e.clientY }; own = true; draw(); }, () => { if (!moved) tap(); });
+    begin(e, (_, m) => { if (!(moved ||= Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 6) || page(m)) return; view = { ...from, x: from.x + m.clientX - e.clientX, y: from.y + m.clientY - e.clientY }; own = true; draw(); }, () => { if (!moved) tap(); });
   };
   // Two fingers move and zoom the canvas; what the first one had begun to change is put back.
   const fingers = new Map<number, Pt>();
@@ -392,10 +403,15 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const side = Math.abs(p.x - before.advance) * view.k < reach - 2 ? "right" : Math.abs(p.x) * view.k < reach - 2 ? "left" : null, room = roomOf(before);
     const edge = nearestEdge(before.shapes, p), under = (e.target as Element).closest<SVGElement>("[data-shape]");
     const onEdge = edge && edge.far * view.k < reach - 2 ? edge.shape : null;
-    // By touch only at the foot, where the room's numbers stand: a swipe from beside the letter moves the canvas.
-    if (side && onEdge === null && (!touched || first.y > svg.getBoundingClientRect().bottom - 56)) {
-      const from = view;
+    // By touch a level drag moves the side, an upright one the page or the canvas; at the foot, where the room's numbers stand, any does.
+    if (side && onEdge === null) {
+      const from = view, page = scrolling(e);
+      let level: boolean | null = !touched || first.y > svg.getBoundingClientRect().bottom - 56 ? true : null;
       return begin(e, (q, m) => {
+        const dx = m.clientX - first.x, dy = m.clientY - first.y;
+        if (level === null && Math.hypot(dx, dy) > 6) level = Math.abs(dx) > 1.5 * Math.abs(dy);
+        if (level === null) return;
+        if (!level) { if (!page(m)) { view = { ...from, x: from.x + dx, y: from.y + dy }; own = true; draw(); } return; }
         if (!going(m)) return;
         own = true;
         if (side === "right") return desk.show(room ? setRoom(before, "right", room.right + q.x - p.x) : { ...before, advance: Math.max(0, Math.round(before.advance + q.x - p.x)) });
@@ -420,10 +436,12 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       }, () => { if (!moved && together) desk.select({ shape, spots: [] }); finish(); });
     }
     // Nothing under the pointer: a box around the points to choose.
-    const kept = e.shiftKey ? desk.selection.spots : [];
-    begin(e, (q, m) => { if (going(m)) { marquee = { a: p, b: q }; draw(); } }, () => {
+    const kept = e.shiftKey ? desk.selection.spots : [], page = touched ? scrolling(e) : () => false;
+    let scrolled = false;
+    begin(e, (q, m) => { if (page(m)) { scrolled = true; marquee = null; } else if (going(m)) { marquee = { a: p, b: q }; draw(); } }, () => {
       const box = marquee;
       marquee = null;
+      if (scrolled) return;
       if (!box) return desk.select({ shape: null, spots: [] });
       const [l, r] = [box.a.x, box.b.x].sort((a, b) => a - b), [b, u] = [box.a.y, box.b.y].sort((a, b) => a - b);
       const inside = before.shapes.flatMap((s, i) => s.nodes.flatMap((q, node) => (q.x >= l! && q.x <= r! && q.y >= b! && q.y <= u! ? [{ shape: i, node }] : [])));

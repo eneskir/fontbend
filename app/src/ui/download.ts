@@ -293,7 +293,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   const cssCode = h("pre", { class: "css-code" });
   const cssView = h("details", { class: "use-help" }, h("summary", {}, t("download.cssShow")), cssCode);
   // The whole project as a file (core/project), with the user's own font file in it, to go on later or elsewhere.
-  const saveProject = h("button", { class: "line-button", type: "button", onclick: async () => {
+  const saveProject = h("button", { class: "secondary-button", type: "button", onclick: async () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
     const font = base.local ? { fileName: base.local.fileName, bytes: await fontBytes(base.files.upright) } : null;
     const text = writeProject(s, linkText(s), font, versions());

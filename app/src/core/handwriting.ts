@@ -1,72 +1,82 @@
 /**
  * Handwriting to letters: a template to print, then a photo or scan of it, written on, read back into
  * one outline per character. The template's four corner squares find and straighten the page (the hollow
- * one is its top left, so a page turned any way round reads); three boxes between the top two say which
- * page it is. Each character keeps the size and the place on the line it was written at: the printed
+ * one is its top left, so a page turned any way round reads); the boxes between the top two say which
+ * page of which language it is. Each character keeps the size and the place on the line it was written at: the printed
  * baseline and cap line map to the font's. The guide lines are printed light grey, lighter than any pen,
  * and only marks darker than halfway from the paper to the corner squares count as ink.
  */
-import { BLANK_CHARS } from "./blank";
+import { HAND_COLS, handPages, keysOf, OLD_COLS, OLD_PAGES, pageNumber, type HandTimes } from "./handSheets";
 import { inkPath, type Contour, type Outline, type Pt } from "./svg";
+import { variantOf } from "./variants";
 
 /** The template, in millimetres: an area that fits A4 and US Letter. */
 export const SHEET = { width: 184, height: 250 } as const;
 const MARK = 10, HOLE = 4;
-const COLS = 6, ROWS = 8, PITCH_X = 29, PITCH_Y = 27, BOX_W = 25, BOX_H = 22, LABEL = 4;
-const GRID_X = (SHEET.width - COLS * PITCH_X) / 2 + (PITCH_X - BOX_W) / 2, GRID_Y = 14;
-/** The lines inside a box, from its top: cap height is 12 mm, as 700 of the font's 1000. */
-const CAP = 5, BASE = 17, X_LINE = BASE - (12 * 500) / 700;
+/** Where the boxes are, and the lines inside one from its top. */
+type Grid = { readonly cols: number; readonly x: number; readonly y: number; readonly across: number; readonly down: number; readonly width: number; readonly height: number; readonly cap: number; readonly base: number };
+const GRID: Grid = { cols: HAND_COLS, x: 1.7, y: 14.6, across: 26.2, down: 25.2, width: 23.4, height: 21, cap: 4.9, base: 16.2 };
+/** Pages printed before the languages came. */
+const OLD_GRID: Grid = { cols: OLD_COLS, x: 7, y: 18, across: 29, down: 27, width: 25, height: 22, cap: 5, base: 17 };
+/** Cap height in millimetres, as 700 of the font's 1000. */
+const tallOf = (g: Grid) => g.base - g.cap, xLine = (g: Grid) => g.base - (tallOf(g) * 500) / 700;
 /** Pixels per millimetre a box is read at. */
 const RES = 10;
-/** The code boxes: three bits of the page number plus one. */
-const CODE = [81.5, 89, 96.5].map((x) => ({ x, y: 2, size: 6 }));
-
-/** The characters of each page, in reading order. */
-export const HAND_PAGES: readonly (readonly string[])[] = ((all) => {
-  const per = COLS * ROWS, pages: string[][] = [];
-  for (let i = 0; i < all.length; i += per) pages.push(all.slice(i, i + per));
-  return pages;
-})([...BLANK_CHARS]);
+/**
+ * The code boxes. Nine bits are the page's number (core/handSheets), the lowest first, and the tenth makes the count
+ * of black ones even. The old pages had the first three only, one of them black.
+ */
+const CODE = [81.5, 89, 96.5, 104, 119, 126.5, 134, 149, 156.5, 164].map((x) => ({ x, y: 2, size: 6 }));
+const codeOf = (number: number): readonly boolean[] => {
+  const bits = Array.from({ length: CODE.length - 1 }, (_, i) => ((number >> i) & 1) === 1);
+  return [...bits, bits.filter(Boolean).length % 2 === 1];
+};
+/** What the code boxes say: a page's keys, and the grid they are in. */
+function pageBy(bits: readonly boolean[]): { readonly keys: readonly string[]; readonly grid: Grid } | null {
+  if (bits.filter(Boolean).length % 2) {
+    const old = bits.slice(3).some(Boolean) ? undefined : OLD_PAGES[(bits[0] ? 4 : 0) + (bits[1] ? 2 : 0) + (bits[2] ? 1 : 0) - 1];
+    return old ? { keys: old, grid: OLD_GRID } : null;
+  }
+  const keys = keysOf(bits.slice(0, -1).reduce((n, on, i) => n + (on ? 1 << i : 0), 0));
+  return keys && { keys, grid: GRID };
+}
 
 /** The top left of the box of the `i`th character of a page. */
-const boxAt = (i: number): Pt => ({ x: GRID_X + (i % COLS) * PITCH_X, y: GRID_Y + Math.floor(i / COLS) * PITCH_Y + LABEL });
-
-/** Where a character is written: its page and its box's top left, in millimetres; and the box's lines, from its top. */
-export const handBox = (c: string): { page: number; x: number; y: number } | null => {
-  const page = HAND_PAGES.findIndex((p) => p.includes(c));
-  return page < 0 ? null : { page, ...boxAt(HAND_PAGES[page]!.indexOf(c)) };
-};
-export const HAND_LINES = { cap: CAP, x: X_LINE, base: BASE, width: BOX_W, height: BOX_H } as const;
+const boxAt = (g: Grid, i: number): Pt => ({ x: g.x + (i % g.cols) * g.across, y: g.y + Math.floor(i / g.cols) * g.down });
+export const handBox = (i: number): Pt => boxAt(GRID, i);
+export const HAND_LINES = { cap: GRID.cap, x: xLine(GRID), base: GRID.base, width: GRID.width, height: GRID.height } as const;
 
 const MARKS: readonly Pt[] = [{ x: 0, y: 0 }, { x: SHEET.width - MARK, y: 0 }, { x: SHEET.width - MARK, y: SHEET.height - MARK }, { x: 0, y: SHEET.height - MARK }];
 const markCentre = (k: number): Pt => ({ x: MARKS[k]!.x + MARK / 2, y: MARKS[k]!.y + MARK / 2 });
 
 const xml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.codePointAt(0)};`);
 
-/** Page `page` of the template as SVG, `title` and `hint` printed on it in the reader's language. */
-export function templateSvg(page: number, title: string, hint: string): string {
-  const chars = HAND_PAGES[page] ?? [];
-  const code = page + 1;
+/** Page `page` of a language's template as SVG, `title` and `hint` printed on it in the reader's language. */
+export function templateSvg(lang: string, times: HandTimes, page: number, title: string, hint: string): string {
+  const pages = handPages(lang, times), g = GRID, code = codeOf(pageNumber(lang, page));
   const parts = [
     ...MARKS.map((m) => `<rect x="${m.x}" y="${m.y}" width="${MARK}" height="${MARK}"/>`),
     `<rect x="${(MARK - HOLE) / 2}" y="${(MARK - HOLE) / 2}" width="${HOLE}" height="${HOLE}" fill="#fff"/>`,
-    ...CODE.map((b, i) => ((code >> (2 - i)) & 1
+    ...CODE.map((b, i) => (code[i]
       ? `<rect x="${b.x}" y="${b.y}" width="${b.size}" height="${b.size}"/>`
       : `<rect x="${b.x + 0.15}" y="${b.y + 0.15}" width="${b.size - 0.3}" height="${b.size - 0.3}" fill="none" stroke="#000" stroke-width="0.3"/>`)),
-    `<text x="14" y="6.5" font-size="3.2">${xml(title)} ${code}/${HAND_PAGES.length}</text>`,
+    `<text x="14" y="6.5" font-size="3.2">${xml(title)} ${page + 1}/${pages.length}</text>`,
     `<text x="14" y="${SHEET.height - 3}" font-size="2.8">${xml(hint)}</text>`,
-    ...chars.map((c, i) => {
-      const b = boxAt(i);
+    ...(pages[page] ?? []).map((key, i) => {
+      const b = boxAt(g, i), other = variantOf(key);
       return [
-        `<text x="${b.x}" y="${b.y - 1.3}" font-size="3.2">${xml(c)}</text>`,
-        `<rect x="${b.x}" y="${b.y}" width="${BOX_W}" height="${BOX_H}" fill="none" stroke="#bbb" stroke-width="0.25"/>`,
-        `<line x1="${b.x}" x2="${b.x + BOX_W}" y1="${b.y + BASE}" y2="${b.y + BASE}" stroke="#bbb" stroke-width="0.3"/>`,
-        ...[CAP, X_LINE].map((y) => `<line x1="${b.x}" x2="${b.x + BOX_W}" y1="${b.y + y}" y2="${b.y + y}" stroke="#ccc" stroke-width="0.2" stroke-dasharray="1 1"/>`),
+        `<text x="${b.x}" y="${b.y - 0.9}" font-size="3.2">${xml(other?.char ?? key)}${other ? `<tspan dx="1" font-size="2.4" fill="#777">${other.set + 1}</tspan>` : ""}</text>`,
+        `<rect x="${b.x}" y="${b.y}" width="${g.width}" height="${g.height}" fill="none" stroke="#bbb" stroke-width="0.25"/>`,
+        `<line x1="${b.x}" x2="${b.x + g.width}" y1="${b.y + g.base}" y2="${b.y + g.base}" stroke="#bbb" stroke-width="0.3"/>`,
+        ...[g.cap, xLine(g)].map((y) => `<line x1="${b.x}" x2="${b.x + g.width}" y1="${b.y + y}" y2="${b.y + y}" stroke="#ccc" stroke-width="0.2" stroke-dasharray="1 1"/>`),
       ].join("");
     }),
   ];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET.width}mm" height="${SHEET.height}mm" viewBox="0 0 ${SHEET.width} ${SHEET.height}" font-family="sans-serif">${parts.join("")}</svg>`;
 }
+
+/** The longest side a photo is read at: about 13 pixels a millimetre on the template, enough for a 0.5 mm pen. */
+export const MAX_SIDE = 3200;
 
 /** An image as one brightness byte per pixel, 0 black. */
 export type Gray = { readonly width: number; readonly height: number; readonly data: Uint8Array };
@@ -79,7 +89,7 @@ export function grayOf(rgba: Uint8ClampedArray | Uint8Array, width: number, heig
 }
 
 export type PageRead =
-  | { readonly ok: true; readonly page: number; readonly outlines: Readonly<Record<string, Outline>>; readonly empty: readonly string[]; readonly touching: readonly string[] }
+  | { readonly ok: true; /** What the boxes are for: a character, or its second or third shape (core/variants). */ readonly keys: readonly string[]; readonly outlines: Readonly<Record<string, Outline>>; readonly empty: readonly string[]; readonly touching: readonly string[] }
   | { readonly ok: false; readonly problem: "notFound" | "unknownPage" | "tooDark" };
 
 /** A projective map from template millimetres to image pixels. */
@@ -101,19 +111,17 @@ export function readPage(img: Gray, cap = 700): PageRead {
   // Paper: the empty strip right of the code boxes.
   const paper = (mean(110, 1, 8) + mean(140, 1, 8)) / 2;
   if (paper - black < 40) return { ok: false, problem: "tooDark" };
-  const code = CODE.reduce((n, b) => n * 2 + (mean(b.x + 1, b.y + 1, b.size - 2) < (paper + black) / 2 ? 1 : 0), 0);
-  const page = code - 1;
-  const chars = HAND_PAGES[page];
-  if (!chars) return { ok: false, problem: "unknownPage" };
-  const outlines: Record<string, Outline> = {}, empty: string[] = [], touching: string[] = [];
-  chars.forEach((c, i) => {
-    const cell = readBox(img, H, boxAt(i), black);
-    if (!cell) { empty.push(c); return; }
-    if (cell.touching) touching.push(c);
-    const outline = placeOutline(cell.contours, c, cap / (BASE - CAP));
-    if (outline) outlines[c] = outline; else empty.push(c);
+  const sheet = pageBy(CODE.map((b) => mean(b.x + 1, b.y + 1, b.size - 2) < (paper + black) / 2));
+  if (!sheet) return { ok: false, problem: "unknownPage" };
+  const { keys, grid } = sheet, outlines: Record<string, Outline> = {}, empty: string[] = [], touching: string[] = [];
+  keys.forEach((key, i) => {
+    const cell = readBox(img, H, grid, boxAt(grid, i), black);
+    if (!cell) { empty.push(key); return; }
+    if (cell.touching) touching.push(key);
+    const outline = placeOutline(cell.contours, variantOf(key)?.char ?? key, grid.base, cap / tallOf(grid));
+    if (outline) outlines[key] = outline; else empty.push(key);
   });
-  return { ok: true, page, outlines, empty, touching };
+  return { ok: true, keys, outlines, empty, touching };
 }
 
 // The page marks.
@@ -157,7 +165,7 @@ function isHollow(c: Blob, ink: Uint8Array, width: number): boolean {
 }
 
 /** The image made smaller by `scale`, each pixel the mean of those it covers. */
-function shrink(img: Gray, scale: number): Gray {
+export function shrink(img: Gray, scale: number): Gray {
   if (scale <= 1) return img;
   const width = Math.floor(img.width / scale), height = Math.floor(img.height / scale);
   const data = new Uint8Array(width * height);
@@ -265,8 +273,8 @@ function sample(img: Gray, p: Pt): number {
 const AROUND = 2, FRAME = 0.6;
 
 /** The ink of one box as contours in box millimetres (y down, from the box's top left); null when empty. */
-function readBox(img: Gray, H: Homography, box: Pt, black: number): { contours: Pt[][]; touching: boolean } | null {
-  const w = Math.round((BOX_W + 2 * AROUND) * RES), h = Math.round((BOX_H + 2 * AROUND) * RES);
+function readBox(img: Gray, H: Homography, grid: Grid, box: Pt, black: number): { contours: Pt[][]; touching: boolean } | null {
+  const w = Math.round((grid.width + 2 * AROUND) * RES), h = Math.round((grid.height + 2 * AROUND) * RES);
   const gray = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
     gray[y * w + x] = sample(img, project(H, { x: box.x - AROUND + (x + 0.5) / RES, y: box.y - AROUND + (y + 0.5) / RES }));
@@ -274,7 +282,7 @@ function readBox(img: Gray, H: Homography, box: Pt, black: number): { contours: 
   const sums = integral(gray, w, h), squares = integral(gray, w, h, true);
   const sorted = Uint8Array.from(gray).sort(), paper = sorted[Math.floor(sorted.length * 0.85)]!;
   const dark = paper - 0.45 * (paper - black);
-  const inside = (x: number, y: number) => x >= (AROUND + FRAME) * RES && x < (AROUND + BOX_W - FRAME) * RES && y >= (AROUND + FRAME) * RES && y < (AROUND + BOX_H - FRAME) * RES;
+  const inside = (x: number, y: number) => x >= (AROUND + FRAME) * RES && x < (AROUND + grid.width - FRAME) * RES && y >= (AROUND + FRAME) * RES && y < (AROUND + grid.height - FRAME) * RES;
   const ink = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!inside(x, y)) continue;
@@ -403,11 +411,11 @@ const CORNER = 50;
  * the ink's left edge after the side's room. Each simplified line becomes quadratic curves through the
  * middles of its sides, its sharp turns kept as corners.
  */
-function placeOutline(lines: Pt[][], c: string, unitsPerMm: number): Outline | null {
+function placeOutline(lines: Pt[][], c: string, base: number, unitsPerMm: number): Outline | null {
   if (!lines.length) return null;
   const all = lines.flat(), minX = Math.min(...all.map((p) => p.x)), maxX = Math.max(...all.map((p) => p.x));
   const side = sideOf(c);
-  const to = (p: Pt): Pt => ({ x: Math.round((p.x - minX) * unitsPerMm + side), y: Math.round((BASE - p.y) * unitsPerMm) });
+  const to = (p: Pt): Pt => ({ x: Math.round((p.x - minX) * unitsPerMm + side), y: Math.round((base - p.y) * unitsPerMm) });
   const contours: Contour[] = lines.map((line) => {
     const pts = line.map(to), n = pts.length;
     const mid = (i: number): Pt => { const a = pts[i % n]!, b = pts[(i + 1) % n]!; return { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) }; };

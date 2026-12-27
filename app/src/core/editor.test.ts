@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { axisValue, featureSettings, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setTracking, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
+import { axisValue, featureSettings, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setHandwriting, setKit, setLiving, setTracking, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
 import { KIT } from "./kit";
 import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
+import { variantKey } from "./variants";
 import data from "../catalog.json";
 
 const fonts = parseCatalog(data).fonts;
@@ -198,4 +199,21 @@ it("keeps joined letters and those that change with their neighbours while lette
   const start = startEditing(parseCatalog(data).fonts[0]!);
   expect(featureSettings(start)).toBe("normal");
   expect(featureSettings(setTracking(start, 20))).toBe('"liga" 1, "clig" 1, "calt" 1');
+});
+
+describe("letters written by hand", () => {
+  const l = { d: "M0 0L0 700L90 700L90 0Z", advance: 250 }, second = variantKey("l", 1);
+
+  it("take turns once one was written twice, and only then", () => {
+    expect(setHandwriting(startEditing(inter), { l }).settings.living).toBeNull();
+    const both = setHandwriting(startEditing(inter), { l, [second]: l });
+    expect(Object.keys(both.settings.drawings).sort()).toEqual(["l", second].sort());
+    expect(both.settings.living).toMatchObject({ kind: "hand" });
+    expect(openLink(fonts, linkText(both)).state.settings.living).toEqual(both.settings.living);
+  });
+
+  it("leave the variation the user set as it is", () => {
+    const set = setLiving(startEditing(inter), { kind: "hand", amount: 60 }, fonts);
+    expect(setHandwriting(set, { l, [second]: l }).settings.living).toEqual({ kind: "hand", amount: 60 });
+  });
 });

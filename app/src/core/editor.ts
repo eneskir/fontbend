@@ -8,7 +8,7 @@ import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
 import { codingText, type Coding } from "./coding";
 import type { Script } from "./scripts";
-import { livingText, type Living } from "./living";
+import { AMOUNT, livingText, type Living } from "./living";
 import { KERN_RANGE, kernRoom, pairChars, PAIRING, type Pairing } from "./kern";
 import { isPlain, TWEAKABLE, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
@@ -17,6 +17,7 @@ import { readShapes } from "./shapes";
 import { LEADING, ONE_WIDTH, TRACKING, WORD_SPACING, wordShare } from "./spacing";
 import { SUBSET_TEXT_MAX, type Subset } from "./subsets";
 import { oneLine, type SampleId } from "./samples";
+import { variantOf } from "./variants";
 
 /** The one owner of what the editor shows; every view is derived from it. */
 export type EditorState = {
@@ -212,6 +213,14 @@ export function setLiving(state: EditorState, living: Living | null, fonts: read
   if ((old && livingText(old)) === (living && livingText(living)) || (living?.kind === "font" && living.from === uprightFont(baseFont(state.font)).id)) return state;
   const { kit, tweaks, drawings, homes, kerns, pairing, coding, fill, figures, oneWidth, scripts } = state.settings;
   return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, living } };
+}
+
+/** Written letters in their places. Where some were written more than once, the letters go through their shapes as they repeat (core/living), each only a little changed. */
+export function setHandwriting(state: EditorState, written: Readonly<Record<string, Drawing>>): EditorState {
+  const next = setDrawings(state, written);
+  if (next.settings.living || !Object.keys(written).some(variantOf)) return next;
+  const living: Living = { kind: "hand", amount: AMOUNT.min };
+  return { ...next, font: withOwn(next.font, { living }), settings: { ...next.settings, living } };
 }
 
 /** The signs of code, the zero and the terminal's marks (core/coding); one that asks for nothing is none. */

@@ -40,8 +40,10 @@ export function licenseText(font: CatalogFont): string {
   const license = font.local?.license ?? "ofl";
   const taken = Object.values(font.mixed?.families ?? {});
   if (license === "unknown" || license === "own") {
-    const text = t(license === "own" ? "download.ownText" : "download.unknownText");
-    return taken.length ? `${text} ${t("download.takenText", { families: taken.join(", ") })}` : text;
+    const theirs = taken.length ? t("download.takenText", { families: taken.join(", ") }) : "";
+    // Drawn from nothing here, it is the user's to sell, until a letter comes from an open font.
+    const text = license === "unknown" ? t("download.unknownText") : baseFont(font).local?.sha256 !== BLANK_SHA256 ? t("download.ownText") : isOfl(font) ? "" : t("download.yoursText");
+    return [text, theirs].filter(Boolean).join(" ");
   }
   if (license === "reserved") return `${t("download.oflText")} ${t("download.reservedText")}`;
   return t("download.oflText");

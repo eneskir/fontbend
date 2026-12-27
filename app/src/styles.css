@@ -463,7 +463,7 @@ hr.menu-rule { margin: 4px 0; }
 .letter-whole { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
 .letter-ways { display: flex; flex-direction: column; align-items: flex-start; margin-top: 8px; }
 .letter-ways > .text-button { margin-left: -8px; }
-.letter-ways > .draw-hand { margin-top: 0; }
+.letter-ways > .draw-hand { width: 100%; margin-top: 16px; }
 .letter-another { margin: 4px 0 12px -8px; }
 .mix-add { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .mixing .input { background: var(--paper); }
@@ -474,6 +474,8 @@ hr.menu-rule { margin: 4px 0; }
 .variable-row .option-row { flex: 1; min-width: 0; }
 .draw-add + .text-button { margin-left: -8px; }
 .draw-hand { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.draw-hand-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; width: 100%; }
+.draw-hand-fields .input { background: var(--paper); }
 .draw-hand-buttons { display: flex; flex-wrap: wrap; margin-left: -8px; }
 .print-sheet { display: none; }
 @media print {

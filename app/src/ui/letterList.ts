@@ -68,6 +68,15 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
       fold.addEventListener("toggle", () => fill());
       return fold;
     }));
+  const rest = [...el.querySelectorAll<HTMLDetailsElement>(".letter-fold")];
+  /** A letter the user drew that no list has, such as one of another alphabet, gets a place among the rest. */
+  const listDrawn = () => {
+    for (const c of desk.drawnKeys) {
+      if (cells.has(c) || variantOf(c) || joins(c)) continue;
+      const fold = rest[LETTER.test(c) ? 0 : 1]!;
+      fold.querySelector(".letter-cells")!.append(cell(c, fold));
+    }
+  };
   // One stop for Tab; the arrows go from letter to letter, across the groups.
   el.addEventListener("keydown", (e) => {
     const all = [...el.querySelectorAll<HTMLButtonElement>(".letter-cell")].filter((c) => c.closest("details")?.open !== false), i = all.indexOf(document.activeElement as HTMLButtonElement);
@@ -86,6 +95,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
       const joined = desk.joined;
       joined.forEach(joinCell);
       listOthers();
+      listDrawn();
       // A letter opened from the text shows where it is.
       if (shown !== desk.char) { shown = desk.char; const fold = cells.get(shown)?.fold; if (fold) fold.open = true; }
       for (const [c, item] of cells) {

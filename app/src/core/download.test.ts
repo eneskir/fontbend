@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withSynthetic } from "./axis";
+import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
 import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, menuName, nameHint, titled } from "./download";
@@ -74,7 +75,15 @@ describe("a font file the user opened", () => {
   it("goes with OFL.txt whatever its own license is once letters of an OFL font are in it", () => {
     const mixed = { ...opened("unknown"), mixed: { families: { fraunces: "Fraunces" }, credits: { fraunces: "Copyright 2018 The Fraunces Project Authors" } } } as unknown as CatalogFont;
     expect([font, opened("ofl"), opened("reserved"), opened("unknown"), mixed].map(isOfl)).toEqual([true, true, true, false, true]);
-    expect(licenseText(mixed)).toBe("License unknown. Use the font only as its license allows. Letters from Fraunces are under the OFL, so share the font with OFL.txt.");
+    expect(licenseText(mixed)).toBe("License unknown. Use the font only as its license allows. Letters from Fraunces are under the OFL. Include OFL.txt and never sell it alone.");
+  });
+  it("says a font drawn from nothing may be sold, unless letters of an open font are in it", () => {
+    const drawn = { ...font, local: { sha256: BLANK_SHA256, fileName: "Blank.ttf", license: "own" } } as CatalogFont;
+    expect([licenseText(drawn), isOfl(drawn)]).toEqual(["This font is yours. You can sell it.", false]);
+    const mixed = { ...drawn, mixed: { families: { inter: "Inter" }, credits: { inter: "Copyright 2016 The Inter Project Authors" } } } as unknown as CatalogFont;
+    expect([licenseText(mixed), isOfl(mixed)]).toEqual(["Letters from Inter are under the OFL. Include OFL.txt and never sell it alone.", true]);
+    // A font made here that someone sent: it is its maker's.
+    expect(licenseText({ ...drawn, local: { ...drawn.local!, sha256: "ab".repeat(32) } })).toBe("Drawn in Fontbend. Its maker decides how it may be used.");
   });
   it("says when the made font needs a name of its own; a trademark is said at the name field instead", () => {
     const rights = "Free for any project. Keep the copyright lines in the font and never sell the file alone.";

@@ -28,5 +28,8 @@ export function readAbout(data: unknown, open: boolean): About {
 /** What the font file itself says of it. */
 export const infoOf = ({ designer, url, version, license }: About): FontInfo => ({ ...(designer && { designer }), ...(url && { url }), ...(version && { version }), ...(license && TERMS) });
 
+/** The license of a font made from open ones, under the copyright lines they came with. */
+export const openLicense = (copyrights: readonly (string | undefined)[]): string => `${copyrights.filter(Boolean).join("\n")}\n\n${ofl}`;
+
 /** The license's text, which has to go wherever the font goes. */
 export const licenseText = ({ designer, url }: About, year = new Date().getFullYear()): string => `Copyright ${year} ${designer!.trim()}${url ? ` (${url.trim()})` : ""}\n\n${ofl}`;

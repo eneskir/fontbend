@@ -5,13 +5,15 @@
 import catalogData from "../catalog.json";
 import ownFonts from "../own.json";
 import { parseCatalog, type CatalogFont, type FontFile } from "../core/catalog";
+import { isOfl } from "../core/download";
 import type { Instancer } from "../core/harfbuzz";
 import { KITS, KIT_IDS, type KitId } from "../core/kit";
 import { lettersOf } from "../core/letters";
 import { parseLibrary, withOwnFonts } from "../core/library";
+import { creditsOf } from "../core/mixing";
 import type { Shaper } from "../core/shaper";
 import { shapesFrom, type Shape } from "../core/shapes";
-import { licenseText } from "./about";
+import { licenseText, openLicense } from "./about";
 import { check } from "./check";
 import { charsOf, engine, savedByHand } from "./engine";
 import { look } from "./look";
@@ -34,16 +36,16 @@ export type Answer = { readonly say: string; readonly data: unknown };
 
 const USAGE = `fontbend makes a font from a small text file.
 
-  help drawing                     good fonts in numbers: read first
+  help drawing | settings          good fonts in numbers: read first; effects, room
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start
   letter <file> <letters>          letters as they are
   change <file> '{"letters": ...}' puts these in
   look <file> [--letters RQa] [--text "..."] [--only] [--before <earlier file>] [-o out.png]
                                    letters with points, the alphabet, your lines; --only: just them
   check <file>                     what is off, in numbers
-  make <file> [--weights]          <file>.ttf, .fontbend for fontbend.com; --weights: a Weight slider
+  make <file> [--weights]          <file>.ttf, .fontbend for fontbend.com; with a Weight slider
   take <file> <their.fontbend>     takes in their changes
-  fonts [word]                     open fonts to start from
+  fonts [word]                     to start from
   mcp [folder]                     these tools for an AI
   licenses                         of its parts
   --json                           as data`;
@@ -78,6 +80,24 @@ strokes   S thick where upright, B where level; then level, upright, across or r
           stroke S,B to 40,34 ... thinner towards its end
 pairs     spaced already; numbers add; "evenPairs": false: only them. One "advance" for all: a font for code
 about     "designer", "url", "version", "license": "OFL"`;
+/** What a font of the file takes besides, in the words of a share link. */
+export const SETTINGS = `What the file has no place of its own for goes into "settings", written as in a link of fontbend.com:
+{ "settings": "trk=20&fx=inline.24&fill=1" }
+
+trk     room between all letters, -100 to 300 thousandths of an em
+lh      line height in percent, 80 to 300
+opt     letter options the font has: ss01, cv05, zero, onum, tnum, with commas
+mix     letters from open fonts: fraunces.ag,playfair.R
+fx      an effect in every letter: outline.40, inline.24, stencil.45, shadow.70.12, glitch.60.3; colors after it: shadow.70.0.text.e4572e
+live    letters that change as they repeat: hand.40, or every 4th from another font: font.fraunces.4
+code    for a font for code: 7ffffffff.slash.term
+add     an alphabet the font lacks: cyrillic.literata,greek.inter
+fill=1  letters the font lacks, built from its own
+tf=1    figures of one width; mono=1: every letter
+lvl=1   lines as tall on every system
+sub     what stays: all, western-turkish, western, basic, or text with subt=ABC
+
+Sliders go into "axes", the rest has its own key in the file.`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
 export const DRAWING = `Drawing letters. The numbers are what is usual in 94 good sturdy fonts, in brackets where most lie.
 
@@ -129,7 +149,7 @@ const pictureOf = (path: string, options: Options) => options.o ?? `${stemOf(pat
 
 async function answer({ words, options }: ReturnType<typeof parted>, around: Around): Promise<Answer> {
   const [command = "help", path, ...rest] = words;
-  if (command === "help") { const say = path === "drawing" ? DRAWING : linesOf(path) || HELP; return { say, data: { help: say } }; }
+  if (command === "help") { const say = path === "drawing" ? DRAWING : path === "settings" ? SETTINGS : linesOf(path) || HELP; return { say, data: { help: say } }; }
   const open = async (file: string) => readSource(new TextDecoder().decode(await around.read(file)));
   if (command === "fonts") return listed((path ?? "").toLowerCase());
   if (!COMMANDS.includes(command)) throw new Error(`there is no "${command}"; it knows ${COMMANDS.join(", ")}, fonts and help`);
@@ -202,8 +222,10 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   }
   await around.write(files[0], bytes);
   await around.write(files[1], await app.projectOf(state));
-  const terms = source.about?.license && `${stem}-OFL.txt`;
-  if (terms) await around.write(terms, licenseText(source.about!));
+  // The license goes wherever the font goes: the maker's own, or the one an open font came with.
+  const text = source.about?.license ? licenseText(source.about) : source.font !== undefined && isOfl(state.font) ? openLicense([state.font.copyright, ...creditsOf(state.font)]) : null;
+  const terms = text && `${stem}-OFL.txt`;
+  if (terms) await around.write(terms, text);
   const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [`${terms}, the license; it goes wherever the font goes`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
   return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }) } };
 }

@@ -68,7 +68,7 @@ const opener = fileOpener(catalog, (font) => {
   tabs.select("fonts");
 }), { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
-const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => startFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
+const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => startFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); if (!narrow.matches) tabs.select("letters"); scrollTo(0, 0); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
 const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(startFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
 const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), () => void startBlank(), startAlphabet, opener.status, () => opened.mark());

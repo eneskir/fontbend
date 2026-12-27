@@ -1,6 +1,6 @@
 # Connect to the font a person has open on fontbend.com
 
-Fontbend (https://fontbend.com) is a font maker that runs in the browser. You can work on the font a person has open there: every change you make shows on their page at once, and every change they make reaches you. The connection stays on their computer.
+Fontbend (https://fontbend.com) is a font maker that runs in the browser. Changes you make appear on their page at once. Their edits come first in the answer to your next command. The connection stays on their computer.
 
 If you already have Fontbend's tools, call `connect` with a file name such as my-font.json, give the person the code, and skip the steps below.
 
@@ -14,13 +14,13 @@ If your commands run in a sandbox, as in Codex, steps 1 and 2 need the network a
 
    node fontbend.mjs connect my-font.json --as Claude
 
-3. It prints a code such as 4K7-29Q at once. Give it to the person and keep waiting for "Connected" in the same turn, so that the program is not stopped. They enter it on fontbend.com under "Connect an AI", at the lower left, in Chrome or Edge, within 10 minutes. If the browser asks, they allow the connection.
-
-4. Once it prints "Connected", my-font.json holds their font. Ask what they would like to change. Read these first:
+3. Give them the code it prints, such as 4K7-29Q. They have 10 minutes to enter it under "Connect an AI" at the lower left of fontbend.com in Chrome or Edge. If the browser asks, they allow the connection. While you wait for "Connected", read both help texts in the same turn:
 
    node fontbend.mjs help
    node fontbend.mjs help drawing
 
-   `change` shows on their page at once, and they can undo it there. Change a little at a time, a letter or a slider, so that they can follow and say what they like. `look` draws a picture for you to check. What they changed comes first in the answer to your next command.
+4. "Connected" comes with the contents of my-font.json. Their open font goes into that file. A different copy stays beside it. Use `connect my-font.json --open` only if they want to open your file on the page.
+
+   Ask what they want to change. Change one letter or slider at a time, so that they can follow and undo it. To pipe JSON in, use `change my-font.json -`. Check the result with `look`.
 
 When they disconnect or reload the page, the program ends. Run step 2 again for a new code.

@@ -37,7 +37,7 @@ const TOOLS: readonly Tool[] = [
   { name: "fonts", description: "Open fonts to start from, by name or kind (serif, sans, slab, display, mono, handwriting).", takes: { word: ["text", "a part of the name, or a kind"] }, needs: [], reads: true, args: (a) => (a.word === undefined ? [] : [a.word as string]) },
 ];
 /** The one tool that needs a program around it to wait for a page. */
-const CONNECT: Tool = { name: "connect", description: "Works on the font a person has open on fontbend.com, live: gives a code they enter there. Use it when they ask to connect to Fontbend. A new file gets their font; one that is there opens on their page.", takes: { file: FILE }, needs: ["file"] };
+const CONNECT: Tool = { name: "connect", description: "Works on the font a person has open on fontbend.com, live: gives a code they enter there. Use it when they ask to connect to Fontbend. Their font goes into the file. A different copy stays beside it.", takes: { file: FILE, open: ["yes", "open this file on their page instead"] }, needs: ["file"] };
 const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" }, yes: { type: "boolean" } };
 const listed = (tools: readonly Tool[]) => tools.map(({ name, description, takes, needs, reads }) => ({
   name, description, annotations: { readOnlyHint: !!reads, destructiveHint: false, openWorldHint: false },
@@ -82,7 +82,7 @@ export function server(around: Around, version: string, listen?: Listen): (line:
   const page = listen ? live(kept, listen) : null, tools = page ? [...TOOLS, CONNECT] : TOOLS, list = listed(tools);
   let who = "AI";
   const answered = async (tool: Tool, a: Args): Promise<Content[]> => {
-    if (tool === CONNECT) { checked(tool, a); return [{ type: "text", text: await page!.connect(inside(a.file as string), who) }]; }
+    if (tool === CONNECT) { checked(tool, a); return [{ type: "text", text: await page!.connect(inside(a.file as string), who, a.open === true) }]; }
     if (!page?.holds(a.file)) return called(tool, a, kept);
     const { said, made } = await page.step(WRITES.includes(tool.name), () => called(tool, a, page.around));
     return said ? [{ type: "text", text: `On their page: ${said}` }, ...made] : made;

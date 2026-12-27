@@ -14,11 +14,12 @@ async function setting() {
   const code = /code (\S+):/.exec(await held.connect())![1]!, heard: { ok?: boolean; who?: string; set?: string; n?: number }[] = [];
   let v = 1;
   const line: Line = {
-    send: (text) => { const m = JSON.parse(text); heard.push(m); if (m.set) queueMicrotask(() => line.said(JSON.stringify({ n: m.n, v: ++v, done: true, project: m.set }))); },
+    send: (text) => { const m = JSON.parse(text); if (m.accepted) return; heard.push(m); if (m.set) queueMicrotask(() => line.said(JSON.stringify({ n: m.n, v: ++v, done: true, project: m.set }))); },
     close: () => {}, said: () => {}, gone: () => {},
   };
   met(line);
-  line.said(JSON.stringify({ code, v, project: await app.projectOf(begun, false), file: true }));
+  line.said(JSON.stringify({ code }));
+  line.said(JSON.stringify({ v, project: await app.projectOf(begun, false), file: true }));
   for (let i = 0; i < 400 && !now.length; i++) await new Promise((r) => setTimeout(r, 20));
   const onPage = async () => app.openProject(heard.filter((m) => m.set).at(-1)!.set!);
   return { ...f, app, begun, held, heard, now, line, onPage, change: (p: string) => line.said(JSON.stringify({ v: ++v, project: p })), command: (...args: string[]) => held.command(args, f.around) };
@@ -29,6 +30,9 @@ describe("connect in a terminal", () => {
     const s = await setting();
     expect([s.now, s.heard[0]]).toEqual([["joined"], { ok: true, who: "Codex" }]);
     expect(JSON.parse(s.text("harbor.json")).name).toBe("Harbor");
+    const shown = await s.command("show", "harbor.json");
+    expect(shown.say).toBe(s.text("harbor.json").trimEnd());
+    expect(shown.data).toEqual(JSON.parse(shown.say));
     expect((await s.command("change", "harbor.json", '{"pairs": {"AV": -40}}')).say).toBe("AV changed in harbor.json");
     expect((await s.onPage()).settings.kerns).toEqual({ AV: -40 });
   }, 60000);
@@ -40,10 +44,27 @@ describe("connect in a terminal", () => {
     expect((await s.onPage()).settings.kerns).toEqual({ To: -25 });
     await s.put("harbor.json", "{ broken");
     await s.held.level();
+    await s.held.level();
     await s.put("harbor.json", JSON.stringify({ ...theirs, pairs: { To: -30 } }));
-    expect((await s.command("letter", "harbor.json", "o")).say).toContain("harbor.json was edited, but their page does not show it");
+    expect((await s.command("letter", "harbor.json", "o")).say.match(/harbor.json was edited, but their page does not show it/g)).toHaveLength(1);
     expect((await s.onPage()).settings.kerns).toEqual({ To: -30 });
   }, 60000);
+
+  it("retries a hand edit after three busy answers and keeps the person's pair", async () => {
+    const s = await setting(), send = s.line.send, project = await s.app.projectOf(setKern(s.begun, "AV", -10), false);
+    let refused = 0;
+    s.line.send = (text) => {
+      const m = JSON.parse(text);
+      if (refused < 3) s.line.said(JSON.stringify({ n: m.n, v: 2 + refused++, done: false, project }));
+      else send(text);
+    };
+    await s.put("harbor.json", JSON.stringify({ ...JSON.parse(s.text("harbor.json")), pairs: { To: -25 } }));
+    await s.held.level();
+    expect(refused).toBe(3);
+    await s.held.level();
+    expect((await s.onPage()).settings.kerns).toEqual({ AV: -10, To: -25 });
+    expect((await s.command("show", "harbor.json")).say.match(/pair AV: none -> -10/g)).toHaveLength(1);
+  });
 
   it("brings the person's change into the file and tells it once", async () => {
     const s = await setting();
@@ -53,6 +74,14 @@ describe("connect in a terminal", () => {
     expect((await s.command("letter", "harbor.json", "o")).say).toMatch(/^On their page: pair AV: none -> -30/);
     expect((await s.command("letter", "harbor.json", "o")).say).not.toContain("On their page");
   }, 60000);
+
+  it("keeps page news separate from the JSON result", async () => {
+    const s = await setting();
+    s.change(await s.app.projectOf(setKern(s.begun, "AV", -30), false));
+    const answer = await s.command("letter", "harbor.json", "o", "--json");
+    expect(answer.notice).toContain("pair AV: none -> -30");
+    expect(answer.data).toEqual((await s.command("letter", "harbor.json", "o")).data);
+  });
 
   it("hears that they left", async () => {
     const s = await setting();

@@ -3,10 +3,11 @@
  * (cli/live), and every other command on that file goes through it (main.mjs), so its change shows on the page at once. What
  * the AI writes into the file by hand shows there too, and what the person changes comes into the file as they do it.
  */
-import { live, WRITES, type Listen } from "./live";
+import { Busy, live, WRITES, type Listen } from "./live";
 import { run, type Answer, type Around } from "./run";
 
 export function beside(file: string, who: string, given: Around, listen: Listen, heard: (now: "joined" | "left") => void) {
+  let failed: string | null = null;
   let on = false, last: string | null = null, news: string[] = [];
   // One at a time: a command never takes its own change for one the AI wrote by hand.
   let turn: Promise<unknown> = Promise.resolve();
@@ -18,8 +19,8 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
     if (on) void next(async () => { last = await text(); });
     heard(now);
   });
-  const step = async <T>(writes: boolean, go: () => Promise<T>): Promise<T> => {
-    const { said, made } = await page.step(writes, go);
+  const step = async <T>(writes: boolean, go: () => Promise<T>, base?: string): Promise<T> => {
+    const { said, made } = await page.step(writes, go, base);
     if (said) news.push(said);
     last = await text();
     return made;
@@ -27,21 +28,28 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
   const level = async () => {
     if (!on) return;
     const now = await text(), byHand = last !== null && now !== last;
-    try { await step(byHand, async () => {}); } catch (e) {
-      if (byHand) news.push(`${file} was edited, but their page does not show it: ${(e as Error).message}`);
-      last = now;
+    if (now === failed) return;
+    failed = null;
+    try { await step(byHand, async () => {}, byHand ? last! : undefined); } catch (e) {
+      if (e instanceof Busy) throw e;
+      if (!byHand) throw e;
+      news.push(`${file} was edited, but their page does not show it: ${(e as Error).message}`);
+      failed = now;
     }
   };
   return {
-    connect: () => page.connect(file, who),
+    finish: () => next(page.finish),
+    connect: (open = false) => page.connect(file, who, open),
     /** Brings the file and the page to the same font. */
-    level: () => next(level),
+    level: () => next(level).catch((e) => { if (!(e instanceof Busy)) throw e; }),
     /** A command on the file, with what the person did before it. */
-    command: (args: readonly string[], around: Around): Promise<Answer> => next(async () => {
+    command: (args: readonly string[], around: Around): Promise<Answer & { notice?: string }> => next(async () => {
       await level();
       const made = await step(WRITES.includes(args[0] ?? ""), () => run(args, { ...around, own: page.around.own! }));
       const said = news.splice(0);
-      return said.length ? { ...made, say: `On their page: ${said.join("\n")}\n${made.say}` } : made;
+      if (!said.length) return made;
+      const notice = `On their page: ${said.join("\n")}`;
+      return args.includes("--json") ? { ...made, notice } : { ...made, say: `${notice}\n${made.say}` };
     }),
   };
 }

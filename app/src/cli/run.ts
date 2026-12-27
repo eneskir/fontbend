@@ -42,19 +42,20 @@ export type Around = {
 /** What a command answers: a few lines, and the same for a program (`--json`). */
 export type Answer = { readonly say: string; readonly data: unknown };
 
-const USAGE = `fontbend makes a font from a text file.
+const USAGE = `fontbend <command>
 
-  help drawing | settings  good fonts in numbers: read first; effects
+  help drawing | settings  drawing guide | effects
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start
+  show <file>              JSON
   letter <file> <letters>  letters as drawn
-  change <file> '{"letters": ...}' puts these in
+  change <file> '{"letters": ...}' or - for stdin
   look <file> [--letters RQa] [--text "..."] [--only] [--before <earlier file>] [-o out.png]
-                           letters with points, the alphabet, your lines; --only: just them
+                           points, the alphabet, your lines
   check <file>             what is off
-  make <file> [--weights]  <file>.ttf, .fontbend for the site; with a Weight slider
-  take <file> <theirs>     takes in their changes
-  hand <file> <photo> ...  letters from photos of the site's sheet
-  connect <file>           their open font, live
+  make <file> [--weights]  .ttf, .fontbend with optional Weight slider
+  take <file> <theirs>     import edits
+  hand <file> <photo> ...  from sheet photos
+  connect <file> [--open]  their font or yours
   fonts [word]             to start from
   mcp [folder]             as AI tools
   licenses                 of its parts
@@ -171,6 +172,10 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   // What the commands write stands beside the file, under its name.
   if (/[.](ttf|otf|fontbend|png)$/i.test(path)) throw new Error(`${path}: the font's file is text and ends in .json; the font, the project and the pictures are made from it`);
 
+  if (command === "show") {
+    const say = new TextDecoder().decode(await around.read(path)).trimEnd();
+    return { say, data: JSON.parse(say) };
+  }
   if (command === "new") {
     if (await around.exists(path)) throw new Error(`${path} is there already`);
     const like = (options.like ?? "plain") as KitId, name = titled(stemOf(path));
@@ -285,7 +290,7 @@ function linesOf(command = ""): string {
   return command === "change" || command === "letter" ? `${own}\n\n${FORMAT}` : own;
 }
 
-const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take", "hand"];
+const COMMANDS = ["new", "show", "letter", "change", "look", "check", "make", "take", "hand"];
 const UNREAD = { notFound: "no sheet found; all four corner squares must show", unknownPage: "not a page of the sheet", tooDark: "too dark to read" } as const;
 
 type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string; readonly only?: boolean; readonly weights?: boolean };

@@ -16,7 +16,7 @@ Ya da kendi harflerini nokta nokta veya fırçayla çiz. Yazı fotoğrafındaki 
   <img src=".github/pictures/draw-tr-light.png" alt="Çiz görünümünde noktalarıyla açılmış a harfi">
 </picture>
 
-Bir tabelada beğendiğin bir yazı mı var? Resmini ver, Fontbend 345 font arasından en yakınlarını bulsun.
+Bir tabelada beğendiğin bir yazı mı var? Resmini ver, Fontbend 348 font arasından en yakınlarını bulsun.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-tr-dark.png">

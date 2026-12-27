@@ -33,7 +33,7 @@ import { slider, type Slider } from "./slider";
 import { drawnSettings, loadStems } from "./drawn";
 import { effectFace } from "./effectFace";
 import { codingSection } from "./coding";
-import { scriptsSection } from "./scripts";
+import { lacksScripts, scriptsSection } from "./scripts";
 import { donorFonts, donorOptions, onLibrary } from "./library";
 import { livingSection } from "./living";
 import { fontBytes, fontChars, fontPaired, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
@@ -74,7 +74,7 @@ function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLEl
 }
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; focusSliders: () => void } {
+export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; focusSliders: () => void; openScripts: () => Promise<void> } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetSettings) });
   // New values inside the range where no letter breaks (core/surprise); Undo takes them back.
   // The sliders Surprise leaves where they are, by tag, kept across fonts and visits; chosen in a menu beside it.
@@ -764,7 +764,19 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.
-  return { el: panel, focusSliders: () => sliders.find(({ tag }) => tag === chosen)?.s.focus() };
+  /** Unfolds the alphabets the font lacks and scrolls to them; a font that has them all has no such section. */
+  const openScripts = async () => {
+    const { font } = store.get();
+    if (!await lacksScripts(font)) return;
+    // The section shows itself for the font in the same moment.
+    await new Promise((r) => setTimeout(r));
+    if (store.get().font !== font) return;
+    const fold = panel.querySelector<HTMLElement>('[aria-controls="section-scripts"]')!;
+    if (fold.getAttribute("aria-expanded") === "false") fold.click();
+    fold.scrollIntoView({ block: "start" });
+    fold.focus({ preventScroll: true });
+  };
+  return { el: panel, focusSliders: () => sliders.find(({ tag }) => tag === chosen)?.s.focus(), openScripts };
 }
 
 /** Whether the arrow keys are free for a slider: nothing has the focus, or a part of the panel that does not use them. */

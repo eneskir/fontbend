@@ -159,13 +159,25 @@ watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine, () => welcome.open());
 // The start screen covers all but the strip, so the page under it takes no keys; a tab of the strip leaves it.
+const shelf = footShelf(live.button, storeButton()), column = h("div", { class: "drawer-column" });
 const welcome = startScreen({
   // With the keyboard, on into the search; a finger or a mouse gets no keyboard or cursor it did not ask for.
   change: (keys) => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts", !keys); if (keys) fonts.querySelector("input")?.focus(); },
+  // Its window stands by its button, so it opens once the drawer and the buttons have slid in.
+  ask: live.open && (async () => {
+    welcome.hide(); tabs.unfold(); shelf.unfold();
+    await Promise.allSettled((column.getAnimations?.({ subtree: true }) ?? []).map((a) => a.finished));
+    live.open!();
+  }),
   draw: () => startBlank().then(welcome.hide),
+  // The sheet to print and the photos of it are in the letter panel of an empty alphabet.
+  write: () => startBlank().then(() => { welcome.hide(); const row = panel.querySelector(".draw-hand")!; row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".draw-hand-buttons button")!.focus({ preventScroll: true }); }),
   find: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts"); list.byPicture(); },
   open: () => opener.choose(),
-}, (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .workspace > :not(.strip, .welcome)")) el.inert = on; });
+}, (tool) => opener.choose(() => {
+  closeDraw();
+  if (tool === "check") dl.openFaults(); else if (tool === "scripts") void adjust.openScripts(); else dl.openAt(tool);
+}), (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .workspace > :not(.strip, .welcome)")) el.inert = on; });
 tabs.bar.addEventListener("click", (e) => {
   const tab = (e.target as Element).closest(".drawer-tab");
   if (!tab || !welcome.open()) return;
@@ -203,11 +215,12 @@ phone.addEventListener("change", fields);
 // On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.
 const tabsEnd = () => document.documentElement.style.setProperty("--tabs-end", `${Math.round(tabs.bar.getBoundingClientRect().bottom + scrollY)}px`);
 if (typeof ResizeObserver !== "undefined") { const sizes = new ResizeObserver(tabsEnd); for (const row of [bar, toolbar]) sizes.observe(row); }
+column.append(h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, shelf.el);
 document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
-    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, footShelf(live.button, storeButton())),
+    column,
     bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );

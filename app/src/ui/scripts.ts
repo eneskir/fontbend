@@ -20,6 +20,9 @@ const WORDS: Readonly<Record<Script, { readonly lang: string; readonly line: str
   cyrillic: { lang: "ru", line: "Жизнь Любовь Яблоки", sample: "russian" }, greek: { lang: "el", line: "Θάλασσα Ψυχή Ξένος", sample: "greek" },
 };
 
+/** Whether the font lacks an alphabet the section can add. */
+export const lacksScripts = (font: CatalogFont): Promise<boolean> => { const base = uprightFont(baseFont(font)); return base.local?.sha256 === BLANK_SHA256 ? Promise.resolve(false) : offersOf(base).then((o) => o.lacks.length > 0, () => false); };
+
 export function scriptsSection(store: Store, catalog: readonly CatalogFont[]): HTMLElement {
   const count = h("span", { class: "count" });
   // The font picked for an alphabet, kept while the alphabet is off.

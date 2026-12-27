@@ -571,7 +571,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .welcome-question { flex: none; margin: 0; padding: 32px 48px 24px; font-size: 16px; line-height: 24px; font-weight: 600; }
 /* The words share one size: what a row's height takes, or the widest word's column. */
 .welcome-rows { container-type: size; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
-.welcome-row { --size: min(25cqh / 1.42, (58cqw - 80px) / var(--widest, 4)); flex: 1 0 88px; display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); align-items: center; gap: 32px; padding: 0 48px; border-top: 1px solid var(--line); text-align: left; }
+.welcome-row { --size: min(100cqh / var(--rows, 6) / 1.42, (58cqw - 80px) / var(--widest, 4)); flex: 1 0 72px; display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); align-items: center; gap: 32px; padding: 0 48px; border-top: 1px solid var(--line); text-align: left; }
 .welcome-row:is(:hover, :focus-visible) { background: var(--ink); color: var(--paper); }
 .welcome-row:focus-visible { outline: 2px solid var(--paper); outline-offset: -6px; }
 .welcome-text { display: flex; flex-direction: column; gap: 2px; max-width: 380px; }
@@ -585,6 +585,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .welcome-off { fill: var(--paper); stroke: currentColor; stroke-width: 4; }
 .welcome-row:is(:hover, :focus-visible) .welcome-off { fill: var(--ink); }
 .welcome-frames { fill: none; stroke: currentColor; stroke-width: 5; stroke-dasharray: 18 12; opacity: 0.7; }
+.welcome-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 8px 48px; border-top: 1px solid var(--line); }
+.welcome-tools > .label { margin: 0 8px 0 0; }
 .welcome-foot { flex: none; display: flex; align-items: center; min-height: var(--control); margin: 0; padding: 0 16px; font: 12px/16px var(--mono); color: var(--ink-muted); }
 .icon-start { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.75 7.25 8 2.75l5.25 4.5v6h-10.5zM6.5 13v-3.75h3V13' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .workspace:has(> .welcome:not([hidden], .is-leaving)) .strip .drawer-tab[aria-expanded="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
@@ -1231,6 +1233,9 @@ label.file:has(:disabled) { cursor: default; }
   .welcome-head { height: calc(var(--control) + 4px); }
   .welcome-sheet { flex: none; margin: 0; }
   .welcome-question { padding: 20px 16px 16px; }
+  .welcome-tools { padding: 16px; }
+  .welcome-tools > .label { width: 100%; margin: 0 0 4px; }
+  .welcome-tools > .text-button { margin-left: -8px; margin-right: 8px; }
   .welcome-rows { container-type: inline-size; flex: none; overflow: visible; }
   .welcome-row { --size: min(84px, (100cqw - 40px) / var(--widest, 4)); flex: none; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 32px 16px 16px; }
   /* The Store sells a Windows app and an AI's program runs on a computer. */

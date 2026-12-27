@@ -76,9 +76,9 @@ export type LiveParts = {
   openLetter(char: string): void;
 };
 
-export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement } {
+export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement; readonly open: (() => void) | null } {
   const note = h("div", { class: "live-note", role: "status", hidden: true });
-  if (!CAN) return { button: document.createComment("no AI here"), note };
+  if (!CAN) return { button: document.createComment("no AI here"), note, open: null };
 
   let joined: Joined | null = null, who = "", ours = false, down = false, seen = 0;
   const waiting: (() => void)[] = [];
@@ -210,5 +210,5 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     body.replaceChildren(...(who ? [leave] : [steps]));
   }
   show();
-  return { button: item, note };
+  return { button: item, note, open: () => item.querySelector<HTMLElement>(".menu")!.showPopover() };
 }

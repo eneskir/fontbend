@@ -117,7 +117,7 @@ const fontInfo = (t: InfoText): FontInfo => ({
 const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
 
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
-export function download(store: Store, catalog: Catalog, saved: () => void, versions: () => readonly Version[]): { button: HTMLElement; panel: HTMLElement; openFaults: () => void } {
+export function download(store: Store, catalog: Catalog, saved: () => void, versions: () => readonly Version[]): { button: HTMLElement; panel: HTMLElement; openFaults: () => void; openAt: (at: "convert" | "specimen" | "css") => void } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
@@ -811,5 +811,17 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   show();
   /** Opens the window at the Font check, from the note about an opened file. */
   const openFaults = () => { openTab("font"); panel.showPopover(); showFaults(true); };
-  return { button, panel, openFaults };
+  /** Opens the window where a font is converted, its specimen is made, or its CSS is. */
+  const openAt = (at: "convert" | "specimen" | "css") => {
+    openTab(at === "specimen" ? "sheet" : "font");
+    // The CSS shows again once the file is made.
+    if (at === "css") { store.update((s) => setFormat(s, "woff2", true)); cssView.hidden = true; }
+    panel.showPopover();
+    const part = at === "convert" ? moreFormats : at === "css" ? cssView : null;
+    if (!part) return tabs[TABS.indexOf(tab)]!.focus();
+    part.open = true;
+    const seen = new ResizeObserver(() => { if (!part.offsetHeight) return; seen.disconnect(); part.querySelector("summary")!.focus({ preventScroll: true }); part.scrollIntoView({ block: at === "css" ? "start" : "nearest" }); });
+    seen.observe(part);
+  };
+  return { button, panel, openFaults, openAt };
 }

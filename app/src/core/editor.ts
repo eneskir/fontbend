@@ -147,7 +147,7 @@ export function bringBack(state: EditorState, char: string, drawing: Drawing, ho
 }
 
 /** The place on the font's own Weight slider; null without one, as an alphabet of the user's own and a Weight Fontbend draws take every letter along. */
-function ownWeight(state: EditorState): number | null {
+export function ownWeight(state: EditorState): number | null {
   const axis = state.settings.kit ? undefined : baseFont(state.font).axes.find((a) => a.tag === "wght" && !a.synthetic && a.min < a.max);
   if (!axis) return null;
   const at = state.settings.axes.wght;

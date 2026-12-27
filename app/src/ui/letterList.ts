@@ -26,11 +26,20 @@ const MORE = [
 const JOINED = ["fi", "fl", "ff", "ffi", "ffl", "tt", "st"];
 /** A letter's cell, in thousandths of an em: its baseline and its height. */
 const FOOT = 300, TALL = 1300;
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A letter's picture for a cell, every letter at one size on one baseline. */
+export function inCell({ d, advance }: { readonly d: string; readonly advance: number }, box: SVGElement = document.createElementNS(SVG, "svg")): SVGElement {
+  box.setAttribute("aria-hidden", "true");
+  box.setAttribute("viewBox", `${Math.max(advance, 1) / 2 - TALL / 2} ${FOOT - TALL} ${TALL} ${TALL}`);
+  box.innerHTML = `<path d="${d}" transform="scale(1 -1)"/>`;
+  return box;
+}
 
 export function letterList(desk: Desk, open: (char: string) => void): HTMLElement {
   const cells = new Map<string, { cell: HTMLButtonElement; box: SVGElement; d: string | null; fold: HTMLDetailsElement | null }>();
   const cell = (c: string, fold: HTMLDetailsElement | null = null) => {
-    const box = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const box = document.createElementNS(SVG, "svg");
     box.setAttribute("aria-hidden", "true");
     const el = h("button", { class: "letter-cell", type: "button", "aria-label": charName(c), title: charName(c), onclick: () => open(c) }, box);
     cells.set(c, { cell: el, box, d: null, fold });
@@ -109,9 +118,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
         item.cell.classList.toggle("is-empty", !look || look.empty);
         // An empty slot, or a letter the font lacks, shows its name in the interface's letters.
         if (!look || look.empty) { item.box.removeAttribute("viewBox"); item.box.innerHTML = '<text x="50%" y="50%" text-anchor="middle" dominant-baseline="central"></text>'; item.box.firstElementChild!.textContent = charName(c); continue; }
-        const wide = Math.max(look.advance, 1);
-        item.box.setAttribute("viewBox", `${wide / 2 - TALL / 2} ${FOOT - TALL} ${TALL} ${TALL}`);
-        item.box.innerHTML = `<path d="${look.d}" transform="scale(1 -1)"/>`;
+        inCell(look, item.box);
       }
       GROUPS.forEach(([, chars], i) => { const drawn = [...chars].filter((c) => (desk.blank ? desk.look(c)?.empty === false : desk.isDrawn(c))).length; counts[i]!.textContent = desk.blank || drawn ? t("desk.count", { n: num(drawn), of: num([...chars].length) }) : ""; });
       joinCount.textContent = desk.blank || joined.length ? t("desk.count", { n: num(joined.length), of: num(joinCells.children.length) }) : "";

@@ -6,7 +6,7 @@
 import { accentOf } from "../core/accents";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
-import { bringBack, drawnNow, followsWeight, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
+import { bringBack, drawnNow, followsWeight, ownWeight, setDrawing, setDrawings, setFollows, setTweak, type EditorState } from "../core/editor";
 import { guideKit, guideLetters, nearLetters, withAccented } from "../core/fromBlank";
 import { kitLetters, kitText, rootOf } from "../core/kit";
 import { withDotless } from "../core/ownAccents";
@@ -16,6 +16,7 @@ import { heightsOf, type Heights } from "../core/metrics";
 import { baseFont, withOwn } from "../core/mixing";
 import { moveNodes, tweaked, type Spot } from "../core/shapeEdit";
 import { drawnOutline, outlineOf, shapesFrom, shapesOf, type Drawn, type Shape } from "../core/shapes";
+import { changesOf, spread } from "../core/spread";
 import { SHAPES_MAX, variantKey, variantOf } from "../core/variants";
 import type { Store } from "../store";
 import { asOpened, type Opened } from "./asOpened";
@@ -51,6 +52,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   const looks = new Map<string, Look | null>();
   /** What the open letter was last put into the store as, to tell the user's own step from an undo. */
   let kept: object | null | undefined, settled: Drawn = NEW;
+  /** The open letter as it was when it was opened. */
+  let began: Drawn = NEW;
 
   const plain = (s: EditorState) => withOwn(s.font, { drawings: {} });
   const fromBlank = (s = store.get()) => baseFont(s.font).local?.sha256 === BLANK_SHA256;
@@ -93,6 +96,14 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     if (blank(s)) { const own = withThem()[char]; return own?.shapes ? { shapes: own.shapes, advance: own.advance } : { ...NEW, advance: guideOf(char)?.advance ?? NEW.advance }; }
     const letter = own?.letters(char, values());
     return letter ? shapesFrom(letter) : NEW;
+  };
+  /** What the open letter's changes count from: as the font was opened, else as the font draws it, else, in an alphabet of the user's own, as the letter was opened. */
+  const origin = (): Drawn | null => {
+    const s = store.get(), was = opened.get().settings.drawings[char];
+    if (was) return shapesOf(was);
+    if (s.settings.kit) return kitLetters(s.settings.kit, {}, [char]).get(char) ?? null;
+    const letter = blank(s) ? null : own?.letters(char, values());
+    return letter ? shapesFrom(letter) : began.shapes.length ? began : null;
   };
   const aside = new Map<string, { readonly drawing: NonNullable<ReturnType<typeof drawingOf>>; readonly font: ReturnType<typeof baseFont>; readonly home: number | undefined }>();
   const reopen = (keep: boolean) => {
@@ -241,6 +252,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       awake = true;
       refresh();
       reopen(false);
+      began = drawn;
       make();
     },
     open(c: string) {
@@ -248,7 +260,27 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       if (drawn !== settled) commit();
       char = c;
       reopen(false);
+      began = drawn;
       tell("letter");
+    },
+    /** Which of `chars` have the edge that was changed in the open letter, and how each would be with the change; the open one too, for its other edges. */
+    spreads(chars: readonly string[]): readonly { readonly char: string; readonly drawn: Drawn }[] {
+      const s = store.get(), was = joins(char) || variantOf(char) || !drawingOf(char) ? null : origin(), home = s.settings.homes[char];
+      // Drawn at another Weight than the one on show, its edges are not the other letters' edges.
+      if (!was || (home !== undefined && home !== ownWeight(s))) return [];
+      const changes = changesOf(was.shapes, drawn.shapes);
+      if (!changes.list.length) return [];
+      return chars.flatMap((c) => {
+        // An accented letter follows its own by itself.
+        if (c !== char && !drawingOf(c) && accentOf(c) && !"ij".includes(c)) return [];
+        const from = c === char ? drawn : read(c), shapes = from.shapes.length ? spread(changes, from.shapes, c === char ? changes.kept : null) : null;
+        return shapes ? [{ char: c, drawn: { ...from, shapes } }] : [];
+      });
+    },
+    /** Those letters drawn so, all in one step. */
+    spreadTo(letters: readonly { readonly char: string; readonly drawn: Drawn }[]) {
+      const change = Object.fromEntries(letters.flatMap(({ char, drawn }) => { const o = drawnOutline(drawn); return o ? [[char, { ...o, shapes: drawn.shapes }]] : []; }));
+      store.update((s) => Object.keys(change).reduce((all, c) => setTweak(all, c, null), setDrawings(s, change)));
     },
     /** The letter as it is while something is dragged. */
     show(next: Drawn) {

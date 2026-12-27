@@ -54,14 +54,14 @@ export function publicCatalog(catalog: Catalog, library: readonly CatalogFont[] 
 export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = []): string {
   const font = (f: CatalogFont) => {
     const wght = f.axes.find((a) => a.tag === "wght")!;
-    const bolder = Math.round(Math.min(reach(wght).max, wght.default + 200));
+    const { min, max } = reach(wght), other = Math.round(max > wght.default ? Math.min(max, wght.default + 200) : Math.max(min, wght.default - 200));
     const axes = f.axes.map((a) => `${name(a.tag) === a.tag ? a.tag : `${name(a.tag)} (${a.tag}`} ${name(a.tag) === a.tag ? "(" : ""}${a.min} to ${a.max}${a.synthetic ? ", added by Fontbend" : ""})`).join(", ");
     return [
       `### ${f.family}`,
       `- Category: ${f.category}. Suits ${USES[f.category!]}.`,
       `- Axes: ${axes}.`,
       `- ${f.glyphs} glyphs, all Turkish letters, SIL Open Font License 1.1.`,
-      `- Try it: [${f.family} at weight ${bolder}](/${settingsLink(f, { wght: bolder })})`,
+      `- Try it: [${f.family} at weight ${other}](/${settingsLink(f, { wght: other })})`,
     ].join("\n");
   };
   return [

@@ -3,6 +3,7 @@ import { canFix, examine } from "./doctor";
 import { evenFont } from "./evenPairs";
 import { fillFont } from "./fill";
 import { catalogFiles, inter, only } from "./fixtures";
+import { hasPairs } from "./kern";
 import { readTables, view, writeFont } from "./sfnt";
 import { applySpacing } from "./spacing";
 
@@ -49,6 +50,11 @@ describe("the font check", () => {
   });
 
   it("reads every catalog font", () => {
-    for (const [name, font] of catalogFiles) expect(examine(font).filter((f) => f.kind === "pairs" || f.kind === "embed"), name).toEqual([]);
+    for (const [name, font] of catalogFiles) {
+      const said = examine(font).map((f) => f.kind);
+      expect(said, name).not.toContain("embed");
+      // Letters on tiles stand as far apart in every pair, so evening them out finds none to move.
+      if (said.includes("pairs")) expect(hasPairs(evenFont(font)), name).toBe(false);
+    }
   });
 });

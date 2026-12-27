@@ -30,13 +30,15 @@ function ranges(font: Uint8Array): Record<string, [number, number]> {
   }));
 }
 
-/** How far the dot (the contour starting highest) stays above the rest of the letter under it; negative when it sinks in. */
+/** How far the dot (the contour starting highest, or the one around it where the dot is hollow) stays above the rest of the letter under it; negative when it sinks in. */
 function dotGap(g: Glyph): number {
   const contours = g.ends.map((end, k) => g.points.slice(k ? g.ends[k - 1]! + 1 : 0, end + 1));
   const low = (c: Glyph["points"]) => Math.min(...c.map((p) => p.y));
-  const dot = contours.reduce((a, b) => (low(b) > low(a) ? b : a));
+  const high = (c: Glyph["points"]) => Math.max(...c.map((p) => p.y));
+  const highest = contours.reduce((a, b) => (low(b) > low(a) ? b : a));
+  const dot = contours.find((c) => c !== highest && low(c) < low(highest) && high(c) > high(highest)) ?? highest;
   const left = Math.min(...dot.map((p) => p.x)), right = Math.max(...dot.map((p) => p.x));
-  const under = contours.filter((c) => c !== dot).flat().filter((p) => p.x >= left && p.x <= right);
+  const under = contours.filter((c) => low(c) < low(dot)).flat().filter((p) => p.x >= left && p.x <= right);
   return under.length ? low(dot) - Math.max(...under.map((p) => p.y)) : Infinity;
 }
 

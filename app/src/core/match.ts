@@ -8,9 +8,11 @@ import { glyphMap } from "./cmap";
 import { flatten } from "./flatten";
 import { segments } from "./glyf";
 import { advanceOffset } from "./newaxes";
+import { seedVariable } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
 import { addAxes, type SyntheticAxis } from "./synth";
 import { lettersOf } from "./letters";
+import { thicken } from "./thicken";
 import { deltasFor, normalizer, scalar } from "./variation";
 import { boxAround, withMarks, type Ink, type Part } from "./trace";
 
@@ -228,15 +230,19 @@ function measure({ cells, grain }: ReturnType<typeof cellsOf>, font: Uint8Array)
   };
 }
 
-/** A font with the Width and Slant Fontbend adds to it, for its letters' shapes alone: its spacing and its other forms are left out. */
+/** The Weight that Fontbend draws for a font of one weight. */
+const thickens = (a: Axis) => a.tag === "wght" && a.synthetic === "drawn";
+
+/** A font with the Weight, Width and Slant Fontbend adds to it, for its letters' shapes alone: its spacing and its other forms are left out. */
 export function shapesOnly(font: Uint8Array, axes: readonly Axis[]): Uint8Array {
   const tables = new Map([...readTables(font)].filter(([tag]) => !["GPOS", "GSUB", "GDEF", "HVAR", "MVAR", "STAT"].includes(tag)));
   const added = axes.filter((a): a is SyntheticAxis => a.synthetic === "map");
-  return added.length ? addAxes(writeFont(font, tables), added) : font;
+  const bare = writeFont(font, tables), moved = axes.some(thickens) ? thicken(seedVariable(bare)) : bare;
+  return added.length ? addAxes(moved, added) : moved === bare ? font : moved;
 }
 
-/** The sliders the picture can say something about: a font's own, and Width and Slant where Fontbend adds them. */
-const moving = (axes: readonly Axis[]) => axes.filter((a) => a.max > a.min && (a.synthetic === undefined || a.synthetic === "map"));
+/** The sliders the picture can say something about: a font's own, and Weight, Width and Slant where Fontbend adds them. */
+const moving = (axes: readonly Axis[]) => axes.filter((a) => a.max > a.min && (a.synthetic === undefined || a.synthetic === "map" || thickens(a)));
 
 /** The fonts from the nearest to the farthest; those that lack one of the letters are left out. `tell` hears how far the work is, 0 to 1. */
 export function match(ink: Ink, shapes: ReturnType<typeof told>, fonts: readonly Candidate[], tell: (share: number) => void = () => {}): Match[] {

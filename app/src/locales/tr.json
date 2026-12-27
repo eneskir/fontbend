@@ -240,6 +240,8 @@
   "scripts.from": "Harflerin geldiği font",
   "scripts.show": "Önizlemede göster",
   "scripts.note": "Bu dili okuyan birine göster.",
+  "scripts.has": "Bu fontta Kiril ve Yunan harfleri zaten var.",
+  "scripts.needsLatin": "Kiril ve Yunan harfleri yalnızca Latin harfleri olan bir fonta eklenebilir.",
   "effect.none": "Yok",
   "effect.outline": "Kontur",
   "effect.inline": "İç çizgi",

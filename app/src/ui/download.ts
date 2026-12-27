@@ -414,9 +414,12 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   const tabs = TABS.map((id) => h("button", { class: "download-tab", id: `download-tab-${id}`, type: "button", role: "tab", "aria-controls": `download-${id}`, onclick: () => openTab(id) }, t(`download.tab.${id}`)));
   const tabBar = h("div", { class: "download-tabs", role: "tablist", "aria-label": t("download.title"), onkeydown: tabArrows(() => tabs, (_, i) => openTab(TABS[i]!)) }, ...tabs);
   const markTabs = () => tabs.forEach((button, i) => { const on = TABS[i] === tab; button.setAttribute("aria-selected", String(on)); button.tabIndex = on ? 0 : -1; });
+  /** Stops waiting for the part openAt is to show. */
+  let stopLooking = () => {};
   // Only the tab on show makes its file.
   const openTab = (to: Tab) => {
     if (to === tab) return;
+    stopLooking();
     side()?.hide();
     tab = to;
     markTabs();
@@ -424,6 +427,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     clearTimeout(timer);
     job++;
     stopWoff2();
+    // Closed, it is made as the window opens.
+    if (!panel.matches(":popover-open")) return;
     const now = side();
     if (now) now.show(); else { show(); void make(); }
   };
@@ -782,7 +787,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     panel.style.removeProperty("--tallest");
     savedNote.remove();
     if (open) { void faults.update(); const now = side(); if (now) now.show(); else void make(); }
-    else { clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true; }
+    else { stopLooking(); clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true; }
   });
   button.setAttribute("aria-expanded", "false");
   // The window stays as tall as it has been while open: with a shorter picture or tab its foot moved up from under the
@@ -821,6 +826,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     if (!part) return tabs[TABS.indexOf(tab)]!.focus();
     part.open = true;
     const seen = new ResizeObserver(() => { if (!part.offsetHeight) return; seen.disconnect(); part.querySelector("summary")!.focus({ preventScroll: true }); part.scrollIntoView({ block: at === "css" ? "start" : "nearest" }); });
+    stopLooking = () => seen.disconnect();
     seen.observe(part);
   };
   return { button, panel, openFaults, openAt };

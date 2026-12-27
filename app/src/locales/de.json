@@ -240,6 +240,8 @@
   "scripts.from": "Buchstaben aus",
   "scripts.show": "In der Vorschau zeigen",
   "scripts.note": "Lass jemanden prüfen, der die Sprache liest.",
+  "scripts.has": "Diese Schrift hat schon Kyrillisch und Griechisch.",
+  "scripts.needsLatin": "Kyrillisch und Griechisch gehen nur bei Schriften mit lateinischen Buchstaben.",
   "effect.none": "Keiner",
   "effect.outline": "Kontur",
   "effect.inline": "Innenlinie",

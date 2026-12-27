@@ -240,6 +240,8 @@
   "scripts.from": "Huruf dari",
   "scripts.show": "Tampilkan di pratinjau",
   "scripts.note": "Minta orang yang membaca bahasa ini memeriksanya.",
+  "scripts.has": "Font ini sudah punya huruf Kiril dan Yunani.",
+  "scripts.needsLatin": "Huruf Kiril dan Yunani hanya bisa ditambahkan ke font yang punya huruf Latin.",
   "effect.none": "Tanpa efek",
   "effect.outline": "Garis luar",
   "effect.inline": "Garis dalam",

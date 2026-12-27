@@ -137,9 +137,13 @@ export function sheetPanel(store: Store, maker: Maker): { el: HTMLElement; show:
     clearTimeout(timer);
     progress.hidden = false; notice.hidden = true; save.disabled = true; size.textContent = "";
     try {
-      main ??= await maker.make();
+      // Kept only if it is still asked for: another font may have been picked meanwhile.
+      const font = main ?? await maker.make();
       if (id !== job) return;
-      label ??= (await maker.label()) ?? main;
+      main = font;
+      const small = label ?? (await maker.label()) ?? font;
+      if (id !== job) return;
+      label = small;
       const s = text(), words = `${s.line} ${s.passage.text}`;
       if (s.parts.includes("family") && maker.hasMembers() && members?.text !== words) { const fonts = await maker.members(words); if (id !== job) return; members = { text: words, fonts }; }
       const sheet = await maker.sheet({ fonts: { main, label, members: s.parts.includes("family") && maker.hasMembers() ? members!.fonts : [] }, text: s });

@@ -235,6 +235,8 @@
   "scripts.from": "글자를 가져올 글꼴",
   "scripts.show": "미리보기에 표시",
   "scripts.note": "이 문자를 읽는 사람에게 확인받으세요.",
+  "scripts.has": "이 글꼴에는 키릴 문자와 그리스 문자가 이미 있습니다.",
+  "scripts.needsLatin": "키릴 문자와 그리스 문자는 라틴 문자가 있는 글꼴에만 추가할 수 있습니다.",
   "effect.none": "없음",
   "effect.outline": "외곽선",
   "effect.inline": "안쪽 선",

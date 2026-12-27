@@ -240,6 +240,8 @@
   "scripts.from": "Lettres venues de",
   "scripts.show": "Voir dans l’aperçu",
   "scripts.note": "Fais-le relire par quelqu’un qui lit la langue.",
+  "scripts.has": "Cette police a déjà le cyrillique et le grec.",
+  "scripts.needsLatin": "Le cyrillique et le grec ne s’ajoutent qu’à une police qui a des lettres latines.",
   "effect.none": "Aucun",
   "effect.outline": "Contour",
   "effect.inline": "Ligne intérieure",

@@ -33,7 +33,7 @@ import { slider, type Slider } from "./slider";
 import { drawnSettings, loadStems } from "./drawn";
 import { effectFace } from "./effectFace";
 import { codingSection } from "./coding";
-import { lacksScripts, scriptsSection } from "./scripts";
+import { noScripts, scriptsSection } from "./scripts";
 import { donorFonts, donorOptions, onLibrary } from "./library";
 import { livingSection } from "./living";
 import { fontBytes, fontChars, fontPaired, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
@@ -74,7 +74,7 @@ function foldable(sections: readonly (readonly [HTMLElement, string])[]): HTMLEl
 }
 
 /** The right panel: the big sliders (core/sliders), then the font's other axes. */
-export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; focusSliders: () => void; openScripts: () => Promise<void> } {
+export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; focusSliders: () => void; openScripts(): Promise<"has" | "needsLatin" | null> } {
   const reset = h("button", { class: "text-button", type: "button", onclick: () => store.update(resetSettings) });
   // New values inside the range where no letter breaks (core/surprise); Undo takes them back.
   // The sliders Surprise leaves where they are, by tag, kept across fonts and visits; chosen in a menu beside it.
@@ -764,17 +764,19 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     if (now.font !== before.font || now.settings !== before.settings) sync();
   });
   // The slider a phone shows, Weight elsewhere.
-  /** Unfolds the alphabets the font lacks and scrolls to them; a font that has them all has no such section. */
+  /** Unfolds the alphabets the font lacks and scrolls to them; gives the reason where there are none to add. */
   const openScripts = async () => {
     const { font } = store.get();
-    if (!await lacksScripts(font)) return;
+    const why = await noScripts(font);
+    if (why || store.get().font !== font) return store.get().font === font ? why : null;
     // The section shows itself for the font in the same moment.
     await new Promise((r) => setTimeout(r));
-    if (store.get().font !== font) return;
+    if (store.get().font !== font) return null;
     const fold = panel.querySelector<HTMLElement>('[aria-controls="section-scripts"]')!;
     if (fold.getAttribute("aria-expanded") === "false") fold.click();
     fold.scrollIntoView({ block: "start" });
     fold.focus({ preventScroll: true });
+    return null;
   };
   return { el: panel, focusSliders: () => sliders.find(({ tag }) => tag === chosen)?.s.focus(), openScripts };
 }

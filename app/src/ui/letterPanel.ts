@@ -111,9 +111,9 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     h("div", { class: "axis-list" }, fade.el, lean.el));
 
   // Other letters with the edge that was changed here: each as it would be, all of them chosen at first.
-  const spreadCells = h("div", { class: "letter-cells" }), spreadButton = h("button", { class: "secondary-button", type: "button", onclick: () => desk.spreadTo(spreads.filter((s) => !left.has(s.char))) });
+  const spreadCells = h("div", { class: "letter-cells" }), spreadButton = h("button", { class: "secondary-button", type: "button", onclick: () => { if (stale) spreadNow(); else desk.spreadTo(spreads.filter((s) => !left.has(s.char))); } });
   const spreadBox = h("div", { class: "letter-spread", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.spread"))), spreadCells, spreadButton);
-  let spreads: ReturnType<Desk["spreads"]> = [], left = new Set<string>(), spreadsFor = "", looking = 0;
+  let spreads: ReturnType<Desk["spreads"]> = [], left = new Set<string>(), spreadsFor = "", looking = 0, stale = false;
   const countSpreads = () => { const n = spreads.filter((s) => !left.has(s.char)).length; spreadButton.textContent = tn("desk.spreadTo", n); spreadButton.disabled = !n; };
   const fillSpreads = () => {
     spreads = desk.spreads([desk.char, ...new Set([...ORDER, ...desk.drawnKeys].filter((c) => c !== desk.char && !joins(c) && !variantOf(c)))]);
@@ -135,7 +135,9 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     (spreadCells.children[at] as HTMLElement | undefined)?.focus();
     countSpreads();
   };
-  const spreadLater = () => { clearTimeout(looking); looking = window.setTimeout(() => { if (!el.hidden) fillSpreads(); }, 250); };
+  const spreadNow = () => { clearTimeout(looking); stale = false; if (!el.hidden) fillSpreads(); };
+  // Until it is worked out again, the offer on show is of the letter as it was, so a press only brings it up to date.
+  const spreadLater = () => { stale = true; clearTimeout(looking); looking = window.setTimeout(spreadNow, 250); };
 
   const plus = () => h("span", { class: "icon icon-plus", "aria-hidden": "true" });
   const another = h("button", { class: "text-button letter-another", type: "button", onclick: () => { const key = desk.another; if (key) desk.open(key); } }, plus(), t("desk.another"));

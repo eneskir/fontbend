@@ -96,10 +96,12 @@ function edgeLike(a: Node, b: Node, c: Node, d: Node, side: "in" | "out"): boole
 }
 
 /** Where on `nodes` a change fits: the place of its first point. */
-function fits({ was, before, after }: Change, nodes: readonly Node[], start: number): boolean {
+function fits({ was, now, before, after }: Change, nodes: readonly Node[], start: number): boolean {
   const n = nodes.length, k = was.length, at = (i: number) => nodes[(start + i + n) % n]!;
   if (before ? n < k + 1 : n !== k) return false;
   const first = was[0]!, own = at(0), reach = slack(Math.max(...was.map((p) => long(minus(p, first)))));
+  // A whole contour has no edge beside it to tell it by: an i's dot is not a full stop, nor a dot that was moved before.
+  if (!before && Math.abs(own.y - first.y) > Math.min(reach, Math.abs(now[0]!.y - first.y) / 2 || reach)) return false;
   for (const [i, p] of was.entries()) {
     const q = at(i), off = minus(q, p);
     if (!near(minus(p, first), minus(q, own), reach)) return false;

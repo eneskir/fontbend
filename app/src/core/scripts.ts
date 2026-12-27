@@ -79,12 +79,12 @@ export function scriptDonors(font: CatalogFont, script: Script, fonts: readonly 
 }
 
 /** The scripts a font can be given, and whether it has serifs; none for one without the Latin letters the others are fitted to. */
-export function scriptOffers(font: Uint8Array): { readonly lacks: readonly Script[]; readonly serif: boolean } {
+export function scriptOffers(font: Uint8Array): { readonly lacks: readonly Script[]; readonly serif: boolean; readonly fits: boolean } {
   const tables = readTables(font), map = glyphMap(tables.get("cmap")!), at = (c: string) => { const g = map.get(codeOf(c)), o = g === undefined ? null : outline(tables, g); return o?.points.length ? o : null; };
   const h = at("H"), x = at("x") ?? at("H"), n = at("n") ?? at("H");
-  if (!h || !x || !n || (!at("l") && !at("H"))) return { lacks: [], serif: false };
+  if (!h || !x || !n || (!at("l") && !at("H"))) return { lacks: [], serif: false, fits: false };
   const top = Math.max(...h.points.map((p) => p.y)), foot = inkAt(h, top * 0.015)[0], stem = inkAt(h, top * 0.25)[0];
-  return { lacks: SCRIPT_IDS.filter((s) => !writes(map, s)), serif: !!foot && !!stem && foot[1] - foot[0] > 1.5 * (stem[1] - stem[0]) };
+  return { lacks: SCRIPT_IDS.filter((s) => !writes(map, s)), serif: !!foot && !!stem && foot[1] - foot[0] > 1.5 * (stem[1] - stem[0]), fits: true };
 }
 
 /** Whether a font with these characters writes the script. */

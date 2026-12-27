@@ -46,6 +46,9 @@ describe("a change on other letters", () => {
     const changes = changesOf([stem, dot], moveNodes([stem, dot], all, 0, 30)), j = spread(changes, [rectangle("add", { x: 60, y: -200 }, { x: 140, y: 520 }), dot])!;
     expect(Math.max(...j[1]!.nodes.map((p) => p.y))).toBe(730);
     expect(j[0]!.nodes.map((p) => p.y).sort((a, b) => a - b)).toEqual([-200, -200, 520, 520]);
+    // Not again, and not a full stop.
+    expect(spread(changes, j)).toBeNull();
+    expect(spread(changes, [oval("add", { x: 50, y: 0 }, { x: 150, y: 100 })])).toBeNull();
   });
 
   it("sets new points into the same edge", () => {

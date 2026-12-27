@@ -23,6 +23,8 @@ export type History = {
    * `press`: the press of the pointer it came from; one press is one step, however slowly it is dragged.
    */
   record(now: EditorState, before: EditorState, at: number, press?: number | null): void;
+  /** The next change starts a step of its own, however soon it comes. */
+  split(): void;
   /** The state a step back, or null when there is none. */
   undo(current: EditorState): EditorState | null;
   redo(current: EditorState): EditorState | null;
@@ -40,14 +42,13 @@ export type History = {
 export function createHistory(startedAt = 0): History {
   const past: Entry[] = [], future: Entry[] = [];
   let lastAt = -Infinity, currentAt = startedAt, lastPress: number | null = null;
+  const split = () => { lastAt = -Infinity; lastPress = null; };
   const move = (from: Entry[], to: Entry[], current: EditorState) => {
     const entry = from.pop();
     if (!entry) return null;
     to.push({ step: stepOf(current), at: currentAt });
     currentAt = entry.at;
-    // The next change starts a step of its own, even right after.
-    lastAt = -Infinity;
-    lastPress = null;
+    split();
     return { ...current, ...entry.step };
   };
   const undo = (current: EditorState) => move(past, future, current);
@@ -64,6 +65,7 @@ export function createHistory(startedAt = 0): History {
       lastPress = press;
       future.length = 0;
     },
+    split,
     undo,
     redo,
     entries: (current) => ({ list: [...past, { step: stepOf(current), at: currentAt }, ...[...future].reverse()], here: past.length }),

@@ -29,6 +29,7 @@ import { createBackdrop } from "./ui/backdrop";
 import { createDesk } from "./ui/desk";
 import { drawView } from "./ui/drawView";
 import { letterList } from "./ui/letterList";
+import { liveLink } from "./ui/live";
 import { letterPanel } from "./ui/letterPanel";
 import { copyLinkButton, sharedLinks } from "./ui/share";
 import { languageMenu } from "./ui/language";
@@ -138,6 +139,9 @@ const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered
 }, (char) => desk.open(char));
 // Close up sits with the other ways of looking at the sample, in the canvas's corner, right below the card it opens (design 24.12).
 guides.prepend(loupe(covered));
+// An AI on this computer can work on the font along with the user.
+const live = liveLink(store, catalog, { mine, blank: () => opener.addBlank(), apart: steps.apart, undo: () => steps.undo.click(), opened: () => { opened.mark(); tabs.select("fonts"); } });
+canvas.append(live.note);
 dropFiles(canvas, (file) => void opener.openFile(file), (folder) => void opener.openFolder(folder));
 // One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).
 const grip = h("button", { class: "drawer-grip", type: "button", onclick: () => (tabs.bar.dataset.open === "false" ? tabs.unfold() : tabs.fold()) });
@@ -199,7 +203,7 @@ document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
-    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, storeBadge()),
+    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, live.button, storeBadge()),
     bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );

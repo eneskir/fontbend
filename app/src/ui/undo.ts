@@ -19,7 +19,7 @@ const KEY = "fontbend.history";
 export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
 /** `first`: the letter board, whose own cleared letter Undo brings back before any step. Starts keeping steps from now: what the page opened with is the first state, not a step. `stepped` hears of each step back or forward. `kept`: the versions of the font being edited. */
-export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; reset(): void }, kept?: VersionsOf): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void; readonly links: string[]; readonly bring: (fonts: readonly CatalogFont[]) => void } {
+export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; reset(): void }, kept?: VersionsOf): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void; readonly apart: (change: (s: EditorState) => EditorState) => void; readonly links: string[]; readonly bring: (fonts: readonly CatalogFont[]) => void } {
   let history = createHistory(Date.now());
   let stepping = false;
   const go = (step: (s: EditorState) => EditorState | null) => {
@@ -103,5 +103,7 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   };
   window.addEventListener("pagehide", leave);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leave(); });
-  return { undo, redo, view, render, show, begin, links: left?.list.map((e) => e.link) ?? [], bring };
+  /** A change that is a step of its own, whatever the user does just before or after it. */
+  const apart = (change: (s: EditorState) => EditorState) => { history.split(); store.update(change); history.split(); };
+  return { undo, redo, view, render, show, begin, apart, links: left?.list.map((e) => e.link) ?? [], bring };
 }

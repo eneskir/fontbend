@@ -39,9 +39,9 @@ Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor; Windows i
 
 [![Download from the Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9N2752TCCWL3?referrer=appbadge&mode=full)
 
-## Yapay zekâ ajanları ve diğer araçlar için
+## Yapay zeka ajanları ve diğer araçlar için
 
-Bir yapay zekâ ya da betik, siteyi açmadan font yapabilir. [fontbend.mjs](https://fontbend.com/fontbend.mjs) Node.js 22 ve üstünde çalışan tek dosyadır, kurulum istemez:
+Bir yapay zeka ya da betik, siteyi açmadan font yapabilir. [fontbend.mjs](https://fontbend.com/fontbend.mjs) Node.js 22 ve üstünde çalışan tek dosyadır, kurulum istemez:
 
 ```sh
 node fontbend.mjs new liman.json --like narrow
@@ -52,7 +52,7 @@ node fontbend.mjs make liman.json
 
 `liman.json` fontu yazı olarak tutar: başlanan alfabe ya da açık font ile üstüne çizilen harfler. `look` resmini çıkarır, `check` aksayan yerleri söyler, `make` fontu ve projesini kaydeder. Projeyi fontbend.com'da açıp değiştirebilirsin, `take` değişikliklerini `liman.json` dosyasına yazar.
 
-`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar.
+`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar. fontbend.com'daki **Yapay zeka bağla** düğmesiyle yapay zeka, açık olan fontun üzerinde çalışır (Chrome, Edge ve Brave).
 
 fontbend.com kökünde `/llms.txt` ve `/catalog.json` dosyalarını da sunar. İkisi de her derlemede depodaki `app/src/catalog.json` ile `app/src/library.json`'dan üretilir.
 

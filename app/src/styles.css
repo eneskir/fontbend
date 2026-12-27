@@ -275,6 +275,28 @@ ul { list-style: none; }
 hr.menu-rule { margin: 4px 0; }
 .menu-link { display: flex; align-items: center; min-height: var(--control); padding: 4px 8px 4px 32px; border-radius: var(--radius); font-weight: 500; color: inherit; text-decoration: none; }
 .menu-link:hover, .menu-link:focus-visible { background: var(--surface); }
+.live-button { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0 16px 8px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; font-weight: 500; white-space: nowrap; }
+.live-button:is(:hover, [aria-expanded="true"]) { background: var(--paper); }
+.icon-plug { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 2v3M10.5 2v3M3.75 5.25h8.5v2.5a4.25 4.25 0 0 1-8.5 0zM8 12v2.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4cbb6c; }
+#live-menu { width: max-content; max-width: 304px; padding: 16px; overflow-y: auto; }
+.live-body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.live-steps { width: 270px; max-width: 100%; margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 12px; }
+.live-steps li { counter-increment: step; display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 4px 8px; }
+.live-steps li::before { content: counter(step); color: var(--ink-muted); }
+.live-steps li > * { grid-column: 2; }
+.live-steps li > :first-child { grid-row: 1; }
+.live-phrase { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; padding: 0 8px; background: var(--surface); border-radius: var(--radius); font: 13px var(--mono); text-align: left; }
+.live-phrase:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.live-code { display: flex; gap: 4px; }
+.live-code .input { flex: 1; min-width: 0; height: 32px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.live-code .primary-button { height: 32px; }
+.live-say:empty { display: none; }
+.live-setup { display: inline-flex; align-items: center; margin: -4px -8px; color: inherit; text-decoration: none; }
+.live-setup:hover { background: var(--surface); }
+.live-note { position: absolute; left: 50%; bottom: 60px; z-index: 4; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); height: 40px; padding: 0 4px 0 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; white-space: nowrap; }
+.live-note[hidden] { display: none; }
+.live-did { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .store-badge { flex: none; align-self: flex-start; margin: 0 16px 8px; }
 .store-badge img { display: block; height: auto; }
 /* A short window, or one at 200% zoom, gives the list its room. */
@@ -285,7 +307,7 @@ hr.menu-rule { margin: 4px 0; }
 :root[data-theme="light"] .store-badge .on-light { display: block; }
 .store-badge:is(:hover, :focus-visible) img { filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.06)); }
 :root[data-theme="light"] .store-badge:is(:hover, :focus-visible) img { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.08)); }
-@media (display-mode: standalone) { .store-link { display: none; } }
+@media (display-mode: standalone), (display-mode: window-controls-overlay) { .store-link { display: none; } }
 .menu-action { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--control); padding: 0 8px; border-radius: var(--radius); font-weight: 500; text-align: left; }
 .menu-action:hover, .menu-action:focus-visible { background: var(--surface); }
 .menu-note { padding: 4px 8px; }
@@ -1179,7 +1201,7 @@ label.file:has(:disabled) { cursor: default; }
   .welcome-row { --size: min(84px, (100cqw - 40px) / var(--widest, 4)); flex: none; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 32px 16px 16px; }
   .welcome-foot { min-height: 44px; }
   /* The Store sells a Windows app; a phone has no use for its badge. */
-  .store-badge { display: none; }
+  .store-badge, .live-button { display: none; }
   .doc-name-full { display: none; }
   .doc-name-short { display: block; }
   .drawer-head { order: 0; background: var(--surface); border-bottom: 1px solid var(--line); }

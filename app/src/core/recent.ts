@@ -23,6 +23,8 @@ export type RecentEntry = {
   readonly name: string | null;
   /** For a font file the user opened, its file name, to ask for it again where the browser no longer has it. */
   readonly file?: string;
+  /** The versions of it saved under a name (core/versions). */
+  readonly versions?: string;
 };
 
 /** An entry the user deleted, and when: another tab still showing it doesn't write it back. */
@@ -41,7 +43,7 @@ const isDeleted = (x: unknown): x is Deleted => {
 const isEntry = (x: unknown): x is RecentEntry => {
   if (!isDeleted(x)) return false;
   const e = x as Record<string, unknown>;
-  return typeof e.link === "string" && (e.name === null || typeof e.name === "string") && [e.file, e.shapes].every((x) => x === undefined || typeof x === "string");
+  return typeof e.link === "string" && (e.name === null || typeof e.name === "string") && [e.file, e.shapes, e.versions].every((x) => x === undefined || typeof x === "string");
 };
 
 /**

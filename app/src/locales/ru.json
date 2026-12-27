@@ -22,6 +22,13 @@
   "history.font": "Шрифт: {family}",
   "history.reset": "{label}: исходное",
   "history.other": "Изменение",
+  "history.steps": "Шаги",
+  "versions.title": "Версии",
+  "versions.save": "Сохранить версию",
+  "versions.name": "Название версии",
+  "versions.numbered": "Версия {n}",
+  "versions.ok": "Сохранить",
+  "versions.rename": "Переименовать: {name}",
 
   "fonts.search": "Поиск по шрифтам: {n}",
   "fonts.searchLabel": "Поиск шрифтов",

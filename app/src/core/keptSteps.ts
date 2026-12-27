@@ -15,24 +15,24 @@ export const TEXT_KEPT = 400_000;
 
 type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number };
 /** How much of the next text's start and end this one shares, and what stands between. */
-type Part = readonly [number, string, number];
+export type Part = readonly [number, string, number];
 
 const known = new WeakMap<Step["settings"], { readonly link: string; readonly shapes: string }>();
 /** A state's settings as text, made once. */
-function textOf(step: Step): { readonly link: string; readonly shapes: string } {
+export function textOf(step: Step): { readonly link: string; readonly shapes: string } {
   let text = known.get(step.settings);
   if (!text) known.set(step.settings, text = { link: linkText(step as EditorState), shapes: shapesText(step.settings.drawings) });
   return text;
 }
 
-function part(text: string, next: string): Part {
+export function part(text: string, next: string): Part {
   const most = Math.min(text.length, next.length);
   let start = 0, end = 0;
   while (start < most && text[start] === next[start]) start++;
   while (end < most - start && text[text.length - 1 - end] === next[next.length - 1 - end]) end++;
   return [start, text.slice(start, text.length - end), end];
 }
-const whole = ([start, middle, end]: Part, next: string) => next.slice(0, start) + middle + next.slice(next.length - end);
+export const whole = ([start, middle, end]: Part, next: string) => next.slice(0, start) + middle + next.slice(next.length - end);
 
 /** `here`: the state the font is in. "" when there is nothing to keep. */
 export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT): string {
@@ -48,7 +48,7 @@ export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT
   return steps.length > 1 && from <= here ? `{"v":1,"here":${here - from},"steps":[${steps.join(",")}]}` : "";
 }
 
-const isPart = (x: unknown): x is Part => Array.isArray(x) && Number.isInteger(x[0]) && typeof x[1] === "string" && Number.isInteger(x[2]) && x[0] >= 0 && x[2] >= 0;
+export const isPart = (x: unknown): x is Part => Array.isArray(x) && Number.isInteger(x[0]) && typeof x[1] === "string" && Number.isInteger(x[2]) && x[0] >= 0 && x[2] >= 0;
 
 /** The states kept, oldest first; null for text that can't be read. */
 export function readSteps(text: string | null): { readonly list: readonly Kept[]; readonly here: number } | null {

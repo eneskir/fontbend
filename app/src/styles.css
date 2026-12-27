@@ -217,6 +217,10 @@ ul { list-style: none; }
 .text-button { height: var(--control); padding: 0 8px; border-radius: var(--radius); font-weight: 500; }
 .text-button:hover:not(:disabled), .text-button:focus-visible { background: var(--line); }
 .text-button:disabled { color: var(--ink-muted); cursor: default; }
+/* A second way out beside the one main button. */
+.line-button { height: var(--control); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); font-weight: 500; }
+.line-button:hover, .line-button:focus-visible { background: var(--line); }
+.download-field > .line-button { align-self: flex-start; }
 
 /* Left: fonts */
 .drawer-column { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
@@ -556,6 +560,11 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .mine-list { display: flex; flex-direction: column; gap: 16px; }
 /* History (ui/undo.ts): the font's steps, newest first; the one it is at is marked, steps undone are dimmed. */
 .history-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.history-view, .history-part { display: flex; flex-direction: column; }
+.history-view { gap: 16px; }
+.history-part { gap: 4px; }
+.history-part[hidden] { display: none; }
+.history-part > h3 { padding: 0 8px; }
 .history-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; padding: 8px; border-radius: var(--radius); text-align: left; color: var(--ink); }
 .history-item:hover, .history-item:focus-visible { background: var(--line); }
 .history-item[aria-current="step"] { background: var(--paper); }
@@ -564,6 +573,16 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .history-time { font-family: var(--mono); font-size: 12px; line-height: 18px; color: var(--ink-muted); }
 .new-font { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding-left: 4px; }
 .new-font[aria-expanded="true"] { background: var(--line); }
+.version-rows { display: flex; flex-direction: column; gap: 2px; }
+.version { position: relative; }
+.version > .history-item { padding-right: 68px; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.version .history-what { font-weight: 500; }
+.version-acts { position: absolute; top: 4px; right: 4px; display: flex; opacity: 0; }
+.version:hover > .version-acts, .version-acts:focus-within { opacity: 1; }
+@media (hover: none) { .version-acts { opacity: 1; } }
+.version-form { display: flex; gap: 4px; }
+.version-form > .input { flex: 1; min-width: 0; height: var(--control); background: var(--paper); }
+.version-full { padding: 0 8px; color: var(--red); }
 .mine-day { display: flex; flex-direction: column; gap: 4px; }
 .mine-day h3 { padding: 0 8px; }
 /* Delete sits on the card's corner, shown on hover or keyboard focus; a touch screen has no hover, so it always shows there. */

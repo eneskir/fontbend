@@ -9,6 +9,7 @@ import { webParts } from "../core/webparts";
 
 const WEB_CSS = "fonts.css";
 import { PROJECT_EXTENSION, writeProject } from "../core/project";
+import type { Version } from "../core/versions";
 import { linkText } from "../core/link";
 import { baseFont, creditsOf } from "../core/mixing";
 import { scriptChars } from "../core/scripts";
@@ -114,7 +115,7 @@ const fontInfo = (t: InfoText): FontInfo => ({
 const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
 
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
-export function download(store: Store, catalog: Catalog, saved: () => void): { button: HTMLElement; panel: HTMLElement; openFaults: () => void } {
+export function download(store: Store, catalog: Catalog, saved: () => void, versions: () => readonly Version[]): { button: HTMLElement; panel: HTMLElement; openFaults: () => void } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
@@ -295,10 +296,10 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
   const cssCode = h("pre", { class: "css-code" });
   const cssView = h("details", { class: "use-help" }, h("summary", {}, t("download.cssShow")), cssCode);
   // The whole project as a file (core/project), with the user's own font file in it, to go on later or elsewhere.
-  const saveProject = h("button", { class: "text-button", type: "button", onclick: async () => {
+  const saveProject = h("button", { class: "line-button", type: "button", onclick: async () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
     const font = base.local ? { fileName: base.local.fileName, bytes: await fontBytes(base.files.upright) } : null;
-    const text = writeProject(s, linkText(s), font);
+    const text = writeProject(s, linkText(s), font, versions());
     saveBlob(new Blob([text], { type: "application/json" }), `${fileStem(names ?? madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes))}${PROJECT_EXTENSION}`, saveProject);
   } }, t("download.saveProject"));
   const licenseSize = h("span", { class: "file-size" });

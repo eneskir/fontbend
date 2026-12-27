@@ -22,6 +22,13 @@
   "history.font": "Fonte: {family}",
   "history.reset": "{label}: original",
   "history.other": "Alteração",
+  "history.steps": "Etapas",
+  "versions.title": "Versões",
+  "versions.save": "Salvar versão",
+  "versions.name": "Nome da versão",
+  "versions.numbered": "Versão {n}",
+  "versions.ok": "Salvar",
+  "versions.rename": "Renomear {name}",
 
   "fonts.search": "Buscar entre {n} fontes",
   "fonts.searchLabel": "Buscar fontes",

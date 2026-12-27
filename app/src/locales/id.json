@@ -22,6 +22,13 @@
   "history.font": "Font: {family}",
   "history.reset": "{label}: asli",
   "history.other": "Perubahan",
+  "history.steps": "Langkah",
+  "versions.title": "Versi",
+  "versions.save": "Simpan versi",
+  "versions.name": "Nama versi",
+  "versions.numbered": "Versi {n}",
+  "versions.ok": "Simpan",
+  "versions.rename": "Ganti nama {name}",
 
   "fonts.search": "Cari di antara {n} font",
   "fonts.searchLabel": "Cari font",

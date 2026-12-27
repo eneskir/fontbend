@@ -62,4 +62,11 @@ describe("letters drawn by hand at the font's other weights", () => {
     for (const bad of ["6e", "6e.0", "6e.1001", "6e.400,6e.500", "zz.400"]) expect(readHomes(bad), bad).toBeNull();
     expect([weighs("a"), weighs("fi"), weighs("\u{E000}")]).toEqual([true, true, false]);
   });
+
+  it("lets a letter grow though the dots over it soon meet", () => {
+    const ring = "M50 0L50 500L450 500L450 0ZM150 100L350 100L350 400L150 400Z", dots = "M120 600L120 700L240 700L240 600ZM260 600L260 700L380 700L380 600Z", made = { xHeight: 500, capital: 700, stem: 100, level: 1, fixed: false, lean: 0 };
+    const side = (d: string) => { const [a, b] = inkAt(readOutline(heavier({ d, advance: 500 }, made, 60).d, 1000)!, 240)[0]!; return b - a; };
+    expect(side(ring)).toBeGreaterThan(140);
+    expect(Math.abs(side(ring + dots) - side(ring))).toBeLessThan(2);
+  });
 });

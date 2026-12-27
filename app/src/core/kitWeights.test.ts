@@ -103,3 +103,12 @@ it("draws an accented letter between two weights as the letter under it", async 
     over!.forEach((x, i) => expect(Math.abs(x - over![0]! - (under![i]! - under![0]!)), `${accented} ${wght} ${y}`).toBeLessThan(1.5));
   }
 });
+
+it("cuts nothing from a letter of the user's where the alphabet's sign lies on it", async () => {
+  const inter = lettersOf(catalogFiles.find(([n]) => n.startsWith("inter."))![1])("A", {})!, letters = lettersOf(await make(KIT, { A: { d: outlineOf(inter.ink), advance: Math.round(inter.advance) } }));
+  for (const wght of [400, 900]) for (const y of [3.3, 8.3, 14.3, 24.3]) {
+    const [plain, signed] = [..."AĄ"].map((c) => spans(letters(c, { wght })!.ink, y));
+    // Each run of the letter's ink lies inside one run of the accented letter's.
+    for (let i = 0; i < plain!.length; i += 2) expect(signed!.some((x, k) => k % 2 === 0 && x <= plain![i]! + 1.5 && signed![k + 1]! >= plain![i + 1]! - 1.5), `${wght} ${y} ${plain} ${signed}`).toBe(true);
+  }
+});

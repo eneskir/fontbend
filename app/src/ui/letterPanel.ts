@@ -10,7 +10,7 @@ import { letterPicture, tileLetters } from "./alphabet";
 import type { Backdrop } from "./backdrop";
 import type { Desk } from "./desk";
 import { choice } from "./choice";
-import { h, listStep } from "./dom";
+import { h, keepChosen, listStep } from "./dom";
 import { ORDER } from "./letterList";
 import { slider, type Slider } from "./slider";
 
@@ -66,7 +66,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const change = (to: (s: Shape) => Shape) => { const { shape } = desk.selection; if (shape !== null) desk.editShapes(desk.drawn.shapes.map((s, i) => (i === shape ? to(s) : s))); };
   const inks = choice("desk.does", [["add", "desk.adds"], ["cut", "desk.cuts"]], (id) => change((s) => ({ ...s, ink: id as Shape["ink"] })));
   const field = (key: Key, set: (v: number) => void) => {
-    const input = h("input", { class: "input", type: "text", inputmode: "numeric", autocomplete: "off", onfocus: () => input.select(), ondblclick: () => input.select(), onchange: () => { const v = Math.round(Number(input.value.replace(",", ".").replace("−", "-"))); if (input.value.trim() && Number.isFinite(v) && Math.abs(v) < 10000) set(v); fill(); } }) as HTMLInputElement;
+    const input = h("input", { class: "input", type: "text", inputmode: "numeric", autocomplete: "off", onfocus: () => input.select(), onmousedown: keepChosen, ondblclick: () => input.select(), onchange: () => { const v = Math.round(Number(input.value.replace(",", ".").replace("−", "-"))); if (input.value.trim() && Number.isFinite(v) && Math.abs(v) < 10000) set(v); fill(); } }) as HTMLInputElement;
     input.addEventListener("keydown", (e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); set(Number(input.value) + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1)); } });
     return { el: h("label", { class: "shape-field meta" }, t(key), input), input };
   };

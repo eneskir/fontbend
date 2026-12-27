@@ -60,11 +60,17 @@ const boxOf = (s: Segment): Box => ({
 });
 const touch = (a: Box, b: Box, by = 0) => a.l <= b.r + by && b.l <= a.r + by && a.b <= b.t + by && b.b <= a.t + by;
 
-/** A curve whose control point lies on the way between its ends is a line, and meets other lines as one. */
-function plain(s: Segment): Segment {
-  if (s.cx === null || s.cy === null) return s;
+/**
+ * A curve whose control point lies in line with its ends is a line, and meets other lines as one. With the control point
+ * beyond an end it runs past that end and comes back: two lines.
+ */
+function plain(s: Segment): Segment[] {
+  if (s.cx === null || s.cy === null) return [s];
   const x = s.x1 - s.x0, y = s.y1 - s.y0, len = x * x + y * y, along = (s.cx - s.x0) * x + (s.cy - s.y0) * y, off = (s.cx - s.x0) * y - (s.cy - s.y0) * x;
-  return len > 0 && along >= 0 && along <= len && off * off < 1e-6 * len ? { ...s, cx: null, cy: null } : s;
+  if (off * off > 1e-6 * len) return [s];
+  if (len > 0 && along >= 0 && along <= len) return [line({ x: s.x0, y: s.y0 }, { x: s.x1, y: s.y1 })];
+  const far = pointAt(s, len > 0 ? along / (2 * along - len) : 0.5);
+  return [line({ x: s.x0, y: s.y0 }, far), line(far, { x: s.x1, y: s.y1 })];
 }
 
 /** The segment in pieces that only rise or only fall. */
@@ -174,7 +180,7 @@ function nearShare(s: Segment, box: Box, p: XY): number | null {
  */
 export function region(sets: readonly Contours[], fills: (turns: readonly number[]) => boolean): Segment[][] | null {
   const long = (s: Segment) => Math.hypot(s.x1 - s.x0, s.y1 - s.y0) > 1e-6 || s.cx !== null;
-  const bySet = sets.map((set) => set.flatMap((c) => c.filter(long).flatMap(monotone).map(plain)));
+  const bySet = sets.map((set) => set.flatMap((c) => c.filter(long).flatMap(plain).flatMap(monotone)));
   const all = bySet.flat(), boxes = all.map(boxOf), splits: number[][] = all.map(() => []);
   const order = all.map((_, i) => i).sort((i, j) => boxes[i]!.l - boxes[j]!.l);
   order.forEach((i, n) => {

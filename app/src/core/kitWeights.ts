@@ -80,12 +80,28 @@ function drawnAtWeights(all: readonly Drawing[], now: number) {
   return { on, ends, at: [...at.slice(1, now + 1), at[0]!, ...at.slice(now + 1)], advances: all.map((d) => d.advance) };
 }
 
+type Edge = Pick<Weights, "on" | "ends" | "at">;
+const ringsOf = (ends: readonly number[]) => ends.map((end, k) => { const from = k ? ends[k - 1]! + 1 : 0; return Array.from({ length: end + 1 - from }, (_, i) => from + i); });
+/** Whether the largest contour, which is ink, runs counterclockwise. */
+function turnsLeft({ ends, at }: Edge, now: number): boolean {
+  const areas = ringsOf(ends).map((ring) => ring.reduce((n, i, k) => { const p = at[now]![i]!, q = at[now]![ring[(k + 1) % ring.length]!]!; return n + p.x * q.y - q.x * p.y; }, 0));
+  return areas.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0) > 0;
+}
+/** Each contour the other way round, from the same first point. */
+function backwards<T extends Edge>(edge: T): T {
+  const order = ringsOf(edge.ends).flatMap(([first, ...rest]) => [first!, ...rest.reverse()]);
+  return { ...edge, on: order.map((i) => edge.on[i]!), at: edge.at.map((ps) => order.map((i) => ps[i]!)) };
+}
+
 /** An accented letter on one the user drew: that letter point for point, with the alphabet's accent over it; null where the accent cuts into it. */
 function accentedAtWeights(all: readonly Drawing[], letters: readonly Drawn[], now: number): Weights | null {
   const under = drawnAtWeights(all, now), marks = letters.map((l, i) => ({ shapes: l.shapes.slice(all[i]!.shapes?.length ?? l.shapes.length), advance: l.advance }));
   if (!under || marks.some((m) => !m.shapes.length || m.shapes.some((s) => s.ink === "cut"))) return null;
-  const over = atWeights(marks, now), count = under.on.length;
-  return over && { on: [...under.on, ...over.on], ends: [...under.ends, ...over.ends.map((e) => e + count)], at: under.at.map((ps, i) => [...ps, ...over.at[i]!]), advances: over.advances };
+  const marked = atWeights(marks, now), count = under.on.length;
+  if (!marked) return null;
+  // Where a sign lies on its letter, ink that turns the other way would cut a hole.
+  const over = turnsLeft(marked, now) === turnsLeft(under, now) ? marked : backwards(marked);
+  return { on: [...under.on, ...over.on], ends: [...under.ends, ...over.ends.map((e) => e + count)], at: under.at.map((ps, i) => [...ps, ...over.at[i]!]), advances: over.advances };
 }
 
 /** The Weight an alphabet's own strokes are at, and how far it goes. */

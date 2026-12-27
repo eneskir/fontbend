@@ -56,4 +56,17 @@ describe("letters that follow the ones drawn by hand", () => {
       expect(made.advance - 400, c).toBe(plain.get(c)!.advance - plain.get(of)!.advance);
     }
   });
+
+  it("gives other letters the sign the user drew on one of theirs", () => {
+    const drawing = (...shapes: Shape[]) => ({ ...drawnOutline({ shapes, advance: 400 })!, shapes }), wide = (s: Shape) => { const b = boxOf([s])!; return [b.r - b.l, b.t - b.b]; };
+    const letter = (own: Parameters<typeof kitLetters>[1], c: string) => kitLetters(KIT, own, [c]).get(c)!.shapes;
+    const i = drawing(box(150, 0, 250, 500), box(133, 610, 256, 741)), o = drawing(box(50, 0, 350, 500), box(61, 600, 150, 677), box(250, 600, 339, 677)), c = drawing(box(50, 0, 350, 500), box(170, -187, 231, 20));
+    // Two dots are the i's own dot twice, unless the user drew the pair somewhere.
+    expect(letter({ i }, "ä").slice(-2).map(wide)).toEqual([[123, 131], [123, 131]]);
+    expect(letter({ i, ö: o }, "ä").slice(-2).map(wide)).toEqual([[89, 77], [89, 77]]);
+    expect(wide(letter({ ç: c }, "ş").at(-1)!)).toEqual([61, 207]);
+    // Over a capital the sign stands as far up as over a small letter.
+    const bottom = (at: string) => boxOf(letter({ ö: o }, at).slice(-2))!.b;
+    expect(bottom("Ä") - bottom("ä")).toBe(200);
+  });
 });

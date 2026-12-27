@@ -14,6 +14,8 @@ const GROUPS = [
   ["desk.figures", "0123456789"],
   ["desk.marks", ".,:;!?'\"-()&"],
 ] as const;
+/** The order the panel goes from letter to letter in. */
+export const ORDER: readonly string[] = GROUPS.flatMap(([, chars]) => [...chars]);
 /** The rest of what an alphabet has, each group closed until it is wanted: letters by the letter they come from, then signs. */
 const REST = [...KIT_CHARS].filter((c) => !BLANK_CHARS.includes(c)), LETTER = /^[\p{Lu}\p{Ll}]$/u;
 const MORE = [
@@ -101,7 +103,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
         item.box.setAttribute("viewBox", `${wide / 2 - TALL / 2} ${FOOT - TALL} ${TALL} ${TALL}`);
         item.box.innerHTML = `<path d="${look.d}" transform="scale(1 -1)"/>`;
       }
-      GROUPS.forEach(([, chars], i) => { const drawn = [...chars].filter((c) => desk.isDrawn(c)).length; counts[i]!.textContent = desk.blank || drawn ? t("desk.count", { n: num(drawn), of: num([...chars].length) }) : ""; });
+      GROUPS.forEach(([, chars], i) => { const drawn = [...chars].filter((c) => (desk.blank ? desk.look(c)?.empty === false : desk.isDrawn(c))).length; counts[i]!.textContent = desk.blank || drawn ? t("desk.count", { n: num(drawn), of: num([...chars].length) }) : ""; });
       joinCount.textContent = desk.blank || joined.length ? t("desk.count", { n: num(joined.length), of: num(joinCells.children.length) }) : "";
       if (![...cells.keys()].includes(desk.char)) cells.values().next().value!.cell.tabIndex = 0;
     });

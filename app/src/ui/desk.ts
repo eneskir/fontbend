@@ -7,7 +7,8 @@ import { accentOf } from "../core/accents";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
 import { followsWeight, movesDrawn, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
-import { kitLetters } from "../core/kit";
+import { guideKit, guideLetters, nearLetters, withAccented } from "../core/fromBlank";
+import { kitLetters, kitText, rootOf } from "../core/kit";
 import { withDotless } from "../core/ownAccents";
 import { lettersOf, pairsOf, type Letters, type Pairs } from "../core/letters";
 import { joins } from "../core/ligatures";
@@ -42,7 +43,7 @@ const alike = (a: { d: string; advance: number }, b: { d: string; advance: numbe
 export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   const listeners: ((news: News) => void)[] = [];
   const tell = (news: News) => { for (const l of listeners) l(news); };
-  let char = "a", drawn: Drawn = NEW, selection = NOTHING, awake = false, tool: Tool = "move", nib = 80;
+  let char = "a", drawn: Drawn = NEW, selection = NOTHING, awake = false, tool: Tool = "move", nib: number | null = null;
   // The font without the user's drawings, whose letters are taken apart, and the one with them, for the accented letters that follow.
   let own: { font: CatalogFont; moved: boolean; letters: Letters; pairs: Pairs; heights: Heights | null; at: ReturnType<typeof heightsOf> } | null = null;
   let made: { font: CatalogFont; moved: boolean; letters: Letters } | null = null;
@@ -56,6 +57,15 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   const blank = (s = store.get()) => fromBlank(s) && !s.settings.kit;
   const values = (s = store.get()) => drawnValues({ ...s, font: plain(s) });
   const drawingOf = (c: string) => store.get().settings.drawings[c];
+  // In the blank alphabet: the letters with the accented ones that come by themselves, and the ready ones to draw over.
+  let accented: { from: object; all: ReturnType<typeof withAccented> } | null = null, guides: { key: string; letters: ReturnType<typeof guideLetters> } | null = null;
+  const withThem = () => { const { drawings } = store.get().settings; if (accented?.from !== drawings) accented = { from: drawings, all: withAccented(drawings) }; return accented.all; };
+  const guideOf = (c: string): Drawn | null => {
+    if (!blank()) return null;
+    const kit = guideKit(store.get().settings.drawings), key = kitText(kit);
+    if (guides?.key !== key) guides = { key, letters: guideLetters(kit) };
+    return guides.letters.get(c) ?? null;
+  };
   const following = (c: string) => { const a = accentOf(c); return !!a && !!drawingOf(a.base === "ı" && !drawingOf("ı") ? "i" : a.base); };
 
   /** Letters that join, before they are drawn: as the font joins them, else, or when one of them is the user's, side by side. */
@@ -79,7 +89,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     const other = variantOf(char);
     if (other) return read(other.char);
     if (s.settings.kit) { const own = withDotless(s.settings.drawings), bare = own[char]?.shapes; return bare ? { shapes: bare, advance: own[char]!.advance } : kitLetters(s.settings.kit, own, [char]).get(char) ?? NEW; }
-    if (blank(s)) return NEW;
+    // A new letter is as wide as the ready one, so what is drawn over it has its room.
+    if (blank(s)) { const own = withThem()[char]; return own?.shapes ? { shapes: own.shapes, advance: own.advance } : { ...NEW, advance: guideOf(char)?.advance ?? NEW.advance }; }
     const letter = own?.letters(char, values());
     return letter ? shapesFrom(letter) : NEW;
   };
@@ -149,7 +160,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     const changed = now.settings.drawings !== before.settings.drawings;
     if (changed) {
       const redrawn = [...new Set([...Object.keys(now.settings.drawings), ...Object.keys(before.settings.drawings)])].filter((c) => now.settings.drawings[c] !== before.settings.drawings[c]);
-      for (const c of [...looks.keys()]) if (redrawn.includes(c) || (c.length > 1 && redrawn.some((r) => c.includes(r)))) looks.delete(c);
+      for (const c of [...looks.keys()]) if (redrawn.includes(c) || (c.length > 1 && redrawn.some((r) => c.includes(r))) || (blank(now) && (redrawn.includes(rootOf(c) ?? "") || looks.get(c)?.empty))) looks.delete(c);
       make();
     }
     if (now.settings.homes !== before.settings.homes) { make(); tell("shapes"); }
@@ -189,14 +200,24 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     get selection() { return selection; },
     get tool() { return tool; },
     take(next: Tool) { tool = next; tell("tool"); },
-    /** How wide the brush draws, in thousandths of an em. */
-    get nib() { return nib; },
+    /** How wide the brush draws, in thousandths of an em: until it is set, as wide as the blank alphabet's strokes. */
+    get nib() { return nib ?? this.usualNib; },
+    get usualNib() { return blank() ? guideKit(store.get().settings.drawings).stem : 80; },
     setNib(next: number) { nib = next; tell("tool"); },
     /** The font can be drawn on; before that only what the user drew shows. */
     get ready() { return own !== null || blank(); },
     get failed() { return failed; },
     get blank() { return blank(); },
     isDrawn: (c: string) => drawingOf(c) !== undefined,
+    /** In the blank alphabet, the ready letter to draw the open one over, while it is empty or drawn on. */
+    get guide() { const g = variantOf(char) || joins(char) ? null : guideOf(char); return g && drawnOutline(g)!.d; },
+    /** What an empty letter can start from: drawn letters near it, then the ready alphabet's. */
+    get starts(): readonly { readonly char: string; readonly drawn: Drawn; readonly ready: boolean }[] {
+      const ready = drawn.shapes.length || variantOf(char) || joins(char) ? null : guideOf(char);
+      return ready ? [...nearLetters(withThem(), char, 3).map((l) => ({ ...l, ready: false })), { char, drawn: ready, ready: true }] : [];
+    },
+    /** Whether nothing of the blank alphabet is drawn yet. */
+    get untouched() { return blank() && !Object.keys(store.get().settings.drawings).length; },
     /** Whether the open letter follows the font's Weight (core/drawnWeight); null where that is no question. */
     get follows() { return followsWeight(store.get(), char); },
     setFollows(on: boolean) { store.update((s) => setFollows(s, char, on)); },
@@ -280,8 +301,10 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
         const o = drawnOutline(read(c));
         look = o && { ...o, empty: false };
       } else {
-        const letter = (following(c) && made?.letters(c, values())) || own?.letters(c, values());
-        if (letter) look = { d: outlineOf(letter.ink), advance: letter.advance, empty: blank() && letter.ink.length > 0 };
+        const letter = (following(c) && made?.letters(c, values())) || own?.letters(c, values()), self = blank() ? withThem()[c] : undefined, guide = self ? null : guideOf(c);
+        if (self) look = { d: self.d, advance: self.advance, empty: false };
+        else if (guide) look = { d: drawnOutline(guide)!.d, advance: guide.advance, empty: true };
+        else if (letter) look = { d: outlineOf(letter.ink), advance: letter.advance, empty: blank() && letter.ink.length > 0 };
         else if (!own) return null;
       }
       looks.set(c, look);

@@ -5,7 +5,7 @@ import { linkText } from "../core/link";
 import { LETTERS_NAMED } from "../core/summary";
 import { surprise, surpriseAxes } from "../core/surprise";
 import { exploreMenu } from "./explore";
-import { printTemplate, readPhoto } from "./handwriting";
+import { handwritingRow } from "./handwriting";
 import { menuButton } from "./menu";
 import { axisValue, isOwnAlphabet, keepFontOptions, resetSettings, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, setWordSpacing, featureSettings, pictured, spacingStyle, wordSpacingShare, type EditorState } from "../core/editor";
 import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
@@ -439,33 +439,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     if (Object.keys(drawn).length) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
   };
   drawFile.addEventListener("change", () => { const f = [...(drawFile.files ?? [])]; if (f.length) void takeSvgs(f); });
-  // Handwriting (core/handwriting): the template to print, then photos of its pages, each character to its slot.
-  const handFile = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true }) as HTMLInputElement;
-  const takePhotos = async (files: readonly File[]) => {
-    const cap = await capOf(), drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], touching: string[] = [];
-    for (const file of files) {
-      say(t("hand.reading", { file: file.name }));
-      try {
-        const read = await readPhoto(file, cap);
-        if (!read.ok) { notes.push(t(`hand.${read.problem}`, { file: file.name })); continue; }
-        Object.assign(drawn, read.outlines);
-        touching.push(...read.touching);
-      } catch {
-        notes.push(t("hand.failed", { file: file.name }));
-      }
-    }
-    const n = Object.keys(drawn).length;
-    if (n || !notes.length) notes.unshift(t("hand.done", { n: num(n) }));
-    if (touching.length) notes.push(t("hand.touching", { chars: touching.join(" ") }));
-    say(notes.join(" "));
-    if (n) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
-  };
-  handFile.addEventListener("change", () => { const f = [...(handFile.files ?? [])]; if (f.length) void takePhotos(f); });
-  const handRow = h("div", { class: "draw-hand" },
-    h("div", { class: "draw-hand-buttons" },
-      h("button", { class: "text-button", type: "button", onclick: printTemplate }, t("hand.print")),
-      h("button", { class: "text-button", type: "button", onclick: () => { handFile.value = ""; handFile.click(); } }, t("hand.photo"))),
-    handFile);
+  const handRow = handwritingRow(store, capOf, say);
   // The blank alphabet's slots: the drawn ones solid; a click picks the character and asks for its SVG.
   const slots = h("div", { class: "draw-slots", role: "group", "aria-label": t("draw.slots"), hidden: true });
   const buildSlots = () => {

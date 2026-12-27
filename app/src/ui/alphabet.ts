@@ -6,7 +6,7 @@ import { BLANK_SHA256 } from "../core/blank";
 import { setKit } from "../core/editor";
 import { KIT, KITS, KIT_IDS, KIT_PARTS, KIT_RANGE, kitLetters, kitText, type Kit, type KitPart } from "../core/kit";
 import { baseFont } from "../core/mixing";
-import { drawnOutline } from "../core/shapes";
+import { drawnOutline, type Drawn } from "../core/shapes";
 import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
@@ -17,12 +17,12 @@ const SVG = "http://www.w3.org/2000/svg";
 /** The letters on a tile, drawn from the numbers themselves, so no font is made for them. */
 const TILE = "Agra", TILE_TOP = 780, TILE_HIGH = 1010;
 
-function tileLetters(kit: Kit): SVGSVGElement {
+/** Letters side by side as a picture. */
+export function letterPicture(letters: readonly Drawn[]): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg"), path = document.createElementNS(SVG, "path"), group = document.createElementNS(SVG, "g");
-  const letters = kitLetters(kit, {}, TILE);
   let x = 0;
-  for (const c of TILE) {
-    const o = drawnOutline(letters.get(c)!)!, one = path.cloneNode() as SVGPathElement;
+  for (const letter of letters) {
+    const o = drawnOutline(letter)!, one = path.cloneNode() as SVGPathElement;
     one.setAttribute("d", o.d);
     one.setAttribute("transform", `translate(${x} 0)`);
     group.append(one);
@@ -35,6 +35,8 @@ function tileLetters(kit: Kit): SVGSVGElement {
   svg.append(group);
   return svg;
 }
+
+export const tileLetters = (kit: Kit) => { const letters = kitLetters(kit, {}, TILE); return letterPicture([...TILE].map((c) => letters.get(c)!)); };
 
 export function alphabetSection(store: Store): HTMLElement {
   const state = h("span", { class: "count" });

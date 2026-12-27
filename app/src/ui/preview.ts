@@ -3,6 +3,7 @@ import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
+import { withAccented } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { breakNotice, breakText, hasChanges } from "../core/summary";
 import { heightsOf, type Heights } from "../core/metrics";
@@ -95,8 +96,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const undrawn = (s: EditorState) => !s.settings.kit && baseFont(s.font).local?.sha256 === BLANK_SHA256;
   /** The letters of the user's own text the font has no shape for, which the sample shows as boxes or in another font. */
   const lostLetters = (s: EditorState): string[] => {
-    const has = chars, blank = undrawn(s);
-    return s.text === null || !has ? [] : [...new Set(s.text)].filter((c) => /\S/u.test(c) && !(blank ? c in s.settings.drawings : has.has(c.codePointAt(0)!)));
+    const has = chars, own = undrawn(s) ? withAccented(s.settings.drawings) : null;
+    return s.text === null || !has ? [] : [...new Set(s.text)].filter((c) => /\S/u.test(c) && !(own ? c in own : has.has(c.codePointAt(0)!)));
   };
   const lostNote = h("span", { class: "status-lost" });
   const setStatus = (message = loadMessage) => {

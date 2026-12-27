@@ -69,9 +69,9 @@ const moved = (shapes: readonly Shape[], x: number, y: number): readonly Shape[]
   return shapes.map((s) => ({ ...s, nodes: s.nodes.map((p) => ({ ...p, ...to(p), ...(p.in && { in: to(p.in) }), ...(p.out && { out: to(p.out) }) })) }));
 };
 
-/** `accents` with the user's own signs among `own` in place of the alphabet's: over a letter `small` high where they were drawn, and as far from a taller one. */
-export function withOwnAccents(accents: ReadonlyMap<string, Accent>, own: Drawings, small: number): ReadonlyMap<string, Accent> {
-  const capital = own.H?.shapes ? inkBoxOf(own.H.shapes)!.t : 700;
+/** `accents` with the user's own signs among `own` in place of the alphabet's: over a letter `usual` high, or as low as the user's own x, where they were drawn, and as far from a taller one. */
+export function withOwnAccents(accents: ReadonlyMap<string, Accent>, own: Drawings, usual: number): ReadonlyMap<string, Accent> {
+  const capital = own.H?.shapes ? inkBoxOf(own.H.shapes)!.t : 700, small = Math.min(usual, (own.x?.shapes && inkBoxOf(own.x.shapes)?.t) || usual);
   const signs = new Map(Object.entries(SIGN).flatMap(([code, sign]): [number, Mark][] => {
     // A cut that reaches past its sign would go into the letter too.
     const drawing = own[sign], shapes = drawing && (drawing.shapes && inkOnly(drawing.shapes) ? drawing.shapes : shapesOf(drawing)?.shapes);

@@ -198,3 +198,13 @@ test("only the blank alphabet takes the numbers; a share link brings them back, 
   // Weight moves the drawn letters, so the font has it once there is one.
   expect([made.font, drawn.font].map((f) => f.axes.some((a) => a.tag === "wght"))).toEqual([false, true]);
 });
+
+test("a letter drawn again leaves the rest of the alphabet as it was, and is in it at once", () => {
+  const box = (w: number) => ({ d: `M0 0L0 500L${w} 500L${w} 0Z`, advance: w + 100 }), one = { o: box(300) }, two = { o: box(400) };
+  const first = kitDrawings(KIT, one), second = kitDrawings(KIT, two);
+  expect(second["ö"]!.advance - first["ö"]!.advance).toBe(100);
+  expect(second.n).toEqual(first.n);
+  expect(kitDrawings(KIT, two)).toBe(second);
+  expect(kitDrawings(KIT, one)).toEqual(first);
+  expect(kitDrawings(KITS.heavy, one).n).not.toEqual(first.n);
+});

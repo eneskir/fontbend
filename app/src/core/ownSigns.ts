@@ -11,9 +11,12 @@ export type Sign = { readonly shapes: readonly Shape[]; readonly w: number; read
 /** What the user drew under a character; `small`: with the heavier strokes of a letter drawn small. */
 export type Hand = (c: string, small?: boolean) => Sign | null;
 
+/** What was read of a drawing, by the heights and strokes it was read for. */
+const seen = new WeakMap<Drawing, Map<string, Sign | null>>();
+
 /** `strokes`: how thick an alphabet's upright and level strokes are, and how thick its small ones. */
 export function handOf(own: Drawings, move: KitParts["moved"], heights: { readonly small: number; readonly capital: number }, strokes: { readonly stem: number; readonly bar: number; readonly small: number }): Hand {
-  const known = new Map<string, Sign | null>(), made = { xHeight: heights.small, capital: heights.capital, stem: strokes.stem, level: Math.min(1, strokes.bar / strokes.stem), fixed: false, lean: 0 };
+  const made = { xHeight: heights.small, capital: heights.capital, stem: strokes.stem, level: Math.min(1, strokes.bar / strokes.stem), fixed: false, lean: 0 };
   const read = (d: Drawing): Sign | null => {
     // A cut that reaches past its sign would go into the one beside it too.
     const ink = d.shapes && inkBoxOf(d.shapes), all = d.shapes && boxOf(d.shapes), shapes = ink && all!.l >= ink.l - 1 && all!.r <= ink.r + 1 && all!.b >= ink.b - 1 && all!.t <= ink.t + 1 ? d.shapes! : shapesOf(d)?.shapes;
@@ -22,8 +25,11 @@ export function handOf(own: Drawings, move: KitParts["moved"], heights: { readon
     return { shapes: move(shapes, -box.l, 0), w: Math.round(box.r - box.l), foot: box.b, head: box.t, room: [box.l, d.advance - box.r] };
   };
   return (c, small = false) => {
-    const key = small ? `${c}small` : c, d = own[c];
-    if (!known.has(key)) known.set(key, d ? read(small ? heavier(outlineOf(d), made, (strokes.small - strokes.stem) / 2) : d) : null);
+    const d = own[c];
+    if (!d) return null;
+    const key = small ? [made.xHeight, made.capital, made.stem, made.level, strokes.small].join() : "", known = seen.get(d) ?? new Map<string, Sign | null>();
+    seen.set(d, known);
+    if (!known.has(key)) known.set(key, read(small ? heavier(outlineOf(d), made, (strokes.small - strokes.stem) / 2) : d));
     return known.get(key)!;
   };
 }

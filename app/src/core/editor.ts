@@ -338,8 +338,8 @@ export const spacingStyle = (state: EditorState, columns = false) => ({
 
 /** CSS font-feature-settings for the letter options turned on. */
 export const featureSettings = (state: EditorState): string =>
-  // Browsers part the letters a font joins once they are spaced; the made font, whose spacing is its own, keeps them joined.
-  [...state.settings.options, ...(state.settings.tracking ? ["liga", "clig"] : [])].map((o) => `"${o}" 1`).join(", ") || "normal";
+  // Browsers part the letters a font joins once they are spaced, and stop swapping letters by their neighbours; the made font, whose spacing is its own, does both.
+  [...state.settings.options, ...(state.settings.tracking ? ["liga", "clig", "calt"] : [])].map((o) => `"${o}" 1`).join(", ") || "normal";
 
 /** The value an axis shows: the user's when set (the low end of a range), else the default. */
 export function axisValue(state: EditorState, tag: string): number {

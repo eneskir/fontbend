@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
+import { axisValue, featureSettings, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setTracking, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
 import { KIT } from "./kit";
 import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
@@ -192,4 +192,10 @@ describe("the Weight a drawn letter was drawn at", () => {
     expect([startEditing(blank), drawn, made, startEditing(inter)].map((s) => pictured(s, "Ag"))).toEqual(["Ag", "l", "Ag", "Ag"]);
     expect([pictured(three, "Ag"), [...pictured(three, "Agra")].sort().join("")]).toEqual(["Ag", "Agl"]);
   });
+});
+
+it("keeps joined letters and those that change with their neighbours while letters are spaced", () => {
+  const start = startEditing(parseCatalog(data).fonts[0]!);
+  expect(featureSettings(start)).toBe("normal");
+  expect(featureSettings(setTracking(start, 20))).toBe('"liga" 1, "clig" 1, "calt" 1');
 });

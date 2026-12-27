@@ -516,13 +516,32 @@ function reach(shapes: readonly Shape[]): [number, number] {
 const inkReach = (shapes: readonly Shape[]): [number, number] => { const ink = inkBoxOf(shapes); return ink ? [Math.round(ink.l), Math.round(ink.r)] : reach(shapes); };
 export const drawnOf = (d: Drawing): Drawn | null => (d.shapes ? { shapes: d.shapes, advance: d.advance } : shapesOf(d));
 
-/** The alphabet as drawings (core/draw), without the letters in `own`. */
+/** The outlines made last by what was drawn: a stroke in one letter leaves most of the alphabet as it was. */
+let outlined = new Map<string, Outline | null>(), outlinedBefore: typeof outlined = new Map();
+const KEPT_OUTLINES = 1500;
+function outlineOnce(drawn: Drawn): Outline | null {
+  const key = JSON.stringify([drawn.shapes, drawn.advance]);
+  let made = outlined.get(key) ?? outlinedBefore.get(key);
+  if (made === undefined) made = drawnOutline(drawn);
+  if (outlined.size >= KEPT_OUTLINES) { outlinedBefore = outlined; outlined = new Map(); }
+  outlined.set(key, made);
+  return made;
+}
+
+let whole: { readonly kit: string; readonly own: Drawings; readonly made: Drawings } | null = null;
+/** The alphabet as drawings (core/draw), without the letters in `own`. The last whole one is kept: the font and its pairs ask for the same. */
 export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string> = KIT_CHARS): Drawings {
+  if (chars !== KIT_CHARS) return drawings(kit, own, chars);
+  const key = kitText(kit);
+  if (whole?.kit !== key || whole.own !== own) whole = { kit: key, own, made: drawings(kit, own, chars) };
+  return whole.made;
+}
+function drawings(kit: Kit, own: Drawings, chars: Iterable<string>): Drawings {
   const wanted = [...chars].filter((c) => !own[c]), accents = withOwnAccents(accentsOf(kit), own, kit.small), out: Record<string, Drawing> = {};
   // An accent clear of its letter is drawn once and set beside the letter's finished outline, which is most of the work saved.
   const apart = (c: string) => { const a = accents.get(c); return a && !a.joined && !own[a.base] ? a : null; };
   const whole = kitLetters(kit, own, new Set(wanted.flatMap((c) => { const a = apart(c); return a ? [a.base] : [c]; })));
-  const outlines = new Map([...whole].map(([c, drawn]) => [c, { drawn, outline: drawnOutline(drawn) }] as const));
+  const outlines = new Map([...whole].map(([c, drawn]) => [c, { drawn, outline: outlineOnce(drawn) }] as const));
   const marks = new Map<string, { readonly d: string; readonly l: number; readonly r: number }>();
   for (const c of wanted) {
     const a = apart(c);
@@ -530,7 +549,7 @@ export function kitDrawings(kit: Kit, own: Drawings = {}, chars: Iterable<string
     const under = outlines.get(a.base), base = under?.outline;
     if (!under || !base) continue;
     const [l, r] = reach(under.drawn.shapes), shapes = tidy(a.draw(l, r, topOf(under.drawn.shapes))), key = JSON.stringify(shapes.map((s) => s.nodes.map((p) => [p.x - l, p.y])));
-    if (!marks.has(key)) { const d = drawnOutline({ shapes, advance: 1000 })?.d ?? "", [from, to] = reach(shapes); marks.set(key, { d: shiftX(d, -l), l: from - l, r: to - l }); }
+    if (!marks.has(key)) { const d = outlineOnce({ shapes, advance: 1000 })?.d ?? "", [from, to] = reach(shapes); marks.set(key, { d: shiftX(d, -l), l: from - l, r: to - l }); }
     // A mark wider than its letter takes room of its own, on both sides alike.
     const mark = marks.get(key)!, before = Math.max(0, n(-mark.l)), after = Math.max(0, n(mark.r - (r - l)));
     out[c] = { d: shiftX(base.d, before) + shiftX(mark.d, l + before), advance: base.advance + before + after };

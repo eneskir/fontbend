@@ -4,18 +4,19 @@ import { assemble, donorFile, inPlace } from "./assemble";
 import { blankFont, BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont, type FontFile } from "./catalog";
 import { glyphMap } from "./cmap";
-import { setDrawing, setKern, setKit, setMix, setOneWidth, setPairing, startEditing, type EditorState } from "./editor";
+import { setDrawing, setKern, setKit, setMix, setOneWidth, setPairing, setTweak, startEditing, type EditorState } from "./editor";
 import { catalogFiles } from "./fixtures";
 import { glyphPath } from "./glyphPath";
 import { KITS } from "./kit";
 import { openedFont, readFontFile } from "./open";
+import { seedVariable } from "./seed";
 import { advances } from "./otf";
 import { readTables } from "./sfnt";
 import { kernRows } from "./ufo";
 
 const fonts = parseCatalog(data).fonts, font = (id: string) => fonts.find((f) => f.id === id)!;
 const fileOf = (path: string) => catalogFiles.find(([name]) => path.endsWith(`/${name}`))![1];
-const read = async (file: FontFile) => (file.path === "blank:" ? blankFont() : fileOf(file.path));
+const read = async (file: FontFile) => (file.path === "blank:" ? seedVariable(blankFont()) : fileOf(file.path));
 const made = async (state: EditorState) => {
   const t = readTables(await assemble(state.font, inPlace(read, fonts))), map = glyphMap(t.get("cmap")!), wide = advances(t);
   return { path: (c: string) => glyphPath(t, map.get(c.codePointAt(0)!)!), advance: (c: string) => wide[map.get(c.codePointAt(0)!)!]!, has: (c: string) => map.has(c.codePointAt(0)!), t };
@@ -44,6 +45,17 @@ describe("a font put together without a page", () => {
     const tight = { d: "M0 0L0 700L80 700L80 0Z", advance: 80 }, drawn = setDrawing(setDrawing(setKit(start, KITS.narrow), "A", tight), "V", tight);
     const room = async (s: EditorState) => { const a = await made(s), gid = (c: string) => glyphMap(a.t.get("cmap")!).get(c.codePointAt(0)!)!; return kernRows(a.t.get("GPOS"), advances(a.t).length).get(gid("A"))?.[gid("V")] ?? 0; };
     expect([await room(drawn), await room(setPairing(drawn, { even: true })) > 0]).toEqual([0, true]);
+  });
+
+  it("gives a drawn alphabet's accented letters what their letter was given", async () => {
+    const opened = await readFontFile(blankFont() as Uint8Array<ArrayBuffer>, async (b) => b);
+    if (!opened.ok) throw new Error("the blank alphabet did not open");
+    const start = setKit(startEditing(openedFont(opened.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blank:", oflTemplate: "" })), KITS.heavy), plain = { size: 100, width: 100, up: 0, left: 0, right: 0 };
+    const before = await made(start), f = await made(setTweak(setTweak(start, "C", { ...plain, right: 40 }), "é", { ...plain, right: 60 }));
+    expect([..."CÇĆEeé"].map((c) => f.advance(c) - before.advance(c))).toEqual([40, 40, 40, 0, 0, 60]);
+    // One changed by itself keeps its own.
+    const both = await made(setTweak(setTweak(start, "C", { ...plain, right: 40 }), "Ç", { ...plain, right: 10 }));
+    expect([..."CÇĆ"].map((c) => both.advance(c) - before.advance(c))).toEqual([40, 10, 40]);
   });
 
   it("sets every letter in one width", async () => {

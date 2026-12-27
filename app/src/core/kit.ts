@@ -334,7 +334,7 @@ function letters(kit: Kit, own: Drawings = {}): Readonly<Record<string, () => Le
     ı: () => letter([box(0, 0, S, X)], "flat"),
     k: () => letter(kay(S + inside * 1.02 + S2 * 0.5, TALL, X), "flat", "slant"),
     l: () => letter([box(0, 0, S, TALL)], "flat"),
-    m: () => { const one = S + inside * 0.9 + S2, two = one - S2; return letter([...arch(0, one), ...arch(two, S2 + inside * 0.9 + S2, S2 - 0.01), box(0, 0, S, X), box(one - Math.min(8, S2), 0, one, notched ? top - H + deep(S2) : Math.max(X * 0.5, top - H * 1.25))], "flat"); },
+    m: () => { const one = S + inside * 0.9 + S2, two = one - S2; return letter([...arch(0, one), ...arch(two, S2 + inside * 0.9 + S2, S2 - 0.01), box(0, 0, S, X), box(one - Math.min(8, S2), 0, one, notched ? top - H + deep(S2) : X * 0.5)], "flat"); },
     n: () => letter([...arch(0, N), box(0, 0, S, X)], "flat"),
     o: () => letter(bowl(0, -over, O, top), "round"),
     p: () => letter(stemmed(0, LOW, X, "left"), "flat", "round"),

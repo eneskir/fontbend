@@ -2,7 +2,7 @@
  * The commands as tools of the Model Context Protocol, for AI programs without a terminal: one JSON-RPC message in,
  * one out or none. Speaks the version without a handshake (2026-07-28) and those that begin with `initialize`.
  */
-import { live, WRITES, type Listen } from "./live";
+import { live, NO_PAGE, WRITES, type Listen } from "./live";
 import { FORMAT, run, type Around } from "./run";
 
 const NOW = "2026-07-28", EARLIER = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -36,8 +36,10 @@ const TOOLS: readonly Tool[] = [
   { name: "hand", description: "Letters from photos (JPEG, PNG) of the handwriting sheet printed on fontbend.com. A new file gets only those.", takes: { file: FILE, photos: ["texts", "files in the folder, such as page-1.jpg"] }, needs: ["file", "photos"], args: (a) => [a.file as string, ...(a.photos as string[])] },
   { name: "fonts", description: "Open fonts to start from, by name or kind (serif, sans, slab, display, mono, handwriting).", takes: { word: ["text", "a part of the name, or a kind"] }, needs: [], reads: true, args: (a) => (a.word === undefined ? [] : [a.word as string]) },
 ];
+/** How long `connect` waits for the page before it answers. */
+const COMES = 15_000;
 /** The one tool that needs a program around it to wait for a page. */
-const CONNECT: Tool = { name: "connect", description: "Works on the font a person has open on fontbend.com, live: gives a code they enter there. Use it when they ask to connect to Fontbend. Their font goes into the file. A different copy stays beside it.", takes: { file: FILE, open: ["yes", "open this file on their page instead"] }, needs: ["file"] };
+const CONNECT: Tool = { name: "connect", description: "Works on the font a person has open on fontbend.com, live. Use it when they ask to connect to Fontbend. Their font goes into the file; one that was there stays beside it.", takes: { file: FILE, code: ["text", "the code in their message"], open: ["yes", "open this file on their page instead"] }, needs: ["file"] };
 const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" }, yes: { type: "boolean" } };
 const listed = (tools: readonly Tool[]) => tools.map(({ name, description, takes, needs, reads }) => ({
   name, description, annotations: { readOnlyHint: !!reads, destructiveHint: false, openWorldHint: false },
@@ -82,7 +84,11 @@ export function server(around: Around, version: string, listen?: Listen): (line:
   const page = listen ? live(kept, listen) : null, tools = page ? [...TOOLS, CONNECT] : TOOLS, list = listed(tools);
   let who = "AI";
   const answered = async (tool: Tool, a: Args): Promise<Content[]> => {
-    if (tool === CONNECT) { checked(tool, a); return [{ type: "text", text: await page!.connect(inside(a.file as string), who, a.open === true) }]; }
+    if (tool === CONNECT) {
+      checked(tool, a);
+      const said = await page!.connect(inside(a.file as string), (a.code ?? "") as string, who, a.open === true);
+      return [{ type: "text", text: await page!.arrived(COMES) ? `connected; ${a.file} is the font they have open. change shows on their page at once, and what they change comes first in the next answer` : `${said} ${NO_PAGE}` }];
+    }
     if (!page?.holds(a.file)) return called(tool, a, kept);
     const { said, made } = await page.step(WRITES.includes(tool.name), () => called(tool, a, page.around));
     return said ? [{ type: "text", text: `On their page: ${said}` }, ...made] : made;

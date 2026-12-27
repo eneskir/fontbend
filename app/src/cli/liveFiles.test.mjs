@@ -55,7 +55,7 @@ it("grants one claim, replaces a dead owner and ignores an old release", async (
   // The number of a program that ended may be another program's by now; its port tells.
   await new Promise((ok) => server.close(ok));
   await claim(file, port, "later");
-  expect((await owner(file)).held.token).toBe("later");
+  expect(JSON.parse(await readFile(at, "utf8")).token).toBe("later");
 });
 
 it("replaces complete files and cleans up when renaming is refused", async () => {
@@ -84,7 +84,7 @@ it("warns once after a stop or a dead owner", async () => {
   for (const pid of [process.pid, 2147483647]) {
     await writeFile(at, JSON.stringify({ pid, token: "old" }));
     if (pid === process.pid) await stopped(at, "old");
-    expect((await owner(file)).notice).toMatch(/no longer connected.*connect.*new code/);
+    expect((await owner(file)).notice).toMatch(/no longer connected.*Run connect again/);
     expect(await owner(file)).toEqual({});
   }
 });

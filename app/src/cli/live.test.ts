@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { setAxis, setDrawing, setFollows, setKern, type EditorState } from "../core/editor";
 import { KITS } from "../core/kit";
-import { readCode, shownCode } from "../core/liveCode";
+import { newCode, readCode, shownCode } from "../core/liveCode";
 import { drawnOutline, type Shape } from "../core/shapes";
 import { ownOf } from "./engine";
 import { folder } from "./folder.fixture";
@@ -15,14 +15,16 @@ import { engineOf } from "./run";
 function setting() {
   const f = folder();
   let met: (line: Line) => void = () => {}, open = false;
-  const answer = server(f.around, "1.0.0", async (m) => { met = m; open = true; return { at: 2, close: () => { open = false; } }; });
+  const answer = server(f.around, "1.0.0", async (port, m) => { expect(port).toBe(47612); met = m; open = true; return { close: () => { open = false; } }; });
   let id = 0;
   const ask = async (method: string, params: object) => JSON.parse((await answer(JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params })))!).result;
   const call = async (name: string, args: object = {}): Promise<{ isError: boolean; text: string }> => {
     const { isError, content } = await ask("tools/call", { name, arguments: args });
     return { isError, text: content.map((c: { text?: string }) => c.text ?? "").join("\n") };
   };
-  const connect = async (file: string, open = false) => /code (\S+):/.exec((await call("connect", { file, open })).text)![1]!;
+  /** `connect` answers once the page is there, so it is asked and left; the code as it stands in the message. */
+  const CODE = "4K7-29Q";
+  const connect = async (file: string, whole = false) => { open = false; void call("connect", { file, code: CODE, open: whole }); await settled(() => open); return CODE; };
   /** A page with `project` open; `shown` gives what it says to a font the AI sends. */
   let v = 1;
   const page = (project: string, shown: (set: string) => { done?: boolean; failed?: boolean; project: string } = (set) => ({ done: true, project: set })) => {
@@ -52,7 +54,7 @@ describe("the font open on the page", () => {
     await s.ask("initialize", { clientInfo: { name: "claude-code", version: "2" } });
     const begun = draw(setAxis(await app.stateOf({ name: "Harbor", font: "inter", letters: {} }), "wght", 620), "R");
     const code = await s.connect("harbor.json");
-    expect((await s.call("read", { file: "harbor.json" })).text).toContain(`no one has entered the code ${code}`);
+    expect((await s.call("read", { file: "harbor.json" })).text).toContain("has not joined yet");
 
     const page = s.page(await app.projectOf(begun, false));
     page.join(code);
@@ -96,7 +98,7 @@ describe("the font open on the page", () => {
     // What was in the file stays beside it.
     expect(JSON.parse(s.text("mine-before.json"))).toMatchObject({ name: "Mine", letters: { a: { advance: 400 } } });
     page.line.gone();
-    expect((await s.call("read", { file: "mine.json" })).text).toContain("they disconnected; mine.json stays");
+    expect((await s.call("read", { file: "mine.json" })).text).toContain("closed or reloaded; mine.json keeps");
 
     await s.call("new", { file: "ai.json", like: "narrow" });
     const next = s.page(await app.projectOf(blank, false));
@@ -140,6 +142,37 @@ describe("the font open on the page", () => {
     same.join(await s.connect("harbor.json"));
     await s.settled(() => same.heard.length > 0);
     expect(s.files.has("harbor-before-2.json")).toBe(false);
+  }, 60000);
+
+  it("waits for a page that was reloaded and brings both sides together", async () => {
+    const s = setting(), app = await engineOf(s.around), begun = await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), first = s.page(await app.projectOf(begun, false));
+    const code = await s.connect("harbor.json");
+    first.join(code);
+    await s.settled(() => first.heard.length > 0);
+    first.line.gone();
+    await s.settled(() => s.open);
+    expect((await s.call("change", { file: "harbor.json", set: { pairs: { To: -25 } } })).text).toContain("they see it once the page is back");
+    const again = s.page(await app.projectOf(setKern(begun, "AV", -10), false));
+    again.join(code);
+    await s.settled(() => again.heard.length > 1);
+    expect(again.heard[0]).toEqual({ ok: true, who: "AI" });
+    expect((await app.openProject(again.heard[1]!.set!)).settings.kerns).toEqual({ AV: -10, To: -25 });
+    expect((await s.call("read", { file: "harbor.json" })).text).toContain("pair AV: none -> -10");
+    expect(JSON.parse(s.text("harbor.json")).pairs).toEqual({ AV: -10, To: -25 });
+    expect([...s.files.keys()].some((f) => f.includes("before"))).toBe(false);
+    // Back once more with nothing new on either side, nothing is sent or said.
+    again.line.gone();
+    await s.settled(() => s.open);
+    const same = s.page(again.heard[1]!.set!);
+    same.join(code);
+    await s.settled(() => same.heard.length > 0);
+    await s.call("read", { file: "harbor.json" });
+    expect((await s.call("read", { file: "harbor.json" })).text).not.toContain("On their page");
+    expect(same.heard).toEqual([{ ok: true, who: "AI" }]);
+    // Disconnected, it waits no more.
+    same.line.said(JSON.stringify({ leave: true }));
+    expect([s.open, same.closed]).toEqual([false, true]);
+    expect((await s.call("read", { file: "harbor.json" })).text).toContain("they disconnected");
   }, 60000);
 
   it("passes a broken file on without treating it as a different font", async () => {
@@ -280,11 +313,10 @@ describe("the door", () => {
     link.leave();
   });
 
-  it("opens to the right code alone, and to no more than a few tries", async () => {
+  it("opens to the right code alone, and not to endless tries", async () => {
     const s = setting(), app = await engineOf(s.around), project = await app.projectOf(await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), false);
     const code = await s.connect("harbor.json");
-    expect(code).toMatch(/^4[2-9A-Z]{2}-[2-9A-Z]{3}$/);
-    for (let i = 0; i < 5; i++) { const p = s.page(project); p.join("422-222" === code ? "423-222" : "422-222"); expect(p.heard).toEqual([{ no: "code" }]); expect(p.closed).toBe(true); }
+    for (let i = 0; i < 500; i++) { const p = s.page(project); p.join("422-222"); expect(p.heard).toEqual([{ no: "code" }]); expect(p.closed).toBe(true); }
     const right = s.page(project);
     right.join(code);
     expect(right.heard).toEqual([{ no: "code" }]);
@@ -299,10 +331,21 @@ describe("the door", () => {
     expect(second.heard).toEqual([{ no: "code" }]);
     await s.settled(() => first.heard.length > 0);
     expect((await s.call("connect", { file: "../out.json" })).text).toContain("must be in the folder");
-    expect((await s.call("connect", { file: "b.json" })).text).toContain("harbor.json is connected");
+    expect((await s.call("connect", { file: "b.json", code })).text).toContain("harbor.json is connected");
+    expect((await s.call("connect", { file: "harbor.json", code })).text).toContain("connected; harbor.json");
   });
 
-  it("reads a code as people type it", () => {
+  it("asks for the message where the code is missing", async () => {
+    const s = setting();
+    for (const code of [undefined, "4K7"]) expect(await s.call("connect", { file: "harbor.json", ...(code && { code }) })).toMatchObject({ isError: true, text: expect.stringContaining("paste the message") });
+    expect(s.open).toBe(false);
+  });
+
+  it("makes codes the program can read", () => {
+    for (let i = 0; i < 200; i++) { const code = newCode(); expect(readCode(shownCode(code))?.code).toBe(code); }
+  });
+
+  it("reads a code as it is written", () => {
     expect(readCode(" 4k7 29q")).toEqual({ code: "4K729Q", port: 47612 });
     expect(shownCode("4K729Q")).toBe("4K7-29Q");
     for (const odd of ["", "4K7-29", "4K7-29QQ", "4K7-29O", "ZK7-29Q"]) expect(readCode(odd), odd).toBeNull();

@@ -1,13 +1,14 @@
 /**
- * "Connect an AI" in the drawer: joins this page to an AI's program on the same computer (core/livePage). The user tells
- * the AI to connect and enters the code it gives; from then on what the AI does shows on the canvas, each time as a step of
- * History, with a note that says what it was and takes it back.
+ * "Connect an AI" in the drawer: joins this page to an AI's program on the same computer (core/livePage). The user pastes
+ * one message into the AI, and the page joins as soon as the program is there, by the code in the message. From then on
+ * what the AI does shows on the canvas, each time as a step of History, with a note that says what it was and takes it
+ * back. A page that was reloaded, or an AI that was started again, is joined again without a word.
  */
 import { BLANK_SHA256 } from "../core/blank";
 import type { Catalog } from "../core/catalog";
 import { withShapes, type EditorState } from "../core/editor";
 import { linkText, openLink } from "../core/link";
-import { readCode } from "../core/liveCode";
+import { newCode, readCode, shownCode } from "../core/liveCode";
 import { tryJoin, type Joined, type Now, type Socket } from "../core/livePage";
 import { baseFont } from "../core/mixing";
 import { readProject, writeProject } from "../core/project";
@@ -28,6 +29,10 @@ import { allFonts } from "./opened";
 /** Shown where a browser lets a page reach a program on its own computer, after asking: Chrome, Edge and their kin, not on a phone. */
 const CAN = "userAgentData" in navigator && !(navigator.userAgentData as { mobile?: boolean }).mobile;
 const COPIED_FOR = 2000;
+/** The code in use, kept over a reload of this tab. */
+const KEPT = "fontbend.live";
+/** How often the page looks for the program, and for how long. */
+const LOOK_MS = 1000, LOOKS_FOR = 30 * 60_000;
 /** How long the note stays, if nothing else changes first. */
 const SEEN_MS = 10_000;
 /** How many letters the note names and shows before it counts the rest. */
@@ -49,6 +54,12 @@ function did(before: EditorState, now: EditorState): string {
   return [letters.length > NAMED ? `${named} +${letters.length - NAMED}` : named, ...(rest === t("history.other") ? [] : [rest])].join(", ");
 }
 
+/** Kept for this tab alone; nowhere where the browser keeps nothing. */
+const kept = {
+  get: () => { try { return sessionStorage.getItem(KEPT); } catch { return null; } },
+  set: (code: string | null) => { try { if (code) sessionStorage.setItem(KEPT, code); else sessionStorage.removeItem(KEPT); } catch { /* the page is joined until it is reloaded */ } },
+};
+
 export type LiveParts = {
   readonly mine: MyFonts;
   /** The empty font an alphabet of the user's own stands on. */
@@ -59,11 +70,13 @@ export type LiveParts = {
   /** The page shows another font now, as when a project is opened. */
   opened(): void;
   readonly desk: Desk;
+  /** Once the fonts the user opened before are back. */
+  readonly restored: Promise<unknown>;
   /** Opens a letter in the Draw view. */
   openLetter(char: string): void;
 };
 
-export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement } {
+export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement } {
   const note = h("div", { class: "live-note", role: "status", hidden: true });
   if (!CAN) return { button: document.createComment("no AI here"), note };
 
@@ -125,10 +138,10 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     };
   };
   // The font as it was before the AI's first change stays as a version of it.
-  const kept = new WeakSet<object>();
+  const saved = new WeakSet<object>();
   const keepBefore = (s: EditorState) => {
-    if (kept.has(s.work)) return;
-    kept.add(s.work);
+    if (saved.has(s.work)) return;
+    saved.add(s.work);
     const list = mine.versions();
     if (!list[0] || !isVersion(list[0], s)) mine.setVersions([versionOf(s, t("live.before", { who }), Date.now()), ...list]);
   };
@@ -140,42 +153,60 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   const label = h("span"), icon = h("span", { "aria-hidden": "true" }), body = h("div", { class: "live-body" });
   const item = menuButton("live-menu", t("live.connect"), [icon, label], [body], "secondary-button foot-link live-button");
   const say = h("p", { class: "meta live-say", role: "status" });
-  const code = h("input", { class: "input", type: "text", maxlength: "9", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", "aria-label": t("live.enter"), oninput: () => { say.textContent = ""; } });
-  const go = h("button", { class: "primary-button", type: "submit" }, t("live.join"));
-  const phrase = t("live.phrase"), sign = h("span", { class: "icon icon-copy", "aria-hidden": "true" });
+  let code = readCode(kept.get() ?? "") ?? readCode(newCode())!;
+  const words = h("span"), phrase = () => t("live.phrase", { code: shownCode(code.code) }), sign = h("span", { class: "icon icon-copy", "aria-hidden": "true" });
   let rest = 0;
-  const copy = h("button", { class: "live-phrase", type: "button", title: t("desk.copy"), onclick: () => void navigator.clipboard.writeText(phrase).then(() => {
-    sign.className = "icon icon-check";
-    clearTimeout(rest);
-    rest = window.setTimeout(() => { sign.className = "icon icon-copy"; }, COPIED_FOR);
-  }, () => { /* the browser refused the clipboard: the sign stays as it was */ }) }, h("span", {}, phrase), sign);
+  const copy = h("button", { class: "live-phrase", type: "button", title: t("desk.copy"), onclick: () => {
+    look();
+    void navigator.clipboard.writeText(phrase()).then(() => {
+      sign.className = "icon icon-check";
+      clearTimeout(rest);
+      rest = window.setTimeout(() => { sign.className = "icon icon-copy"; }, COPIED_FOR);
+    }, () => { /* the browser refused the clipboard: the sign stays as it was */ });
+  } }, words, sign);
 
   const permission = async () => { try { return (await navigator.permissions.query({ name: "loopback-network" as PermissionName })).state; } catch { return null; } };
+  /** Until when the page looks for the program; 0 while it doesn't. */
+  let until = 0, soon = 0;
+  const stop = () => { until = 0; clearTimeout(soon); kept.set(null); code = readCode(newCode())!; };
+  const look = () => {
+    until = Date.now() + LOOKS_FOR;
+    say.textContent = t("live.wait");
+    if (!joined) join();
+  };
   const left = async (why: "code" | "font" | null) => {
     joined = null;
-    go.disabled = false;
+    if (who) { who = ""; until &&= Date.now() + LOOKS_FOR; }
+    if (why === "font") stop();
     show();
-    say.textContent = why === null ? "" : why === "font" ? t("live.font") : (await permission()) === "denied" ? t("live.blocked") : t("live.wrong");
+    const state = until ? await permission() : null;
+    if (joined) return;
+    const now = why === "font" ? t("live.font") : !until ? "" : state === "denied" ? t("live.blocked") : state === "prompt" ? `${t("live.wait")} ${t("live.allow")}` : t("live.wait");
+    // The same words again would be read out again.
+    if (say.textContent !== now) say.textContent = now;
+    clearTimeout(soon);
+    if (until > Date.now()) soon = window.setTimeout(join, LOOK_MS);
+    else if (until) { stop(); show(); say.textContent = ""; }
   };
-  const join = async (e: Event) => {
-    e.preventDefault();
-    const read = readCode(code.value);
-    if (!read) { say.textContent = t("live.wrong"); return; }
-    go.disabled = true;
-    say.textContent = (await permission()) === "prompt" ? t("live.allow") : "";
-    joined = tryJoin(() => new WebSocket(`ws://127.0.0.1:${read.port}`) as unknown as Socket, read.code, {
+  function join() {
+    clearTimeout(soon);
+    if (joined || !until) return;
+    joined = tryJoin(() => new WebSocket(`ws://127.0.0.1:${code.port}`) as unknown as Socket, code.code, {
       now, ready,
       rest: () => new Promise((ok) => { if (down) waiting.push(ok); else ok(); }),
-      joined: (name) => { who = name && name !== "AI" ? name : t("live.someone"); code.value = ""; go.disabled = false; say.textContent = ""; show(); },
-      left: (why) => { who = ""; void left(why); },
+      joined: (name) => { who = name && name !== "AI" ? name : t("live.someone"); say.textContent = ""; kept.set(code.code); show(); },
+      left: (why) => void left(why),
     });
-  };
-  const form = h("form", { class: "live-code", onsubmit: (e) => void join(e) }, code, go);
-  const steps = h("ol", { class: "live-steps" }, h("li", {}, h("span", {}, t("live.write")), copy), h("li", {}, h("span", {}, t("live.enter")), form, say));
-  const leave = h("button", { class: "secondary-button", type: "button", onclick: () => { joined?.leave(); item.querySelector("button")?.focus(); } }, t("live.leave"));
+  }
+  // A page in the background looks seldom, so it looks at once when the user is back.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && until && !joined) join(); });
+  if (kept.get()) void restored.then(look);
+  const steps = h("div", { class: "live-steps" }, h("span", {}, t("live.write")), copy, say);
+  const leave = h("button", { class: "secondary-button", type: "button", onclick: () => { stop(); joined?.leave(); item.querySelector("button")?.focus(); } }, t("live.leave"));
   function show() {
     label.textContent = who ? t("live.on", { who }) : t("live.connect");
     icon.className = who ? "live-dot" : "icon icon-plug";
+    words.textContent = phrase();
     body.replaceChildren(...(who ? [leave] : [steps]));
   }
   show();

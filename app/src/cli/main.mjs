@@ -12,11 +12,12 @@ import subsetWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
 import own from "../../../LICENSE?raw";
 import harfbuzz from "../../public/licenses/harfbuzz.txt?raw";
 import { loadInstancer } from "../core/harfbuzz";
-import { LONGEST, PORTS, SITE as PAGE } from "../core/liveCode";
+import { LONGEST, SITE as PAGE } from "../core/liveCode";
 import { loadShaper } from "../core/shaper";
 import { beside } from "./beside";
 import { frame, frames } from "./frames";
 import { ask, claim, drain, heldAt, owner, save, stopped, within } from "./liveFiles.mjs";
+import { HOLDS, NO_PAGE } from "./live";
 import { server } from "./mcp";
 import { run } from "./run";
 
@@ -61,56 +62,61 @@ function around(folder, root) {
 }
 
 /** Waits for a page of the site and no other, on this computer alone. */
-const listen = async (met) => {
-  for (const [at, port] of PORTS.entries()) {
-    const server = createServer((_, answer) => answer.writeHead(404).end());
-    server.maxConnections = 4;
-    server.on("upgrade", ({ headers }, socket, first) => {
-      socket.on("error", () => socket.destroy());
-      const key = headers["sec-websocket-key"];
-      // The host too: a site whose name was pointed at this computer has another.
-      if (headers.origin !== PAGE || headers.host !== `127.0.0.1:${port}` || headers["sec-websocket-version"] !== "13" || !key) return socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-      const accept = createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
-      socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-      const line = { send: (text) => socket.writable && socket.write(frame(text)), close: () => socket.end(), said() {}, gone() {} };
-      const take = frames(LONGEST, { said: (text) => line.said(text), answer: (bytes) => socket.write(bytes), closed: () => socket.end() });
-      socket.on("data", (piece) => { try { take(piece); } catch { socket.destroy(); } });
-      socket.on("end", () => socket.end());
-      socket.on("close", () => line.gone());
-      socket.unref();
-      met(line);
-      if (first.length) socket.emit("data", first);
-    });
-    const here = await new Promise((ok) => { server.once("error", () => ok(false)); server.listen(port, "127.0.0.1", () => ok(true)); });
-    if (here) { server.unref(); return { at, close: () => server.close() }; }
-  }
-  throw new Error("eight programs wait for a page already; close one");
+const listen = async (port, met) => {
+  const server = createServer((_, answer) => answer.writeHead(404).end());
+  server.maxConnections = 4;
+  server.on("upgrade", ({ headers }, socket, first) => {
+    socket.on("error", () => socket.destroy());
+    const key = headers["sec-websocket-key"];
+    // The host too: a site whose name was pointed at this computer has another.
+    if (headers.origin !== PAGE || headers.host !== `127.0.0.1:${port}` || headers["sec-websocket-version"] !== "13" || !key) return socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    const accept = createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    const line = { send: (text) => socket.writable && socket.write(frame(text)), close: () => socket.end(), said() {}, gone() {} };
+    const take = frames(LONGEST, { said: (text) => line.said(text), answer: (bytes) => socket.write(bytes), closed: () => socket.end() });
+    socket.on("data", (piece) => { try { take(piece); } catch { socket.destroy(); } });
+    socket.on("end", () => socket.end());
+    socket.on("close", () => line.gone());
+    socket.unref();
+    met(line);
+    if (first.length) socket.emit("data", first);
+  });
+  await new Promise((ok, no) => { server.once("error", () => no(new Error("another connect waits for a page with this code; stop it, or ask them to reload the page and paste the new message"))); server.listen(port, "127.0.0.1", ok); });
+  server.unref();
+  return { close: () => server.close() };
 };
 
 /** Keeps the page's font in a file until the page leaves, and does the commands on that file. */
-async function connect([path, ...rest]) {
-  if (!/[.]json$/i.test(path ?? "")) throw new Error("connect needs a file for their font: fontbend connect my-font.json");
+async function connect([path, code = "", ...rest]) {
+  if (!/[.]json$/i.test(path ?? "")) throw new Error("connect needs a file for their font and the code in their message: fontbend connect my-font.json 4K7-29Q");
   const root = await realpath(".");
   await within(root, path);
   await within(root, heldAt(path));
   const as = rest.indexOf("--as"), who = (as < 0 ? "" : rest[as + 1] ?? "").trim().slice(0, 24) || "AI", at = heldAt(path), token = randomBytes(24).toString("hex");
-  let late, ending;
+  let late, hint, ending;
+  const wait = () => { late = setTimeout(() => void end("No page came in half an hour; run connect again.", 1), HOLDS); };
   const end = (said, code = 0) => ending ??= (async () => {
     clearTimeout(late);
+    clearTimeout(hint);
     await drain(server);
     await page.finish();
     await stopped(at, token);
     console.log(said);
     process.exitCode = code;
   })();
-  const page = beside(path, who, around(".", root), listen, (now) => {
-    if (now === "left") return void end(`They disconnected. ${path} stays as it was last; run connect again to go on.`);
+  const page = beside(path, who, around(".", root), listen, (now, why) => {
+    if (now === "left") return void end(`The connection ended: ${why}.`);
     clearTimeout(late);
+    clearTimeout(hint);
+    if (now === "away") {
+      wait();
+      return console.log(`Their page was closed or reloaded. Go on with ${path}; they see it once the page is back.`);
+    }
     // A font drawn from scratch is long, so its file is left to `show` and `letter`.
     void page.command(["show", path], around(".", root)).then(({ say }) => (say.length > 4000 ? "" : `\n${say}`), () => "")
       .then((shown) => console.log(`Connected. ${path} holds the font they have open.${shown}`));
   });
-  const said = await page.connect(rest.includes("--open"));
+  const said = await page.connect(code, rest.includes("--open"));
   const server = createServer(async (ask, answer) => {
     // Only a command that could read the token's file; a web page can't.
     if (ask.method !== "POST" || ask.headers["x-fontbend"] !== token) return answer.writeHead(403).end();
@@ -125,7 +131,8 @@ async function connect([path, ...rest]) {
   await new Promise((ok, no) => { server.once("error", no); server.listen(0, "127.0.0.1", ok); });
   try { await claim(path, server.address().port, token); } catch (e) { server.close(); throw e; }
   for (const sign of ["SIGINT", "SIGTERM"]) process.on(sign, () => void end("Stopped."));
-  late = setTimeout(() => void end("No one entered the code in time; run connect again.", 1), 10 * 60_000);
+  wait();
+  hint = setTimeout(() => console.log(NO_PAGE), 20_000);
   console.log(`${said}\nLeave this running, and use the other commands on ${path} meanwhile.`);
   // One look after the other, half a second apart.
   while (!ending) {

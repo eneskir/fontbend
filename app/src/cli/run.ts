@@ -55,7 +55,7 @@ const USAGE = `fontbend <command>
   make <file> [--weights]  .ttf, .fontbend with optional Weight slider
   take <file> <theirs>     import edits
   hand <file> <photo> ...  from sheet photos
-  connect <file> [--open]  their font or yours
+  connect <file> <code>    their open font, live
   fonts [word]             to start from
   mcp [folder]             as AI tools
   licenses                 of its parts

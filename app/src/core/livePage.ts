@@ -15,7 +15,7 @@ export type Page = {
   /** Waits until the user's pointer is up. */
   rest(): Promise<void>;
   joined(who: string): void;
-  /** `why`: the code was not taken, the font can't be used there, or null once it was connected. */
+  /** `why`: no program took the code, the font can't be used there, or null once it was connected. */
   left(why: "code" | "font" | null): void;
 };
 
@@ -42,7 +42,7 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
     over = true;
     clearTimeout(timer);
     socket.close();
-    page.left(on || why ? why : "code");
+    page.left(accepted || why ? why : "code");
   };
 
   const tell = async (more: object) => {
@@ -84,7 +84,11 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
       clearTimeout(timer);
       timer = setTimeout(() => next(async () => { if (on && page.now().project !== sent) await tell({}); }), REST_MS);
     },
-    leave: () => end(null),
+    // Told apart from a page that was only reloaded, for which the program waits.
+    leave() {
+      if (accepted && !over) socket.send('{"leave":true}');
+      end(null);
+    },
   };
   return joined;
 }

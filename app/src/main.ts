@@ -141,7 +141,7 @@ const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered
 }, (char) => desk.open(char));
 guides.prepend(loupe(covered));
 // An AI on this computer can work on the font along with the user.
-const live = liveLink(store, catalog, { mine, blank: () => opener.addBlank(), apart: steps.apart, undo: () => steps.undo.click(), opened: () => { opened.mark(); tabs.select("fonts"); }, desk, openLetter });
+const live = liveLink(store, catalog, { mine, restored, blank: () => opener.addBlank(), apart: steps.apart, undo: () => steps.undo.click(), opened: () => { opened.mark(); tabs.select("fonts"); }, desk, openLetter });
 canvas.append(live.note);
 dropFiles(canvas, (file) => void opener.openFile(file), (folder) => void opener.openFolder(folder));
 // One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).

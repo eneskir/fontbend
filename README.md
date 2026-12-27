@@ -52,13 +52,7 @@ node fontbend.mjs make harbor.json
 
 `harbor.json` holds the font as text: an alphabet or an open font to start from, and the letters drawn over it. `look` draws a picture, `check` names what is off and `make` writes the font and a project. A person can open the project on fontbend.com and change it, and `take` brings the changes back. `hand` turns photos of the printed handwriting sheet into letters.
 
-To let an AI work on the font you have open on fontbend.com, in Chrome, Edge or Brave, paste this into Claude Code, Codex or another AI app on your computer:
-
-```text
-Read https://fontbend.com/connect.txt and connect to the font I have open.
-```
-
-It gives you a code to enter under **Connect an AI**. Its changes show on your page at once, and yours reach it.
+To let an AI work on the font you have open on fontbend.com, press **Connect an AI** at the lower left, in Chrome, Edge or Brave. Copy the message it shows and paste it into Claude Code, Codex or another AI app on your computer. Its changes show on your page at once, and yours reach it.
 
 `node fontbend.mjs help` explains every command and how letters are written. `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol. In an AI app, add it to the MCP settings with your own folders:
 

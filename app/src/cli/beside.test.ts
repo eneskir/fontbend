@@ -10,13 +10,14 @@ import { engineOf } from "./run";
 async function setting() {
   const f = folder(), app = await engineOf(f.around), begun = await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), now: string[] = [];
   let met: (line: Line) => void = () => {};
-  const held = beside("harbor.json", "Codex", f.around, async (m) => { met = m; return { at: 2, close: () => {} }; }, (what) => now.push(what));
-  const code = /code (\S+):/.exec(await held.connect())![1]!, heard: { ok?: boolean; who?: string; set?: string; n?: number }[] = [];
+  const held = beside("harbor.json", "Codex", f.around, async (_, m) => { met = m; return { close: () => {} }; }, (what) => now.push(what));
+  const code = "4K729Q", heard: { ok?: boolean; who?: string; set?: string; n?: number }[] = [];
   let v = 1;
   const line: Line = {
     send: (text) => { const m = JSON.parse(text); if (m.accepted) return; heard.push(m); if (m.set) queueMicrotask(() => line.said(JSON.stringify({ n: m.n, v: ++v, done: true, project: m.set }))); },
     close: () => {}, said: () => {}, gone: () => {},
   };
+  await held.connect(code);
   met(line);
   line.said(JSON.stringify({ code }));
   line.said(JSON.stringify({ v, project: await app.projectOf(begun, false), file: true }));
@@ -83,9 +84,11 @@ describe("connect in a terminal", () => {
     expect(answer.data).toEqual((await s.command("letter", "harbor.json", "o")).data);
   });
 
-  it("hears that they left", async () => {
-    const s = await setting();
+  it("hears that their page was closed, and that they left", async () => {
+    const s = await setting(), other = await setting();
     s.line.gone();
-    expect(s.now).toEqual(["joined", "left"]);
+    expect(s.now).toEqual(["joined", "away"]);
+    other.line.said('{"leave":true}');
+    expect(other.now).toEqual(["joined", "left"]);
   }, 60000);
 });

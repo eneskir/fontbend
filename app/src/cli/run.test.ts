@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readEffect } from "../core/effects";
 import { lettersOf } from "../core/letters";
 import { readTables } from "../core/sfnt";
 import { axisRanges } from "../core/variation";
@@ -82,6 +83,10 @@ describe("the commands", () => {
     expect(one).toContain("the alphabet, your lines");
     expect(one).not.toContain("check <file>");
     expect((await f.run("help", "change")).say).toContain("The file:");
+    // Every example of the settings' help is one the font takes.
+    const settings = (await f.run("help", "settings")).say, examples = [...settings.matchAll(/(?:outline|inline|stencil|shadow|glitch)[.][0-9.a-z]+/g)].map((m) => m[0]);
+    expect(examples.length).toBe(7);
+    for (const fx of examples) expect(readEffect(fx), fx).not.toBeNull();
   });
 
   it("list open fonts and start from one", async () => {
@@ -91,6 +96,8 @@ describe("the commands", () => {
     await f.run("new", "mine.json", "--font", "inter");
     await f.run("make", "mine.json");
     expect(f.files.get("mine.ttf")!.length).toBeGreaterThan(50000);
+    // The license of the open font goes with what is made of it.
+    expect(f.text("mine-OFL.txt")).toMatch(/^Copyright .*Inter[^]*SIL OPEN FONT LICENSE/);
   }, 60000);
 
   it("say that the picture is an earlier one when a new one fails", async () => {

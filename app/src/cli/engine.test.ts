@@ -146,6 +146,20 @@ describe("what a person changed on the page", () => {
     expect(foot.source.letters.o).toMatchObject({ sides: ["S-50", 40], shapes: ["ring S,B 0,0 0,500 300,500 300,0", expect.not.stringContaining("S")] });
   });
 
+  it("is not taken from another font of theirs drawn from the same start, but is from a font renamed", async () => {
+    const square = ["0,0 0,300 300,300 300,0"], letters = Object.fromEntries([..."bld"].map((c) => [c, { advance: 400, shapes: square }]));
+    const other = await app.projectOf(await app.stateOf(source({ name: "Other", alphabet: KITS.heavy, letters })));
+    await expect(app.take(own, other)).rejects.toThrow(/^the project is "Other" and shares 0 of the 3 letters of "Trial"/);
+    expect((await back(own, (x) => ({ ...x, name: "Other" }))).source.name).toBe("Other");
+  });
+
+  it("goes as far as the page's sliders, and is made from there", async () => {
+    const far = await back(source({ font: "fraunces" }), (x) => setAxis(x, "wght", 1100));
+    expect(far.source.axes).toEqual({ wght: 1100 });
+    expect((await app.stateOf(far.source)).settings.axes.wght).toBe(1100);
+    await expect(app.stateOf(source({ font: "fraunces", axes: { wght: 5000 } }))).rejects.toThrow(/goes from 100 to 900, stretched from -?[0-9]+ to [0-9]+$/);
+  });
+
   it("is not taken from a project of another font", async () => {
     const other = await app.projectOf(await app.stateOf(source({ font: "fraunces" })));
     await expect(app.take(own, other)).rejects.toThrow("another font");

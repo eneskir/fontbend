@@ -3,6 +3,7 @@
  * download of the same settings, into a project a person opens there, and back.
  */
 import { assemble, inPlace } from "../core/assemble";
+import { reach } from "../core/axis";
 import { blankFont, BLANK_FAMILY, BLANK_SHA256 } from "../core/blank";
 import { fontMaker } from "../core/build";
 import type { CatalogFont, FontFile } from "../core/catalog";
@@ -68,7 +69,9 @@ export function engine({ fonts, read, instancer }: Around) {
     for (const [tag, value] of Object.entries(source.axes ?? {})) {
       const axis = font.axes.find((a) => a.tag === tag);
       if (!axis) throw new Error(`axes: ${font.family} has no ${tag}; it has ${font.axes.map((a) => `${a.tag} ${a.min}-${a.max}`).join(", ")}`);
-      if (value < axis.min || value > axis.max) throw new Error(`axes: ${tag} is ${value}; in ${font.family} it goes from ${axis.min} to ${axis.max}`);
+      // As far as the page's sliders go, so what a person set there is made here too.
+      const { min, max } = reach(axis);
+      if (value < min || value > max) throw new Error(`axes: ${tag} is ${value}; in ${font.family} it goes from ${axis.min} to ${axis.max}${min < axis.min || max > axis.max ? `, stretched from ${min} to ${max}` : ""}`);
       state = setAxis(state, tag, value);
     }
     state = setDrawings(state, Object.fromEntries(Object.keys(source.letters).map((c) => {
@@ -185,6 +188,10 @@ function apart(source: Source, made: Source, mine: EditorState, theirs: EditorSt
 function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: readonly [number, number] | null): Taken {
   const changes: string[] = [], a = mine.settings, b = theirs.settings;
   if (JSON.stringify(a.source) !== JSON.stringify(b.source)) throw new Error("the project started from another font than this file");
+  // Every alphabet starts from the same empty font, so another font of theirs is known by its name and its letters.
+  const own = Object.keys(a.drawings), alike = own.filter((c) => { const was = drawnOf(a.drawings[c]!), is = b.drawings[c] && drawnOf(b.drawings[c]!); return was && is && !changed(was, is).length; });
+  if ((theirs.name ?? source.name) !== source.name && own.length && alike.length * 2 < own.length)
+    throw new Error(`the project is "${theirs.name}" and shares ${alike.length} of the ${own.length} letters of "${source.name}"; if it is this font, set "name" to "${theirs.name}" here first`);
   const said = (what: string, was: unknown, is: unknown) => { changes.push(`${what}: ${was ?? "none"} -> ${is ?? "none"}`); };
 
   const name = theirs.name ?? source.name;

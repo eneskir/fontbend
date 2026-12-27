@@ -51,6 +51,7 @@
   "match.none": "Buradaki hiçbir fontta bu harflerin hepsi yok.",
   "match.failed": "Karşılaştırma yarıda kaldı. Yeniden dene.",
   "fonts.keys": "Yukarı ve aşağı oklar fontlar arasında gezer.",
+  "category.own": "Fontbend fontları",
   "category.sans": "Tırnaksız",
   "category.serif": "Tırnaklı",
   "category.slab": "Kalın tırnaklı",

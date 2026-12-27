@@ -4,6 +4,7 @@
  * fonts do.
  */
 import { nameAxes } from "./axisNames";
+import { cellOf, intoCell } from "./cells";
 import { glyphMap } from "./cmap";
 import type { Drawing, Drawings } from "./draw";
 import { heavier, weighs } from "./drawnWeight";
@@ -51,17 +52,18 @@ export function kitAt(kit: Kit, weight: number): Kit {
   return weight === from ? kit : { ...kit, stem, bar, second: Math.min(100, Math.max(kit.second, Math.ceil(KIT_RANGE.stem.min / stem * 100))) };
 }
 
-/** The letters the user drew for an alphabet, at another weight of its family: their strokes grow as much as its own do. */
-export function ownAt(kit: Kit, own: Drawings, weight: number): Drawings {
-  const made = { xHeight: kit.small, capital: CAP, stem: kit.stem, level: Math.min(1, kit.bar / kit.stem), fixed: false, lean: 0 }, by = (kitAt(kit, weight).stem - kit.stem) / 2;
+/** The letters the user drew for an alphabet, at another weight of its family: their strokes grow as much as its own do, and `fixed` ones keep their width. */
+export function ownAt(kit: Kit, own: Drawings, weight: number, fixed = cellOf(own) !== null): Drawings {
+  const made = { xHeight: kit.small, capital: CAP, stem: kit.stem, level: Math.min(1, kit.bar / kit.stem), fixed, lean: 0 }, by = (kitAt(kit, weight).stem - kit.stem) / 2;
   return Object.fromEntries(Object.entries(own).map(([c, d]) => [c, weighs(c) ? heavier(d, made, by) : d]));
 }
 
 /** The user's letters worked out at every weight, a few at a time: the page gets its turn in between, and ownAt then has them at hand. */
 async function atTheirWeights(kit: Kit, own: Drawings): Promise<void> {
+  const fixed = cellOf(own) !== null;
   let since = performance.now();
   for (const [c, d] of Object.entries(own)) {
-    for (const w of FAMILY_WEIGHTS) ownAt(kit, { [c]: d }, w);
+    for (const w of FAMILY_WEIGHTS) ownAt(kit, { [c]: d }, w, fixed);
     if (performance.now() - since > 12) { await turn(); since = performance.now(); }
   }
 }
@@ -101,7 +103,7 @@ export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}
   const yours = FAMILY_WEIGHTS.map((w) => ownAt(kit, own, w));
   for (const [i, w] of FAMILY_WEIGHTS.entries()) { const at = kitAt(kit, w), letters = kitMaster(at, yours[i]); alphabets.push(new Map([...letters, ...extrasMaster(at, yours[i]!, letters)])); await turn(); }
   const gsub = tables.has("GSUB") ? readGsub(tables.get("GSUB")!) : EMPTY;
-  const spans = spansOf(kit);
+  const spans = spansOf(kit), cell = cellOf(own);
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), tuples: Written[][] = Array.from({ length: view(tables.get("maxp")!).getUint16(4) }, () => []), hmtx = tables.get("hmtx")!.slice();
   let since = performance.now();
   for (const c of new Set([...KIT_CHARS, ...EXTRA_KEYS, ...Object.keys(own)])) {
@@ -111,7 +113,9 @@ export async function withWeights(font: Uint8Array, kit: Kit, own: Drawings = {}
     const base = baseOf(c), accented = !(c in own) && base !== undefined && base in own ? accentedAtWeights(yours.map((all) => all[base]!), letters.map((l) => l!), now) : null;
     const edge = accented ?? (c in own ? drawnAtWeights(yours.map((all) => all[c]!), now) : atWeights(letters.map((l) => l!), now));
     if (!edge) continue;
-    const { on, ends, at, advances } = edge, here = at[now]!;
+    const { on, ends } = edge, columns = cell !== null && !(c in own);
+    const at = columns ? edge.at.map((ps, i) => { const to = intoCell(ps.map((p) => p.x), edge.advances[i]!, cell); return ps.map((p) => ({ ...p, x: to(p.x) })); }) : edge.at;
+    const advances = columns ? edge.advances.map(() => cell) : edge.advances, here = at[now]!;
     const data = encodeSimple({ points: here.map((p, i) => ({ ...p, on: on[i]! })), ends: [...ends] }, !!accented);
     replaced.set(g, { data, lsb: view(data).getInt16(2) });
     view(hmtx).setUint16(advanceOffset(hhea, g), advances[now]!);

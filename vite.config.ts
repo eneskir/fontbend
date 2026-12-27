@@ -3,12 +3,13 @@ import { defineConfig } from "vitest/config";
 import data from "./app/src/catalog.json" with { type: "json" };
 import drawnBreaks from "./app/src/drawnBreaks.json" with { type: "json" };
 import libraryData from "./app/src/library.json" with { type: "json" };
+import ownFonts from "./app/src/own.json" with { type: "json" };
 import { parseCatalog } from "./app/src/core/catalog";
-import { parseLibrary } from "./app/src/core/library";
+import { parseLibrary, withOwnFonts } from "./app/src/core/library";
 import { llmsText, publicCatalog } from "./app/src/core/publish";
 import { LANGS, MESSAGES } from "./app/src/i18n";
 
-const catalog = parseCatalog(data, drawnBreaks), library = parseLibrary(libraryData, catalog.fonts.map((f) => f.id));
+const catalog = withOwnFonts(parseCatalog(data, drawnBreaks), ownFonts), library = parseLibrary(libraryData, catalog.fonts.map((f) => f.id));
 
 /** The loading screen's message in every interface language; boot.js sets the page's language before it shows. */
 function bootMessage(): Plugin {
@@ -79,7 +80,7 @@ function serviceWorker(): Plugin {
       const linked = [...String(html.source).matchAll(/(?:href|src)="(\/[^"/][^"]*)"|url\("(\/[^"]+)"\)/g)].map((m) => (m[1] ?? m[2])!);
       const made = Object.keys(bundle).filter((name) => !["index.html", "sw.js", "catalog.json", "llms.txt"].includes(name) && !name.endsWith(".map")).map((name) => `/${name}`);
       const shell = [...new Set(["/", ...linked, ...made])].sort();
-      const fonts = [...new Set(JSON.stringify([data, libraryData.letters, library.map((f) => f.files)]).match(/catalog\/[^"]+\.(?:ttf|woff2|bin)/g))].map((path) => `/${path}`).sort();
+      const fonts = [...new Set(JSON.stringify([catalog.fonts, libraryData.letters, library.map((f) => f.files)]).match(/catalog\/[^"]+\.(?:ttf|woff2|bin)/g))].map((path) => `/${path}`).sort();
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([shell, fonts, sw.code])));
       const version = [...new Uint8Array(digest).slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
       sw.code = `const BUILD = ${JSON.stringify({ version, shell, catalog: fonts })};\n${sw.code}`;

@@ -15,13 +15,19 @@ export function cellOf(own: Drawings): number | null {
   return cell && LETTERS.every((c) => own[c]?.advance === cell) ? cell : null;
 }
 
-/** `drawing` in the middle of a width of `cell`, made narrower where it is wider. */
+/** Where an x goes for a letter whose ink runs over `xs` to stand in the middle of a width of `cell`, made narrower where it is wider. */
+export function intoCell(xs: readonly number[], advance: number, cell: number): (x: number) => number {
+  const l = Math.min(...xs), r = Math.max(...xs), k = Math.min(1, cell * FULL / (r - l));
+  const by = k < 1 ? (cell - (r - l) * k) / 2 - l * k : Math.min(cell - r, Math.max(-l, (cell - advance) / 2));
+  return (x) => Math.round(x * k + by);
+}
+
+/** `drawing` in the middle of a width of `cell`. */
 function fitted(drawing: Drawing, cell: number): Drawing {
   const xs = readOutline(drawing.d, 1000)?.points.map((p) => p.x) ?? [];
   if (!xs.length) return { ...drawing, advance: cell };
-  const l = Math.min(...xs), r = Math.max(...xs), k = Math.min(1, cell * FULL / (r - l));
-  const by = k < 1 ? (cell - (r - l) * k) / 2 - l * k : Math.min(cell - r, Math.max(-l, (cell - drawing.advance) / 2));
-  return { d: drawing.d.replace(/(-?[0-9.]+) (-?[0-9.]+)/g, (_, x: string, y: string) => `${Math.round(Number(x) * k + by)} ${y}`), advance: cell };
+  const to = intoCell(xs, drawing.advance, cell);
+  return { d: drawing.d.replace(/(-?[0-9.]+) (-?[0-9.]+)/g, (_, x: string, y: string) => `${to(Number(x))} ${y}`), advance: cell };
 }
 
 /** `drawings` with all but the user's `own` at the width of theirs. */

@@ -51,6 +51,7 @@
   "match.none": "Nenhuma fonte daqui tem todas estas letras.",
   "match.failed": "A comparação parou. Tente de novo.",
   "fonts.keys": "As setas para cima e para baixo percorrem as fontes.",
+  "category.own": "Fontes do Fontbend",
   "category.sans": "Sem serifa",
   "category.serif": "Serifada",
   "category.slab": "Serifa grossa",

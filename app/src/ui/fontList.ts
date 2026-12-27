@@ -15,9 +15,11 @@ import { onOpened, openedFonts } from "./opened";
 /** How many fonts the list holds in all (vite.config.ts). */
 declare const __FONTS__: number;
 
-/** The list's sections: the catalog's kinds, then the library's fonts made for one alphabet beside Latin. */
-type Section = Category | "other";
-const sectionOf = (font: CatalogFont): Section => (font.script ? "other" : font.category!);
+/** The list's sections: Fontbend's own fonts, the catalog's kinds, then the library's fonts made for one alphabet beside Latin. */
+type Section = Category | "own" | "other";
+const sectionOf = (font: CatalogFont): Section => (font.own ? "own" : font.script ? "other" : font.category!);
+/** How many of Fontbend's own fonts show before the rest are asked for. */
+const OWN_SHOWN = 6;
 const SVG = "http://www.w3.org/2000/svg";
 
 /** A library font's letters for its cell, on the same line as the letters the catalog's cells set in text: 28 px letters in 32 px. */
@@ -69,7 +71,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
     if (nameFile && font.local?.sha256 !== BLANK_SHA256) loadName({ ...font, nameFile }).then(() => { sample.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
     return h("li", {}, button);
   };
-  const shelves = [...CATEGORIES, "other" as const].map((id) => {
+  const shelves = ["own" as const, ...CATEGORIES, "other" as const].map((id) => {
     const cells = h("ul", {}, ...catalog.fonts.filter((f) => sectionOf(f) === id).map(item));
     // Its place is kept while the library is on its way, so the sections under it stay where they are.
     const more = h("button", { class: "text-button show-all is-coming", type: "button", hidden: true, "aria-expanded": "false", onclick: () => {
@@ -84,14 +86,18 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
     return shelf;
   });
   list.append(...shelves.map((s) => s.el));
-  // The library's cells, folded under each section's own until asked for.
-  const inLibrary = new Set<HTMLButtonElement>();
+  // The library's cells, folded under each section's own until asked for, as most of Fontbend's own are.
+  const later = new Set<HTMLButtonElement>();
+  const own = shelves.find((s) => s.id === "own")!, ours = catalog.fonts.filter((f) => f.own);
+  for (const f of ours.slice(OWN_SHOWN)) later.add(buttons.get(f.id)!);
+  own.more.dataset.count = String(ours.length);
+  own.more.classList.remove("is-coming");
   const addLibrary = (fonts: readonly CatalogFont[]) => {
     for (const { id, cells, more } of shelves) {
       const own = fonts.filter((f) => sectionOf(f) === id);
       if (own.length === 0) continue;
       cells.append(...own.map(item));
-      for (const f of own) inLibrary.add(buttons.get(f.id)!);
+      for (const f of own) later.add(buttons.get(f.id)!);
       more.dataset.count = String(cells.childElementCount);
     }
     for (const { more } of shelves) more.classList.remove("is-coming");
@@ -125,8 +131,8 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
       const ofKind = q.length > 3 && !!shelf?.names.some((n) => n.includes(q) || (q.length > 6 && n.startsWith(q.slice(0, 6))));
       for (const button of group.querySelectorAll<HTMLButtonElement>(".font-item")) {
         const match = (ofKind || button.dataset.family!.includes(q)) && (filter === null || button.dataset.filters!.split(" ").includes(filter));
-        // A library font waits behind its section's button, but for the one in use.
-        const folded = !looking && !shelf?.open && inLibrary.has(button) && !button.hasAttribute("aria-current");
+        // One of those waits behind its section's button, but for the one in use.
+        const folded = !looking && !shelf?.open && later.has(button) && !button.hasAttribute("aria-current");
         button.parentElement!.hidden = !match || folded;
         inGroup += Number(match && !folded);
       }
@@ -170,6 +176,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
     rove();
   };
   mark();
+  narrow();
   store.subscribe((now, before) => { if (now.font !== before.font) { mark(); narrow(); } });
   // The library comes after the page's own work, and a search typed meanwhile is made again over it.
   const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));

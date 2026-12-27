@@ -12,6 +12,7 @@ import { fileStem, madeNames, menuName } from "../core/download";
 import { setAxis, setDrawings, setKerns, setKit, setPairing, setWordSpacing, startEditing, withShapes, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
+import { keptVariable, slidingFont } from "../core/family";
 import type { Instancer } from "../core/harfbuzz";
 import { drawnOf, KIT_PARTS, kitLetters } from "../core/kit";
 import { lettersOf } from "../core/letters";
@@ -102,11 +103,13 @@ export function engine({ fonts, read, instancer }: Around) {
   const assembled = async (state: EditorState): Promise<Uint8Array<ArrayBuffer>> =>
     state.font.mixed ? assemble(state.font, inPlace(fileOf, fonts)) : (await fileOf(state.font.files.upright)).slice();
 
-  /** The font file as the page's Download window makes it, and the name it goes by. */
-  async function make(state: EditorState, about?: About): Promise<{ readonly bytes: Uint8Array; readonly stem: string; /** What Word and Windows list it as. */ readonly menu: string }> {
-    const { font, settings: s } = state, look = lookOf(s), names = madeNames(font, state.name ?? "", font.axes, s.axes, look, about && infoOf(about));
+  /** The font file as the page's Download window makes it, and the name it goes by. `weights`: with its Weight kept as a slider. */
+  async function make({ font: set, ...state }: EditorState, about?: About, weights = false): Promise<{ readonly bytes: Uint8Array; readonly stem: string; /** What Word and Windows list it as. */ readonly menu: string }> {
+    const font = weights ? slidingFont(set) : set, s = state.settings, axes = weights ? keptVariable(font.axes, s.axes, new Set(["wght"])) : s.axes;
+    if (weights && s.effect) throw new Error("--weights: a font with an effect has one weight");
+    const look = lookOf(s), names = madeNames(font, state.name ?? "", font.axes, axes, look, about && infoOf(about));
     const drawn = Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {});
-    const { bytes } = fontMaker(await instancer(), { original: await assembled(state), axes: font.axes, category: font.category })(s.axes, names, s.subset, look, s.subsetText, drawn);
+    const { bytes } = fontMaker(await instancer(), { original: await assembled({ ...state, font }), axes: font.axes, category: font.category })(axes, names, s.subset, look, s.subsetText, drawn);
     return { bytes: withDrawings(bytes), stem: fileStem(names), menu: menuName(names) };
   }
 

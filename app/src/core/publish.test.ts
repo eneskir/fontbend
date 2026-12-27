@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import data from "../catalog.json";
+import ownFonts from "../own.json";
 import { reach } from "./axis";
 import { parseCatalog } from "./catalog";
+import { withOwnFonts } from "./library";
 import { openLink } from "./link";
 import { llmsText, publicCatalog } from "./publish";
 
-const catalog = parseCatalog(data);
+const catalog = withOwnFonts(parseCatalog(data), ownFonts);
 
 describe("published catalog", () => {
   it("lists every font with its axes, their reach and its source file at the recorded commit", () => {
@@ -19,7 +21,7 @@ describe("published catalog", () => {
         expect(a.reach.min, `${f.id} ${a.tag}`).toBeCloseTo(reach(axis).min, 2);
         expect(a.reach.max, `${f.id} ${a.tag}`).toBeCloseTo(reach(axis).max, 2);
       }
-      expect(f.source).toBe(`https://github.com/google/fonts/blob/${catalog.source.commit}/${font.files.upright.source}`);
+      expect(f.source).toBe(font.own ? `https://fontbend.com/${font.files.upright.path}` : `https://github.com/google/fonts/blob/${catalog.source.commit}/${font.files.upright.source}`);
     }
     // Width and Slant reach every font, as the app's big sliders do.
     for (const f of pub.fonts) expect(f.axes.filter((a) => a.tag === "wdth" || a.tag === "slnt"), f.id).toHaveLength(2);

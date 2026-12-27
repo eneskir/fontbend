@@ -51,6 +51,7 @@
   "match.none": "Aucune police ici n’a toutes ces lettres.",
   "match.failed": "La comparaison s’est arrêtée. Réessaie.",
   "fonts.keys": "Les flèches haut et bas parcourent les polices.",
+  "category.own": "Polices Fontbend",
   "category.sans": "Sans empattement",
   "category.serif": "Avec empattement",
   "category.slab": "Mécane",

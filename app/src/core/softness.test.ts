@@ -83,7 +83,9 @@ function along(q: Point, c: Point, n: Point): boolean {
 function compare(was: Point[], flat: Point[], round: Point[], where: string, bad: string[]): number {
   let j = 0, corners = 0;
   was.forEach((p, i) => {
-    const split = flat.length - j - (was.length - i) >= 2 && [0, 1, 2].every((k) => near(flat[j + k]!, p) && flat[j + k]!.on === (k !== 1));
+    const three = (ring: Point[], from: number) => [0, 1, 2].every((k) => !!ring[from + k] && near(ring[from + k]!, p) && ring[from + k]!.on === (k !== 1));
+    // A curve that has no length at this master is three points at one place already.
+    const split = flat.length - j - (was.length - i) >= 2 && three(flat, j) && !three(was, i);
     if (!split) {
       if (!near(flat[j]!, p) || flat[j]!.on !== p.on) bad.push(`${where}: point ${j} moves at Softness 0`);
       else if (!near(round[j]!, p)) bad.push(`${where}: point ${j}, no corner, moves at Softness 100`);

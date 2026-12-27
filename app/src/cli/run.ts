@@ -3,11 +3,12 @@
  * of a disk or a screen; the program that runs it gives those (main.mjs, a test, a server for AI tools).
  */
 import catalogData from "../catalog.json";
+import ownFonts from "../own.json";
 import { parseCatalog, type CatalogFont, type FontFile } from "../core/catalog";
 import type { Instancer } from "../core/harfbuzz";
 import { KITS, KIT_IDS, type KitId } from "../core/kit";
 import { lettersOf } from "../core/letters";
-import { parseLibrary } from "../core/library";
+import { parseLibrary, withOwnFonts } from "../core/library";
 import type { Shaper } from "../core/shaper";
 import { shapesFrom, type Shape } from "../core/shapes";
 import { licenseText } from "./about";
@@ -34,16 +35,16 @@ export type Answer = { readonly say: string; readonly data: unknown };
 const USAGE = `fontbend makes a font from a small text file.
 
   help drawing                     good fonts in numbers: read first
-  new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start one
-  letter <file> <letters>          letters as they stand
+  new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start
+  letter <file> <letters>          letters as they are
   change <file> '{"letters": ...}' puts these in
   look <file> [--letters RQa] [--text "..."] [--only] [--before <earlier file>] [-o out.png]
-                                   letters with points, the alphabet, your lines; --only: just your lines
+                                   letters with points, the alphabet, your lines; --only: just them
   check <file>                     what is off, in numbers
-  make <file>                      <file>.ttf, and .fontbend to open on fontbend.com
+  make <file> [--weights]          <file>.ttf, .fontbend for fontbend.com; --weights: a Weight slider
   take <file> <their.fontbend>     takes in their changes
   fonts [word]                     open fonts to start from
-  mcp [folder]                     the same tools for an AI
+  mcp [folder]                     these tools for an AI
   licenses                         of its parts
   --json                           as data`;
 
@@ -112,7 +113,7 @@ const LISTED = 40;
 
 /** The fonts to start from; the library is read only once it is asked for. */
 let every: Promise<readonly CatalogFont[]> | null = null;
-const fonts = () => every ??= import("../library.json").then(({ default: library }) => { const own = parseCatalog(catalogData).fonts; return [...own, ...parseLibrary(library, own.map((f) => f.id))]; });
+const fonts = () => every ??= import("../library.json").then(({ default: library }) => { const own = withOwnFonts(parseCatalog(catalogData), ownFonts).fonts; return [...own, ...parseLibrary(library, own.map((f) => f.id))]; });
 
 export async function run(args: readonly string[], around: Around): Promise<Answer> {
   const asked = parted(args), [command, path] = asked.words;
@@ -169,7 +170,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     return { say: changes.length ? `${changes.join("\n")}\n${path} has it all now` : "nothing changed", data: { changes } };
   }
 
-  const state = await app.stateOf(source), { bytes, menu } = await app.make(state, source.about), stem = stemOf(path);
+  const state = await app.stateOf(source), { bytes, menu } = await app.make(state, source.about, command === "make" && options.weights), stem = stemOf(path);
   if (command === "look") {
     if (/^[A-Z]:[/].*[/]/i.test(options.letters ?? "")) throw new Error("Git Bash made a path of --letters: put MSYS_NO_PATHCONV=1 before the command");
     const letters = [...(options.letters ?? "")], has = charsOf(bytes), lost = letters.filter((c) => !has.has(c.codePointAt(0)!)), out = pictureOf(path, options);
@@ -219,12 +220,12 @@ function linesOf(command = ""): string {
 
 const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take"];
 
-type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string; readonly only?: boolean };
+type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string; readonly only?: boolean; readonly weights?: boolean };
 const ONE = ["like", "font", "letters", "before", "o"];
 
 function parted(args: readonly string[]): { readonly words: string[]; readonly options: Options } {
   const words: string[] = [], text: string[] = [], one: Record<string, string> = {};
-  let only = false;
+  let only = false, weights = false;
   // Every sign is a letter to ask for, - too.
   if (args[0] === "letter") return { words: args.filter((a) => a !== "--json"), options: {} };
   for (let i = 0; i < args.length; i++) {
@@ -232,13 +233,14 @@ function parted(args: readonly string[]): { readonly words: string[]; readonly o
     if (!name) { words.push(a); continue; }
     if (name === "json") continue;
     if (name === "only") { only = true; continue; }
+    if (name === "weights") { weights = true; continue; }
     if (name === "help" || name === "h") return { words: ["help"], options: {} };
     if (name !== "text" && !ONE.includes(name)) throw new Error(`there is no ${a}; fontbend help shows what there is`);
     const value = args[++i];
     if (value === undefined) throw new Error(`${a} needs something after it`);
     if (name === "text") text.push(value); else one[name] = value;
   }
-  return { words, options: { ...one, ...(text.length && { text }), ...(only && { only }) } };
+  return { words, options: { ...one, ...(text.length && { text }), ...(only && { only }), ...(weights && { weights }) } };
 }
 
 /** The shapes of a letter with an accent that was made from a drawn one. */

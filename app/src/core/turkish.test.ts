@@ -8,6 +8,7 @@ import { loadInstancer } from "./harfbuzz";
 import { parseCatalog } from "./catalog";
 import { previewFont } from "./previewFont";
 import data from "../catalog.json";
+import own from "../own.json";
 import { readTables, writeFont } from "./sfnt";
 import { dotOf, drawTurkishIAsI, fixTurkish } from "./turkish";
 
@@ -21,6 +22,7 @@ const fixed = (font: Uint8Array) => {
   if (fix.gsub) tables.set("GSUB", fix.gsub);
   return { fix, font: fix.gsub ? writeFont(font, tables) : font };
 };
+const plainI = own.fonts.map((f) => f.id);
 const name = (file: string) => file.slice(0, file.indexOf("."));
 
 describe("Turkish ligatures", () => {
@@ -135,8 +137,8 @@ describe("Turkish i", () => {
         expect(hb.drawing(gid), `${lang} ${JSON.stringify(at)}`).toBe(hb.drawing(hb.own));
       }
     }
-    // The fonts whose locl gives these languages an i of their own (fontTools, 19.12).
-    expect(own > 0, name(file)).toBe(!["caveat", "fraunces", "fraunces-italic", "inter", "inter-italic", "newsreader", "newsreader-italic", "recursive", "science-gothic"].includes(name(file)));
+    // The fonts whose locl gives these languages an i of their own (fontTools, 19.12); Fontbend's have one i for all.
+    expect(own > 0, name(file)).toBe(![...plainI, "caveat", "fraunces", "fraunces-italic", "inter", "inter-italic", "newsreader", "newsreader-italic", "recursive", "science-gothic"].includes(name(file)));
   });
 
   // The settings of the report (18.12): with the interface in Turkish the page is lang="tr", and

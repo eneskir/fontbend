@@ -316,7 +316,7 @@ describe("the door", () => {
   it("opens to the right code alone, and not to endless tries", async () => {
     const s = setting(), app = await engineOf(s.around), project = await app.projectOf(await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), false);
     const code = await s.connect("harbor.json");
-    for (let i = 0; i < 500; i++) { const p = s.page(project); p.join("422-222"); expect(p.heard).toEqual([{ no: "code" }]); expect(p.closed).toBe(true); }
+    for (let i = 0; i < 3000; i++) { const p = s.page(project); p.join("422-222"); expect(p.heard).toEqual([{ no: "code" }]); expect(p.closed).toBe(true); }
     const right = s.page(project);
     right.join(code);
     expect(right.heard).toEqual([{ no: "code" }]);
@@ -340,6 +340,26 @@ describe("the door", () => {
     for (const code of [undefined, "4K7"]) expect(await s.call("connect", { file: "harbor.json", ...(code && { code }) })).toMatchObject({ isError: true, text: expect.stringContaining("paste the message") });
     expect(s.open).toBe(false);
   });
+
+  it("changes nothing in the file before their font is in it", async () => {
+    const s = setting(), app = await engineOf(s.around), begun = await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} });
+    s.files.set("harbor.json", new TextEncoder().encode('{"name": "Old", "alphabet": {}, "letters": {}}'));
+    const code = await s.connect("harbor.json");
+    expect(await s.call("change", { file: "harbor.json", set: { pairs: { To: -25 } } })).toMatchObject({ isError: true, text: expect.stringContaining("has not joined yet") });
+    const page = s.page(await app.projectOf(begun, false));
+    page.join(code);
+    await s.settled(() => page.heard.length > 0);
+    expect((await s.call("change", { file: "harbor.json", set: { pairs: { To: -25 } } })).isError).toBeFalsy();
+  }, 60000);
+
+  it("still tells what they did after a change that failed", async () => {
+    const s = setting(), app = await engineOf(s.around), begun = await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), page = s.page(await app.projectOf(begun, false));
+    page.join(await s.connect("harbor.json"));
+    await s.settled(() => page.heard.length > 0);
+    page.line.said(JSON.stringify({ v: 2, project: await app.projectOf(setKern(begun, "AV", -10), false) }));
+    expect((await s.call("change", { file: "harbor.json", set: { letters: { A: "no letter" } } })).isError).toBe(true);
+    expect((await s.call("read", { file: "harbor.json" })).text).toContain("pair AV: none -> -10");
+  }, 60000);
 
   it("makes codes the program can read", () => {
     for (let i = 0; i < 200; i++) { const code = newCode(); expect(readCode(shownCode(code))?.code).toBe(code); }

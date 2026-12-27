@@ -2,13 +2,14 @@ import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
-import { drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
+import { axisValue, drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
 import { afterPause } from "./pause";
 import { withAccented } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { breakNotice, breakText, hasChanges } from "../core/summary";
-import { heightsOf, type Heights } from "../core/metrics";
+import { heightsOf, withDrawn, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, oneLine, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
+import { shownValue } from "../core/sliders";
 import { num, t, type Key } from "../i18n";
 import { BLANK_SHA256 } from "../core/blank";
 import { baseFont } from "../core/mixing";
@@ -16,6 +17,7 @@ import type { Store } from "../store";
 import type { Opened } from "./asOpened";
 import type { DrawView } from "./drawView";
 import { compareMenu, fieldMenu, type Compare } from "./compare";
+import { dragGuides, type Drawn } from "./dragGuides";
 import { outlineFilter } from "./loupe";
 import { h, typedText } from "./dom";
 import { drawnSettings, drawnValues, loadStems } from "./drawn";
@@ -385,31 +387,35 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   // other way round. Names of lines closer than a name's height are pushed apart, in line order.
   const NAME = 16;
   showGuides();
+  let drawnGuides: Drawn | null = null, heldLine: { readonly key: string | null; readonly held: boolean } = { key: null, held: false };
   const drawGuides = () => {
     const s = store.get(), at = heights.get(s.font.id);
     guides.hidden = opacity === 0 || !at || view !== "sample";
+    drawnGuides = null;
     if (guides.hidden || !at) return;
     const hs = at(drawnValues(s)), px = parseFloat(getComputedStyle(main).fontSize);
     const row = mainRow.getBoundingClientRect(), base = baselineMark.getBoundingClientRect().bottom - row.top;
     const box = main.getBoundingClientRect();
     guides.style.left = `${box.left - row.left}px`;
+    let taken = -Infinity;
     const levels = GUIDES.flatMap(([key, label]) => {
       const units = key === "baseline" ? 0 : hs[key];
-      return units === null ? [] : [{ y: base - (units / hs.em) * px, label }];
-    }).sort((a, b) => a.y - b.y);
-    let taken = -Infinity;
-    const names = named ? levels.map(({ y, label }) => {
-      taken = Math.max(y, taken + NAME);
-      return h("span", { class: "guide-name meta", style: `top: ${(taken - NAME).toFixed(1)}px` }, t(label));
-    }) : [];
-    guides.replaceChildren(...levels.map(({ y }) => h("div", { class: "guide", style: `top: ${y.toFixed(1)}px` })), ...names);
+      return units === null ? [] : [{ key, label, y: base - (units / hs.em) * px }];
+    }).sort((a, b) => a.y - b.y).map((l) => ({ ...l, top: named ? (taken = Math.max(l.y, taken + NAME)) - NAME : null }));
+    const on = (key: string) => (key === heldLine.key ? " is-near" : "");
+    const moved = (label: string) => { const a = heldLine.held ? s.font.axes.find((b) => `axis.${b.tag}` === label) : undefined; return a ? ` ${shownValue(axisValue(s, a.tag), a, a.synthetic ? "%" : "")}` : ""; };
+    guides.replaceChildren(
+      ...levels.map(({ key, y }) => h("div", { class: `guide${on(key)}`, style: `top: ${y.toFixed(1)}px` })),
+      ...levels.flatMap(({ key, label, top }) => (top === null ? [] : [h("span", { class: `guide-name meta${on(key)}`, "data-key": key, style: `top: ${top.toFixed(1)}px` }, t(label), on(key) && moved(label))])));
+    drawnGuides = { levels: levels.flatMap(({ key, label, y, top }) => (key === "baseline" ? [] : [{ key, tag: label.slice(5), y, top }])), base, px, heights: at, values: drawnValues(s) };
   };
   const guideFont = (font: CatalogFont) => {
     if (heights.has(font.id)) return drawGuides();
     heights.set(font.id, null);
-    stretchedFont(font).then((b) => { heights.set(font.id, heightsOf(new Uint8Array(b))); drawGuides(); }, () => { /* no guides for a font that would not stretch */ });
+    stretchedFont(font).then((b) => { const own = heightsOf(new Uint8Array(b)); heights.set(font.id, own && withDrawn(own, font.axes)); drawGuides(); }, () => { /* no guides for a font that would not stretch */ });
   };
   const mainRow = h("div", { class: "row is-main-row" }, mainSize, main, guides, ghost, ghostDefs);
+  dragGuides(mainRow, main, store, () => drawnGuides, (key, held) => { heldLine = { key, held }; drawGuides(); });
 
   const sample = h("div", { class: "sample" },
     mainRow,

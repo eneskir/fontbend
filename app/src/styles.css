@@ -730,6 +730,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .guides { position: absolute; top: 0; bottom: 0; right: 0; z-index: 0; pointer-events: none; opacity: var(--guides, 0.5); }
 .is-main-row > .line.is-main { position: relative; z-index: 1; } /* the text over the guides' names */
 .guide { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-muted); }
+.guide.is-near { border-top: 1px solid var(--ink); }
+.is-main-row.is-on-line, .is-main-row.is-on-line > .line { cursor: ns-resize; }
 .guide-name { position: absolute; right: 0; color: var(--ink-muted); font-family: var(--mono); font-variation-settings: normal; font-feature-settings: normal; letter-spacing: normal; line-height: 16px; white-space: nowrap; padding-left: 6px; background: var(--paper); } /* over the lines, under the text */
 /* Words stay whole, as the font draws them; a word wider than the stage scrolls it sideways.
    Stated outright: an editable line breaks words by default. */

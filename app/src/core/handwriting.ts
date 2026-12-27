@@ -53,16 +53,22 @@ const xml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.codePointAt
 
 /** Page `page` of a language's template as SVG, `title` and `hint` printed on it in the reader's language. */
 export function templateSvg(lang: string, times: HandTimes, page: number, title: string, hint: string): string {
-  const pages = handPages(lang, times), g = GRID, code = codeOf(pageNumber(lang, page));
+  const pages = handPages(lang, times);
+  return pageSvg(pages[page] ?? [], pageNumber(lang, page), `${title} ${page + 1}/${pages.length}`, hint);
+}
+
+/** A page with a box for each of `keys`, known by `number`. */
+export function pageSvg(keys: readonly string[], number: number, title: string, hint: string): string {
+  const g = GRID, code = codeOf(number);
   const parts = [
     ...MARKS.map((m) => `<rect x="${m.x}" y="${m.y}" width="${MARK}" height="${MARK}"/>`),
     `<rect x="${(MARK - HOLE) / 2}" y="${(MARK - HOLE) / 2}" width="${HOLE}" height="${HOLE}" fill="#fff"/>`,
     ...CODE.map((b, i) => (code[i]
       ? `<rect x="${b.x}" y="${b.y}" width="${b.size}" height="${b.size}"/>`
       : `<rect x="${b.x + 0.15}" y="${b.y + 0.15}" width="${b.size - 0.3}" height="${b.size - 0.3}" fill="none" stroke="#000" stroke-width="0.3"/>`)),
-    `<text x="14" y="6.5" font-size="3.2">${xml(title)} ${page + 1}/${pages.length}</text>`,
+    `<text x="14" y="6.5" font-size="3.2">${xml(title)}</text>`,
     `<text x="14" y="${SHEET.height - 3}" font-size="2.8">${xml(hint)}</text>`,
-    ...(pages[page] ?? []).map((key, i) => {
+    ...keys.map((key, i) => {
       const b = boxAt(g, i), other = variantOf(key);
       return [
         `<text x="${b.x}" y="${b.y - 0.9}" font-size="3.2">${xml(other?.char ?? key)}${other ? `<tspan dx="1" font-size="2.4" fill="#777">${other.set + 1}</tspan>` : ""}</text>`,

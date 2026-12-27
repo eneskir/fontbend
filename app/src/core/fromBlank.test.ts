@@ -1,14 +1,81 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_CHARS } from "./blank";
 import type { Drawing, Drawings } from "./draw";
-import { guideKit, guideLetters, nearLetters, withAccented } from "./fromBlank";
+import { guideKit, guideLetters, nearLetters, signsFrom, withAccented, withWritten } from "./fromBlank";
 import { KIT, kitLetters } from "./kit";
-import { boxOf, oval, rectangle } from "./shapeEdit";
-import { drawnOutline, type Shape } from "./shapes";
+import { boxOf, inkBoxOf, oval, rectangle } from "./shapeEdit";
+import { drawnOutline, shapesOf, type Shape } from "./shapes";
 
 const letter = (shapes: readonly Shape[], advance: number): Drawing => ({ ...drawnOutline({ shapes, advance })!, shapes });
 const stem = (x: number, wide: number, high: number) => rectangle("add", { x, y: 0 }, { x: x + wide, y: high });
 const o = letter([oval("add", { x: 50, y: -10 }, { x: 550, y: 510 }), oval("cut", { x: 180, y: 60 }, { x: 420, y: 440 })], 600);
+
+/** Where the ink of a drawing is. */
+const ink = (d: Drawing) => inkBoxOf(shapesOf(d)!.shapes)!;
+const pieces = (d: Drawing) => shapesOf(d)!.shapes.filter((s) => s.ink === "add").map((s) => boxOf([s])!).sort((a, b) => a.l - b.l || a.b - b.b);
+const poly = (...points: readonly (readonly [number, number])[]): Shape => ({ ink: "add", nodes: points.map(([x, y]) => ({ x, y })) });
+
+describe("the signs a handwriting sheet leaves out", () => {
+  const line = (l: number, b: number, r: number, t: number, advance = r + 60) => letter([rectangle("add", { x: l, y: b }, { x: r, y: t })], advance);
+  const slash = letter([poly([60, 0], [360, 700], [430, 700], [130, 0])], 490);
+  const own: Drawings = {
+    x: letter([stem(40, 80, 480)], 160), H: letter([stem(50, 80, 700)], 180), "-": line(60, 220, 310, 280), "+": line(60, 100, 420, 460), "/": slash, "'": line(60, 480, 120, 700), ".": line(60, 0, 120, 60), ",": letter([poly([60, -110], [100, 70], [160, 70], [120, -110])], 220),
+    "<": letter([poly([60, 250], [60, 290], [400, 440], [400, 380], [140, 270], [400, 160], [400, 100])], 460), "(": line(60, -100, 160, 740), "%": letter([oval("add", { x: 60, y: 400 }, { x: 240, y: 700 }), poly([120, 0], [420, 700], [480, 700], [180, 0]), oval("add", { x: 400, y: 0 }, { x: 580, y: 300 })], 640),
+  };
+  const made = signsFrom(own);
+
+  it("are lines as thick as the hyphen, each as long as its kind", () => {
+    const [hyphen, en, em, minus] = [own["-"]!, made["–"]!, made["—"]!, made["−"]!].map(ink), wide = (b: typeof hyphen) => b!.r - b!.l;
+    for (const b of [en, em, minus]) expect(b!.t - b!.b).toBe(60);
+    expect(wide(hyphen)).toBeLessThan(wide(en));
+    expect(wide(en) * 1.4).toBeLessThan(wide(em));
+    expect(wide(minus)).toBe(360);
+    // The sums share the middle of the plus.
+    expect((minus!.b + minus!.t) / 2).toBe(280);
+    const two = pieces(made["="]!);
+    expect(two).toHaveLength(2);
+    expect(two.map((b) => (b.b + b.t) / 2).reduce((a, b) => a + b) / 2).toBe(280);
+    expect(ink(made._!).t).toBeLessThan(0);
+  });
+
+  it("are strokes turned, stood up and crossed", () => {
+    const lean = (d: Drawing) => { const n = shapesOf(d)!.shapes[0]!.nodes, at = (y: number) => n.filter((p) => Math.abs(p.y - y) < 5).reduce((s, p, _, all) => s + p.x / all.length, 0), b = ink(d); return at(b.t) - at(b.b); };
+    expect(lean(own["/"]!)).toBe(300);
+    expect(lean(made["\\"]!)).toBe(-300);
+    expect(Math.abs(lean(made["|"]!))).toBeLessThan(4);
+    expect(lean(made["′"]!)).toBeGreaterThan(40);
+    const bar = ink(made["|"]!), dagger = ink(made["†"]!);
+    expect(bar.r - bar.l).toBeLessThan(80);
+    expect(dagger.r - dagger.l).toBeGreaterThan(300);
+    expect(pieces(made["‡"]!)).toHaveLength(1);
+    expect(pieces(made['"']!)).toHaveLength(2);
+    expect(pieces(made["″"]!)).toHaveLength(2);
+  });
+
+  it("face the ones written and stand where their kind does", () => {
+    expect(ink(made[")"]!).r - ink(made[")"]!).l).toBe(100);
+    expect(Object.keys(made)).toEqual(expect.arrayContaining([..."›«»>:;…‚„’”‘“ʼ‟^⟨⟩‐‑⁒"]));
+    expect(ink(made["’"]!).t).toBe(700);
+    expect(pieces(made["«"]!)).toHaveLength(2);
+    expect([ink(made["⟨"]!).b, ink(made["⟨"]!).t]).toEqual([-100, 740]);
+    // The lower ring of the percent sign once more.
+    expect(pieces(made["‰"]!).slice(-1).map((b) => [b.r - b.l, b.b, b.t])).toEqual([[180, 0, 300]]);
+  });
+
+  it("come only from strokes that are there, and never in place of one that was written", () => {
+    expect(Object.keys(signsFrom({ l: own.H! }))).toEqual([]);
+    expect(Object.keys(signsFrom({ ".": own["."]! })).sort()).toEqual([..."·:…"].sort());
+    expect(signsFrom({ ...own, "=": own["-"]! })["="]).toBeUndefined();
+  });
+
+  it("follow a sign that is written again, but for those drawn by hand", () => {
+    const mine = line(60, 200, 500, 260), first = withWritten({}, own), kept = withWritten({ ...first, "—": mine }, { "-": line(60, 200, 310, 300) });
+    expect(first["–"]!.d).toBe(made["–"]!.d);
+    expect(ink(kept["–"]!).t - ink(kept["–"]!).b).toBe(100);
+    expect(kept["—"]).toBe(mine);
+    expect(kept["/"]).toBe(own["/"]);
+  });
+});
 
 describe("a font drawn from nothing", () => {
   it("gives letters to draw over in strokes as wide as the drawn ones", () => {

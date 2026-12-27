@@ -1,6 +1,6 @@
 /** A printed page of the handwriting sheet, written on and photographed, for the tests. */
-import { HAND_COLS, handPages } from "./handSheets";
-import { HAND_LINES, handBox, SHEET, templateSvg, type Gray } from "./handwriting";
+import { HAND_COLS, handPages, pageNumber } from "./handSheets";
+import { HAND_LINES, handBox, pageSvg, SHEET, type Gray } from "./handwriting";
 
 export type Pt = { x: number; y: number };
 /** A shape written in a box, in millimetres from the box's top left: true where it has ink. */
@@ -23,12 +23,14 @@ export const WRITTEN: Record<string, Ink> = {
 };
 
 /** The template page in millimetres: its brightness at a point, 0 black, with what was written on it. */
-export function paper(page: number, written: Record<string, Ink>, lang = "en"): (x: number, y: number) => number {
-  const svg = templateSvg(lang, 3, page, "Fontbend", "hint");
+export const paper = (page: number, written: Record<string, Ink>, lang = "en") => printed(handPages(lang, 3)[page]!, pageNumber(lang, page), written);
+/** The same of a page with a box for each of `keys`, known by `number`. */
+export function printed(keys: readonly string[], number: number, written: Record<string, Ink>): (x: number, y: number) => number {
+  const svg = pageSvg(keys, number, "Fontbend", "hint");
   const rects = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"( fill="#fff")?\/>/g)]
     .map((m) => ({ x: +m[1]!, y: +m[2]!, w: +m[3]!, h: +m[4]!, white: !!m[5] }));
   const outlined = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="none" stroke="#000"/g)].map((m) => ({ x: +m[1]!, y: +m[2]!, w: +m[3]!, h: +m[4]! }));
-  const boxes = handPages(lang, 3)[page]!.map((c, i) => ({ c, ...handBox(i) }));
+  const boxes = keys.map((c, i) => ({ c, ...handBox(i) }));
   const first = handBox(0), across = handBox(1).x - first.x, down = handBox(HAND_COLS).y - first.y;
   return (x, y) => {
     // The desk, around the sheet's own margins (A4 leaves about 13 mm round the template).

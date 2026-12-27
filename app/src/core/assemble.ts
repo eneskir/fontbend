@@ -87,9 +87,10 @@ export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Ar
   // An alphabet drew its accented letters from the user's own already, as one shape each; only a letter changed by itself moves on without them.
   const ready = kit ? Object.keys(drawings).filter((c) => { const a = accentOf(c); return a && (tweaks[c] || !tweaks[a.base]) && !tweaks[SIGN[a.mark] ?? ""]; }) : [];
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed, new Set([...changed, ...ready]), plain);
+  const spaces = base.local?.sha256 === BLANK_SHA256 ? withSpaces(drawn) : drawn;
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
-  const even = cell ? withCells(withSpaces(drawn), cell) : kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings, pairing.even), every ? await otherPairs(kit, own, pairing.even) : undefined)
-    : pairing.even ? await steps.evened(drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
+  const even = cell ? withCells(spaces, cell) : kit ? withKitPairs(spaces, kitPairs(kit, own, drawings, pairing.even), every ? await otherPairs(kit, own, pairing.even) : undefined)
+    : pairing.even ? await steps.evened(spaces, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : spaces;
   const spaced = oneWidth ? await steps.widthOf(even, "letters") : figures ? await steps.widthOf(even, "figures") : even;
   const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;
   if (!living) return kerned.slice();

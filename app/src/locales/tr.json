@@ -22,6 +22,13 @@
   "history.font": "Font: {family}",
   "history.reset": "{label}: asıl değer",
   "history.other": "Değişiklik",
+  "history.steps": "Adımlar",
+  "versions.title": "Sürümler",
+  "versions.save": "Sürüm kaydet",
+  "versions.name": "Sürümün adı",
+  "versions.numbered": "Sürüm {n}",
+  "versions.ok": "Kaydet",
+  "versions.rename": "Yeniden adlandır: {name}",
 
   "fonts.search": "{n} fontta ara",
   "fonts.searchLabel": "Fontlarda ara",

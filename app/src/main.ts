@@ -21,6 +21,7 @@ import { allFonts, fileOf, restoreFonts } from "./ui/opened";
 import { dropFiles as dropKept } from "./ui/keptFiles";
 import { openLink } from "./core/link";
 import { withLocalFont } from "./core/project";
+import { entryState } from "./core/recent";
 import { setDonors } from "./ui/faces";
 import { preview } from "./ui/preview";
 import { startScreen, startSeen } from "./ui/start";
@@ -67,6 +68,7 @@ const opener = fileOpener(catalog, (font) => {
   const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
   mine.detach();
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
+  if (p.versions.length) mine.setVersions(p.versions.map((v) => ({ ...v, link: font?.local ? withLocalFont(v.link, font.local.sha256) : v.link })));
   opened.mark();
   tabs.select("fonts");
 }); }, { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
@@ -97,7 +99,7 @@ void restored.then(() => knowFonts(catalog, steps.links)).then(() => steps.bring
 if (mine.whole) void dropKept([...files, ...needed]);
 leavePage(store, mine);
 
-const dl = download(store, catalog, mine.keep);
+const dl = download(store, catalog, mine.keep, mine.versions);
 
 const list = fontList(store, catalog, () => opener.choose()), fonts = list.el;
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
@@ -108,7 +110,10 @@ const narrow = matchMedia("(max-width: 900px)");
 opened.mark();
 const desk = createDesk(store, opened), backdrop = createBackdrop(), covered = pausable(store);
 // Undo starts after the page opened its font, so the opened state is where it stops.
-const steps = undoControls(store, (now, before) => desk.follow(now, before), desk);
+const steps = undoControls(store, (now, before) => desk.follow(now, before), desk, {
+  ...mine, get on() { return mine.on; },
+  stateOf: async (v) => { await knowFonts(catalog, [v.link]); return entryState(allFonts(catalog), { id: "", ...v }); },
+});
 desk.subscribe(steps.show);
 const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, backdrop, (kit) => { store.update((s) => setKit(s, kit)); closeDraw(); }, () => tabs.select("fonts", true), (say) => handwritingRow(store, async () => BLANK_HEIGHTS.capHeight!, say));
 const tabs = drawerTabs([

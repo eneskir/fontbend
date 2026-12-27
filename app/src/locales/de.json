@@ -22,6 +22,13 @@
   "history.font": "Schrift: {family}",
   "history.reset": "{label}: Original",
   "history.other": "Änderung",
+  "history.steps": "Schritte",
+  "versions.title": "Versionen",
+  "versions.save": "Version speichern",
+  "versions.name": "Name der Version",
+  "versions.numbered": "Version {n}",
+  "versions.ok": "Speichern",
+  "versions.rename": "{name} umbenennen",
 
   "fonts.search": "In {n} Schriften suchen",
   "fonts.searchLabel": "Schriften durchsuchen",

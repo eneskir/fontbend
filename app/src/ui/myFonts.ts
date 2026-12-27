@@ -13,6 +13,7 @@ import { baseFont } from "../core/mixing";
 import { byDay, copyName, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { shapesText } from "../core/shapes";
+import { packVersions, readVersions, type Version } from "../core/versions";
 import { OPEN_MAX } from "../core/open";
 import type { Store } from "../store";
 import { h, listStep } from "./dom";
@@ -71,6 +72,11 @@ export type MyFonts = {
   files(): string[];
   /** Whether `files` is all of them: a list that could not be read, or is empty where something was kept, names none. */
   readonly whole: boolean;
+  /** Whether this browser keeps the list. */
+  readonly on: boolean;
+  /** The versions of the font being edited that were saved under a name, latest first. */
+  versions(): readonly Version[];
+  setVersions(list: readonly Version[]): void;
 };
 
 /**
@@ -127,10 +133,11 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
     if (hasChanges(now)) add(now);
   });
+  const entry = () => list.entries.find((e) => e.id === current);
   const add = (now: EditorState) => {
     current ??= crypto.randomUUID();
-    const file = now.font.local?.fileName, shapes = shapesText(now.settings.drawings);
-    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }) }], deleted: [] });
+    const file = now.font.local?.fileName, shapes = shapesText(now.settings.drawings), versions = entry()?.versions;
+    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(versions && { versions }) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(save, SAVE_AFTER);
   };
@@ -283,6 +290,14 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     keep() { if (!current) { add(store.get()); render(); } },
     full: () => full,
     whole,
+    get on() { return storage !== null; },
+    versions: () => readVersions(entry()?.versions),
+    setVersions(next) {
+      if (!entry()) add(store.get());
+      // The entry's own settings stay: a font set back to how it was designed keeps those it had.
+      list = mergeRecent(list, { entries: [{ ...entry()!, at: Date.now(), versions: packVersions(next) }], deleted: [] });
+      save();
+    },
     files: () => list.entries.flatMap((e) => ownFile(e.link) ?? []),
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,

@@ -6,6 +6,7 @@
 import type { EditorState } from "./editor";
 import { SAMPLE_IDS, type SampleId } from "./samples";
 import { shapesText } from "./shapes";
+import { packVersions, readVersions, type Version } from "./versions";
 
 export const PROJECT_EXTENSION = ".fontbend";
 
@@ -13,6 +14,8 @@ export type Project = {
   readonly link: string;
   /** The shapes of the letters drawn here (core/shapes), which the link leaves out. */
   readonly shapes?: string;
+  /** The versions of the font saved under a name, latest first. */
+  readonly versions: readonly Version[];
   readonly name: string | null;
   readonly sample: SampleId;
   readonly text: string | null;
@@ -29,10 +32,10 @@ const toBase64 = (bytes: Uint8Array): string => {
 const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 /** The project file's text for `state` and its settings as `link`; `font` for a font file the user opened. */
-export function writeProject(state: EditorState, link: string, font: Project["font"]): string {
-  const shapes = shapesText(state.settings.drawings);
+export function writeProject(state: EditorState, link: string, font: Project["font"], versions: readonly Version[] = []): string {
+  const shapes = shapesText(state.settings.drawings), kept = packVersions(versions);
   return JSON.stringify({
-    fontbend: 1, link, ...(shapes && { shapes }), name: state.name, sample: state.sample, text: state.text, size: state.size,
+    fontbend: 1, link, ...(shapes && { shapes }), ...(kept && { versions: kept }), name: state.name, sample: state.sample, text: state.text, size: state.size,
     font: font && { file: font.fileName, base64: toBase64(font.bytes) },
   }, null, 2) + "\n";
 }
@@ -56,7 +59,7 @@ export function readProject(text: string): Project | null {
     if (!isObject(data.font) || !isString(data.font.file) || !isString(data.font.base64)) return null;
     try { font = { fileName: data.font.file, bytes: fromBase64(data.font.base64) }; } catch { return null; }
   }
-  return { link: data.link, ...shapes, name, sample, text: typed, size, font };
+  return { link: data.link, ...shapes, versions: isString(data.versions) ? readVersions(data.versions) : [], name, sample, text: typed, size, font };
 }
 
 /** `link` naming `sha256` as its font file: a font reopened from a project may hash differently from the file first opened (a WOFF2 is kept as TTF). */

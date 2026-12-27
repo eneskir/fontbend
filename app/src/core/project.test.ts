@@ -5,6 +5,7 @@ import { setAxis, setDrawing, setMix, setTweak, startEditing, withShapes } from 
 import { linkText, openLink } from "./link";
 import { readProject, withLocalFont, writeProject } from "./project";
 import { drawnOutline, type Shape } from "./shapes";
+import { versionOf } from "./versions";
 
 const fonts = parseCatalog(catalog).fonts;
 
@@ -38,6 +39,13 @@ describe("project files", () => {
     const p = readProject(writeProject(state, linkText(state), { fileName: "Mine.woff2", bytes }))!;
     expect(p.font!.fileName).toBe("Mine.woff2");
     expect(p.font!.bytes).toEqual(bytes);
+  });
+
+  it("carry the versions saved under a name", () => {
+    const state = setAxis(startEditing(fonts[0]!), "wght", 700), before = setAxis(state, "wght", 300);
+    const versions = [versionOf(state, "Heavy", 2000), versionOf(before, "Light", 1000)];
+    expect(readProject(writeProject(state, linkText(state), null, versions))!.versions).toEqual(versions);
+    expect(readProject(writeProject(state, linkText(state), null))!.versions).toEqual([]);
   });
 
   it("refuse anything else", () => {

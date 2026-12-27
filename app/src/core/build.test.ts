@@ -185,13 +185,14 @@ describe("fontMaker", () => {
     expect(wrong(file)).toEqual([]);
     expect(wrong(leaning)).toEqual([]);
     expect(wrong(hb.instance(leaning, {}))).toEqual([]);
-    expect(wrong(hb.instance(leaning, { wght: 700 }))).toEqual([]);
+    const bold = axesOf(file).includes("wght") ? { wght: 700 } : {};
+    expect(wrong(hb.instance(leaning, bold))).toEqual([]);
     expect(wrong(hb.instance(leaning, {}, axesOf(file).includes("wght") ? { wght: [500, 700] } : {}))).toEqual([]);
     expect(wrong(hb.instance(leaning, {}, {}, [0x41, 0xc7, 0x11e, 0x25]))).toEqual([]);
     // The accented letters drawn with a letter taken from another font, or moved by the user.
     const mixed = tweakLetters(mixLetters(file, [{ bytes: original, chars: "agR" }]), { n: { size: 90, width: 120, up: 30, left: -20, right: 0 }, E: { size: 100, width: 100, up: 0, left: 60, right: 0 } });
     expect(wrong(mixed)).toEqual([]);
-    expect(wrong(hb.instance(mixed, { wght: 700 }))).toEqual([]);
+    expect(wrong(hb.instance(mixed, bold))).toEqual([]);
     expect(wrong(hb.instance(mixed, {}, axesOf(file).includes("wght") ? { wght: [500, 700] } : {}))).toEqual([]);
   });
 

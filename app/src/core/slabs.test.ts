@@ -6,7 +6,7 @@ import { glyphMap } from "./cmap";
 import { catalogFiles, crossings, weights } from "./fixtures";
 import { glyphData, parseGlyph, type Glyph } from "./glyf";
 import { loadInstancer } from "./harfbuzz";
-import { advanceOffset, lsbOffset } from "./newaxes";
+import { advanceOffset, fvarTags, lsbOffset } from "./newaxes";
 import { SERF } from "./axis";
 import { serifs } from "./serifs";
 import { findSlabs, slabCopies, slabDrawing } from "./slabs";
@@ -105,10 +105,10 @@ describe("slabs", () => {
   for (const [name, bytes] of catalogFiles) {
     it(`keeps ${name}'s slabs within half the room to the glyph's sides`, () => {
       const font = serifs(bytes, "sans");
-      for (const wght of weights(bytes)) {
+      for (const wght of fvarTags(bytes).includes("wght") ? weights(bytes) : [null]) {
         // The ink's left and right ends, and the glyph's origin and advance, in a static instance.
         const sides = (serif: number) => {
-          const t = readTables(hb.instance(font, { wght, SERF: serif })), cmap = glyphMap(t.get("cmap")!), hmtx = view(t.get("hmtx")!), hhea = t.get("hhea")!;
+          const t = readTables(hb.instance(font, { ...(wght !== null && { wght }), SERF: serif })), cmap = glyphMap(t.get("cmap")!), hmtx = view(t.get("hmtx")!), hhea = t.get("hhea")!;
           return [..."HIınmhl"].map((c) => {
             const g = cmap.get(c.codePointAt(0)!)!, data = glyphData(t, g)!, xs = parseGlyph(data)!.points.map((p) => p.x);
             const origin = view(data).getInt16(2) - hmtx.getInt16(lsbOffset(hhea, g)), advance = hmtx.getUint16(advanceOffset(hhea, g));

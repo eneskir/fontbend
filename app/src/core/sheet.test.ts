@@ -67,7 +67,7 @@ describe("pages that show a font", () => {
     const others = (["turkish", "german", "spanish", "french", "portuguese", "indonesian", "russian"] as const).map(passage);
     for (const [name] of catalogFiles) for (const parts of [["text"], ["characters"]] as const) {
       const id = name.split(".")[0]!;
-      const { pages } = sheet(id, "pangram", { parts, paper, others }), lowest = Math.max(...pages.at(-1)!.runs.map((r) => r.y));
+      const { pages } = sheet(id, "pangram", { parts, paper, others }, []), lowest = Math.max(...pages.at(-1)!.runs.map((r) => r.y));
       expect(lowest, `${id} ${parts[0]}, ${pages.length} pages`).toBeGreaterThan(PAPERS[paper].height / 3);
     }
   });

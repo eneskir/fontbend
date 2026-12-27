@@ -6,13 +6,14 @@ import own from "../own.json";
 import { glyphMap } from "./cmap";
 import { writeCmap } from "./draw";
 import { glyphData, outline, segments, type Glyph } from "./glyf";
+import { seedVariable } from "./seed";
 import { readTables, tagAt, view, writeFont } from "./sfnt";
 import { readSource, type Source } from "./transform";
 
 // Read from the disk: as modules, a hundred fonts would sit in every test's memory as text.
 const PUBLIC = new URL("../../public/", import.meta.url), CATALOG = new URL("catalog/", PUBLIC);
-/** A font file of the catalog, by its path on the site. */
-export const catalogFile = (path: string): Uint8Array => new Uint8Array(readFileSync(new URL(path, PUBLIC)));
+/** A font file of the catalog, by its path on the site, as the app reads it (ui/faces). */
+export const catalogFile = (path: string): Uint8Array => seedVariable(new Uint8Array(readFileSync(new URL(path, PUBLIC))));
 /** The path of a font's upright file on the site. */
 const fileOf = (id: string): string => `catalog/${id}/${readdirSync(new URL(`${id}/`, CATALOG)).find((f) => f.startsWith(`${id}.`) && f.endsWith(".ttf"))}`;
 const bytes = (id: string) => catalogFile(fileOf(id));
@@ -68,9 +69,7 @@ export const CHARS = [...new TextDecoder("windows-1252").decode(Uint8Array.from(
 
 /** The default, every axis at its minimum, every axis at its maximum, and `between` places in between. */
 export function places(font: Uint8Array, between: number): Record<string, number>[] {
-  const fvar = readTables(font).get("fvar");
-  // A font with one weight is at one place only.
-  if (!fvar) return [{}];
+  const fvar = readTables(font).get("fvar")!;
   const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
   const list = Array.from({ length: v.getUint16(8) }, (_, k) => ({ tag: tagAt(fvar, at + k * size), min: v.getInt32(at + k * size + 4) / 65536, def: v.getInt32(at + k * size + 8) / 65536, max: v.getInt32(at + k * size + 12) / 65536 }));
   let seed = 7;

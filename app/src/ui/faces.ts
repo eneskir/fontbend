@@ -9,6 +9,7 @@ import { takenChars } from "../core/accents";
 import { mixedAt } from "../core/mixing";
 import { scriptsText, type Script, type Scripts } from "../core/scripts";
 import type { ScriptReply, ScriptRequest } from "./scripts.worker";
+import { seedVariable } from "../core/seed";
 import { readTables, view } from "../core/sfnt";
 import { inColumns } from "../core/spacing";
 import { readAll } from "../core/stream";
@@ -50,9 +51,10 @@ const fontFiles = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
 
 /**
  * A font's file, asked for once however many parts of the app want it. Each caller gets bytes of
- * its own, as bytes handed to a worker are taken from everyone else.
+ * its own, as bytes handed to a worker are taken from everyone else. A font of one drawing gets its empty
+ * variation tables here, as an opened one does (core/open).
  */
-export const fontBytes = (file: FontFile): Promise<Uint8Array<ArrayBuffer>> => once(fontFiles, file.path, () => (file.path.startsWith("mix:") ? mixedBytes(file.path) : readFile(file.path, file.bytes))).then((b) => b.slice());
+export const fontBytes = (file: FontFile): Promise<Uint8Array<ArrayBuffer>> => once(fontFiles, file.path, () => (file.path.startsWith("mix:") ? mixedBytes(file.path) : readFile(file.path, file.bytes).then(seedVariable))).then((b) => b.slice());
 
 let catalogFonts: () => readonly CatalogFont[] = () => [];
 /** The catalog and library fonts letters may come from (core/mixing). */

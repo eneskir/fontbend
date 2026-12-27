@@ -20,6 +20,7 @@ import { linkText, openLink } from "../core/link";
 import { openedFont, readFontFile } from "../core/open";
 import { readProject, writeProject } from "../core/project";
 import { scriptChars } from "../core/scripts";
+import { seedVariable } from "../core/seed";
 import { readTables } from "../core/sfnt";
 import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "../core/shapes";
 import { lookOf } from "../core/settings";
@@ -56,7 +57,7 @@ export function engine({ fonts, read, instancer }: Around) {
     if (!opened.ok) throw new Error("the empty alphabet did not open");
     return { font: openedFont(opened.file, { sha256: BLANK_SHA256, fileName: `${BLANK_FAMILY}.ttf`, url: "blank:", oflTemplate: "" }), bytes: opened.file.bytes };
   })();
-  const fileOf = async (file: FontFile) => { const b = await blankOf(); return file.path === b.font.files.upright.path ? b.bytes : read(file); };
+  const fileOf = async (file: FontFile) => { const b = await blankOf(); return file.path === b.font.files.upright.path ? b.bytes : seedVariable(await read(file)); };
 
   /** The state the page would have with this font open. */
   async function stateOf(source: Source): Promise<EditorState> {

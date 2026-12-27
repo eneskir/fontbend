@@ -1174,14 +1174,14 @@ label.file:has(:disabled) { cursor: default; }
   .foot-button { min-width: var(--control); justify-content: center; }
   /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */
   .guide-control { display: none; }
-  .app-bar { order: -1; flex-wrap: wrap; align-content: flex-start; height: auto; min-height: calc(var(--control) + 1px); padding: 0 16px; gap: 1px 8px; /* the 1 px keeps the toolbar row off the buttons' 44 px */ overflow: visible; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .app-bar { order: -1; flex: none; height: calc(var(--control) + 1px); padding: 0 16px; overflow: visible; background: var(--surface); border-bottom: 1px solid var(--line); }
   .doc-name { order: 0; flex: 1 1 0; min-width: 0; align-self: center; height: auto; margin: 0; padding: 0; background: none; }
   .doc-name::before, .doc-name::after { display: none; }
   .doc-name-button { height: var(--control); }
   .doc-name-field { inset: 4px -6px; }
   .bar-end > .history { order: -1; }
   .app-bar > .bar-end { order: 2; margin-left: 0; }
-  .app-bar > .toolbar { order: 3; flex-basis: calc(100% + 32px); flex-wrap: wrap; margin: 0 -16px; padding: 8px 16px; border-top: 1px solid var(--line); }
+  .workspace > .toolbar { order: -1; flex-wrap: wrap; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .history .text-button, .copy-link, .sheet-turn { min-width: var(--control); justify-content: center; }
   .history .bar-word, .copy-link .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .status-bar { order: 0; padding: 0 16px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -1262,7 +1262,7 @@ label.file:has(:disabled) { cursor: default; }
      shows where the font ends. */
   .slider-tab-row { display: flex; align-items: center; min-width: 0; margin: 0 -16px; padding-right: 10px; }
   /* The views stay beside Compare: the open one pressed again goes back to the text. */
-  .app-bar .view-group > :first-child, .foot-item > [popovertarget="lines-menu"] { display: none; }
+  .view-group > :first-child, .foot-item > [popovertarget="lines-menu"] { display: none; }
   .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 24px 0 16px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
   .slider-tabs::-webkit-scrollbar { display: none; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */
@@ -1277,7 +1277,9 @@ label.file:has(:disabled) { cursor: default; }
 @media (max-width: 760px) and (min-height: 400px) {
   .big-sliders { position: fixed; inset: auto 0 0 0; z-index: 3; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
   #app { padding-bottom: var(--strip, 0px); }
-  html { scroll-padding-bottom: var(--strip, 0px); }
+  html { scroll-padding: calc(var(--control) + 1px) 0 var(--strip, 0px); }
+  /* Undo, Redo and Download stay on the screen while the page scrolls. */
+  .app-bar { position: sticky; top: 0; z-index: 3; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } .progress-bar::after { animation: none; width: 100%; } }
 /* The narrowest phones: Download shows its icon and the gaps close, so the font's name stays whole beside it. */

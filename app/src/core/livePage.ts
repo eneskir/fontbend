@@ -25,8 +25,14 @@ const NAME_MAX = 24;
 
 export type Joined = { changed(): void; leave(): void };
 
+export function tryJoin(make: () => Socket, code: string, page: Page): Joined | null {
+  let socket: Socket;
+  try { socket = make(); } catch { page.left("code"); return null; }
+  return joinProgram(socket, code, page);
+}
+
 export function joinProgram(socket: Socket, code: string, page: Page): Joined {
-  let v = 0, sent = "", timer: ReturnType<typeof setTimeout> | undefined, on = false, over = false;
+  let v = 0, sent = "", timer: ReturnType<typeof setTimeout> | undefined, accepted = false, on = false, over = false;
   const known = new Set<string>();
   // Telling and showing take turns, so what was told is always what is on the page.
   let turn: Promise<unknown> = Promise.resolve();
@@ -41,6 +47,7 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
 
   const tell = async (more: object) => {
     const { project, file, whole } = page.now(), brings = file !== null && !known.has(file), all = brings ? await whole() : project;
+    if (over) return;
     if (brings) known.add(file);
     sent = project;
     socket.send(JSON.stringify({ ...more, v: ++v, project: all, ...(brings && { file: true }) }));
@@ -48,20 +55,27 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
 
   const shown = async (n: number, from: unknown, set: string, open: boolean) => {
     let put: () => void;
-    try { put = await page.ready(set, open); } catch { return tell({ n, done: false, failed: true }); }
+    try { put = await page.ready(set, open); } catch { if (over) return; return tell({ n, done: false, failed: true }); }
+    if (over) return;
     await page.rest();
+    if (over) return;
     const done = open || (from === v && page.now().project === sent);
     if (done) put();
     await tell({ n, done });
   };
 
-  socket.onopen = () => next(() => tell({ code }));
+  socket.onopen = () => { if (!over) socket.send(JSON.stringify({ code })); };
   socket.onmessage = ({ data }) => {
+    if (over) return;
     let m: Record<string, unknown>;
     try { m = JSON.parse(String(data)) as Record<string, unknown>; } catch { return; }
     if (m.no === "code" || m.no === "font") return end(m.no);
+    if (!accepted) {
+      if (m.accepted === true) { accepted = true; next(() => tell({})); }
+      return;
+    }
     if (m.ok === true && !on) { on = true; page.joined(typeof m.who === "string" ? m.who.slice(0, NAME_MAX) : ""); joined.changed(); }
-    else if (on && typeof m.n === "number" && typeof m.set === "string") { const { n, on: from, set, open } = m; next(() => shown(n as number, from, set as string, open === true)); }
+    else if ((on || m.open === true) && typeof m.n === "number" && typeof m.set === "string") { const { n, on: from, set, open } = m; next(() => shown(n as number, from, set as string, open === true)); }
   };
   socket.onclose = () => end(null);
 

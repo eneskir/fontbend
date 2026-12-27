@@ -7,7 +7,7 @@ import { ownOf } from "./engine";
 import { folder } from "./folder.fixture";
 import { frame, frames } from "./frames";
 import type { Line } from "./live";
-import { joinProgram, type Socket } from "../core/livePage";
+import { joinProgram, tryJoin, type Socket } from "../core/livePage";
 import { server } from "./mcp";
 import { engineOf } from "./run";
 
@@ -22,17 +22,22 @@ function setting() {
     const { isError, content } = await ask("tools/call", { name, arguments: args });
     return { isError, text: content.map((c: { text?: string }) => c.text ?? "").join("\n") };
   };
-  const connect = async (file: string) => /code (\S+):/.exec((await call("connect", { file })).text)![1]!;
+  const connect = async (file: string, open = false) => /code (\S+):/.exec((await call("connect", { file, open })).text)![1]!;
   /** A page with `project` open; `shown` gives what it says to a font the AI sends. */
   let v = 1;
   const page = (project: string, shown: (set: string) => { done?: boolean; failed?: boolean; project: string } = (set) => ({ done: true, project: set })) => {
     const heard: { ok?: boolean; no?: string; who?: string; set?: string; open?: boolean }[] = [];
     const line: Line = {
-      send: (text) => { const m = JSON.parse(text); heard.push(m); if (m.set) queueMicrotask(() => line.said(JSON.stringify({ n: m.n, v: ++v, ...shown(m.set) }))); },
+      send: (text) => {
+        const m = JSON.parse(text);
+        if (m.accepted) return line.said(JSON.stringify({ v, project, file: !project.includes('"font": null') }));
+        heard.push(m);
+        if (m.set) queueMicrotask(() => line.said(JSON.stringify({ n: m.n, v: ++v, ...shown(m.set) })));
+      },
       close: () => { closed = true; }, said: () => {}, gone: () => {},
     };
     let closed = false;
-    return { heard, line, get closed() { return closed; }, join: (code: string) => { met(line); line.said(JSON.stringify({ code, v, project, file: !project.includes('"font": null') })); }, change: (p: string) => line.said(JSON.stringify({ v: ++v, project: p })) };
+    return { heard, line, get closed() { return closed; }, join: (code: string) => { met(line); line.said(JSON.stringify({ code })); }, change: (p: string) => line.said(JSON.stringify({ v: ++v, project: p })) };
   };
   const settled = async (done: () => boolean) => { for (let i = 0; i < 400 && !done(); i++) await new Promise((r) => setTimeout(r, 20)); expect(done()).toBe(true); };
   return { ...f, ask, call, connect, page, settled, knock: (line: Line) => met(line), get open() { return open; } };
@@ -95,11 +100,29 @@ describe("the font open on the page", () => {
 
     await s.call("new", { file: "ai.json", like: "narrow" });
     const next = s.page(await app.projectOf(blank, false));
-    next.join(await s.connect("ai.json"));
+    next.join(await s.connect("ai.json", true));
     await s.settled(() => next.heard.length > 1);
-    expect(next.heard[1]).toMatchObject({ open: true });
-    expect((await app.openProject(next.heard[1]!.set!)).settings.kit).toEqual(KITS.narrow);
+    expect(next.heard[0]).toMatchObject({ open: true });
+    expect(next.heard[1]).toMatchObject({ ok: true });
+    expect((await app.openProject(next.heard[0]!.set!)).settings.kit).toEqual(KITS.narrow);
   }, 60000);
+
+  it("keeps an existing file beside the page font and waits for an explicit open to succeed", async () => {
+    const s = setting(), app = await engineOf(s.around), project = await app.projectOf(await app.stateOf({ name: "Page", letters: {} }), false);
+    await s.call("new", { file: "ai.json", like: "narrow" });
+    const old = s.text("ai.json"), page = s.page(project);
+    page.join(await s.connect("ai.json"));
+    await s.settled(() => page.heard.length > 0);
+    expect(page.heard).toEqual([{ ok: true, who: "AI" }]);
+    expect(s.text("ai-before.json")).toBe(old);
+    expect((await s.call("read", { file: "ai.json" })).text).toContain("ai-before.json");
+    expect(JSON.parse(s.text("ai.json")).name).toBe("Page");
+    page.line.gone();
+    const refused = s.page(project, () => ({ failed: true, project }));
+    refused.join(await s.connect("ai.json", true));
+    await s.settled(() => refused.closed);
+    expect(refused.heard.map((m) => m.ok ?? m.no)).toEqual([undefined, "font"]);
+  });
 
   it("goes on with the same file once the page is back", async () => {
     const s = setting(), app = await engineOf(s.around), begun = await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), first = s.page(await app.projectOf(begun, false));
@@ -111,7 +134,25 @@ describe("the font open on the page", () => {
     await s.settled(() => again.heard.length > 0);
     expect((await s.call("read", { file: "harbor.json" })).text).toContain("pair AV: none -> -10");
     expect(again.heard).toEqual([{ ok: true, who: "AI" }]);
+    expect(JSON.parse(s.text("harbor-before.json")).pairs).toBeUndefined();
+    again.line.gone();
+    const same = s.page(await app.projectOf(setKern(begun, "AV", -10), false));
+    same.join(await s.connect("harbor.json"));
+    await s.settled(() => same.heard.length > 0);
+    expect(s.files.has("harbor-before-2.json")).toBe(false);
   }, 60000);
+
+  it("passes a broken file on without treating it as a different font", async () => {
+    const s = setting(), app = await engineOf(s.around), begun = await app.stateOf({ name: "Harbor", letters: {} });
+    const page = s.page(await app.projectOf(begun, false));
+    page.join(await s.connect("harbor.json"));
+    await s.settled(() => page.heard.length > 0);
+    await s.put("harbor.json", "{ broken");
+    page.change(await app.projectOf(setKern(begun, "AV", -10), false));
+    expect((await s.call("read", { file: "harbor.json" })).isError).toBe(true);
+    expect(s.text("harbor.json")).toBe("{ broken");
+    expect(s.files.has("harbor-before.json")).toBe(false);
+  });
 
   it("takes a font file they opened", async () => {
     const s = setting(), app = await engineOf(s.around), { bytes } = await app.make(await app.stateOf({ name: "Quay", alphabet: KITS.plain, letters: {} }));
@@ -191,6 +232,19 @@ describe("the page's own end (core/livePage)", () => {
     expect([page.state.name, page.state.settings.homes]).toEqual(["Quay", {}]);
   }, 60000);
 
+  it("drops a prepared change when they leave before releasing the pointer", async () => {
+    const s = setting(), app = await engineOf(s.around), { page, link } = await joined(s, await app.stateOf({ name: "Harbor", letters: {} }), app);
+    let release = () => {}, waiting = false;
+    const hold = new Promise<void>((ok) => { release = ok; });
+    Object.defineProperty(page, "hold", { get() { waiting = true; return hold; } });
+    const step = s.call("change", { file: "harbor.json", set: { pairs: { AV: -40 } } });
+    await s.settled(() => waiting);
+    link.leave();
+    release();
+    await step;
+    expect(page.shown).toBe(0);
+  });
+
   it("puts the file back when the page can't open what the AI made", async () => {
     const s = setting(), app = await engineOf(s.around), { page } = await joined(s, await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), app), before = s.text("harbor.json");
     page.broken = true;
@@ -201,6 +255,31 @@ describe("the page's own end (core/livePage)", () => {
 });
 
 describe("the door", () => {
+  it("returns to the form when the browser refuses to create a socket", () => {
+    let disabled = true;
+    const result = tryJoin(() => { throw new Error("blocked"); }, "422222", {
+      now: () => { throw new Error("no font requested"); },
+      ready: async () => () => {}, rest: async () => {}, joined() {}, left: () => { disabled = false; },
+    });
+    expect([result, disabled]).toEqual([null, false]);
+  });
+
+  it("sends only the code until accepted, even for an imported file", async () => {
+    const sent: object[] = [];
+    const socket: Socket = { send: (text) => sent.push(JSON.parse(text)), close() {}, onopen: null, onmessage: null, onclose: null };
+    const link = joinProgram(socket, "422222", {
+      now: () => ({ project: "part", file: "local", whole: async () => "whole" }),
+      ready: async () => () => {}, rest: async () => {}, joined() {}, left() {},
+    });
+    socket.onopen!();
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(sent).toEqual([{ code: "422222" }]);
+    socket.onmessage!({ data: '{"accepted":true}' });
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(sent[1]).toEqual({ v: 1, project: "whole", file: true });
+    link.leave();
+  });
+
   it("opens to the right code alone, and to no more than a few tries", async () => {
     const s = setting(), app = await engineOf(s.around), project = await app.projectOf(await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), false);
     const code = await s.connect("harbor.json");

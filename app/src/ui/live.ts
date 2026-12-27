@@ -8,7 +8,7 @@ import type { Catalog } from "../core/catalog";
 import { withShapes, type EditorState } from "../core/editor";
 import { linkText, openLink } from "../core/link";
 import { readCode } from "../core/liveCode";
-import { joinProgram, type Joined, type Now, type Socket } from "../core/livePage";
+import { tryJoin, type Joined, type Now, type Socket } from "../core/livePage";
 import { baseFont } from "../core/mixing";
 import { readProject, writeProject } from "../core/project";
 import { SAMPLE_IDS } from "../core/samples";
@@ -163,7 +163,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     if (!read) { say.textContent = t("live.wrong"); return; }
     go.disabled = true;
     say.textContent = (await permission()) === "prompt" ? t("live.allow") : "";
-    joined = joinProgram(new WebSocket(`ws://127.0.0.1:${read.port}`) as unknown as Socket, read.code, {
+    joined = tryJoin(() => new WebSocket(`ws://127.0.0.1:${read.port}`) as unknown as Socket, read.code, {
       now, ready,
       rest: () => new Promise((ok) => { if (down) waiting.push(ok); else ok(); }),
       joined: (name) => { who = name && name !== "AI" ? name : t("live.someone"); code.value = ""; go.disabled = false; say.textContent = ""; show(); },

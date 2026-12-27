@@ -6,9 +6,11 @@
  */
 import { newCode, readCode, shownCode } from "../core/liveCode";
 import { readProject } from "../core/project";
-import { homesOf, ownOf, type Own } from "./engine";
+import { AnotherFont, homesOf, ownOf, type Own } from "./engine";
 import { engineOf, type Around } from "./run";
 import { readSource, writeSource } from "./source";
+
+export class Busy extends Error {}
 
 /** The steps that change the file, so the page shows them. */
 export const WRITES = ["change", "take", "hand"];
@@ -32,9 +34,7 @@ export function live(given: Around, listen: Listen, heard: (now: "joined" | "lef
   let file = "", who = "AI", code = "", until = 0, misses = 0, door: Awaited<ReturnType<Listen>> | null = null;
   let page: Page | null = null, owns: readonly Own[] = [], count = 0, news: string[] = [];
   /** The name the file got for a font that has none on the page yet, which stays so there. */
-  let unnamed = "";
-  /** The file whose page left: when it joins again, it goes on with it. */
-  let left = "";
+  let unnamed = "", openFile = false;
   const around: Around = { ...given, own: () => owns };
   // The page's hello and the AI's steps take turns, so no two write the file at once.
   let turn: Promise<unknown> = Promise.resolve();
@@ -66,9 +66,9 @@ export function live(given: Around, listen: Listen, heard: (now: "joined" | "lef
     const was = page;
     if (!was) return;
     page = null;
-    left = file;
-    news.push(said);
+    news.unshift(said);
     for (const w of was.waits.values()) w(null);
+    was.line.gone();
     was.line.gone = () => {};
     was.line.close();
     heard("left");
@@ -100,22 +100,29 @@ export function live(given: Around, listen: Listen, heard: (now: "joined" | "lef
     }
   }
 
-  /** What the person changed since the file last had it all, put into it, a line for each. */
-  async function theirs(): Promise<readonly string[]> {
+  const backup = async () => {
+    let kept = "";
+    for (let i = 1; !kept || await around.exists(kept); i++) kept = file.replace(/[.]json$/i, `-before${i > 1 ? `-${i}` : ""}.json`);
+    await around.write(kept, await around.read(file));
+    return kept;
+  };
+
+  /** What the person changed since the file last had it all, a line for each. */
+  async function theirs(joining = false, base?: string): Promise<readonly string[]> {
     const from = page;
-    if (!from || from.theirs.v === from.held) return [];
+    if (!from || (!joining && from.theirs.v === from.held)) return [];
     await brought(from);
     const { v, project: now } = from.theirs;
     let said: readonly string[];
     try {
-      const { source, changes } = await (await engineOf(around)).take(readSource(await text()), now);
-      if (changes.length) await around.write(file, writeSource(source));
-      said = changes;
-    } catch {
-      // Another font than the one the file began with, which stays beside it.
-      let kept = "";
-      for (let i = 1; !kept || await around.exists(kept); i++) kept = file.replace(/[.]json$/i, `-before${i > 1 ? `-${i}` : ""}.json`);
-      await around.write(kept, await text());
+      const current = await text(), { source, changes } = await (await engineOf(around)).take(readSource(base ?? current), now);
+      if (joining && readProject(now)?.name === null) unnamed = source.name;
+      const kept = joining && changes.length ? await backup() : "";
+      if (changes.length) await around.write(file, base ? together(base, current, writeSource(source)) : writeSource(source));
+      said = kept ? [`previous file saved as ${kept}`, ...changes] : changes;
+    } catch (e) {
+      if (!(e instanceof AnotherFont)) throw e;
+      const kept = await backup();
       said = [`they opened another font, "${await begun(now)}"; ${file} holds it now, and what was in it is in ${kept}`];
     }
     from.held = v;
@@ -124,19 +131,21 @@ export function live(given: Around, listen: Listen, heard: (now: "joined" | "lef
 
   async function begin(to: Page): Promise<void> {
     try {
-      await brought(to);
-      let there = await around.exists(file);
-      if (there && left === file) {
-        const taken = await (await engineOf(around)).take(readSource(await text()), to.theirs.project).catch(() => null);
-        if (taken) { there = false; news.push(...taken.changes); if (taken.changes.length) await around.write(file, writeSource(taken.source)); }
-      } else if (!there) {
+      if (openFile) {
+        await brought(to);
+        if (await show(await project(), true) !== "done") throw new Error("their page did not open the file");
+      } else if (await around.exists(file)) {
+        news.push(...await theirs(true));
+      } else {
+        await brought(to);
+        to.held = to.theirs.v;
         await begun(to.theirs.project);
       }
-      const set = there ? await project() : null;
+      if (page !== to) return;
       to.line.send(JSON.stringify({ ok: true, who }));
-      if (set !== null) await show(set, true);
       heard("joined");
     } catch (e) {
+      if (page !== to) return;
       to.line.send(JSON.stringify({ no: "font" }));
       leave(`a page joined, but its font can't be used here: ${(e as Error).message}`);
     }
@@ -149,36 +158,46 @@ export function live(given: Around, listen: Listen, heard: (now: "joined" | "lef
       clearTimeout(late);
       line.said = () => {};
       const m = read(first), typed = typeof m.code === "string" ? readCode(m.code) : null;
-      if (page || !code || Date.now() > until || typed?.code !== code || typeof m.project !== "string" || typeof m.v !== "number") {
+      if (page || !code || Date.now() > until || typed?.code !== code) {
         // Few tries for one code, so it can't be found by trying them all.
         if (code && --misses <= 0) code = "";
         line.send(JSON.stringify({ no: "code" }));
         return line.close();
       }
       shut();
-      const joined: Page = { line, theirs: { v: 0, project: "" }, held: m.v, fonts: [], waits: new Map() };
+      const joined: Page = { line, theirs: { v: 0, project: "" }, held: 0, fonts: [], waits: new Map() };
       const told = (v: number, project: string, file: unknown) => { joined.theirs = { v, project }; if (file === true) joined.fonts.push(project); };
-      told(m.v, m.project, m.file);
+      const font = setTimeout(() => { if (page === joined) leave("the page sent no font"); }, HELLO);
       page = joined;
-      line.gone = () => { if (page === joined) leave(`they disconnected; ${file} stays as it was last, and connect gives a new code`); };
+      line.gone = () => { clearTimeout(font); if (page === joined) leave(`they disconnected; ${file} stays as it was last, and connect gives a new code`); };
       line.said = (said) => {
         const a = read(said);
-        if (typeof a.project !== "string" || typeof a.v !== "number") return;
+        if (page !== joined || !a.project || typeof a.project !== "string" || typeof a.v !== "number") return;
+        const first = !joined.theirs.project;
         told(a.v, a.project, a.file);
+        if (first) {
+          clearTimeout(font);
+          joined.held = a.v;
+          return void next(() => begin(joined));
+        }
         if (typeof a.n === "number") joined.waits.get(a.n)?.({ v: a.v, done: a.done === true, failed: a.failed === true });
       };
-      void next(() => begin(joined));
+      line.send(JSON.stringify({ accepted: true }));
     };
   };
 
   return {
     around,
+    finish: () => next(async () => { shut(); leave("stopped"); }),
     /** Waits for the person's page as `name`; what to tell them. `by`: what the page calls the AI. */
-    connect: (name: string, by: string): Promise<string> => next(async () => {
+    connect: (name: string, by: string, open = false): Promise<string> => next(async () => {
       if (!/[.]json$/i.test(name)) throw new Error(`${name}: the font's file ends in .json`);
+      if (page && !page.theirs.project) throw new Error("waiting for their font");
       if (page && file === name) return `connected already; ${file} is the font they have open`;
       if (page) throw new Error(`${file} is connected; they press Disconnect first`);
-      if (file !== name) unnamed = "";
+      if (open && !await around.exists(name)) throw new Error(`${name} does not exist`);
+      openFile = open;
+      unnamed = "";
       file = name;
       who = by;
       news = [];
@@ -186,15 +205,16 @@ export function live(given: Around, listen: Listen, heard: (now: "joined" | "lef
       code = newCode(door.at);
       misses = MISSES;
       until = Date.now() + HOLDS;
-      const then = (await around.exists(name)) ? `${name} opens on their page` : `the font they have open is in ${name}`;
+      const then = open ? `${name} opens on their page` : `the font they have open is in ${name}`;
       return `Tell them the code ${shownCode(code)}: on fontbend.com, in Chrome or Edge, they press "Connect an AI" at the lower left and enter it within 10 minutes.\nThen ${then}. From there on change shows on their page at once, and what they change comes into the file before your next step.`;
     }),
     /** Whether `name` is the file the page stands behind, or will. */
     holds: (name: unknown): boolean => name === file && file !== "",
     /** One step of the AI on that file, and what the person did before it. `writes`: it changes the file, so the page shows it. */
-    step: <T>(writes: boolean, go: () => Promise<T>): Promise<{ readonly said: string; readonly made: T }> => next(async () => {
-      if (!page && code && Date.now() < until && !(await around.exists(file))) throw new Error(`no one has entered the code ${shownCode(code)} yet; go on once they say so`);
-      const said = [...news.splice(0), ...await theirs()], told = () => said.join("\n");
+    step: <T>(writes: boolean, go: () => Promise<T>, base?: string): Promise<{ readonly said: string; readonly made: T }> => next(async () => {
+      if (page && !page.theirs.project) throw new Error("waiting for their font");
+      if (!page && code && Date.now() < until && !await around.exists(file)) throw new Error(`no one has entered the code ${shownCode(code)} yet; go on once they say so`);
+      const said = [...news.splice(0), ...await theirs(false, base)], told = () => said.join("\n");
       if (!writes || !page) return { made: await go(), said: told() };
       for (let i = 0; i < 3; i++) {
         const before = await text(), made = await go();
@@ -207,11 +227,23 @@ export function live(given: Around, listen: Listen, heard: (now: "joined" | "lef
           return { made, said: told() };
         }
         await around.write(file, before);
-        said.push(...await theirs());
+        said.push(...await theirs(false, base));
       }
-      throw new Error(`they are changing the font right now; try again in a moment\n${told()}`);
+      if (base) news.push(...new Set(said));
+      throw new Busy(`they are changing the font right now; try again in a moment\n${told()}`);
     }),
   };
+}
+
+// A hand edit is already on disk. Apply only what changed on the page since the last shared copy.
+function together(base: string, disk: string, page: string): string {
+  const merge = (was: unknown, now: unknown, theirs: unknown, depth: number): unknown => {
+    if (JSON.stringify(was) === JSON.stringify(theirs)) return now;
+    if (!depth || ![was, now, theirs].every((v) => v === undefined || (v && typeof v === "object" && !Array.isArray(v)))) return theirs;
+    const a = (was ?? {}) as Record<string, unknown>, b = (now ?? {}) as Record<string, unknown>, c = (theirs ?? {}) as Record<string, unknown>;
+    return Object.fromEntries(Object.keys({ ...a, ...b, ...c }).map((k) => [k, merge(a[k], b[k], c[k], depth - 1)]));
+  };
+  return writeSource(readSource(JSON.stringify(merge(JSON.parse(base), JSON.parse(disk), JSON.parse(page), 2))));
 }
 
 function read(text: string): Record<string, unknown> {

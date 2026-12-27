@@ -249,14 +249,17 @@ function apart(source: Source, made: Source, mine: EditorState, theirs: EditorSt
   return { ...made, letters };
 }
 
+/** A project that began from another font than the file, or is of another font by now. */
+export class AnotherFont extends Error {}
+
 /** The font file with what a person changed on the page, `theirs`, in it, and what that was. What they left alone stays as it is written. `spaces`: how wide the space was and is, where either says so. */
 function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: readonly [number, number] | null): Taken {
   const changes: string[] = [], a = mine.settings, b = theirs.settings;
-  if (JSON.stringify(a.source) !== JSON.stringify(b.source)) throw new Error("the project started from another font than this file");
+  if (JSON.stringify(a.source) !== JSON.stringify(b.source)) throw new AnotherFont("the project started from another font than this file");
   // Every alphabet starts from the same empty font, so another font of theirs is known by its name and its letters.
   const own = Object.keys(a.drawings), alike = own.filter((c) => { const was = drawnOf(a.drawings[c]!), is = b.drawings[c] && drawnOf(b.drawings[c]!); return was && is && !changed(was, is).length; });
   if ((theirs.name ?? source.name) !== source.name && own.length && alike.length * 2 < own.length)
-    throw new Error(`the project is "${theirs.name}" and shares ${alike.length} of the ${own.length} letters of "${source.name}"; if it is this font, set "name" to "${theirs.name}" here first`);
+    throw new AnotherFont(`the project is "${theirs.name}" and shares ${alike.length} of the ${own.length} letters of "${source.name}"; if it is this font, set "name" to "${theirs.name}" here first`);
   const said = (what: string, was: unknown, is: unknown) => { changes.push(`${what}: ${was ?? "none"} -> ${is ?? "none"}`); };
 
   const name = theirs.name ?? source.name;

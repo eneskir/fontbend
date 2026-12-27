@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /** The `fontbend` command: the commands (run.ts) with this computer's files, and the site's fonts kept once they were asked for. */
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, realpath, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { deflateSync, inflateSync } from "node:zlib";
 import shaperWasm from "harfbuzzjs/dist/harfbuzz.wasm?url&inline";
@@ -16,6 +16,7 @@ import { LONGEST, PORTS, SITE as PAGE } from "../core/liveCode";
 import { loadShaper } from "../core/shaper";
 import { beside } from "./beside";
 import { frame, frames } from "./frames";
+import { ask, claim, drain, heldAt, owner, save, stopped, within } from "./liveFiles.mjs";
 import { server } from "./mcp";
 import { run } from "./run";
 
@@ -45,16 +46,19 @@ async function font({ path }) {
 }
 
 /** The commands' files stand in `folder`. */
-const around = (folder) => ({
-  read: async (path) => { try { return new Uint8Array(await readFile(resolve(folder, path))); } catch { throw new Error(`${path} can't be read`); } },
-  write: (path, data) => writeFile(resolve(folder, path), data),
-  exists: (path) => stat(resolve(folder, path)).then(() => true, () => false),
-  font,
-  deflate: (bytes) => deflateSync(bytes),
-  inflate: (bytes) => new Uint8Array(inflateSync(bytes)),
-  instancer: () => loadInstancer(wasm(subsetWasm)),
-  shaper: () => loadShaper(async (imports) => (await WebAssembly.instantiate(wasm(shaperWasm), imports)).instance),
-});
+function around(folder, root) {
+  const place = (path) => root ? within(root, resolve(folder, path)) : resolve(folder, path);
+  return {
+    read: async (path) => { const at = await place(path); try { return new Uint8Array(await readFile(at)); } catch { throw new Error(`${path} can't be read`); } },
+    write: async (path, data) => save(await place(path), data),
+    exists: async (path) => stat(await place(path)).then(() => true, (e) => { if (e.code === "ENOENT") return false; throw e; }),
+    font,
+    deflate: (bytes) => deflateSync(bytes),
+    inflate: (bytes) => new Uint8Array(inflateSync(bytes)),
+    instancer: () => loadInstancer(wasm(subsetWasm)),
+    shaper: () => loadShaper(async (imports) => (await WebAssembly.instantiate(wasm(shaperWasm), imports)).instance),
+  };
+}
 
 /** Waits for a page of the site and no other, on this computer alone. */
 const listen = async (met) => {
@@ -71,6 +75,7 @@ const listen = async (met) => {
       const line = { send: (text) => socket.writable && socket.write(frame(text)), close: () => socket.end(), said() {}, gone() {} };
       const take = frames(LONGEST, { said: (text) => line.said(text), answer: (bytes) => socket.write(bytes), closed: () => socket.end() });
       socket.on("data", (piece) => { try { take(piece); } catch { socket.destroy(); } });
+      socket.on("end", () => socket.end());
       socket.on("close", () => line.gone());
       socket.unref();
       met(line);
@@ -82,22 +87,30 @@ const listen = async (met) => {
   throw new Error("eight programs wait for a page already; close one");
 };
 
-/** Where the `connect` that holds a file says how the other commands reach it: beside the file, the one place an AI app's sandbox is sure to let them write. */
-const heldAt = (path) => join(dirname(resolve(path)), `.${basename(path)}.live`);
-
 /** Keeps the page's font in a file until the page leaves, and does the commands on that file. */
 async function connect([path, ...rest]) {
   if (!/[.]json$/i.test(path ?? "")) throw new Error("connect needs a file for their font: fontbend connect my-font.json");
-  if (await asked(["connect", path])) throw new Error(`another connect holds ${path} already`);
+  const root = await realpath(".");
+  await within(root, path);
+  await within(root, heldAt(path));
   const as = rest.indexOf("--as"), who = (as < 0 ? "" : rest[as + 1] ?? "").trim().slice(0, 24) || "AI", at = heldAt(path), token = randomBytes(24).toString("hex");
-  const end = async (said, code = 0) => { await rm(at, { force: true }); console.log(said); process.exit(code); };
-  let late;
-  const page = beside(path, who, around("."), listen, (now) => {
+  let late, ending;
+  const end = (said, code = 0) => ending ??= (async () => {
+    clearTimeout(late);
+    await drain(server);
+    await page.finish();
+    await stopped(at, token);
+    console.log(said);
+    process.exitCode = code;
+  })();
+  const page = beside(path, who, around(".", root), listen, (now) => {
     if (now === "left") return void end(`They disconnected. ${path} stays as it was last; run connect again to go on.`);
     clearTimeout(late);
-    console.log(`Connected. ${path} holds the font they have open.`);
+    // A font drawn from scratch is long, so its file is left to `show` and `letter`.
+    void page.command(["show", path], around(".", root)).then(({ say }) => (say.length > 4000 ? "" : `\n${say}`), () => "")
+      .then((shown) => console.log(`Connected. ${path} holds the font they have open.${shown}`));
   });
-  const said = await page.connect();
+  const said = await page.connect(rest.includes("--open"));
   const server = createServer(async (ask, answer) => {
     // Only a command that could read the token's file; a web page can't.
     if (ask.method !== "POST" || ask.headers["x-fontbend"] !== token) return answer.writeHead(403).end();
@@ -106,32 +119,29 @@ async function connect([path, ...rest]) {
       let body = "";
       for await (const piece of ask.setEncoding("utf8")) body += piece;
       const { args, folder } = JSON.parse(body);
-      reply(args[0] === "connect" ? { say: "", data: null } : await page.command(args, around(folder)));
+      reply(await page.command(args, around(folder, root)));
     } catch (e) { reply({ error: e.message }); }
   });
   await new Promise((ok, no) => { server.once("error", no); server.listen(0, "127.0.0.1", ok); });
-  await writeFile(at, JSON.stringify({ port: server.address().port, token, pid: process.pid }), { mode: 0o600 });
+  try { await claim(path, server.address().port, token); } catch (e) { server.close(); throw e; }
   for (const sign of ["SIGINT", "SIGTERM"]) process.on(sign, () => void end("Stopped."));
   late = setTimeout(() => void end("No one entered the code in time; run connect again.", 1), 10 * 60_000);
   console.log(`${said}\nLeave this running, and use the other commands on ${path} meanwhile.`);
   // One look after the other, half a second apart.
-  for (;;) { await new Promise((go) => { setTimeout(go, 500); }); await page.level().catch(() => {}); }
+  while (!ending) {
+    await new Promise((go) => { setTimeout(go, 500); });
+    if (!ending) await page.level().catch(() => {});
+  }
+  await ending;
 }
 
 /** What the `connect` that holds the command's file answers; null where none runs. */
 async function asked(args) {
-  const path = args.find((a) => /[.]json$/i.test(a)), at = path && heldAt(path), held = at && JSON.parse(await readFile(at, "utf8").catch(() => "null"));
-  if (!held) return null;
-  const answer = await fetch(`http://127.0.0.1:${held.port}/`, { method: "POST", headers: { "X-Fontbend": held.token, Connection: "close" }, body: JSON.stringify({ args, folder: process.cwd() }) }).then((r) => (r.ok ? r.json() : null), () => null);
-  if (!answer) {
-    // It was stopped without a word, or this command may not reach it: then the file it watches carries a change to the page.
-    let runs = true;
-    try { process.kill(held.pid, 0); } catch (e) { runs = e.code === "EPERM"; }
-    if (!runs) await rm(at, { force: true }).catch(() => {});
-    return null;
-  }
-  if (answer.error) throw new Error(answer.error);
-  return answer;
+  const path = args.find((a) => /[.]json$/i.test(a));
+  if (!path) return null;
+  const { held, notice } = await owner(path);
+  if (notice && args[0] !== "connect") console[json ? "error" : "log"](notice);
+  return held ? ask(held, args) : null;
 }
 
 const args = process.argv.slice(2), json = args.includes("--json");
@@ -143,9 +153,17 @@ if (args[0] === "mcp") {
     if (out) process.stdout.write(`${out}\n`);
   }
 } else try {
+  if (args[0] === "change" && args[2] === "-") {
+    let change = "";
+    for await (const piece of process.stdin.setEncoding("utf8")) change += piece;
+    args[2] = change;
+  }
   if (args[0] === "connect") await connect(args.slice(1));
-  const { say, data } = args[0] === "licenses" ? { say: `${own}\n${harfbuzz}`, data: [own, harfbuzz] } : await asked(args) ?? await run(args, around("."));
-  console.log(json ? JSON.stringify(data) : say);
+  else {
+    const { say, data, notice } = args[0] === "licenses" ? { say: `${own}\n${harfbuzz}`, data: [own, harfbuzz] } : await asked(args) ?? await run(args, around("."));
+    if (notice) console.error(notice);
+    console.log(json ? JSON.stringify(data) : say);
+  }
 } catch (e) {
   console[json ? "log" : "error"](json ? JSON.stringify({ error: e.message }) : `fontbend: ${e.message}`);
   process.exitCode = 1;

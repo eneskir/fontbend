@@ -106,7 +106,7 @@ Enes Kır designs Fontbend and approves every change. Claude Code writes the cod
 ## License
 
 - Code: [MIT License](LICENSE).
-- Fonts: each font keeps its own license, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). A font you draw from scratch is yours, and you can sell it. You can also sell the 65 fonts made with Fontbend ([fonts/](fonts/)), as they are or changed: they are under [MIT No Attribution](fonts/LICENSE). A font you make from an SIL Open Font License font, or that takes letters from one, stays under that license and can't be sold by itself. Catalog fonts reserve no font names. When a font file you open reserves its name, Fontbend asks you for a new one.
+- Fonts: each font keeps its own license, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). A font you draw from scratch is yours, and you can sell it. You can also sell the 78 fonts made with Fontbend ([fonts/](fonts/)), as they are or changed: they are under [MIT No Attribution](fonts/LICENSE). A font you make from an SIL Open Font License font, or that takes letters from one, stays under that license and can't be sold by itself. Catalog fonts reserve no font names. When a font file you open reserves its name, Fontbend asks you for a new one.
 - The Fontbend name and logo are not licensed under the MIT License. See [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Contributing

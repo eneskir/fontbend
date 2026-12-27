@@ -40,7 +40,7 @@ export function checksumOk(font: Uint8Array): boolean {
 }
 
 /** Fontbend's own fonts that stand for the rest of them, as one writer makes them all; VITE_EVERY_FONT=1 tests every one. */
-const STAND = new Set(["moonrind-sans", "billsticker", "ledgerline", "softloaf", "ironquill", "dockside-stencil", "chiselwood", "crate-slab", "evenly-mono", "flatbed-wide", "hitchpost", "low-battery", "kerfblock", "slatgate", "loopwire", "beadwick", "floorplan-walls", "glitchhook"]);
+const STAND = new Set(["moonrind-sans", "billsticker", "ledgerline", "softloaf", "ironquill", "dockside-stencil", "chiselwood", "crate-slab", "evenly-mono", "flatbed-wide", "hitchpost", "low-battery", "kerfblock", "slatgate", "loopwire", "beadwick", "floorplan-walls", "glitchhook", "evenkeel-sans", "operabox"]);
 const others = new Set(own.fonts.map((f) => f.id).filter((id) => !import.meta.env.VITE_EVERY_FONT && !STAND.has(id)));
 /** The font files of the catalog, by file name. */
 export const catalogFiles: readonly [string, Uint8Array][] = readdirSync(CATALOG).filter((id) => !id.includes(".") && !others.has(id)).flatMap((id) =>

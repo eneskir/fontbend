@@ -85,7 +85,7 @@ Fontbend'i Enes Kır tasarlıyor ve her değişikliği onaylıyor. Kodu Claude C
 ## Lisans
 
 - Kod: [MIT Lisansı](LICENSE).
-- Fontlar: her font kendi lisansını korur. Lisanslar [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dosyasında yer alıyor. Sıfırdan çizdiğin font senindir ve satabilirsin. Fontbend ile yapılmış 65 fontu da ([fonts/](fonts/)) olduğu gibi ya da değiştirip satabilirsin: lisansları [MIT No Attribution](fonts/LICENSE). SIL Open Font License'lı bir fonttan yaptığın ya da içine öyle bir fonttan harf aldığın font aynı lisansı taşır ve tek başına satılamaz. Katalogdaki fontların saklı adı yok. Açtığın font dosyası adını saklı tutuyorsa Fontbend senden yeni bir ad ister.
+- Fontlar: her font kendi lisansını korur. Lisanslar [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dosyasında yer alıyor. Sıfırdan çizdiğin font senindir ve satabilirsin. Fontbend ile yapılmış 78 fontu da ([fonts/](fonts/)) olduğu gibi ya da değiştirip satabilirsin: lisansları [MIT No Attribution](fonts/LICENSE). SIL Open Font License'lı bir fonttan yaptığın ya da içine öyle bir fonttan harf aldığın font aynı lisansı taşır ve tek başına satılamaz. Katalogdaki fontların saklı adı yok. Açtığın font dosyası adını saklı tutuyorsa Fontbend senden yeni bir ad ister.
 - Fontbend adının ve logosunun kullanımını MIT Lisansı değil, [TRADEMARKS.md](TRADEMARKS.md) belirliyor.
 
 ## Katkı

@@ -31,7 +31,7 @@ const MOST = 60;
 
 const middle = (ns: readonly number[]): number => (ns.length ? [...ns].sort((a, b) => a - b)[ns.length >> 1]! : 0);
 /** Whether two characters meet in written words: no small letter before a capital, no two scripts, no two marks. */
-const written = (a: string, b: string): boolean =>
+export const written = (a: string, b: string): boolean =>
   MARKS.test(a) ? BEFORE.test(a) && !MARKS.test(b) : MARKS.test(b) || (scriptOf(a) === scriptOf(b) && !(/\p{Ll}/u.test(a) && /\p{Lu}/u.test(b)));
 
 /** The least room between two letters' ink at one height. */

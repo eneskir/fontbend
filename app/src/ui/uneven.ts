@@ -2,13 +2,13 @@
  * "Find uneven pairs" in the Pair spacing part of the Adjust panel: the pairs that stand out in a font with pair
  * spacing of its own (core/uneven), each with a button that puts it right as if its room had been set by hand.
  */
-import { drawnNow, featureSettings, setKern, type EditorState } from "../core/editor";
-import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
+import { drawnNow, featureSettings, setKern, setKerns, type EditorState } from "../core/editor";
+import { accented, KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { lettersOf } from "../core/letters";
 import { baseFont } from "../core/mixing";
 import { outlineOf } from "../core/shapes";
 import type { Outline } from "../core/svg";
-import { ownWay, unevenPairs, type Uneven } from "../core/uneven";
+import { ownWay, unevenPairs, written, type Uneven } from "../core/uneven";
 import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
@@ -48,7 +48,7 @@ async function look(state: EditorState, text: string): Promise<Uneven[]> {
   }
   // The typewriter's apostrophe goes the way of the curved one, where a font has both.
   if (letters[CURVED]) delete letters[STRAIGHT];
-  const chars = Object.keys(letters), room = roomIn(state, chars.flatMap((a) => chars.map((b) => a + b)));
+  const chars = Object.keys(letters), room = roomIn(state, chars.flatMap((a) => chars.filter((b) => written(a, b)).map((b) => a + b)));
   const own = ownWay(plain), hand = baseFont(state.font).category === "handwriting";
   return unevenPairs(letters, (a, b) => room.get(a + b) ?? 0, (a, b) => !hand && !own(a, b));
 }
@@ -62,14 +62,15 @@ export function unevenList(store: Store, pick: (pair: string) => void) {
   const el = h("div", { class: "pair-finder" }, find, h("div", { class: "field-head" }, status, all), list);
   let open = false, asked = 0, timer = 0, found: readonly Uneven[] = [];
 
-  const fixed = (s: EditorState, { pair, move }: Uneven): EditorState => {
-    const { kerns, pairing } = s.settings, room = kernRoom(kerns, pairing.accents, ...pairChars(pair)!) + move;
-    return [pair, ...(pair.includes(CURVED) ? [pair.replace(CURVED, STRAIGHT)] : [])].reduce((state, p) => setKern(state, p, Math.max(KERN_RANGE.min, Math.min(KERN_RANGE.max, room))), s);
+  const change = (s: EditorState, { pair, move }: Uneven): [string, number][] => {
+    const { kerns, pairing } = s.settings, room = Math.max(KERN_RANGE.min, Math.min(KERN_RANGE.max, kernRoom(kerns, pairing.accents, ...pairChars(pair)!) + move));
+    return [pair, ...(pair.includes(CURVED) ? [pair.replace(CURVED, STRAIGHT)] : [])].map((p) => [p, room]);
   };
   const fix = (some: readonly Uneven[]) => {
     found = found.filter((f) => !some.includes(f));
     show();
-    store.update((s) => some.reduce(fixed, s));
+    // All at once, but where one of them follows another: ÁV takes AV's room.
+    store.update((s) => some.some((f) => accented(f.pair)) ? some.reduce((state, f) => change(state, f).reduce((st, [p, room]) => setKern(st, p, room), state), s) : setKerns(s, Object.fromEntries(some.flatMap((f) => change(s, f)))));
   };
   all.addEventListener("click", () => { fix(found); find.focus(); });
 

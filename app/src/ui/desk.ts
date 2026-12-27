@@ -58,17 +58,19 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   const plain = (s: EditorState) => withOwn(s.font, { drawings: {} });
   const fromBlank = (s = store.get()) => baseFont(s.font).local?.sha256 === BLANK_SHA256;
   const blank = (s = store.get()) => fromBlank(s) && !s.settings.kit;
-  const values = (s = store.get()) => drawnValues({ ...s, font: plain(s) });
+  // One state for each of the store's, which is what drawnValues keeps its answers by.
+  let bare: { of: EditorState; state: EditorState } | null = null;
+  const values = (s = store.get()) => { if (bare?.of !== s) bare = { of: s, state: { ...s, font: plain(s) } }; return drawnValues(bare.state); };
   const drawingOf = (c: string) => store.get().settings.drawings[c];
   /** Drawings that took the open letter's change, each with the drawing it came from: a part moved whole looks the same after it, and would be moved again. */
   const given = new WeakMap<object, object>();
   // In the blank alphabet: the letters with the accented ones that come by themselves, and the ready ones to draw over.
-  let accented: { from: object; all: ReturnType<typeof withAccented> } | null = null, guides: { key: string; letters: ReturnType<typeof guideLetters> } | null = null;
+  let accented: { from: object; all: ReturnType<typeof withAccented> } | null = null, guides: { from: object; key: string; letters: ReturnType<typeof guideLetters> } | null = null;
   const withThem = () => { const { drawings } = store.get().settings; if (accented?.from !== drawings) accented = { from: drawings, all: withAccented(drawings) }; return accented.all; };
   const guideOf = (c: string): Drawn | null => {
     if (!blank()) return null;
-    const kit = guideKit(store.get().settings.drawings), key = kitText(kit);
-    if (guides?.key !== key) guides = { key, letters: guideLetters(kit) };
+    const { drawings } = store.get().settings;
+    if (guides?.from !== drawings) { const kit = guideKit(drawings), key = kitText(kit); guides = { from: drawings, key, letters: guides?.key === key ? guides.letters : guideLetters(kit) }; }
     return guides.letters.get(c) ?? null;
   };
   const following = (c: string) => { const a = accentOf(c); return !!a && !!drawingOf(a.base === "ı" && !drawingOf("ı") ? "i" : a.base); };

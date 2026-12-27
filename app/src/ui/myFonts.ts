@@ -134,9 +134,13 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (hasChanges(now)) add(now);
   });
   const entry = () => list.entries.find((e) => e.id === current);
+  // The drawings as they are stored, written out again only once one changes.
+  let written: { of: object; text: string } | null = null;
   const add = (now: EditorState) => {
     current ??= crypto.randomUUID();
-    const file = now.font.local?.fileName, shapes = shapesText(now.settings.drawings), versions = entry()?.versions;
+    const { drawings } = now.settings;
+    if (written?.of !== drawings) written = { of: drawings, text: shapesText(drawings) };
+    const file = now.font.local?.fileName, shapes = written.text, versions = entry()?.versions;
     list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(versions && { versions }) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(save, SAVE_AFTER);

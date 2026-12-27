@@ -6,6 +6,7 @@
 import { accentOf, followAccents } from "./accents";
 import { addScript } from "./addScript";
 import { BLANK_SHA256 } from "./blank";
+import { withAccented } from "./fromBlank";
 import { cellOf, inCells, withCells } from "./cells";
 import type { CatalogFont, FontFile } from "./catalog";
 import { codingFont } from "./coding";
@@ -71,7 +72,7 @@ export function inPlace(read: (file: FontFile) => Promise<Uint8Array>, fonts: re
 /** The file of `font`, a mixed one: its base with the letters of each donor and the user's own drawn in. */
 export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Array<ArrayBuffer>> {
   if (!font.mixed) throw new Error(`${font.id} has no letters of its own`);
-  const { base, mix, kit, tweaks, drawings: given, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, own = withDotless(given), cell = kit ? cellOf(own) : null, whole = kit ? wholeAlphabet(kit, own) : own, drawings = cell ? inCells(whole, own, cell) : whole;
+  const { base, mix, kit, tweaks, drawings: given, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, own = !kit && base.local?.sha256 === BLANK_SHA256 ? withAccented(given) : withDotless(given), cell = kit ? cellOf(own) : null, whole = kit ? wholeAlphabet(kit, own) : own, drawings = cell ? inCells(whole, own, cell) : whole;
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await steps.donor(from), chars })));

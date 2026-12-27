@@ -39,7 +39,8 @@ import { compactBar } from "./ui/appBar";
 import { loupe } from "./ui/loupe";
 import { helpMenu, storeBadge } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
-import { BLANK_SHA256 } from "./core/blank";
+import { BLANK_HEIGHTS, BLANK_SHA256 } from "./core/blank";
+import { handwritingRow } from "./ui/handwriting";
 import { asOpened } from "./ui/asOpened";
 import { currentLang, t } from "./i18n";
 
@@ -106,7 +107,7 @@ const desk = createDesk(store, opened), backdrop = createBackdrop(), covered = p
 // Undo starts after the page opened its font, so the opened state is where it stops.
 const steps = undoControls(store, (now, before) => desk.follow(now, before), desk);
 desk.subscribe(steps.show);
-const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, backdrop, () => { store.update((s) => setKit(s, KIT)); closeDraw(); });
+const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, backdrop, (kit) => { store.update((s) => setKit(s, kit)); closeDraw(); }, () => tabs.select("fonts", true), (say) => handwritingRow(store, async () => BLANK_HEIGHTS.capHeight!, say));
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },

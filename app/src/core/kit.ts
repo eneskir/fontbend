@@ -498,6 +498,9 @@ function joinedOn(own: Drawn, whole: Letter, plain: Letter, at: number, beside: 
 /** The letter an accented one is drawn from; undefined for one without an accent. */
 export const baseOf = (c: string): string | undefined => accentsOf(KIT).get(c)?.base;
 
+/** The letter another one is drawn from: under its accent, or without its stroke or sign; undefined for one of its own. */
+export const rootOf = (c: string): string | undefined => { const base = baseOf(c); return base === "i" ? "ı" : base ?? KIN[c]?.of; };
+
 /** The accented letters that are their letter with an accent clear of its sides, not one of `own`, each with its letter. */
 export const kitKin = (own: Drawings = {}): ReadonlyMap<string, string> =>
   new Map([...accentsOf(KIT)].filter(([c]) => !own[c]).map(([c, { base }]) => [c, base === "i" ? "ı" : base]));

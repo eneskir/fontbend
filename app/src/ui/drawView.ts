@@ -54,12 +54,14 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   words.setAttribute("class", "draw-words");
   words.setAttribute("aria-hidden", "true");
 
+  /** The tool's name and its key beside its icon, where the canvas has the room. */
+  const named = (name: Key, key: string) => [h("span", { class: "tool-name", "aria-hidden": "true" }, t(name)), h("span", { class: "tool-key", "aria-hidden": "true" }, key)];
   const toolButtons = TOOLS.map(([id, key]) => h("button", { class: "icon-button", type: "button", "aria-pressed": String(id === tool), "aria-keyshortcuts": key, title: `${t(`desk.${id}`)} (${key})`, "aria-label": t(`desk.${id}`), onclick: () => choose(id) },
-    h("span", { class: `icon icon-${id}`, "aria-hidden": "true" })));
-  const cutButton = h("button", { class: "icon-button", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "X", title: `${t("desk.cut")} (X)`, "aria-label": t("desk.cut"), onclick: () => setCut(!cut) }, h("span", { class: "icon icon-cut", "aria-hidden": "true" }));
+    h("span", { class: `icon icon-${id}`, "aria-hidden": "true" }), ...named(id === "picture" ? "desk.pictureShort" : `desk.${id}`, key)));
+  const cutButton = h("button", { class: "icon-button", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "X", title: `${t("desk.cut")} (X)`, "aria-label": t("desk.cut"), onclick: () => setCut(!cut) }, h("span", { class: "icon icon-cut", "aria-hidden": "true" }), ...named("desk.cutShort", "X"));
   const zoomButton = (key: Key, icon: string, by: () => void) => h("button", { class: "icon-button", type: "button", title: t(key), "aria-label": t(key), onclick: by }, h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }));
   const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons.slice(0, -1), cutButton, h("span", { class: "draw-gap" }), toolButtons.at(-1)!, h("span", { class: "draw-gap" }),
-    zoomButton("desk.zoomIn", "plus", () => zoom(1.25)), zoomButton("desk.zoomOut", "minus", () => zoom(0.8)), zoomButton("desk.fit", "fit", () => { own = false; fit(); }));
+    h("div", { class: "draw-zoom" }, zoomButton("desk.zoomIn", "plus", () => zoom(1.25)), zoomButton("desk.zoomOut", "minus", () => zoom(0.8)), zoomButton("desk.fit", "fit", () => { own = false; fit(); })));
   const typed = h("input", { class: "input draw-typed", type: "text", autocomplete: "off", spellcheck: "false", placeholder: t("sample.own"), "aria-label": t("sample.own"), oninput: () => store.update((s) => ({ ...s, text: typed.value.trim() ? typed.value : null })) });
   const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span", { class: "status-result" });
   const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, strip, note, file), h("div", { class: "draw-foot" }, words, typed));
@@ -191,7 +193,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (after && !after.empty) out.push(glyph(after.d, X(advance), view.y, view.k, "draw-beside"));
     out.push(...names);
     for (const x of [0, advance]) out.push(`<path class="draw-side" d="M${n1(X(x))} 0V${height}"/>`);
-    const drawnInk = inkOf(shapes), room = roomOf(drawn);
+    const drawnInk = inkOf(shapes), room = roomOf(drawn), { guide } = desk;
+    if (guide) out.push(`<path class="draw-guide${shapes.length ? " is-under" : ""}" transform="matrix(${view.k} 0 0 ${-view.k} ${n1(X(0))} ${n1(view.y)})" d="${guide}"/>`);
     if (drawnInk) out.push(glyph(outlineOf(drawnInk), X(0), view.y, view.k, "draw-ink"));
     if (room) out.push(`<text class="draw-room" x="${n1(X(0))}" y="${height - 10}">${num(room.left)}</text><text class="draw-room" x="${n1(X(advance))}" y="${height - 10}">${num(room.right)}</text>`);
     shapes.forEach((s, i) => { if (s.nodes.length) out.push(`<path class="draw-shape${s.ink === "cut" ? " is-cut" : ""}${i === selection.shape ? " is-on" : ""}" data-shape="${i}" d="${edge(s)}"/>`); });
@@ -608,9 +611,15 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   document.addEventListener("paste", (e) => { const f = shown && !typing(document.activeElement) ? pictureIn(e.clipboardData?.files) : undefined; if (f) { e.preventDefault(); lay(f); } });
   backdrop.subscribe(() => { if (tool === "picture" && !backdrop.there && backdrop.state !== "reading") pick("move"); draw(); });
 
+  // An empty letter has nothing to move: the brush is taken up for it, and put down again at the next drawn one.
+  let brushed = false;
+  const takeUp = () => {
+    const empty = desk.blank && !desk.drawn.shapes.length;
+    if (empty && tool === "move") { pick("brush"); brushed = true; } else if (!empty && brushed) { if (tool === "brush") pick("move"); brushed = false; }
+  };
   desk.subscribe((news) => {
     if (!shown) return;
-    if (news === "tool") restroke();
+    if (news === "tool") { if (desk.tool !== tool) pick(desk.tool); restroke(); }
     if (news === "letter") {
       clearTimeout(resting);
       stroked = null;
@@ -618,6 +627,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (seen !== desk.char) { endPen(false); marquee = null; own = false; }
       seen = desk.char;
       nothing = false;
+      takeUp();
       fit();
     }
     draw();
@@ -641,7 +651,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (on === shown) return;
       shown = on;
       el.hidden = !on;
-      if (on) { desk.wake(); draw(); } else endPen(false);
+      if (on) { desk.wake(); takeUp(); draw(); } else endPen(false);
     },
   };
 }

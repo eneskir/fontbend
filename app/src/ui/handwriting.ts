@@ -2,7 +2,11 @@
  * The handwriting template printed from the page itself, and photos of it read in a worker (core/handwriting).
  */
 import { grayOf, HAND_PAGES, templateSvg, type PageRead } from "../core/handwriting";
-import { t } from "../i18n";
+import type { Drawings } from "../core/draw";
+import { setDrawing } from "../core/editor";
+import { num, t } from "../i18n";
+import type { Store } from "../store";
+import { h } from "./dom";
 import type { HandReply, HandRequest } from "./hand.worker";
 
 /** Prints the template's pages: the page shows only them while the print dialog is open. */
@@ -39,4 +43,34 @@ export async function readPhoto(file: File, cap: number): Promise<PageRead> {
   } finally {
     worker.terminate();
   }
+}
+
+/** The template to print, and photos of its pages, each character to its slot. `capOf`: the font's cap height; `say` hears how it went. */
+export function handwritingRow(store: Store, capOf: () => Promise<number>, say: (text: string) => void): HTMLElement {
+  const file = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true }) as HTMLInputElement;
+  const take = async (files: readonly File[]) => {
+    const cap = await capOf(), drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], touching: string[] = [];
+    for (const f of files) {
+      say(t("hand.reading", { file: f.name }));
+      try {
+        const read = await readPhoto(f, cap);
+        if (!read.ok) { notes.push(t(`hand.${read.problem}`, { file: f.name })); continue; }
+        Object.assign(drawn, read.outlines);
+        touching.push(...read.touching);
+      } catch {
+        notes.push(t("hand.failed", { file: f.name }));
+      }
+    }
+    const n = Object.keys(drawn).length;
+    if (n || !notes.length) notes.unshift(t("hand.done", { n: num(n) }));
+    if (touching.length) notes.push(t("hand.touching", { chars: touching.join(" ") }));
+    say(notes.join(" "));
+    if (n) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));
+  };
+  file.addEventListener("change", () => { const f = [...(file.files ?? [])]; if (f.length) void take(f); });
+  return h("div", { class: "draw-hand" },
+    h("div", { class: "draw-hand-buttons" },
+      h("button", { class: "text-button", type: "button", onclick: printTemplate }, t("hand.print")),
+      h("button", { class: "text-button", type: "button", onclick: () => { file.value = ""; file.click(); } }, t("hand.photo"))),
+    file);
 }

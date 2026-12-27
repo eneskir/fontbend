@@ -5,7 +5,7 @@ import { BLANK_SHA256 } from "../core/blank";
 import { parseCatalog } from "../core/catalog";
 import { selectFont, setDrawing, setKit, setTweak, startEditing } from "../core/editor";
 import { inter } from "../core/fixtures";
-import { KIT } from "../core/kit";
+import { KIT, kitLetters } from "../core/kit";
 import { withOwn } from "../core/mixing";
 import { boxOf, moveNodes, oval, rectangle, roomOf, setRoom } from "../core/shapeEdit";
 import { createStore, pausable } from "../store";
@@ -128,13 +128,44 @@ describe("the letter on the desk", () => {
   it("starts empty in a blank alphabet, and is empty again without its last shape", async () => {
     const local = { ...font, id: "blank", local: { fileName: "Blank.ttf", sha256: BLANK_SHA256 } } as unknown as typeof font;
     const { store, desk } = await setUp(selectFont(startEditing(font), withOwn(local, {})));
-    expect(desk.drawn).toEqual({ shapes: [], advance: 600 });
+    // As wide as the ready letter it is drawn over.
+    const { advance } = kitLetters(KIT, {}, "a").get("a")!;
+    expect(desk.drawn).toEqual({ shapes: [], advance });
+    expect(desk.look("a")).toMatchObject({ advance, empty: true });
     desk.editShapes([oval("add", { x: 60, y: 0 }, { x: 460, y: 500 })]);
-    expect(roomOf(desk.drawn)).toEqual({ left: 60, right: 140 });
-    expect(desk.look("a")).toMatchObject({ advance: 600, empty: false });
+    expect(roomOf(desk.drawn)).toEqual({ left: 60, right: advance - 460 });
+    expect(desk.look("a")).toMatchObject({ advance, empty: false });
     desk.editShapes([]);
     expect(store.get().settings.drawings).toEqual({});
     expect(desk.drawn.shapes).toEqual([]);
+  });
+
+  it("helps with the next letter of a blank alphabet: one to draw over, ones to start from, the accents", async () => {
+    const local = { ...font, id: "blank", local: { fileName: "Blank.ttf", sha256: BLANK_SHA256 } } as unknown as typeof font;
+    const { store, desk } = await setUp(selectFont(startEditing(font), withOwn(local, {})));
+    expect([desk.untouched, desk.nib, desk.starts.map((s) => s.char)]).toEqual([true, 90, ["a"]]);
+    desk.open("n");
+    expect(desk.look("ñ")?.empty).not.toBe(false);
+    desk.editShapes([rectangle("add", { x: 60, y: 0 }, { x: 200, y: 500 }), rectangle("add", { x: 300, y: 0 }, { x: 440, y: 500 })]);
+    expect([desk.untouched, desk.nib]).toEqual([false, 140]);
+    // Drawn, a letter has nothing to start from any more; its accented ones come by themselves and are not the user's.
+    expect(desk.starts).toEqual([]);
+    expect(desk.look("ñ")).toMatchObject({ empty: false });
+    expect(desk.isDrawn("ñ")).toBe(false);
+    desk.open("h");
+    expect(desk.starts.map((s) => [s.char, s.ready])).toEqual([["n", false], ["h", true]]);
+    expect(desk.guide).toBeTruthy();
+    desk.edit(desk.starts[0]!.drawn, { shape: null, spots: [] });
+    expect(store.get().settings.drawings.h!.d).toBe(store.get().settings.drawings.n!.d);
+    // An accented letter opens as it came, and is the user's once it is changed.
+    desk.open("ñ");
+    expect(desk.drawn.shapes.length).toBeGreaterThan(2);
+    expect(store.get().settings.drawings["ñ"]).toBeUndefined();
+    desk.editShapes(desk.drawn.shapes.slice(0, 2));
+    expect(desk.isDrawn("ñ")).toBe(true);
+    // On another font there is none of it.
+    store.update((s) => selectFont(s, font));
+    expect([desk.guide, desk.starts, desk.untouched]).toEqual([null, [], false]);
   });
 
   it("reads the accented letters again once a ready alphabet stands under a drawn one", async () => {

@@ -1,14 +1,17 @@
 /** The Draw view's panel, in the place of Adjust: the open letter's room on each side, its shapes, and the chosen shape or points. */
 import { boxOf, flipped, moveNodes, removeNodes, reordered, resized, roomOf, setRoom, setTurn, turnOf, type Box, type Turn } from "../core/shapeEdit";
 import { charName } from "../core/draw";
+import { KITS, KIT_IDS, type Kit } from "../core/kit";
 import { joins } from "../core/ligatures";
 import type { Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
 import { t, num, type Key } from "../i18n";
+import { letterPicture, tileLetters } from "./alphabet";
 import type { Backdrop } from "./backdrop";
 import type { Desk } from "./desk";
 import { choice } from "./choice";
 import { h, listStep } from "./dom";
+import { ORDER } from "./letterList";
 import { slider, type Slider } from "./slider";
 
 const ROOM = { min: -100, max: 300 };
@@ -19,7 +22,8 @@ function kind({ nodes }: Shape): Key {
   return nodes.length === 4 && level ? "desk.rectangle" : nodes.length === 4 && nodes.every((p) => p.smooth) ? "desk.oval" : "desk.shape";
 }
 
-export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void): HTMLElement {
+/** `alphabet` puts a ready one under the letters; `fonts` shows the list, where another font is picked to draw on; `hand` is the handwriting's row, whose news come to its note. */
+export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit) => void, fonts: () => void, hand: (say: (text: string) => void) => HTMLElement): HTMLElement {
   const title = h("h2", { class: "title" });
   const reset = h("button", { class: "text-button", type: "button", onclick: () => desk.reset() }, t("desk.reset"));
   const note = h("p", { class: "meta" });
@@ -97,18 +101,42 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
 
   // The tool in hand: how wide the brush is, how the picture shows.
   const number = (key: Key, axis: { min: number; default: number; max: number }, unit: string, onInput: (v: number) => void) => slider({ label: t(key), unit, showRange: true, axis: { tag: key, ...axis, synthetic: "drawn" }, onInput });
-  const nib = number("desk.nib", { min: 10, default: 80, max: 240 }, "", (v) => desk.setNib(v));
-  const brushBox = h("div", { class: "axis-list", hidden: true }, nib.el);
+  const nibFrom = (usual: number) => ({ usual, slider: number("desk.nib", { min: 10, default: usual, max: Math.max(240, usual) }, "", (v) => desk.setNib(v)) });
+  let nib = nibFrom(desk.usualNib);
+  const brushBox = h("div", { class: "axis-list", hidden: true }, nib.slider.el);
   const fade = number("desk.pictureShows", { min: 10, default: 50, max: 100 }, "%", (v) => backdrop.fade(v / 100)), lean = number("desk.pictureTurn", { min: -20, default: 0, max: 20 }, "°", (v) => backdrop.put({ ...backdrop.place, a: (v * Math.PI) / 180 }));
   const pictureBox = h("div", { class: "letter-picture", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.picture")), h("button", { class: "text-button", type: "button", onclick: () => backdrop.remove() }, t("desk.pictureRemove"))),
     h("div", { class: "axis-list" }, fade.el, lean.el));
 
   const plus = () => h("span", { class: "icon icon-plus", "aria-hidden": "true" });
   const another = h("button", { class: "text-button letter-another", type: "button", onclick: () => { const key = desk.another; if (key) desk.open(key); } }, plus(), t("desk.another"));
-  const ready = h("button", { class: "text-button letter-ready", type: "button", onclick: alphabet }, plus(), t("desk.ready"));
+  // An empty letter starts from one that is drawn, or from the ready one.
+  const startTiles = h("div", { class: "start-grid is-few" }), startBox = h("div", { hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.startFrom"))), startTiles);
+  // The whole alphabet at once: open while nothing is drawn, then folded.
+  const kitTiles = KIT_IDS.map((id) => h("button", { class: "start", type: "button", onclick: () => alphabet(KITS[id]) }, h("span", { class: "start-letters" }), h("span", { class: "start-name" }, t(`kit.${id}`))));
+  const handNote = h("p", { class: "meta", role: "status", hidden: true });
+  const whole = h("details", { class: "fold letter-whole", hidden: true }, h("summary", {}, t("desk.whole")), h("div", { class: "fold-body" }, h("div", { class: "start-grid" }, ...kitTiles),
+    h("div", { class: "letter-ways" }, h("button", { class: "text-button", type: "button", onclick: fonts }, t("desk.fromFont")), hand((text) => { handNote.textContent = text; handNote.hidden = !text; })), handNote)) as HTMLDetailsElement;
+  let pictured = false, untouched: boolean | null = null, startsFor = "";
+  const fillStarts = () => {
+    const starts = desk.starts, key = starts.map(({ char, drawn }) => char + JSON.stringify(drawn)).join();
+    startBox.hidden = !starts.length;
+    if (startsFor !== key) {
+      startsFor = key;
+      startTiles.replaceChildren(...starts.map(({ char, drawn, ready }) => h("button", { class: "start", type: "button", onclick: () => { desk.take("move"); desk.edit(drawn, { shape: null, spots: [] }); } },
+        h("span", { class: "start-letters" }, letterPicture([drawn])), h("span", { class: "start-name" }, ready ? t("desk.readyOne") : char))));
+    }
+    whole.hidden = !desk.blank;
+    if (whole.hidden) return;
+    if (!pictured) KIT_IDS.forEach((id, i) => kitTiles[i]!.firstElementChild!.append(tileLetters(KITS[id])));
+    pictured = true;
+    if (untouched !== desk.untouched) whole.open = untouched = desk.untouched;
+  };
+  const go = (by: 1 | -1) => { const at = ORDER.indexOf(desk.char); if (at >= 0) desk.open(ORDER[(at + by + ORDER.length) % ORDER.length]!); };
+  const steps = h("div", { class: "letter-steps" }, act("desk.previous", "back", () => go(-1)), act("desk.next", "next", () => go(1)));
 
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset), note, follows, ready, brushBox, pictureBox, rooms, past, another, shapesBox, pointBox, shapeBox);
+    h("div", { class: "panel-head" }, title, reset, steps), note, follows, brushBox, pictureBox, startBox, rooms, past, another, shapesBox, pointBox, shapeBox, whole);
 
   let rowsFor = "";
   function fill() {
@@ -117,7 +145,8 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
     const drawn = desk.isDrawn(char);
     brushBox.hidden = desk.tool !== "brush";
     pictureBox.hidden = desk.tool !== "picture" || !backdrop.there;
-    nib.set(desk.nib);
+    if (!brushBox.hidden && nib.usual !== desk.usualNib) { nib = nibFrom(desk.usualNib); brushBox.replaceChildren(nib.slider.el); }
+    nib.slider.set(desk.nib);
     fade.set(Math.round(backdrop.opacity * 100));
     lean.set(Math.round((backdrop.place.a * 1800) / Math.PI) / 10);
     // In an empty alphabet there is no letter of the font's own to go back to.
@@ -128,7 +157,8 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: () => void
     note.hidden = !note.textContent;
     follows.hidden = desk.follows === null;
     followsBox.checked = desk.follows === true;
-    ready.hidden = !desk.blank;
+    fillStarts();
+    steps.hidden = !ORDER.includes(char);
     const room = roomOf(desk.drawn);
     if (began.char !== char || !began.room) began = { char, room };
     past.hidden = !room || !((room.left < 0 && (began.room?.left ?? 0) >= 0) || (room.right < 0 && (began.room?.right ?? 0) >= 0));

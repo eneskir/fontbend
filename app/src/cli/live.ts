@@ -25,7 +25,7 @@ export type Heard = "joined" | "away" | "left";
 
 /** How long the program waits for a page, how often its code may be missed, how long a page may take to say its code, and to answer. */
 export const HOLDS = 30 * 60_000;
-const MISSES = 500, HELLO = 20_000, ANSWER = 30_000;
+const MISSES = 3000, HELLO = 20_000, ANSWER = 30_000;
 const NO_CODE = 'connect needs the code in their message. If it has none, ask them to reload fontbend.com, press "Connect an AI" at the lower left and paste the message there again';
 /** What to tell them when no page comes. */
 export const NO_PAGE = "Their page has not joined yet. fontbend.com stays open in Chrome or Edge on this computer, and they allow the connection if the browser asks.";
@@ -71,7 +71,14 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
 
   const away = () => `their page was closed or reloaded; ${file} keeps what you change, and they see it once the page is back`;
   const shut = () => { door?.close(); door = null; };
-  const wait = async () => { misses = MISSES; until = Date.now() + HOLDS; door = await listen(code!.port, met); };
+  const wait = async () => {
+    const mine = code!;
+    misses = MISSES;
+    until = Date.now() + HOLDS;
+    const opened = await listen(mine.port, met);
+    // Another connect, or the end, came first.
+    if (code === mine) door = opened; else opened.close();
+  };
   /** Ends with the page, `again`: until it is back. */
   const leave = (said: string, again = false) => {
     const was = page;
@@ -85,7 +92,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     was.line.close();
     if (!again) return heard("left", said);
     heard("away");
-    wait().catch((e: Error) => { code = null; heard("left", e.message); });
+    const mine = code;
+    wait().catch((e: Error) => { if (code === mine) { code = null; heard("left", e.message); } });
   };
 
   /** Shows `set` on the page. "late": the person changed something first, which is in `theirs` now. */
@@ -186,8 +194,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       line.said = () => {};
       const m = read(first), typed = typeof m.code === "string" ? readCode(m.code) : null;
       if (page || !code || misses <= 0 || Date.now() > until || typed?.code !== code.code) {
-        // Not many tries for one code, so it can't be found by trying them all.
-        misses--;
+        // Not endless tries for one code, so it can't be found by trying them all.
+        if (typed?.code !== code?.code) misses--;
         line.send(JSON.stringify({ no: "code" }));
         return line.close();
       }
@@ -217,24 +225,32 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
   /** One step of the AI on that file, and what the person did before it. `writes`: it changes the file, so the page shows it. */
   const step = <T>(writes: boolean, go: () => Promise<T>, base?: string): Promise<{ readonly said: string; readonly made: T }> => next(async () => {
     if (page && !page.theirs.project) throw new Error("waiting for their font");
-    if (!page && code && !await around.exists(file)) throw new Error(NO_PAGE);
-    const said = [...news.splice(0), ...await theirs(false, base)], told = () => said.join("\n");
-    if (!writes || !page) return { made: await go(), said: told() };
-    for (let i = 0; i < 3; i++) {
-      const before = await text(), made = await go();
-      let set: string;
-      try { await settled(before); set = await project(); } catch (e) { await around.write(file, before); throw e; }
-      const came = await show(set);
-      if (came === "failed") { await around.write(file, before); throw new Error("their page could not open the font after this change; the file is as it was before it"); }
-      if (came !== "late") {
-        said.push(...news.splice(0), ...(came === "silent" ? ["it has not shown this yet"] : []));
-        return { made, said: told() };
-      }
-      await around.write(file, before);
+    // Their font goes into the file as soon as they join, over whatever was done there before.
+    if (!page && code && both === null) throw new Error(NO_PAGE);
+    const said = news.splice(0), told = () => said.join("\n");
+    try {
       said.push(...await theirs(false, base));
+      if (!writes || !page) return { made: await go(), said: told() };
+      for (let i = 0; i < 3; i++) {
+        const before = await text(), made = await go();
+        let set: string;
+        try { await settled(before); set = await project(); } catch (e) { await around.write(file, before); throw e; }
+        const came = await show(set);
+        if (came === "failed") { await around.write(file, before); throw new Error("their page could not open the font after this change; the file is as it was before it"); }
+        if (came !== "late") {
+          said.push(...news.splice(0), ...(came === "silent" ? ["it has not shown this yet"] : []));
+          return { made, said: told() };
+        }
+        await around.write(file, before);
+        said.push(...await theirs(false, base));
+      }
+      if (base) news.push(...new Set(said));
+      throw new Busy(`they are changing the font right now; try again in a moment\n${told()}`);
+    } catch (e) {
+      // An error of the AI's own says nothing of what they did, so its next answer does.
+      if (!(e instanceof Busy)) news.unshift(...said);
+      throw e;
     }
-    if (base) news.push(...new Set(said));
-    throw new Busy(`they are changing the font right now; try again in a moment\n${told()}`);
   });
 
   return {

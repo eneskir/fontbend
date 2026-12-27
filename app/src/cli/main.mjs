@@ -17,7 +17,7 @@ import { loadShaper } from "../core/shaper";
 import { beside } from "./beside";
 import { frame, frames } from "./frames";
 import { ask, claim, drain, heldAt, owner, save, stopped, within } from "./liveFiles.mjs";
-import { HOLDS, NO_PAGE } from "./live";
+import { HOLDS, NO_PAGE, WRITES } from "./live";
 import { server } from "./mcp";
 import { run } from "./run";
 
@@ -147,6 +147,8 @@ async function asked(args) {
   const path = args.find((a) => /[.]json$/i.test(a));
   if (!path) return null;
   const { held, notice } = await owner(path);
+  // What is changed in the file alone is not what they have open, and connect brings theirs in over it.
+  if (notice && WRITES.includes(args[0])) throw new Error(`${notice} Nothing was changed; repeat this to change the file alone.`);
   if (notice && args[0] !== "connect") console[json ? "error" : "log"](notice);
   return held ? ask(held, args) : null;
 }

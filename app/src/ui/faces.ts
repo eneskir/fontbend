@@ -171,10 +171,12 @@ const faces = new Map<string, Promise<void>>();
  * Loads a font once under a family name of its own; a failed load can be tried again. `made`: Fontbend made the
  * bytes, and the browser would turn them down again, so the failure is a StretchError.
  */
-const load = (family: string, source: () => Promise<string | BufferSource>, made: boolean, descriptors?: FontFaceDescriptors) =>
-  once(faces, family, () => source().then((s) => new FontFace(family, s, descriptors).load().catch((e: unknown) => {
+const load = (family: string, source: () => Promise<string | BufferSource>, made: boolean, descriptors?: FontFaceDescriptors) => {
+  const mine: Promise<void> = once(faces, family, () => source().then((s) => new FontFace(family, s, descriptors).load().catch((e: unknown) => {
     throw made ? new StretchError(String(e)) : e;
-  })).then((f) => { if (faces.has(family)) document.fonts.add(f); }));
+  })).then((f) => { if (faces.get(family) === mine) document.fonts.add(f); }));
+  return mine;
+};
 
 /** The load of a family already under way or done, to wait on without starting one; null when none was asked for. */
 export const startedLoad = (family: string): Promise<void> | null => faces.get(family) ?? null;
@@ -307,7 +309,8 @@ const columned = new Set<string>();
 export const standsInColumns = (font: CatalogFont): boolean => columned.has(font.id);
 
 /** Whether the font has pair spacing. */
-export const fontPaired = (font: CatalogFont) => fontBytes(font.files.upright).then(hasPairs);
+const paired = letGoWithFont(new Map<string, Promise<boolean>>());
+export const fontPaired = (font: CatalogFont) => once(paired, font.id, () => fontBytes(font.files.upright).then(hasPairs));
 
 /** Whether the font's pairs can be evened out (core/evenPairs). */
 export const fontUneven = (font: CatalogFont) => once(uneven, font.id, () => fontBytes(font.files.upright).then(canEven));

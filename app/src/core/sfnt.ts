@@ -41,15 +41,19 @@ export function writeFont(original: Uint8Array, tables: Map<string, Uint8Array>)
   w.setUint32(0, view(original).getUint32(0));
   const pow = 2 ** Math.floor(Math.log2(n));
   w.setUint16(4, n); w.setUint16(6, pow * 16); w.setUint16(8, Math.log2(pow)); w.setUint16(10, n * 16 - pow * 16);
+  // What the tables add up to: the whole file's sum but for its directory, as each begins on a multiple of four.
+  let sum = 0;
   tags.forEach((tag, i) => {
     let data = tables.get(tag)!;
     if (tag === "head") { data = data.slice(); view(data).setUint32(8, 0); }
     out.set(data, placed[i]);
     const r = 12 + i * 16;
     for (let c = 0; c < 4; c++) out[r + c] = tag.charCodeAt(c);
-    w.setUint32(r + 4, checksum(data)); w.setUint32(r + 8, placed[i]!); w.setUint32(r + 12, data.length);
+    const part = checksum(data);
+    sum += part;
+    w.setUint32(r + 4, part); w.setUint32(r + 8, placed[i]!); w.setUint32(r + 12, data.length);
   });
   const head = tags.indexOf("head");
-  if (head >= 0) w.setUint32(placed[head]! + 8, (0xb1b0afba - checksum(out)) >>> 0);
+  if (head >= 0) w.setUint32(placed[head]! + 8, (0xb1b0afba - sum - checksum(out.subarray(0, 12 + n * 16))) >>> 0);
   return out;
 }

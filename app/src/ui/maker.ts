@@ -30,6 +30,7 @@ const builder = () => jobWorker<BuildReply, BuiltFont>(
   () => new Worker(new URL("./build.worker.ts", import.meta.url), { type: "module" }),
   (r) => ("bytes" in r ? { bytes: r.bytes, turkishFix: r.turkishFix } : new MakeError(r.error, r.message)),
   () => new MakeError("WORKER_STOPPED", "the font builder stopped"),
+  60_000,
 );
 // The preview's effects are made in a worker of their own, so a download never waits behind a drag.
 const build = builder(), buildPreview = builder();
@@ -46,7 +47,7 @@ async function make(run: typeof build, font: CatalogFont, settings: Readonly<Rec
     throw new MakeError("FONT_FAILED", `${font.family} didn't load`);
   });
   const dotted = await dottedFonts(font, drawnTags(font.axes, settings));
-  return run({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {}) } satisfies Omit<BuildRequest, "id">);
+  return run({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {}) } satisfies Omit<BuildRequest, "id">, [original.buffer]);
 }
 
 const convert = jobWorker<ConvertReply, Converted>(

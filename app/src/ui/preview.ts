@@ -647,7 +647,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     }
     if (now.sample !== before.sample) fitSample();
     if (now.size !== before.size) fillSize();
-    if (now.settings.effect || before.settings.effect) fillEffect();
+    if ((now.settings.effect || before.settings.effect) && (now.font !== before.font || now.settings !== before.settings || now.sample !== before.sample || now.text !== before.text)) fillEffect();
     if (now.font !== before.font) fillAxes(true);
     else if (now.settings !== before.settings) fillAxes(false);
     if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));

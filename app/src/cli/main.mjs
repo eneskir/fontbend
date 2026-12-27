@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { deflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import shaperWasm from "harfbuzzjs/dist/harfbuzz.wasm?url&inline";
 import subsetWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
 import own from "../../../LICENSE?raw";
@@ -51,6 +51,7 @@ const around = (folder) => ({
   exists: (path) => stat(resolve(folder, path)).then(() => true, () => false),
   font,
   deflate: (bytes) => deflateSync(bytes),
+  inflate: (bytes) => new Uint8Array(inflateSync(bytes)),
   instancer: () => loadInstancer(wasm(subsetWasm)),
   shaper: () => loadShaper(async (imports) => (await WebAssembly.instantiate(wasm(shaperWasm), imports)).instance),
 });

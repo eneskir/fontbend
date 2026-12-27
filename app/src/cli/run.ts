@@ -6,13 +6,18 @@ import catalogData from "../catalog.json";
 import ownFonts from "../own.json";
 import { parseCatalog, type CatalogFont, type FontFile } from "../core/catalog";
 import { isOfl } from "../core/download";
+import { charName } from "../core/draw";
+import { MAX_SIDE, readPage, shrink, type Gray } from "../core/handwriting";
 import type { Instancer } from "../core/harfbuzz";
 import { KITS, KIT_IDS, type KitId } from "../core/kit";
 import { lettersOf } from "../core/letters";
 import { parseLibrary, withOwnFonts } from "../core/library";
 import { creditsOf } from "../core/mixing";
+import { photoOf } from "../core/photo";
 import type { Shaper } from "../core/shaper";
 import { shapesFrom, type Shape } from "../core/shapes";
+import type { Outline } from "../core/svg";
+import { variantOf } from "../core/variants";
 import { licenseText, openLicense } from "./about";
 import { check } from "./check";
 import { charsOf, engine, savedByHand, type Engine, type Own } from "./engine";
@@ -28,6 +33,7 @@ export type Around = {
   /** A font file of the catalog or the library. */
   readonly font: (file: FontFile) => Promise<Uint8Array>;
   readonly deflate: (bytes: Uint8Array) => Uint8Array;
+  readonly inflate: (bytes: Uint8Array) => Uint8Array;
   readonly instancer: () => Promise<Instancer>;
   readonly shaper: () => Promise<Shaper>;
   /** The font files someone opened on the page that is connected (cli/live). */
@@ -38,19 +44,20 @@ export type Answer = { readonly say: string; readonly data: unknown };
 
 const USAGE = `fontbend makes a font from a small text file.
 
-  help drawing | settings          good fonts in numbers: read first; effects, room
+  help drawing | settings  good fonts in numbers: read first; effects, room
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start
-  letter <file> <letters>          letters as they are
+  letter <file> <letters>  letters as they are
   change <file> '{"letters": ...}' puts these in
   look <file> [--letters RQa] [--text "..."] [--only] [--before <earlier file>] [-o out.png]
-                                   letters with points, the alphabet, your lines; --only: just them
-  check <file>                     what is off, in numbers
-  make <file> [--weights]          <file>.ttf, .fontbend for fontbend.com; with a Weight slider
-  take <file> <their.fontbend>     takes in their changes
-  fonts [word]                     to start from
-  mcp [folder]                     these tools for an AI
-  licenses                         of its parts
-  --json                           as data`;
+                           letters with points, the alphabet, your lines; --only: just them
+  check <file>             what is off, in numbers
+  make <file> [--weights]  <file>.ttf, .fontbend for fontbend.com; with a Weight slider
+  take <file> <theirs>     takes in their changes
+  hand <file> <photo> ...  letters from photos of the site's sheet
+  fonts [word]             to start from
+  mcp [folder]             these tools for an AI
+  licenses                 of its parts
+  --json                   as data`;
 
 /** How a font's file is written. */
 export const FORMAT = `The file:
@@ -180,6 +187,31 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     return { say: `${touched.join(", ")} changed in ${path}`, data: { file: path, touched } };
   }
 
+  if (command === "hand") {
+    if (!rest.length) throw new Error(`which photos? fontbend hand ${path} page-1.jpg page-2.jpg`);
+    // A new file holds the written letters alone.
+    const source = (await around.exists(path)) ? await open(path) : readSource(JSON.stringify({ name: titled(stemOf(path)), alphabet: "none", letters: {} }));
+    const app = await engineOf(around, source.font === undefined && source.settings === undefined), cap = await app.capOf(source), written: Record<string, Outline> = {}, notes: string[] = [];
+    let pages = 0;
+    for (const file of rest) {
+      const bytes = await around.read(file);
+      let photo: Gray;
+      try { photo = photoOf(bytes, around.inflate); } catch (e) { notes.push(`${file}: ${(e as Error).message}`); continue; }
+      const read = readPage(shrink(photo, Math.max(1, Math.max(photo.width, photo.height) / MAX_SIDE)), cap);
+      if (!read.ok) { notes.push(`${file}: ${UNREAD[read.problem]}`); continue; }
+      pages++;
+      Object.assign(written, read.outlines);
+      // A second or third sample may stay empty: the sheet was printed without it, or one was enough.
+      const empty = read.empty.filter((k) => !variantOf(k));
+      if (empty.length) notes.push(`${file}: empty: ${empty.map(charName).join(" ")}`);
+      if (read.touching.length) notes.push(`${file}: may be cut off at the box: ${read.touching.map(charName).join(" ")}`);
+    }
+    const letters = Object.keys(written);
+    if (!letters.length) throw new Error(notes.join("\n"));
+    await around.write(path, writeSource((await app.write(source, written)).source));
+    return { say: [`${letters.length} letters from ${pages} page${pages > 1 ? "s" : ""} are in ${path}`, ...notes].join("\n"), data: { file: path, letters, notes } };
+  }
+
   const source = await open(path), app = await engineOf(around, source.font === undefined && source.settings === undefined);
   if (command === "letter") {
     if (!rest.join("")) throw new Error(`which letter? fontbend letter ${path} R`);
@@ -245,7 +277,8 @@ function linesOf(command = ""): string {
   return command === "change" || command === "letter" ? `${own}\n\n${FORMAT}` : own;
 }
 
-const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take"];
+const COMMANDS = ["new", "letter", "change", "look", "check", "make", "take", "hand"];
+const UNREAD = { notFound: "no sheet found; all four corner squares must show", unknownPage: "not a page of the sheet", tooDark: "too dark to read" } as const;
 
 type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string; readonly only?: boolean; readonly weights?: boolean };
 const ONE = ["like", "font", "letters", "before", "o"];

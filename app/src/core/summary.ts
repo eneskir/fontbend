@@ -8,7 +8,7 @@ import { breakPast, brokenLetters, DOTG, DOTS, DOTZ, type Axis } from "./axis";
 import { axisValue, type EditorState } from "./editor";
 import { baseFont } from "./mixing";
 import { segments, type Glyph } from "./glyf";
-import { axisLabel, bigSliders, cardAxis, fontAxes, formatValue, shownValue, stepFor } from "./sliders";
+import { axisLabel, bigSliders, cardAxis, fontAxes, formatValue, heightAxes, shownValue, stepFor } from "./sliders";
 
 /**
  * Width of the glyph's first stroke from the left, a quarter of the way up its height: the
@@ -66,10 +66,10 @@ type Moved = { readonly label: string; readonly from: string | null; readonly to
 /**
  * Every setting the user moved, named and numbered as its slider card shows it (unit, Slant's
  * sign): the big sliders first, then the dots of i and j, spacing and line height, then the
- * font's own axes in the font's order. Line height has no "from": the font's own is read from
+ * font's own axes in the font's order and the heights. Line height has no "from": the font's own is read from
  * its file, which the editor state does not hold.
  */
-/** The font's sliders that Adjust shows first, with the scale and unit their cards have, then the dots of i and j, and those of the font's own axes. */
+/** The font's sliders that Adjust shows first, with the scale and unit their cards have, then the dots of i and j, and those of the font's own axes and the heights. */
 const cards = (font: CatalogFont) => ({
   axes: [
     ...bigSliders(font).map((b) => ({ tag: b.tag, label: axisLabel(b.tag), ...cardAxis(b), unit: b.unit })),
@@ -77,7 +77,7 @@ const cards = (font: CatalogFont) => ({
     { tag: DOTZ.tag, label: t("adjust.dotSize"), axis: DOTZ, sign: 1, unit: "%" },
     { tag: DOTS.tag, label: t("adjust.dotSquare"), axis: DOTS, sign: 1, unit: "%" },
   ].filter((r) => font.axes.some((a) => a.tag === r.tag)),
-  own: fontAxes(font).map((a) => ({ tag: a.tag, label: axisLabel(a.tag), axis: a, sign: 1, unit: "" })),
+  own: [...fontAxes(font), ...heightAxes(font)].map((a) => ({ tag: a.tag, label: axisLabel(a.tag), axis: a, sign: 1, unit: a.synthetic ? "%" : "" })),
 });
 
 /** "Weight 640": a font's values as its slider cards show them. */

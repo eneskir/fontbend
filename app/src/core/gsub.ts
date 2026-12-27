@@ -263,6 +263,28 @@ export function swapped(g: Gsub): ReadonlyMap<number, readonly number[]> {
   return out;
 }
 
+/** The glyph the font shows in `gid`'s place at the normalized coordinates `coords`: the first record that holds there swaps. */
+export function swappedAt(g: Gsub, gid: number, coords: readonly number[]): number {
+  if (!g.variations) return gid;
+  const v = view(g.bytes), at = g.variations;
+  const holds = (set: number): boolean => Array.from({ length: v.getUint16(set) }, (_, i) => set + v.getUint32(set + 2 + i * 4)).every((c) => {
+    const n = coords[v.getUint16(c + 2)] ?? 0;
+    return v.getUint16(c) === 1 && n >= v.getInt16(c + 4) && n <= v.getInt16(c + 6);
+  });
+  for (let r = 0; r < v.getUint32(at + 4); r++) {
+    const set = v.getUint32(at + 8 + r * 8), swaps = at + v.getUint32(at + 12 + r * 8);
+    if (set && !holds(at + set)) continue;
+    const lookups = Array.from({ length: v.getUint16(swaps + 4) }, (_, k) => swaps + v.getUint32(swaps + 8 + k * 6)).flatMap((ft) => Array.from({ length: v.getUint16(ft + 2) }, (_, j) => v.getUint16(ft + 4 + j * 2)));
+    return [...new Set(lookups)].sort((a, b) => a - b).reduce((now, i) => {
+      const l = g.lookups[i];
+      if (l?.type !== 1 || !("at" in l)) return now;
+      for (const s of l.at) { const k = coverage(v, s + v.getUint16(s + 2)).indexOf(now); if (k >= 0) return singleTarget(v, s, now, k); }
+      return now;
+    }, gid);
+  }
+  return gid;
+}
+
 /** What a font's `tag` feature puts in the place of glyph `gid`; undefined where it leaves it. */
 export function singleOf(g: Gsub, tag: string, gid: number): number | undefined {
   const v = view(g.bytes);

@@ -21,6 +21,12 @@ const gap = (a: Contours, b: Contours) => {
 };
 
 describe("a font's letters", () => {
+  it("are the ones the font shows at those values, where it swaps some", () => {
+    const at = lettersOf(fraunces), n = (WONK: number) => inkOf(shapesFrom(at("n", { WONK, opsz: 144 })!).shapes)!;
+    expect(gap(n(1), n(0))).toBeGreaterThan(20);
+    expect(gap(inkOf(shapesFrom(at("o", { WONK: 1, opsz: 144 })!).shapes)!, inkOf(shapesFrom(at("o", { WONK: 0, opsz: 144 })!).shapes)!)).toBeLessThan(1);
+  });
+
   it("are read at any weight, with the room they take", () => {
     const at = lettersOf(inter), light = at("H", { wght: 100 })!, heavy = at("H", { wght: 900 })!;
     expect(boxOf(shapesFrom(light).shapes)).toMatchObject({ b: 0, t: 728 });

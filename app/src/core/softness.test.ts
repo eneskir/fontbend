@@ -74,19 +74,32 @@ function along(q: Point, c: Point, n: Point): boolean {
   return Math.abs(ex * qy - ey * qx) / len <= 1 && (ex * qx + ey * qy) / len >= -1 && (ex * qx + ey * qy) / len <= SHARE * len + 1;
 }
 
+/** Three points of a contour from `from` on, on, off and on, that lie at one place. */
+const three = (ring: Point[], from: number) => [0, 1, 2].every((k) => !!ring[from + k] && near(ring[from + k]!, ring[from]!) && ring[from + k]!.on === (k !== 1));
+
+/**
+ * Which points of a contour were split, from the contour at every master, as it was and at Softness 0: a split point's three
+ * lie together at all of them, while those of a curve that has no length at one master part at another.
+ */
+function splits(was: Point[][], flat: Point[][]): boolean[] {
+  let j = 0;
+  return was[0]!.map((_, i) => {
+    const split = flat[0]!.length - j - (was[0]!.length - i) >= 2 && flat.every((ring, m) => three(ring, j) && near(ring[j]!, was[m]![i]!)) && !was.every((ring) => three(ring, i));
+    j += split ? 3 : 1;
+    return split;
+  });
+}
+
 /**
  * A contour as it was (`was`) against the same contour with Softness, at 0 (`flat`) and at 100
  * (`round`). A corner is split into three points, on, off and on, that lie on it at 0; at 100 the
  * off-curve point stays and the two on-curve points lie on its edges. Every other point stays.
  * Each place where this does not hold goes into `bad`; returns how many corners there were.
  */
-function compare(was: Point[], flat: Point[], round: Point[], where: string, bad: string[]): number {
+function compare(was: Point[], flat: Point[], round: Point[], split: readonly boolean[], where: string, bad: string[]): number {
   let j = 0, corners = 0;
   was.forEach((p, i) => {
-    const three = (ring: Point[], from: number) => [0, 1, 2].every((k) => !!ring[from + k] && near(ring[from + k]!, p) && ring[from + k]!.on === (k !== 1));
-    // A curve that has no length at this master is three points at one place already.
-    const split = flat.length - j - (was.length - i) >= 2 && three(flat, j) && !three(was, i);
-    if (!split) {
+    if (!split[i]) {
       if (!near(flat[j]!, p) || flat[j]!.on !== p.on) bad.push(`${where}: point ${j} moves at Softness 0`);
       else if (!near(round[j]!, p)) bad.push(`${where}: point ${j}, no corner, moves at Softness 100`);
       j++;
@@ -138,10 +151,9 @@ describe("softness", () => {
         if (!g?.ends.length) continue;
         const h = parseGlyph(glyphData(drawn, gid)!)!;
         const old = readTuples(source.get("gvar")!, gid, g.points.length + 4), now = readTuples(drawn.get("gvar")!, gid, h.points.length + 4);
-        for (const at of masters(old, axes)) {
-          const was = contours(outlineAt(g, old, at)), flat = contours(outlineAt(h, now, [...at, 0])), round = contours(outlineAt(h, now, [...at, ONE]));
-          was.forEach((ring, c) => (corners += compare(ring, flat[c]!, round[c]!, `glyph ${gid} at ${at.join(" ")}`, bad)));
-        }
+        const all = masters(old, axes).map((at) => ({ at, was: contours(outlineAt(g, old, at)), flat: contours(outlineAt(h, now, [...at, 0])), round: contours(outlineAt(h, now, [...at, ONE])) }));
+        const split = all[0]!.was.map((_, c) => splits(all.map((m) => m.was[c]!), all.map((m) => m.flat[c]!)));
+        for (const { at, was, flat, round } of all) was.forEach((ring, c) => (corners += compare(ring, flat[c]!, round[c]!, split[c]!, `glyph ${gid} at ${at.join(" ")}`, bad)));
       }
       expect(bad.slice(0, 5)).toEqual([]);
       expect(corners).toBeGreaterThan(0);

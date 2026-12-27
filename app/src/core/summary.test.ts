@@ -90,6 +90,12 @@ describe("what changed", () => {
     expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, Uppercase height 712 → 700");
   });
 
+  // Every font has the heights since 27.12, and a step that moved one said "Change".
+  it("names a height that Fontbend moves", () => {
+    expect(stepChange(startEditing(interFont), moved(interFont, { YTLC: 110 }))).toBe("Lowercase height 100% → 110%");
+    expect(hasChanges(moved(interFont, { YTDE: 90 }))).toBe(true);
+  });
+
   it("names the dots, spacing and line height, which are not the font's axes, and says nothing when only the dots box moved", () => {
     const s = setLeading(setWordSpacing(setTracking(moved(interFont, { wght: 700, DOTG: 150, DOTZ: 160 }), 40), -60), 150, 121);
     expect(stepChange(startEditing(interFont), s)).toBe("Weight 400 → 700, Dot height 0 → 150, Dot size 100% → 160%, Letter spacing 0 → 40, Word spacing 0 → -60, Line height 150%");

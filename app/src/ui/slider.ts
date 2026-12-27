@@ -120,7 +120,7 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
     const shown = shownValue(v, axis, unit);
     delta.textContent = changed ? withUnit(formatDelta(v, axis.default, fine), unit) : "";
     const where = changed ? t("slider.changed", { value: shown, delta: delta.textContent, original }) : t("slider.original", { value: shown });
-    // Serifs and Softness break inside their own range.
+    // Drawn sliders break inside their own range.
     input.setAttribute("aria-valuetext", breakPast(axis, v) !== null ? t(beyond ? "slider.pastBreaks" : "slider.breaks", { where }) : beyond ? t("slider.past", { where }) : where);
   }
   function nudge(e: KeyboardEvent): boolean {

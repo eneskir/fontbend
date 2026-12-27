@@ -1,7 +1,7 @@
 /** Writing gvar from tuples whose deltas are given point by point (transform.ts, synth.ts). */
 import type { Glyph } from "./glyf";
 import { view } from "./sfnt";
-import { encodeDeltas, pointsLength } from "./stretch";
+import { encodeDeltas, farthest, fitting, pointsLength, weight } from "./stretch";
 import { deltasFor } from "./variation";
 
 /** A tuple to write: its region (F2Dot14), the points it lists (null: all, phantoms included) and their deltas. */
@@ -26,10 +26,17 @@ export function sharedPeaks(gvar: Uint8Array): number[][] {
   return Array.from({ length: v.getUint16(6) }, (_, i) => Array.from({ length: axisCount }, (_, k) => v.getInt16(at + (i * axisCount + k) * 2)));
 }
 
-/** A whole gvar table: `shared` peaks are referenced by index wherever a tuple's peak equals one. */
+/** Half the room for a glyph's headers (core/stretch `fitting`): the axes added after this step fill the rest. */
+const HALF = 0x7fff;
+
+/** A whole gvar table: `shared` peaks, and more where a glyph's headers take half their room without them, are referenced by index wherever a tuple's peak equals one. */
 export function writeGvar(axisCount: number, shared: readonly (readonly number[])[], glyphs: readonly (readonly Written[])[]): Uint8Array {
-  const sharedIndex = new Map<string, number>();
-  for (let i = shared.length - 1; i >= 0; i--) sharedIndex.set(shared[i]!.join(), i);
+  const indexed = () => { const index = new Map<string, number>(); shared.forEach((peak, i) => { const key = peak.join(); if (!index.has(key)) index.set(key, i); }); return index; };
+  let sharedIndex = indexed();
+  if (glyphs.some((list) => headerSizes(list, sharedIndex).reduce((n, x) => n + x, 0) > HALF)) {
+    shared = [...shared, ...oftenest(glyphs, sharedIndex)].slice(0, 0x1000);
+    sharedIndex = indexed();
+  }
   const data = glyphs.map((list) => (list.length ? encodeGlyph(list, sharedIndex) : new Uint8Array(0)));
   const tuplesAt = 20 + (glyphs.length + 1) * 4;
   const header = tuplesAt + shared.length * axisCount * 2;
@@ -46,7 +53,8 @@ export function writeGvar(axisCount: number, shared: readonly (readonly number[]
 }
 
 function encodeGlyph(list: readonly Written[], sharedIndex: ReadonlyMap<string, number>): Uint8Array {
-  if (list.length > 0x0fff) fail("too many tuples in one glyph");
+  const fits = fitting(headerSizes(list, sharedIndex), (i) => weighed(list[i]!));
+  if (fits) list = list.filter((_, i) => fits[i]);
   const { headers, bodies } = encodeTuples(list, sharedIndex);
   const out: number[] = [];
   const u16 = (x: number) => out.push((x >> 8) & 0xff, x & 0xff);
@@ -57,6 +65,21 @@ function encodeGlyph(list: readonly Written[], sharedIndex: ReadonlyMap<string, 
   if (out.length & 1) out.push(0);
   return Uint8Array.from(out);
 }
+
+/** How many bytes each tuple's header takes. */
+const headerSizes = (list: readonly Written[], sharedIndex: ReadonlyMap<string, number>) => list.map((w) => 4 + w.peak.length * ((sharedIndex.has(w.peak.join()) ? 0 : 2) + (w.start && w.end ? 4 : 0)));
+
+/** The peaks more than one tuple has that are not shared yet, the most used first. */
+function oftenest(glyphs: readonly (readonly Written[])[], sharedIndex: ReadonlyMap<string, number>): (readonly number[])[] {
+  const uses = new Map<string, { readonly peak: readonly number[]; n: number }>();
+  for (const list of glyphs) for (const { peak } of list) {
+    const key = peak.join(), use = uses.get(key);
+    if (use) use.n++; else if (!sharedIndex.has(key)) uses.set(key, { peak, n: 1 });
+  }
+  return [...uses.values()].filter((u) => u.n > 1).sort((x, y) => y.n - x.n).map((u) => u.peak);
+}
+
+const weighed = (w: Written) => weight(w.dx.reduce((most, x, i) => Math.max(most, Math.abs(x), Math.abs(w.dy[i]!)), 0), w.peak);
 
 /** Tuple headers and their serialized data, each tuple with its own point numbers. */
 function encodeTuples(list: readonly Written[], sharedIndex: ReadonlyMap<string, number>): { headers: number[]; bodies: number[] } {
@@ -97,19 +120,15 @@ export function widenGvar(gvar: Uint8Array, extra: number, added: ReadonlyMap<nu
     const own = replaced.get(g);
     if (own) {
       const list = [...own, ...more];
-      if (list.length > 0x0fff) fail("too many tuples in one glyph");
-      if (!list.length) { parts.push([]); continue; }
-      const fresh = encodeTuples(list, new Map());
-      parts.push(padded([word(list.length), word(4 + fresh.headers.length), Uint8Array.from(fresh.headers), Uint8Array.from(fresh.bodies)]));
+      parts.push(list.length ? [encodeGlyph(list, new Map())] : []);
       continue;
     }
     if (from === to && !more.length) { parts.push([]); continue; }
     const counted = from === to ? 0 : v.getUint16(from), count = counted & 0x0fff;
-    if (count + more.length > 0x0fff) fail("too many tuples in one glyph");
     const serialized = from === to ? to : from + v.getUint16(from + 2);
     // The old data ends after its shared points and each tuple's data; a padding byte may follow, which the new data must not keep.
-    let end = serialized + (counted & SHARED_POINTS ? pointsLength(gvar, serialized) : 0);
-    let at = from + 4, grownSize = 0;
+    const points = counted & SHARED_POINTS ? pointsLength(gvar, serialized) : 0;
+    let end = serialized + points, at = from + 4, grownSize = 0;
     for (let t = 0; t < count; t++) {
       const flags = v.getUint16(at + 2), sets = (flags & EMBEDDED_PEAK ? 1 : 0) + (flags & INTERMEDIATE ? 2 : 0);
       end += v.getUint16(at);
@@ -128,6 +147,10 @@ export function widenGvar(gvar: Uint8Array, extra: number, added: ReadonlyMap<nu
       }
     }
     const fresh = encodeTuples(more, new Map());
+    if (4 + headers.length + fresh.headers.length > 0xffff || count + more.length > 0x0fff) {
+      parts.push(thinned(counted & SHARED_POINTS, [...pairs(count, headers, gvar.subarray(serialized + points, end), total), ...pairs(more.length, Uint8Array.from(fresh.headers), Uint8Array.from(fresh.bodies), total)], gvar.subarray(serialized, serialized + points)));
+      continue;
+    }
     parts.push(padded([word((counted & 0xf000) | (count + more.length)), word(4 + headers.length + fresh.headers.length),
       headers, Uint8Array.from(fresh.headers), gvar.subarray(serialized, end), Uint8Array.from(fresh.bodies)]));
   }
@@ -145,6 +168,33 @@ export function widenGvar(gvar: Uint8Array, extra: number, added: ReadonlyMap<nu
   });
   w.setUint32(20 + glyphs * 4, pos);
   return out;
+}
+
+/** Each tuple's header and data, out of all of them written one after another. */
+function pairs(count: number, headers: Uint8Array, bodies: Uint8Array, axes: number): { readonly header: Uint8Array; readonly body: Uint8Array }[] {
+  const v = view(headers);
+  let at = 0, from = 0;
+  return Array.from({ length: count }, () => {
+    const size = v.getUint16(at), flags = v.getUint16(at + 2), next = at + 4 + ((flags & EMBEDDED_PEAK ? 2 : 0) + (flags & INTERMEDIATE ? 4 : 0)) * axes;
+    const pair = { header: headers.subarray(at, next), body: bodies.subarray(from, from + size) };
+    at = next; from += size;
+    return pair;
+  });
+}
+
+/** A glyph's data of the tuples there is room for (core/stretch `fitting`). */
+function thinned(shared: number, all: readonly { readonly header: Uint8Array; readonly body: Uint8Array }[], points: Uint8Array): Uint8Array[] {
+  const kept = fitting(all.map((t) => t.header.length), (i) => {
+    const { header, body } = all[i]!, v = view(header), flags = v.getUint16(2);
+    // A peak in the table's shared list is one of the font's own, which stay longest.
+    const peak = flags & EMBEDDED_PEAK ? Array.from({ length: (header.length - 4) / (flags & INTERMEDIATE ? 6 : 2) }, (_, k) => v.getInt16(4 + k * 2)) : [];
+    return weight(farthest(flags & PRIVATE_POINTS ? body.subarray(pointsLength(body, 0)) : body), peak);
+  });
+  const left = kept ? all.filter((_, i) => kept[i]) : all, words = new Uint8Array(4);
+  view(words).setUint16(0, shared | left.length);
+  view(words).setUint16(2, 4 + left.reduce((n, t) => n + t.header.length, 0));
+  const pieces = [words, ...left.map((t) => t.header), points, ...left.map((t) => t.body)];
+  return pieces.reduce((n, p) => n + p.length, 0) & 1 ? [...pieces, new Uint8Array(1)] : pieces;
 }
 
 /** The part of one axis a font keeps, in F2Dot14: a place is the same twice. */

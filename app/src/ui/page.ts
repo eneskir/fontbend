@@ -3,8 +3,10 @@
  * opens, and at once after a language change, which loads the page again (ui/language).
  */
 import type { Catalog } from "../core/catalog";
+import { withShapes } from "../core/editor";
 import { linkText, openLink } from "../core/link";
 import { LANG_SAMPLE, SAMPLE_IDS, SIZES, type SampleId } from "../core/samples";
+import { shapesText } from "../core/shapes";
 import { currentLang } from "../i18n";
 import type { Store } from "../store";
 import type { MyFonts } from "./myFonts";
@@ -17,6 +19,8 @@ type Page = {
   readonly sample: SampleId; readonly size: number | null; readonly text: string | null;
   /** After a language change: the start screen was open, the drawer's open view, and whether the keyboard picked the language. */
   readonly start?: boolean; readonly tab?: string | undefined; readonly keys?: boolean;
+  /** And the shapes of the drawn letters, which the link leaves out. */
+  readonly shapes?: string;
 };
 
 const read = (storage: () => Storage, key: string): Partial<Page> | null => {
@@ -39,9 +43,9 @@ const pageOf = (store: Store, mine: Pick<MyFonts, "currentId">): Page => {
   return { link: linkText(s), entry: mine.currentId(), name: s.name, sample: s.sample, size: s.size, text: s.text };
 };
 
-/** Leaves the page for the one that a language change loads. */
-export function carryPage(store: Store, mine: Pick<MyFonts, "currentId">, more: Pick<Page, "start" | "tab" | "keys">): void {
-  try { sessionStorage.setItem(CARRY, JSON.stringify({ ...pageOf(store, mine), ...more } satisfies Page)); } catch { /* the page opens as on a first visit */ }
+/** Leaves the page for the one that a language change loads; false where the browser keeps nothing. */
+export function carryPage(store: Store, mine: Pick<MyFonts, "currentId">, more: Pick<Page, "start" | "tab" | "keys">): boolean {
+  try { sessionStorage.setItem(CARRY, JSON.stringify({ ...pageOf(store, mine), ...more, shapes: shapesText(store.get().settings.drawings) } satisfies Page)); return true; } catch { return false; }
 }
 
 /** Leaves the page for the next visit each time the user goes away; a phone may close it without saying so. */
@@ -56,11 +60,14 @@ export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "op
   const page = carried ?? left;
   if (typeof page?.link !== "string") return false;
   let there = typeof page.entry === "string" && mine.openId(page.entry);
-  if (!there) {
+  // My fonts may have had no room for the last changes, which a language change brings along.
+  if (!there || (carried && (linkText(store.get()) !== page.link || store.get().name !== (page.name ?? null)))) {
     const { state, opened } = openLink(allFonts(catalog), page.link);
     // A changed font without its entry was deleted from My fonts: the next visit doesn't bring it back there.
-    there = opened.kind === "shared" ? !!carried || opened.changes === 0 : opened.kind === "older" && !!carried;
-    if (there) store.update((s) => ({ ...s, font: state.font, settings: state.settings, name: typeof page.name === "string" ? page.name : null }));
+    const good = opened.kind === "shared" ? !!carried || opened.changes === 0 : opened.kind === "older" && !!carried;
+    const { font, settings } = carried && typeof page.shapes === "string" ? withShapes(state, page.shapes) : state;
+    there ||= good;
+    if (good) store.update((s) => ({ ...s, font, settings, name: typeof page.name === "string" ? page.name : null }));
   }
   const sample = page.sample, size = page.size;
   store.update((s) => ({

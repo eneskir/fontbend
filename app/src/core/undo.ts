@@ -4,7 +4,7 @@
  */
 import type { EditorState } from "./editor";
 
-export type Step = Pick<EditorState, "font" | "settings" | "name">;
+export type Step = Pick<EditorState, "font" | "settings" | "name" | "work">;
 
 /** Changes closer together than this are one step: a slider dragged or a key held makes dozens. */
 export const STEP_GAP_MS = 600;
@@ -14,7 +14,7 @@ export const STEPS_KEPT = 100;
 /** A state of the font and when it came about, in the clock `record` is given. */
 export type Entry = { readonly step: Step; readonly at: number };
 
-const stepOf = (s: EditorState): Step => ({ font: s.font, settings: s.settings, name: s.name });
+const stepOf = (s: EditorState): Step => ({ font: s.font, settings: s.settings, name: s.name, work: s.work });
 const makesFont = (now: EditorState, before: EditorState) => now.font !== before.font || now.settings !== before.settings || now.name !== before.name;
 
 export type History = {

@@ -13,7 +13,7 @@ import type { EditorState } from "./editor";
 /** The most text kept; the oldest steps go first. */
 export const TEXT_KEPT = 400_000;
 
-type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number };
+type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number; readonly work: number; readonly entry: string | null };
 /** How much of the next text's start and end this one shares, and what stands between. */
 export type Part = readonly [number, string, number];
 
@@ -34,12 +34,12 @@ export function part(text: string, next: string): Part {
 }
 export const whole = ([start, middle, end]: Part, next: string) => next.slice(0, start) + middle + next.slice(next.length - end);
 
-/** `here`: the state the font is in. "" when there is nothing to keep. */
-export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT): string {
-  const steps: string[] = [];
+/** `here`: the state the font is in; `ownerOf`: the font of My fonts a state is kept in. "" when there is nothing to keep. */
+export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT, ownerOf: (settings: Step["settings"]) => string | null = () => null): string {
+  const steps: string[] = [], works = [...new Set(list.map((e) => e.step.work))];
   let next = { link: "", shapes: "" }, size = 0, from = list.length;
   while (from > 0) {
-    const { step, at } = list[from - 1]!, text = textOf(step), line = JSON.stringify([part(text.link, next.link), part(text.shapes, next.shapes), step.name, at]);
+    const { step, at } = list[from - 1]!, text = textOf(step), line = JSON.stringify([part(text.link, next.link), part(text.shapes, next.shapes), step.name, at, works.indexOf(step.work), ownerOf(step.settings)]);
     if ((size += line.length + 1) > most) break;
     steps.push(line);
     next = text;
@@ -59,21 +59,25 @@ export function readSteps(text: string | null): { readonly list: readonly Kept[]
   const list: Kept[] = [];
   for (const step of steps as unknown[]) {
     if (!Array.isArray(step)) return null;
-    const [link, shapes, name, at] = step as unknown[], next = list[0] ?? { link: "", shapes: "" };
+    const [link, shapes, name, at, work, entry] = step as unknown[], next = list[0] ?? { link: "", shapes: "" };
     if (!isPart(link) || !isPart(shapes) || !(name === null || typeof name === "string") || typeof at !== "number") return null;
-    list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at });
+    list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at, work: typeof work === "number" ? work : 0, entry: typeof entry === "string" ? entry : null });
   }
   return list[here as number] ? { list, here: here as number } : null;
 }
 
-/** The kept states as steps again, if `now` is the one the page was left in; a state whose font is not here is left out. */
-export function stepsFrom(fonts: readonly CatalogFont[], kept: ReturnType<typeof readSteps>, now: Step): { readonly list: readonly Entry[]; readonly here: number } | null {
+/** The kept states as steps again, if `now` is the one the page was left in; a state whose font is not here is left out. `keeps` hears which font of My fonts keeps each. */
+export function stepsFrom(fonts: readonly CatalogFont[], kept: ReturnType<typeof readSteps>, now: Step, keeps: (settings: Step["settings"], entry: string) => void = () => {}): { readonly list: readonly Entry[]; readonly here: number } | null {
   const left = kept?.list[kept.here], own = textOf(now);
   if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes || left.name !== now.name) return null;
+  const works = new Map([[left.work, now.work]]);
   const steps = kept.list.map((e, i): Entry | null => {
     if (i === kept.here) return { step: now, at: e.at };
     const s = entryState(fonts, { id: "", ...e });
-    return s && { step: { font: s.font, settings: s.settings, name: s.name }, at: e.at };
+    if (!s) return null;
+    if (e.entry) keeps(s.settings, e.entry);
+    if (!works.has(e.work)) works.set(e.work, s.work);
+    return { step: { font: s.font, settings: s.settings, name: s.name, work: works.get(e.work)! }, at: e.at };
   });
   return { list: steps.filter((e) => e !== null), here: steps.slice(0, kept.here).filter((e) => e !== null).length };
 }

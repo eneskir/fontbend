@@ -304,6 +304,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       if (select) tell("selection");
     },
     commit,
+    /** Keeps a step still under way, such as a slider just let go. */
+    flush() { if (awake && drawn !== settled) commit(); },
     /** After an undo or redo that changed one other letter: opens it, so the step shows. */
     follow(now: EditorState, before: EditorState) {
       const a = now.settings.drawings, b = before.settings.drawings, changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((c) => a[c] !== b[c]);

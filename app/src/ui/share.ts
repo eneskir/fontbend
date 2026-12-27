@@ -88,7 +88,7 @@ export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, 
     const { state, opened } = openLink(allFonts(catalog), text);
     mine.detach();
     // The sample text and size stay as the user left them.
-    store.update((s) => ({ ...s, font: state.font, settings: state.settings, name: null }));
+    store.update((s) => ({ ...s, font: state.font, settings: state.settings, name: null, work: state.work }));
     show(opened);
     return true;
   };

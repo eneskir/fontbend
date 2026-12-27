@@ -16,6 +16,9 @@ export type VersionsOf = {
   currentId(): string | null;
   versions(): readonly Version[];
   setVersions(list: readonly Version[]): void;
+  /** The font of My fonts that keeps a state of History, and telling it of one from the last visit. */
+  ownerOf(settings: Step["settings"]): string | null;
+  own(settings: Step["settings"], entry: string): void;
   /** The font as it was in a version, once the fonts its letters come from are here; null where one is not. */
   stateOf(v: Version): Promise<Step | null>;
 };
@@ -24,7 +27,9 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
   const rows = h("div", { class: "version-rows" });
   const el = h("section", { class: "history-part" }, h("h3", { class: "meta" }, t("versions.title")), rows);
   // `naming`: the row whose name is being typed, "new" for one to be saved; `asking`: the row whose Delete waits for a yes.
-  let naming: number | "new" | null = null, asking: number | null = null, of: string | null = null, turn = 0;
+  let naming: Version | "new" | null = null, asking: Version | null = null, of: string | null = null, turn = 0;
+  // Told again by what it holds: an AI may put another version over it meanwhile.
+  const same = (a: Version | "new" | null, b: Version) => a !== null && a !== "new" && a.at === b.at && a.label === b.label && a.link === b.link && a.shapes === b.shapes;
   const button = () => rows.querySelector<HTMLElement>(".new-font");
   const focusRow = (i: number) => (rows.querySelectorAll(".version")[i]?.querySelector("button") ?? button())?.focus();
 
@@ -35,17 +40,17 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
       onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Escape") { e.stopPropagation(); end(); render(); back(); } } },
       input, h("button", { class: "primary-button", type: "submit" }, t("versions.ok")));
   };
-  const name = (which: number | "new") => { naming = which; asking = null; of = kept.currentId(); draw(); rows.querySelector("input")?.select(); };
+  const name = (which: Version | "new") => { naming = which; asking = null; of = kept.currentId(); draw(); rows.querySelector("input")?.select(); };
 
-  const row = (v: Version, i: number, list: readonly Version[]) => {
-    if (naming === i) return form(v.label, (label) => { kept.setVersions(list.map((x) => (x === v ? { ...v, label } : x))); render(); focusRow(i); }, () => focusRow(i));
-    if (asking === i) {
+  const row = (v: Version, i: number) => {
+    if (same(naming, v)) return form(v.label, (label) => { kept.setVersions(kept.versions().map((x) => (same(v, x) ? { ...x, label } : x))); render(); focusRow(i); }, () => focusRow(i));
+    if (same(asking, v)) {
       const back = () => { asking = null; render(); focusRow(i); };
       return h("div", { class: "version mine-confirm", role: "group", "aria-label": t("mine.delete", { name: v.label }), onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Escape") back(); } },
         h("p", { class: "label" }, t("mine.deleteQuestion", { name: v.label })),
         h("p", { class: "meta" }, t("mine.deleteBody")),
         h("div", { class: "notice-actions" }, h("button", { class: "text-button", type: "button", onclick: back }, t("mine.keep")),
-          h("button", { class: "text-button", type: "button", onclick: () => { asking = null; kept.setVersions(list.filter((x) => x !== v)); render(); focusRow(i); } }, t("mine.deleteYes"))));
+          h("button", { class: "text-button", type: "button", onclick: () => { asking = null; kept.setVersions(kept.versions().filter((x) => !same(v, x))); render(); focusRow(i); } }, t("mine.deleteYes"))));
     }
     const go = async () => {
       const mine = ++turn, id = kept.currentId(), before = now(), step = await kept.stateOf(v);
@@ -56,7 +61,7 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
     return h("div", { class: "version" },
       h("button", { class: "history-item", type: "button", "aria-current": isVersion(v, now()) ? "true" : "false", onclick: () => void go() },
         h("span", { class: "history-what" }, v.label), h("span", { class: "history-time" }, when(v.at))),
-      h("span", { class: "version-acts" }, act(t("versions.rename", { name: v.label }), "icon-draw", () => name(i)), act(t("mine.delete", { name: v.label }), "icon-close", () => { asking = i; render(); focusRow(i); })));
+      h("span", { class: "version-acts" }, act(t("versions.rename", { name: v.label }), "icon-draw", () => name(v)), act(t("mine.delete", { name: v.label }), "icon-close", () => { asking = v; render(); focusRow(i); })));
   };
 
   const draw = () => {
@@ -66,7 +71,7 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
       naming === "new"
         ? form(nextLabel(list, (n) => t("versions.numbered", { n: String(n) })), (label) => { kept.setVersions([versionOf(now(), label, Date.now()), ...kept.versions()]); render(); focusRow(0); }, () => button()?.focus())
         : h("button", { class: "text-button new-font", type: "button", onclick: () => name("new") }, h("span", { class: "icon icon-plus", "aria-hidden": "true" }), t("versions.save")),
-      ...list.map((v, i) => row(v, i, list)));
+      ...list.map((v, i) => row(v, i)));
   };
   function render() {
     el.hidden = !kept.on;

@@ -41,6 +41,18 @@ describe("the letter on the desk", () => {
     expect(news).not.toContain("letter");
   });
 
+  it("keeps a slider's last step when an AI is about to change the font", async () => {
+    const { store, desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    desk.flush();
+    expect(store.get().settings.drawings).toEqual({});
+    desk.show(setRoom(desk.drawn, "left", 90));
+    desk.flush();
+    store.update((s) => setAxis(s, "wght", 500));
+    expect(store.get().settings.drawings.a!.shapes).toBeDefined();
+    expect(roomOf(desk.drawn)!.left).toBe(90);
+  });
+
   it("follows an undo", async () => {
     const { store, desk } = await setUp(), before = store.get();
     await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));

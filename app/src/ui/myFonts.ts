@@ -5,11 +5,10 @@
  * font list or from a file.
  */
 import type { Catalog } from "../core/catalog";
-import { axisValue, drawnNow, featureSettings, movesDrawn, pictured, variationSettings, type EditorState } from "../core/editor";
+import { axisValue, drawnNow, featureSettings, movesDrawn, pictured, sameWork, variationSettings, type EditorState } from "../core/editor";
 import { FAMILY_MAX } from "../core/download";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
-import { baseFont } from "../core/mixing";
 import { byDay, copyName, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
 import { decodeSettings } from "../core/settings";
 import { shapesText } from "../core/shapes";
@@ -77,13 +76,16 @@ export type MyFonts = {
   /** The versions of the font being edited that were saved under a name, latest first. */
   versions(): readonly Version[];
   setVersions(list: readonly Version[]): void;
+  /** The entry a state of the font is kept in, so that Undo goes on in the right one. */
+  ownerOf(settings: EditorState["settings"]): string | null;
+  own(settings: EditorState["settings"], id: string): void;
 };
 
 /**
- * `browse` shows the font list; `choose` asks for a font file; `blank` starts a blank alphabet (core/blank), `alphabet` one made from numbers (core/kit).
+ * `browse` shows the font list; `choose` asks for a font file, for the entry `id` if it is given; `blank` starts a blank alphabet (core/blank), `alphabet` one made from numbers (core/kit).
  * `status` is the box that follows a font file being opened (ui/open), shown under New font. `opened` hears of each font of the list that opens.
  */
-export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: () => void, blank: () => void, alphabet: () => void, status: HTMLElement, opened: () => void): MyFonts {
+export function myFonts(store: Store, catalog: Catalog, browse: () => void, choose: (id?: string) => void, blank: () => void, alphabet: () => void, status: HTMLElement, opened: () => void): MyFonts {
   let storage = kept();
   const text = storage?.read() ?? null, stored = parseRecent(text), whole = storage !== null && stored !== null && (text === null || stored.entries.length > 0);
   // A later version's list stays as it is: this one neither shows nor writes it.
@@ -92,7 +94,23 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   // `asking`: the entry whose Delete waits for a yes.
   let current: string | null = null, asking: string | null = null, opening = false, saving = 0, full = false;
   // The list marks the entry being edited, so it is redrawn whenever that entry changes.
-  const setCurrent = (id: string | null) => { if (id !== current) { current = id; render(); } };
+  const setCurrent = (id: string | null) => { if (id !== current) { current = id; read = entry()?.at ?? 0; render(); } };
+  const owners = new WeakMap<object, string>();
+  // `read`: when the entry being edited had last changed, as this tab knows it. Where another tab changed it since, that one
+  // keeps the entry and what is changed here goes on in one of its own.
+  let read = 0;
+  const parted = new Set<string>();
+  const partFrom = (theirs: RecentList) => {
+    const other = theirs.entries.find((e) => e.id === current), own = entry();
+    if (!other || !own || other.at <= read) return;
+    list = { ...list, entries: list.entries.filter((e) => e !== own) };
+    current = null;
+    parted.add(own.id);
+    if (own.at <= read) return;
+    current = crypto.randomUUID();
+    owners.set(store.get().settings, current);
+    list = mergeRecent(list, { entries: [{ ...own, id: current }], deleted: [] });
+  };
 
   const stateOf = (e: RecentEntry) => entryState(allFonts(catalog), e);
   // A font file's entry whose file isn't open: the browser no longer has it, so the user chooses it again.
@@ -104,6 +122,9 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (!s) return;
     opening = true;
     current = e.id;
+    read = e.at;
+    parted.delete(e.id);
+    owners.set(s.settings, e.id);
     // The sample text and size stay as the user left them.
     store.update((now) => ({ ...now, font: s.font, settings: s.settings, name: s.name, work: s.work }));
     opening = false;
@@ -118,8 +139,11 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     try {
       const theirs = parseRecent(storage.read());
       if (theirs === null) { storage = null; render(); return; }
-      list = mergeRecent(list, theirs);
+      partFrom(theirs);
+      // Two changes in one millisecond: this tab's is the later one.
+      list = mergeRecent(theirs, list);
       storage.write(serializeRecent(list));
+      read = entry()?.at ?? 0;
       full = false;
     } catch { /* the list still holds until the page closes, and says so */ }
     render();
@@ -128,16 +152,19 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   store.subscribe((now, before) => {
     if (opening) return;
     // A letter drawn, taken or changed makes a font of its own (core/mixing) but stays in the same entry.
-    if (baseFont(now.font) !== baseFont(before.font)) setCurrent(null);
+    const owner = owners.get(now.settings);
+    if (owner && !parted.has(owner) && list.entries.some((e) => e.id === owner)) setCurrent(owner);
+    else if (!sameWork(now, before)) setCurrent(null);
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
-    if (hasChanges(now)) add(now);
+    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.name !== null) add(now);
   });
   const entry = () => list.entries.find((e) => e.id === current);
   // The drawings as they are stored, written out again only once one changes.
   let written: { of: object; text: string } | null = null;
   const add = (now: EditorState) => {
     current ??= crypto.randomUUID();
+    owners.set(now.settings, current);
     const { drawings } = now.settings;
     if (written?.of !== drawings) written = { of: drawings, text: shapesText(drawings) };
     const file = now.font.local?.fileName, shapes = written.text, versions = entry()?.versions;
@@ -146,11 +173,13 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     saving = window.setTimeout(save, SAVE_AFTER);
   };
   window.addEventListener("pagehide", save);
+  // A phone may close a page it hid without saying so.
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
   // Another tab wrote its list.
   window.addEventListener("storage", (e) => {
     if (e.key !== KEY || !storage) return;
     const theirs = parseRecent(e.newValue);
-    if (theirs) { list = mergeRecent(list, theirs); render(); }
+    if (theirs) { partFrom(theirs); list = mergeRecent(theirs, list); render(); }
   });
 
   const time = new Intl.DateTimeFormat(currentLang(), { hour: "2-digit", minute: "2-digit" });
@@ -180,7 +209,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
     return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
       sample,
-      h("span", { class: "mine-summary" }, settingsSummary(s) || t("preview.asDesigned", { family: s.font.family })),
+      h("span", { class: "mine-summary" }, settingsSummary(s) || (s.settings.options.length ? t("adjust.options") : t("preview.asDesigned", { family: s.font.family }))),
       ...(breakNotice(s) ? [h("span", { class: "mine-breaks" }, t("mine.breaks"))] : []),
       h("span", { class: "mine-meta" }, h("span", {}, nameOf(e, s)), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
   };
@@ -194,14 +223,14 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
       h("p", { class: "label" }, nameOf(e, null)),
       h("p", { class: "mine-meta" }, h("span", {}, t("mine.missing")), h("span", { class: "mine-time" }, time.format(e.at))),
       h("p", { class: "meta" }, t("mine.chooseAgain", { file })),
-      h("button", { class: "text-button", type: "button", onclick: choose }, t("mine.chooseFile")));
+      h("button", { class: "text-button", type: "button", onclick: () => choose(e.id) }, t("mine.chooseFile")));
   };
 
   // New font: a menu of the two ways to start one; the file way says which files open.
   const pick = (go: () => void) => (e: Event) => { (e.currentTarget as HTMLElement).closest<HTMLElement>("[popover]")?.hidePopover(); go(); };
   const newFont = menuButton("new-font-menu", t("mine.new"), [h("span", { class: "icon icon-plus", "aria-hidden": "true" }), t("mine.new")], [
     h("button", { class: "menu-action", type: "button", onclick: pick(browse) }, h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), t("mine.fromList")),
-    h("button", { class: "menu-action", type: "button", onclick: pick(choose) }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("mine.fromFile")),
+    h("button", { class: "menu-action", type: "button", onclick: pick(() => choose()) }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("mine.fromFile")),
     h("button", { class: "menu-action", type: "button", onclick: pick(blank) }, h("span", { class: "icon-text icon-blank", "aria-hidden": "true" }, "A"), t("mine.blank")),
     h("button", { class: "menu-action", type: "button", onclick: pick(alphabet) }, h("span", { class: "icon icon-sliders", "aria-hidden": "true" }), t("mine.alphabet")),
     h("hr", { class: "menu-rule" }),
@@ -301,6 +330,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
       list = mergeRecent(list, { entries: [{ ...entry()!, at: Date.now(), versions: packVersions(next) }], deleted: [] });
       save();
     },
+    ownerOf: (settings) => owners.get(settings) ?? null,
+    own: (settings, id) => void owners.set(settings, id),
     files: () => list.entries.flatMap((e) => ownFile(e.link) ?? []),
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,

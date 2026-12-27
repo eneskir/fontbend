@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { lettersOf } from "../core/letters";
+import { readTables } from "../core/sfnt";
+import { axisRanges } from "../core/variation";
 import { charsOf } from "./engine";
 import { folder } from "./folder.fixture";
 import { HELP } from "./run";
@@ -21,6 +24,29 @@ describe("the commands", () => {
     await f.put("theirs.fontbend", f.text("harbor-line.fontbend").replace("Harbor Line", "Harbor"));
     expect((await f.run("take", "harbor-line.json", "theirs.fontbend")).say).toContain("Harbor");
     expect(JSON.parse(f.text("harbor-line.json")).name).toBe("Harbor");
+  }, 60000);
+
+  it("make a font with a Weight slider, its letters as they were where it starts", async () => {
+    const f = folder();
+    await f.run("new", "a.json");
+    await f.put("a.json", JSON.stringify({ ...JSON.parse(f.text("a.json")), letters: { l: { advance: 210, shapes: ["60,0 60,740 150,740 150,0"] } } }));
+    await f.run("make", "a.json");
+    const plain = f.files.get("a.ttf")!;
+    await f.run("make", "a.json", "--weights");
+    const sliding = f.files.get("a.ttf")!, wide = (w: number) => { const xs = lettersOf(sliding)("l", { wght: w })!.ink.flat().map((s) => s.x1); return Math.max(...xs) - Math.min(...xs); };
+    expect(readTables(plain).has("fvar")).toBe(false);
+    expect(axisRanges(readTables(sliding))).toEqual([{ tag: "wght", min: 100, def: 400, max: 900 }]);
+    // The same shape, begun at another point: its room, its box and how much ink it has.
+    const cross = (ax: number, ay: number, bx: number, by: number) => ax * by - ay * bx;
+    const shape = (font: Uint8Array, c: string) => { const { advance, ink } = lettersOf(font)(c, {})!, s = ink.flat(), xs = s.map((p) => p.x1), ys = s.map((p) => p.y1);
+      return { room: [advance, Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], area: s.reduce((n, p) => n + cross(p.x0, p.y0, p.x1, p.y1) / 2 + (p.cx === null || p.cy === null ? 0 : cross(p.cx - p.x0, p.cy - p.y0, p.x1 - p.x0, p.y1 - p.y0) / 3), 0) }; };
+    for (const c of "lnaR") {
+      const now = shape(sliding, c), was = shape(plain, c);
+      expect(now.room, c).toEqual(was.room);
+      expect(Math.abs(now.area / was.area - 1), c).toBeLessThan(0.005);
+    }
+    expect(wide(100)).toBeLessThan(40);
+    expect(wide(900)).toBeGreaterThan(170);
   }, 60000);
 
   it("make the file the help shows, and draw it beside an earlier one", async () => {

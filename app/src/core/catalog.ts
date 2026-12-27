@@ -30,8 +30,10 @@ export type CatalogFont = {
   readonly licenseFile: string;
   /** The default instance cut to the letters of its cell in the font list; none for a library font. */
   readonly nameFile?: string;
-  /** A library font's (core/library) letters for its cell in the font list: their outline, y down from the line, and their width, in thousandths of an em. */
+  /** A library font's (core/library) letters for its cell in the font list, one of Fontbend's own too: their outline, y down from the line, and their width, in thousandths of an em. */
   readonly cell?: { readonly width: number; readonly path: string };
+  /** One of Fontbend's own fonts (scripts/build-own-fonts.py). */
+  readonly own?: boolean;
   /** For a library font made for one alphabet beside Latin: that alphabet's ISO 15924 code. */
   readonly script?: string;
   /**

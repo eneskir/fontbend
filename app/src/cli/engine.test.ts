@@ -44,6 +44,12 @@ describe("a font file made into a font", () => {
     for (const c of ["a", " ", "!", "%", "…", "½", "Å", "Æ"]) expect(even.all(c, {})!.advance, c).toBe(600);
     const uneven = await flags(source({ alphabet: KITS.plain, letters: { ...letters, m: { advance: 800, shapes: ["200,0 200,500 600,500 600,0"] } } }));
     expect([uneven.fixed, uneven.pairs]).toEqual([0, true]);
+    const { bytes } = await app.make(await app.stateOf(source({ alphabet: KITS.plain, letters, space: 600 })), undefined, true), at = lettersOf(bytes), tables = readTables(bytes);
+    expect([view(tables.get("post")!).getUint32(12), tables.has("GPOS")]).toEqual([1, false]);
+    for (const wght of [100, 400, 900]) for (const c of ["a", " ", "!", "%", "…", "½", "Å", "Æ"]) expect(at(c, { wght })!.advance, `${c} ${wght}`).toBe(600);
+    // Where it starts it draws the same signs, begun at another point.
+    const points = (font: Uint8Array) => [...new Set(pathIn(font, "%").match(/-?[0-9]+ -?[0-9]+/g))].sort();
+    expect(points(bytes)).toEqual(points((await app.make(await app.stateOf(source({ alphabet: KITS.plain, letters, space: 600 })))).bytes));
   });
 
   it("is the same font once it went through a project and back", async () => {

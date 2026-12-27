@@ -51,6 +51,7 @@
   "match.none": "Keine Schrift hier hat alle diese Buchstaben.",
   "match.failed": "Der Vergleich ist abgebrochen. Versuche es noch einmal.",
   "fonts.keys": "Die Pfeiltasten nach oben und unten gehen durch die Schriften.",
+  "category.own": "Fontbend-Schriften",
   "category.sans": "Serifenlos",
   "category.serif": "Serifen",
   "category.slab": "Serifenbetont",

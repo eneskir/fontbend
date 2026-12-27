@@ -39,6 +39,10 @@ The fonts people start from in the app. Each `.ttf` is an unchanged copy from go
 | Caveat | 2.000 | SIL Open Font License 1.1 | [google/fonts](https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/caveat) | `app/public/catalog/caveat/`, license text in `OFL.txt` there |
 <!-- end of catalog fonts -->
 
+## Fontbend's own fonts
+
+The twelve fonts of `fonts/` were made with Fontbend. They are under the SIL Open Font License 1.1 and not the MIT License of the code. They reserve no font names. The site serves them from `/catalog/<font>/` with their own `OFL.txt`.
+
 ## Library fonts
 
 The other fonts of the app's list. Their files are not in this repository: the deploy takes each unchanged from google/fonts at the commit `app/src/library.json` names, checks it against the SHA-256 there (`tools/fetch_library.py`) and serves it from `/catalog/<font>/` with its own `OFL.txt` beside it. Every one is under the SIL Open Font License 1.1 and none declares a Reserved Font Name; `scripts/build-library.py` leaves out any that does.

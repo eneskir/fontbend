@@ -51,6 +51,7 @@
   "match.none": "No font here has all of these letters.",
   "match.failed": "The comparison stopped. Try again.",
   "fonts.keys": "The up and down arrows move through the fonts.",
+  "category.own": "Fontbend fonts",
   "category.sans": "Sans serif",
   "category.serif": "Serif",
   "category.slab": "Slab serif",

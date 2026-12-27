@@ -41,7 +41,7 @@ export function publicCatalog(catalog: Catalog, library: readonly CatalogFont[] 
       glyphs: f.glyphs,
       // Both lists admit only fonts with every Turkish letter.
       turkish: true,
-      source: `https://github.com/${catalog.source.repository}/blob/${catalog.source.commit}/${f.files.upright.source}`,
+      source: f.own ? `https://fontbend.com/${f.files.upright.path}` : `https://github.com/${catalog.source.repository}/blob/${catalog.source.commit}/${f.files.upright.source}`,
       axes: f.axes.map((a) => {
         const r = reach(a);
         return { tag: a.tag, name: name(a.tag), min: a.min, default: a.default, max: a.max, reach: { min: round(r.min), max: round(r.max) }, ...(a.synthetic ? { addedByFontbend: true } : {}) };
@@ -82,7 +82,7 @@ export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = [])
     "A link opens a font with its settings: the app's address, then `#v=1&f=<font id>`, one `&<axis tag>=<value>` per changed axis, `&sub=` with the characters kept (`all`, `western-turkish`, `western` or `basic`) and `&out=` with the files (one or more of `ttf`, `woff2`, `otf` and `ufo`, comma-separated). For example `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`. A value outside an axis's reach is moved to its end.",
     "",
     "- [Catalog as JSON](/catalog.json): every font with its axes and their reach.",
-    `- Fonts come from ${catalog.source.repository} at commit ${catalog.source.commit}.`,
+    `- Fonts come from ${catalog.source.repository} at commit ${catalog.source.commit}, but for ${catalog.fonts.filter((f) => f.own).map((f) => f.family).join(", ")}, which were made with Fontbend.`,
     "",
     "## Fonts",
     "",

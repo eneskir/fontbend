@@ -1,10 +1,11 @@
 /**
  * The library: the other open variable fonts of google/fonts beside the catalog, listed in library.json
  * (scripts/build-library.py, which also says what enters). They work as catalog fonts do, with less measured:
- * no first look, and no break marks on the sliders Fontbend adds.
+ * no first look, and no break marks on the sliders Fontbend adds. Fontbend's own fonts (own.json,
+ * scripts/build-own-fonts.py) are listed the same way and open the list, with the catalog.
  */
 import { drawnWeight, withSynthetic } from "./axis";
-import { CATEGORIES, ID, parseAxis, SERIFED, type CatalogFont, type Category, type FontFile } from "./catalog";
+import { CATEGORIES, ID, parseAxis, SERIFED, type Catalog, type CatalogFont, type Category, type FontFile } from "./catalog";
 
 /** An axis's break point as library.json keeps it: the value, then each letter's own. */
 type Break = readonly [value: number, letters: Readonly<Record<string, number>>];
@@ -16,7 +17,7 @@ type Entry = {
   readonly copyright: string;
   readonly trademark?: boolean;
   readonly glyphs: number;
-  /** The file in google/fonts, its size and its SHA-256 in groups of eight, as a long run of digits looks like a phone number to a scan: the upright one, then the italic. */
+  /** The file in google/fonts, or what Fontbend draws its own font from (fonts/), its size and its SHA-256 in groups of eight, as a long run of digits looks like a phone number to a scan: the upright one, then the italic. */
   readonly files: readonly (readonly [source: string, bytes: number, sha256: string])[];
   readonly axes: readonly (readonly [tag: string, min: number, def: number, max: number])[];
   readonly breaks?: Readonly<Record<string, { readonly breaksBelow?: Break; readonly breaksAbove?: Break }>>;
@@ -26,6 +27,8 @@ type Entry = {
   /** How many bytes its Latin letters take in the file of letters; none where a picture isn't compared with it. */
   readonly letters?: number;
   readonly cell: readonly [width: number, path: string];
+  /** The first look of one of Fontbend's own: its file and the letters it draws. */
+  readonly first?: readonly [path: string, text: string];
 };
 
 /** Where the site keeps a library font's file; tools/fetch_library.py puts it there. */
@@ -53,10 +56,14 @@ export function libraryLetters(data: unknown): LibraryLetters {
   return { path, bytes, of };
 }
 
-/** The fonts of library.json; every problem is listed at once. `taken`: the catalog's ids. */
-export function parseLibrary(data: unknown, taken: Iterable<string> = []): CatalogFont[] {
+/** The catalog with Fontbend's own fonts after it. */
+export const withOwnFonts = (catalog: Catalog, data: unknown): Catalog => ({ ...catalog, fonts: [...catalog.fonts, ...parseLibrary(data, catalog.fonts.map((f) => f.id), true)] });
+
+/** The fonts of library.json, or of own.json with `own`; every problem is listed at once. `taken`: the catalog's ids. */
+export function parseLibrary(data: unknown, taken: Iterable<string> = [], own = false): CatalogFont[] {
+  const file = own ? "own.json" : "library.json", home = own ? "fonts/" : "ofl/";
   const { schemaVersion, fonts: entries } = data as { schemaVersion?: unknown; fonts?: readonly Entry[] };
-  if (schemaVersion !== 1 || !Array.isArray(entries)) throw new Error("library.json: expected schemaVersion 1 and fonts");
+  if (schemaVersion !== 1 || !Array.isArray(entries)) throw new Error(`${file}: expected schemaVersion 1 and fonts`);
   const problems: string[] = [], seen = new Set(taken);
   const fonts = (entries as readonly Entry[]).map((e): CatalogFont => {
     const fail = (why: string) => void problems.push(`${e.id}: ${why}`);
@@ -67,25 +74,27 @@ export function parseLibrary(data: unknown, taken: Iterable<string> = []): Catal
     if (!CATEGORIES.includes(category)) fail(`unknown category ${e.category}`);
     if (!e.family || !e.copyright || !(e.glyphs > 0)) fail("no family name, copyright line or glyph count");
     if (/reserved\s+font\s+names?/i.test(e.copyright)) fail("declares a Reserved Font Name");
-    if (e.files.length < 1 || e.files.length > 2 || e.files.some(([source, bytes, sha]) => !source.startsWith("ofl/") || !(bytes > 0) || !/^[0-9a-f]{8}(-[0-9a-f]{8}){7}$/.test(sha))) fail("bad files");
+    if (e.files.length < 1 || e.files.length > 2 || e.files.some(([source, bytes, sha]) => !source.startsWith(home) || !(bytes > 0) || !/^[0-9a-f]{8}(-[0-9a-f]{8}){7}$/.test(sha))) fail("bad files");
     if (!(e.cell[0] > 0) || !e.cell[1]) fail("no outline for its cell");
-    const own = e.axes.flatMap((raw) => {
+    if (own !== !!e.first) fail("only Fontbend's own fonts have a first look");
+    const axes = e.axes.flatMap((raw) => {
       const axis = axisOf(e, raw);
       if (!axis) fail(`bad axis ${JSON.stringify(raw)}`);
       return axis ? [axis] : [];
     });
-    if (own.length === 0) fail("not a variable font");
-    if (own.some((a) => a.tag === "wght") === (e.weight !== undefined)) fail("names its one weight only when it has no Weight axis");
+    if (axes.length === 0) fail("not a variable font");
+    if (axes.some((a) => a.tag === "wght") === (e.weight !== undefined)) fail("names its one weight only when it has no Weight axis");
     const [upright, italic] = e.files.map(([source, bytes, sha], i): FontFile => ({ path: libraryPath(e.id, sha, i === 1), source, bytes }));
     return {
       id: e.id, category, family: e.family, version: e.version, copyright: e.copyright, trademark: e.trademark === true, glyphs: e.glyphs,
-      axes: withSynthetic(e.weight === undefined ? own : [...own, drawnWeight(e.weight)], SERIFED.has(category)),
+      axes: withSynthetic(e.weight === undefined ? axes : [...axes, drawnWeight(e.weight)], SERIFED.has(category)),
       files: italic ? { upright: upright!, italic } : { upright: upright! },
       licenseFile: `catalog/${e.id}/OFL.txt`,
       cell: { width: e.cell[0], path: e.cell[1] },
       ...(e.script !== undefined && { script: e.script }),
+      ...(e.first && { own: true, firstLook: { path: e.first[0], text: e.first[1] } }),
     };
   });
-  if (problems.length > 0) throw new Error(`library.json has ${problems.length} problem(s):\n${problems.join("\n")}`);
+  if (problems.length > 0) throw new Error(`${file} has ${problems.length} problem(s):\n${problems.join("\n")}`);
   return fonts;
 }

@@ -51,6 +51,7 @@
   "match.none": "Tidak ada font di sini yang punya semua huruf ini.",
   "match.failed": "Perbandingan terhenti. Coba lagi.",
   "fonts.keys": "Panah atas dan bawah berpindah di antara font.",
+  "category.own": "Font Fontbend",
   "category.sans": "Sans serif",
   "category.serif": "Serif",
   "category.slab": "Slab serif",

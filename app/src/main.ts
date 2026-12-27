@@ -1,7 +1,9 @@
 import "./styles.css";
 import data from "./catalog.json";
+import ownFonts from "./own.json";
 import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
+import { withOwnFonts } from "./core/library";
 import { selectFont, setKit, startEditing, withShapes } from "./core/editor";
 import { KIT } from "./core/kit";
 import { createStore, pausable } from "./store";
@@ -41,7 +43,7 @@ import { BLANK_SHA256 } from "./core/blank";
 import { asOpened } from "./ui/asOpened";
 import { currentLang, t } from "./i18n";
 
-const catalog = parseCatalog(data, drawnBreaks);
+const catalog = withOwnFonts(parseCatalog(data, drawnBreaks), ownFonts);
 // A link, a language change or My fonts may go on from a font of the library, which has to be here first; else it comes once the page is up.
 await knowFonts(catalog, [location.hash.slice(1), ...pageLink(), ...storedLinks()]);
 setDonors(() => donorFonts(catalog));

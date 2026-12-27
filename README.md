@@ -16,7 +16,7 @@ Or draw your own, point by point or with a brush. A click on a photo of letterin
   <img src=".github/pictures/draw-en-light.png" alt="The letter a open in the Draw view with its points">
 </picture>
 
-Saw a word you like on a sign? Give Fontbend the picture and it finds the nearest of 333 fonts.
+Saw a word you like on a sign? Give Fontbend the picture and it finds the nearest of 345 fonts.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-en-dark.png">
@@ -54,9 +54,9 @@ node fontbend.mjs make harbor.json
 
 `node fontbend.mjs help` explains every command and how letters are written. `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol.
 
-fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every build makes both from the repository's `app/src/catalog.json` and `app/src/library.json`, so they are not copies of them.
+fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every build makes both from the repository's `app/src/catalog.json`, `app/src/own.json` and `app/src/library.json`, so they are not copies of them.
 
-- `llms.txt`: what Fontbend is, what each of 20 fonts suits, its axes and a settings link to try it, then the ids of the others.
+- `llms.txt`: what Fontbend is, what each of 32 fonts suits, its axes and a settings link to try it, then the ids of the others.
 - `catalog.json`: every font with its axes, at `schemaVersion` 1. The version goes up when a field changes meaning or is removed.
 
 | Field | What it holds |
@@ -69,7 +69,7 @@ fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every buil
 | `fonts[].license` | `OFL-1.1`, for every font |
 | `fonts[].glyphs` | the number of glyphs in the font |
 | `fonts[].turkish` | always `true`: the list takes only fonts with every Turkish letter |
-| `fonts[].source` | the font file's GitHub page at that commit (`https://github.com/google/fonts/blob/<commit>/<path>`) |
+| `fonts[].source` | the font file's GitHub page at that commit (`https://github.com/google/fonts/blob/<commit>/<path>`), or the file on fontbend.com for a font made with Fontbend |
 | `fonts[].axes[].tag`, `name` | the axis tag (`wght`) and its English name (`Weight`) |
 | `fonts[].axes[].min`, `default`, `max` | the font's range for the axis, or Fontbend's range for an axis it adds |
 | `fonts[].axes[].reach` | `{ "min", "max" }` numbers: how far Fontbend moves the axis, half its span past each end, or only to its ends on Serifs and Softness |

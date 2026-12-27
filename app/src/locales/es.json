@@ -51,6 +51,7 @@
   "match.none": "Ninguna fuente de aquí tiene todas estas letras.",
   "match.failed": "La comparación se detuvo. Inténtalo de nuevo.",
   "fonts.keys": "Las flechas arriba y abajo recorren las fuentes.",
+  "category.own": "Fuentes de Fontbend",
   "category.sans": "Sans serif",
   "category.serif": "Serif",
   "category.slab": "Slab serif",

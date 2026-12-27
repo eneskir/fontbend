@@ -3,16 +3,73 @@ import { describe, expect, it } from "vitest";
 import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import libraryData from "../library.json";
+import ownFonts from "../own.json";
 import { parseCatalog } from "./catalog";
 import { selectFont, setAxis, setMix, startEditing } from "./editor";
-import { libraryLetters, parseLibrary } from "./library";
+import { libraryLetters, parseLibrary, withOwnFonts } from "./library";
 import { linkFonts, linkText, openLink } from "./link";
 import { reach } from "./axis";
+import { catalogFiles } from "./fixtures";
+import { glyphData } from "./glyf";
+import { readNames } from "./names";
+import { readTables, view } from "./sfnt";
 
 const catalog = parseCatalog(data, drawnBreaks), ids = catalog.fonts.map((f) => f.id);
 const library = parseLibrary(libraryData, ids), byId = (id: string) => library.find((f) => f.id === id)!;
 const entry = libraryData.fonts.find((f) => f.id === "work-sans")!;
 const withEntry = (change: object) => ({ schemaVersion: 1, fonts: [{ ...entry, ...change }] });
+
+describe("Fontbend's own fonts", () => {
+  const whole = withOwnFonts(catalog, ownFonts), own = whole.fonts.filter((f) => f.own);
+
+  it("come after the catalog's, each with a weight to move, a first look and a cell", () => {
+    expect(whole.fonts.slice(0, catalog.fonts.length)).toEqual(catalog.fonts);
+    expect(own.map((f) => f.id)).toEqual(ownFonts.fonts.map((f) => f.id));
+    expect(own.length).toBeGreaterThan(10);
+    for (const f of own) {
+      expect(f.axes.find((a) => a.tag === "wght"), f.id).toMatchObject({ tag: "wght" });
+      expect(f.axes[0]!.max - f.axes[0]!.min, f.id).toBeGreaterThanOrEqual(100);
+      expect([..."AaĞğİış019?&"].filter((c) => !f.firstLook!.text.includes(c)), f.id).toEqual([]);
+      expect(f.cell!.path.startsWith("M"), f.id).toBe(true);
+    }
+  });
+
+  it("are the files the site holds, under their own names and the OFL", () => {
+    for (const f of own) {
+      const file = catalogFiles.find(([name]) => f.files.upright.path.endsWith(`/${name}`))![1];
+      const names = Object.fromEntries(readNames(readTables(file).get("name")!).map((r) => [r.id, r.text]));
+      expect(file.length, f.id).toBe(f.files.upright.bytes);
+      expect([names[0], names[1], names[6]], f.id).toEqual([f.copyright, f.family, `${f.family.replaceAll(" ", "")}-Regular`]);
+      expect(names[13], f.id).toContain("SIL Open Font License, Version 1.1");
+    }
+  });
+
+  // Browsers refuse the whole font otherwise; the list itself draws from the first look and would not show it.
+  it("say that a letter's shapes overlap at its first point alone", () => {
+    for (const f of own) {
+      const tables = readTables(catalogFiles.find(([name]) => f.files.upright.path.endsWith(`/${name}`))![1]), wrong: number[] = [];
+      for (let g = 0; g < view(tables.get("maxp")!).getUint16(4); g++) {
+        const data = glyphData(tables, g);
+        if (!data?.length || view(data).getInt16(0) <= 0) continue;
+        const v = view(data), contours = v.getInt16(0), points = v.getUint16(8 + contours * 2) + 1;
+        let at = 10 + contours * 2;
+        at += 2 + v.getUint16(at);
+        for (let n = 0; n < points; n++) {
+          const flag = data[at++]!;
+          if (n && flag & 0x40) wrong.push(g);
+          if (flag & 8) n += data[at++]!;
+        }
+      }
+      expect(wrong, f.id).toEqual([]);
+    }
+  });
+
+  it("are told from the library's", () => {
+    expect(() => parseLibrary(ownFonts)).toThrow("bad files");
+    expect(() => parseLibrary(libraryData, [], true)).toThrow("only Fontbend's own fonts have a first look");
+    expect(parseLibrary(libraryData, whole.fonts.map((f) => f.id)).some((f) => f.own)).toBe(false);
+  });
+});
 
 describe("the library", () => {
   it("holds hundreds of fonts, each with a weight to move and an outline for its cell", () => {

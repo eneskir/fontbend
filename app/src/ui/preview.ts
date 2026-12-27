@@ -315,9 +315,10 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     } }) as HTMLInputElement;
   // The sample and the Draw view read them from the canvas.
   const showGuides = () => { document.documentElement.style.setProperty("--guides", String(opacity / 100)); document.documentElement.toggleAttribute("data-no-names", !named); };
-  // The line names have a switch of their own beside the slider, kept between visits too (design 20.12).
+  // The line names have a switch of their own beside the slider, kept between visits too (design 20.12). On a phone they
+  // start off: the text fills the line, and the names behind it can't be read (design 27.12).
   const NAMES_KEY = "fontbend.guideNames";
-  let named = (() => { try { return localStorage.getItem(NAMES_KEY) !== "off"; } catch { return true; } })();
+  let named = (() => { try { const kept = localStorage.getItem(NAMES_KEY); if (kept) return kept === "on"; } catch { /* nothing is kept */ } return !matchMedia("(max-width: 760px)").matches; })();
   const namesButton = h("button", { class: "chip guide-names", type: "button", "aria-pressed": String(named),
     onclick: () => {
       named = !named;

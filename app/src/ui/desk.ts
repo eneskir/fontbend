@@ -6,7 +6,7 @@
 import { accentOf } from "../core/accents";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
-import { bringBack, followsWeight, movesDrawn, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
+import { bringBack, drawnNow, followsWeight, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
 import { guideKit, guideLetters, nearLetters, withAccented } from "../core/fromBlank";
 import { kitLetters, kitText, rootOf } from "../core/kit";
 import { withDotless } from "../core/ownAccents";
@@ -45,8 +45,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   const tell = (news: News) => { for (const l of listeners) l(news); };
   let char = "a", drawn: Drawn = NEW, selection = NOTHING, awake = false, tool: Tool = "move", nib: number | null = null;
   // The font without the user's drawings, whose letters are taken apart, and the one with them, for the accented letters that follow.
-  let own: { font: CatalogFont; moved: boolean; letters: Letters; pairs: Pairs; heights: Heights | null; at: ReturnType<typeof heightsOf> } | null = null;
-  let made: { font: CatalogFont; moved: boolean; letters: Letters } | null = null;
+  let own: { font: CatalogFont; moved: string; letters: Letters; pairs: Pairs; heights: Heights | null; at: ReturnType<typeof heightsOf> } | null = null;
+  let made: { font: CatalogFont; moved: string; letters: Letters } | null = null;
   let failed = false, asked = "", rest = 0, making = false;
   const looks = new Map<string, Look | null>();
   /** What the open letter was last put into the store as, to tell the user's own step from an undo. */
@@ -105,18 +105,18 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   /** A drawn letter as the made font has it once a slider moves it; null while it is as drawn, or its font is still made. */
   const finished = (c: string) => {
     const s = store.get();
-    return drawingOf(c) && [...c].length === 1 && Object.keys(s.settings.axes).length && made?.font === s.font && made.moved === movesDrawn(s) ? made.letters(c, values()) : null;
+    return drawingOf(c) && [...c].length === 1 && Object.keys(s.settings.axes).length && made?.font === s.font && made.moved === drawnNow(s).join() ? made.letters(c, values()) : null;
   };
 
   const refresh = () => {
     if (!awake) return;
-    const s = store.get(), font = plain(s), moved = movesDrawn(s), key = `${font.id} ${moved}`;
+    const s = store.get(), font = plain(s), drawn = drawnNow(s), moved = drawn.join(), key = `${font.id} ${moved}`;
     if (asked === key) return;
     asked = key;
     failed = false;
     // Another font's letters never stand in for this one's.
     if (own && baseFont(own.font) !== baseFont(font)) { own = made = null; looks.clear(); }
-    Promise.all([fontForLetters(font, moved), loadStems(font)]).then(([bytes]) => {
+    Promise.all([fontForLetters(font, drawn), loadStems(font)]).then(([bytes]) => {
       if (asked !== key) return;
       const heights = heightsOf(bytes);
       own = { font, moved, letters: lettersOf(bytes), pairs: pairsOf(bytes), heights: null, at: heights };
@@ -141,11 +141,11 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     if (!awake || !Object.keys(store.get().settings.drawings).length) return;
     rest = window.setTimeout(async () => {
       if (making) return make();
-      const s = store.get(), before = made, moved = movesDrawn(s);
+      const s = store.get(), before = made, drawn = drawnNow(s), moved = drawn.join();
       if (made?.font === s.font && made.moved === moved) return;
       making = true;
       try {
-        const bytes = await fontForLetters(s.font, moved);
+        const bytes = await fontForLetters(s.font, drawn);
         made = { font: s.font, moved, letters: lettersOf(bytes) };
         if (before && before.font !== store.get().font) forgetFont(before.font);
         for (const c of [...looks.keys()]) if (following(c) || drawingOf(c)) looks.delete(c);

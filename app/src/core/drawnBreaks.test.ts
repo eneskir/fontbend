@@ -11,7 +11,7 @@
  */
 import { expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
-import { breakPast, NAMED_LETTERS, reach, STRETCH } from "./axis";
+import { breakPast, HEIGHT_AXES, NAMED_LETTERS, reach, STRETCH } from "./axis";
 import { parseCatalog, type CatalogFont } from "./catalog";
 import { glyphMap } from "./cmap";
 import { catalogFiles } from "./fixtures";
@@ -66,7 +66,7 @@ function flips(base: Map<number, Glyph>, end: Map<number, Glyph>): Map<number, n
 type Sides = { breaksBelow?: number; breaksAbove?: number; letters?: { below?: Record<string, number>; above?: Record<string, number> } };
 
 function breaksOf(font: CatalogFont): Record<string, Sides> {
-  const own = font.axes.filter((a) => !a.synthetic), drawnAxes = font.axes.filter((a) => a.synthetic === "drawn");
+  const own = font.axes.filter((a) => !a.synthetic), drawnAxes = font.axes.filter((a) => a.synthetic === "drawn" && !HEIGHT_AXES.some((h) => h.tag === a.tag));
   const tags = drawnAxes.map((a) => a.tag);
   const defaults = Object.fromEntries([...own, ...drawnAxes].map((a) => [a.tag, a.default]));
   const contexts = [{}, ...own.flatMap((a) => {

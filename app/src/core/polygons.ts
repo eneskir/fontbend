@@ -143,3 +143,23 @@ export function triangleClear(polys: readonly Poly[], c: XY, p: XY, q: XY): bool
     });
   });
 }
+
+/** The stretches of ink a line crosses: a level one at height `at` ("y"), or an upright one ("x"). */
+export function inkRuns(polys: readonly Poly[], at: number, by: "x" | "y"): [number, number][] {
+  const cuts: [number, number][] = [];
+  for (const poly of polys) poly.forEach((b, k) => {
+    const a = poly[(k + poly.length - 1) % poly.length]!, [p, q] = by === "y" ? [a.y, b.y] : [a.x, b.x];
+    if (p <= at === q <= at) return;
+    const t = (at - p) / (q - p);
+    cuts.push([by === "y" ? a.x + t * (b.x - a.x) : a.y + t * (b.y - a.y), q > p ? 1 : -1]);
+  });
+  cuts.sort((m, n) => m[0] - n[0]);
+  const out: [number, number][] = [];
+  let turns = 0, from = 0;
+  for (const [x, d] of cuts) {
+    if (turns === 0) from = x;
+    turns += d;
+    if (turns === 0 && x > from) out.push([from, x]);
+  }
+  return out;
+}

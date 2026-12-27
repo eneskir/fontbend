@@ -141,8 +141,8 @@ export function loupe(store: Store): HTMLButtonElement {
     // The field shows the letters on view, so it reads as the place to type others.
     letter.placeholder = auto;
     const letters = [...new Intl.Segmenter().segment(text)].map(({ segment }) => segment);
-    view.style.fontFamily = sampleFamilies(s.font);
-    mine.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
+    view.style.fontFamily = sampleFamilies(s);
+    mine.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s)}`;
     mine.style.fontVariationSettings = drawnSettings(s);
     mine.style.fontFeatureSettings = featureSettings(s);
     const shipped = variationSettings(s, Object.fromEntries(s.font.axes.map((a) => [a.tag, a.default])));

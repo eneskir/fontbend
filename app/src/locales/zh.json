@@ -190,6 +190,7 @@
   "closeUp.auto": "自动",
   "closeUp.close": "关闭特写",
   "adjust.keys": "箭头键每次移动 1，加 Shift 为 10，加 {key} 为 0.1。Home 和 End 跳到两端。",
+  "adjust.heights": "高度",
   "adjust.dots": "调整字母的点",
   "adjust.dotsTitle": "字母的点",
   "adjust.on": "开",

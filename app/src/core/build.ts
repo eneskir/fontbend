@@ -5,7 +5,7 @@
  * outlines (core/transform), and HarfBuzz pins or narrows the rest. Then the font gets its own
  * name, one style and Fontbend's signature.
  */
-import { DOT_AXES, DOTP, isBeyond, STRETCH, type Axis } from "./axis";
+import { DOT_AXES, DOTP, drawnTags, HEIGHT_AXES, isBeyond, STRETCH, type Axis } from "./axis";
 import { nameAxes } from "./axisNames";
 import { balanceSettings } from "./balance";
 import { drawEffect } from "./effects";
@@ -49,7 +49,7 @@ export type BuildSource = {
    * The stretched font with its dots kept clear, as the preview made it (core/previewFont), without
    * and with Serifs and Softness drawn; null where no dot needs it, absent where not made yet.
    */
-  readonly dotted?: { readonly plain?: Uint8Array | null; readonly drawn?: Uint8Array | null };
+  readonly dotted?: Readonly<Record<string, Uint8Array | null>>;
 };
 
 /** Whether these settings reach past the font's own range, so only the stretched font can make them. */
@@ -109,6 +109,20 @@ function attempt<T>(step: () => T): T {
   }
 }
 
+/**
+ * Says in OS/2 how tall the letters stand once their heights moved, as apps that match one font's size to another's
+ * read there, and leaves room for the tallest, which Windows cuts off otherwise. A height kept as a slider stays as named.
+ */
+function tellHeights(os2: Uint8Array, head: Uint8Array, drawn: readonly string[], settings: Readonly<Record<string, AxisSetting>>): void {
+  const v = view(os2), h = view(head);
+  if (v.getUint16(0) >= 2) for (const [tag, at] of [["YTLC", 86], ["YTUC", 88]] as const) {
+    const s = settings[tag];
+    if (drawn.includes(tag) && typeof s === "number") v.setInt16(at, Math.round((v.getInt16(at) * s) / 100));
+  }
+  v.setUint16(74, Math.max(v.getUint16(74), h.getInt16(42)));
+  v.setUint16(76, Math.max(v.getUint16(76), -h.getInt16(38)));
+}
+
 /** `code` is the settings in the name ("wght1100 opsz72"); `style` is what families group by; `weight`, the OpenType weight written into a font that has no Weight of its own. */
 export type BuildNames = { family: string; style: Style; code?: string; menu?: string | undefined; linked?: boolean; signed?: boolean; info?: FontInfo; weight?: number };
 
@@ -120,30 +134,26 @@ export type BuildNames = { family: string; style: Style; code?: string; menu?: s
 export type FontMaker = (settings: Readonly<Record<string, AxisSetting>>, names: BuildNames, subset?: Subset, look?: Partial<Look>, subsetText?: string, drawn?: string) => BuiltFont;
 
 /**
- * The maker of a source's font files. Drawing Serifs and Softness and stretching the font take up
+ * The maker of a source's font files. Drawing the axes Fontbend adds and stretching the font take up
  * to seconds and don't depend on the values, so each is done once and kept for the next settings.
  */
 export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   // HarfBuzz makes a font even from a cut-off file, so a damaged one is stopped here.
   if (!isWholeFont(source.original, source.axes.length > 0)) throw new BuildError("FONT_DAMAGED", "The font file arrived damaged. Reload the page and try again.");
-  const drawnAxes = source.axes.filter((a) => a.synthetic === "drawn");
   /** Whether its letters and its space are all as wide, asked once a space is to change. */
   let columns: boolean | null = null;
-  /** The font to pin, by whether Serifs and Softness are drawn on it, and the same stretched once needed. */
-  const bases = new Map<boolean, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined; lifts?: boolean }>();
+  /** The font to pin, by the axes drawn on it, and the same stretched once needed. */
+  const bases = new Map<string, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined; lifts?: boolean }>();
   return (settings, names, subset = "all", look = {}, subsetText = "", drawnChars = "") => {
     const options = look.options ?? [];
     if (look.effect && Object.values(settings).some(Array.isArray)) throw new BuildError("EFFECT_RANGE", "A font with an effect keeps no sliders.");
     for (const a of source.axes) {
-      // Serifs and Softness are drawn as real axes (core/synth), so they can stay sliders; the other added axes cannot.
+      // Serifs, Softness and the heights are drawn as real axes (core/newaxes), so they can stay sliders; the other added axes cannot.
       if (a.synthetic && a.synthetic !== "drawn" && Array.isArray(settings[a.tag])) throw new BuildError("SYNTHETIC_RANGE", `This font has no ${a.tag} axis of its own, so ${a.tag} can only be set to one value.`);
     }
-    // Once Serifs or Softness moves, both are drawn, as in the preview: Softness rounds a corner by
-    // the edges beside it, which Serifs' points shorten.
-    const draws = drawnAxes.some((a) => settings[a.tag] !== undefined && settings[a.tag] !== a.default);
-    const drawn = draws ? drawnAxes.map((a) => a.tag) : [];
-    const kept = bases.get(draws) ?? { font: attempt(() => drawAxes(source.original, drawn, source.category)), stretched: null, dotted: source.dotted?.[draws ? "drawn" : "plain"] };
-    bases.set(draws, kept);
+    const drawn = drawnTags(source.axes, settings), key = drawn.join();
+    const kept = bases.get(key) ?? { font: attempt(() => drawAxes(source.original, drawn, source.category)), stretched: null, dotted: source.dotted?.[key] };
+    bases.set(key, kept);
     // Only for values past the font's own range or to balance a Width it lacks; inside its range the
     // shipped file is used, as it keeps HVAR and MVAR exactly. Drawn axes stay at their ends.
     const stretched = () => {
@@ -158,7 +168,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     // Letter dots are kept clear, moved and sized on the stretched font, as the preview draws them
     // (core/dots). A font whose dots never come near its letters, with its dots left as drawn, is
     // made as before: from the shipped file inside its range, which keeps HVAR and MVAR.
-    const dotsFont = () => (kept.dotted === undefined ? (kept.dotted = attempt(() => letterDots(stretched()))) : kept.dotted);
+    const dotsFont = () => (kept.dotted === undefined ? (kept.dotted = attempt(() => letterDots(stretched(), drawn))) : kept.dotted);
     const has = (a: Axis) => source.axes.some((b) => b.tag === a.tag);
     const moved = DOT_AXES.some((a) => a !== DOTP && has(a) && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
     const keepDots = has(DOTP) && (settings[DOTP.tag] ?? DOTP.default) === 1 && (kept.lifts ??= ((f) => f !== null && dotsLift(f))(dotsFont()));
@@ -198,6 +208,7 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
     const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);
     if (names.weight) view(os2).setUint16(4, names.weight);
+    if (HEIGHT_AXES.some((a) => drawn.includes(a.tag))) tellHeights(os2, head, drawn, balanced);
     tables.set("OS/2", os2);
     tables.set("head", names.info?.version ? writeRevision(head, names.info.version) : head);
     const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));

@@ -1,4 +1,5 @@
 import type { BuiltFont } from "../core/build";
+import { drawnTags } from "../core/axis";
 import type { CatalogFont } from "../core/catalog";
 import { codingChars } from "../core/coding";
 import type { MadeNames } from "../core/download";
@@ -44,9 +45,7 @@ async function make(run: typeof build, font: CatalogFont, settings: Readonly<Rec
   const original = await fontBytes(font.files.upright).catch(() => {
     throw new MakeError("FONT_FAILED", `${font.family} didn't load`);
   });
-  // Drawn as the download draws it: both once either moves (core/build).
-  const drawn = font.axes.some((a) => a.synthetic === "drawn" && settings[a.tag] !== undefined && settings[a.tag] !== a.default);
-  const dotted = await dottedFonts(font, drawn);
+  const dotted = await dottedFonts(font, drawnTags(font.axes, settings));
   return run({ original, axes: font.axes, category: font.category, dotted, settings: { ...settings }, look: { ...look, options: [...look.options] }, names, subset, subsetText, drawn: Object.keys(font.mixed?.drawings ?? {}).join("") + codingChars(font.mixed?.coding ?? null) + scriptChars(font.mixed?.scripts ?? {}) } satisfies Omit<BuildRequest, "id">);
 }
 

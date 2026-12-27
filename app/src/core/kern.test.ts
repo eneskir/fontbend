@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogFiles, checksumOk, shaper } from "./fixtures";
 import { kernLetters, kernText, pairSubtables, readKerns, SUBTABLE_MAX } from "./kern";
-import { withSynthetic } from "./axis";
+import { drawnTags, withSynthetic } from "./axis";
 import { blankFont } from "./blank";
 import { readFontFile } from "./open";
 import { previewFont } from "./previewFont";
@@ -50,6 +50,6 @@ describe("Pair spacing in a font that had no GPOS", () => {
     expect(readTables(opened.file.bytes).has("GDEF")).toBe(false);
     const kerned = kernLetters(opened.file.bytes, { bA: -40 });
     expect(checksumOk(kerned)).toBe(true);
-    expect(() => previewFont(kerned, withSynthetic(opened.file.axes, false), null, true)).not.toThrow();
+    expect(() => previewFont(kerned, withSynthetic(opened.file.axes, false), null, drawnTags(withSynthetic(opened.file.axes, false)))).not.toThrow();
   });
 });

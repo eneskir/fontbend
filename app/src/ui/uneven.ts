@@ -2,7 +2,7 @@
  * "Find uneven pairs" in the Pair spacing part of the Adjust panel: the pairs that stand out in a font with pair
  * spacing of its own (core/uneven), each with a button that puts it right as if its room had been set by hand.
  */
-import { featureSettings, movesDrawn, setKern, type EditorState } from "../core/editor";
+import { drawnNow, featureSettings, setKern, type EditorState } from "../core/editor";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { lettersOf } from "../core/letters";
 import { baseFont } from "../core/mixing";
@@ -40,7 +40,7 @@ function roomIn(state: EditorState, pairs: readonly string[]): ReadonlyMap<strin
 }
 
 async function look(state: EditorState, text: string): Promise<Uneven[]> {
-  const [bytes, plain] = await Promise.all([fontForLetters(state.font, movesDrawn(state)), fontBytes(state.font.files.upright), loadPreview(state.font)]);
+  const [bytes, plain] = await Promise.all([fontForLetters(state.font, drawnNow(state)), fontBytes(state.font.files.upright), loadPreview(state.font)]);
   const letterOf = lettersOf(bytes, false), values = drawnValues(state), letters: Record<string, Outline> = {};
   for (const c of [...LATIN, ...MARKS, ...OTHERS.flatMap(([script, all]) => (script.test(text) ? [...all] : []))]) {
     const l = letterOf(c, values);
@@ -80,7 +80,7 @@ export function unevenList(store: Store, pick: (pair: string) => void) {
     all.hidden = found.length < 2;
     list.replaceChildren(...found.slice(0, SHOWN).map((f) => {
       const sample = h("button", { class: "pair-sample", type: "button", "aria-label": t("kern.open", { pair: f.pair }), onclick: () => pick(f.pair) }, f.pair);
-      sample.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
+      sample.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s)}`;
       sample.style.fontVariationSettings = drawnSettings(s);
       sample.style.fontFeatureSettings = featureSettings(s);
       return h("li", {}, sample, h("span", { class: "meta" }, t(f.why === "far" ? "kern.far" : "kern.touching")),

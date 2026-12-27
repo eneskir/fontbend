@@ -148,7 +148,7 @@ describe("Turkish i", () => {
   const robotoFile = catalogFiles.find(([f]) => f.startsWith("roboto-flex."))![1];
 
   it("draws Roboto Flex's Turkish i as i in the preview, past the axes' own ends", async () => {
-    const hb = await drawsI(previewFont(robotoFile, roboto.axes, roboto.category, false));
+    const hb = await drawsI(previewFont(robotoFile, roboto.axes, roboto.category, []));
     const gid = hb.glyph("tr", settings);
     expect(gid).not.toBe(hb.own);
     expect(hb.drawing(gid)).toBe(hb.drawing(hb.own));

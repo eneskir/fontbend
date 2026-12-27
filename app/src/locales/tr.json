@@ -195,6 +195,7 @@
   "closeUp.auto": "Otomatik",
   "closeUp.close": "Yakın planı kapat",
   "adjust.keys": "Oklar 1 adım, Shift ile 10, {key} ile 0,1. Home ve End uçlara gider.",
+  "adjust.heights": "Yükseklikler",
   "adjust.dots": "Harf noktalarını ayarla",
   "adjust.dotsTitle": "Harf noktaları",
   "adjust.on": "açık",

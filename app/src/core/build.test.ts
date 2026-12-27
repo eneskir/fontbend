@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
-import { SYNTHETIC_AXES } from "./axis";
+import { drawnTags, SYNTHETIC_AXES } from "./axis";
 import { balanceSettings } from "./balance";
 import { blankFont } from "./blank";
 import { BuildError, fontMaker } from "./build";
@@ -262,7 +262,7 @@ describe("fontMaker with Serifs and Softness", () => {
   const fontCase = (id: string) => {
     const font = parseCatalog(data).fonts.find((f) => f.id === id)!;
     const shipped = catalogFiles.find(([name]) => name.startsWith(`${id}.`))![1];
-    const preview = previewFont(shipped, font.axes, font.category, true);
+    const preview = previewFont(shipped, font.axes, font.category, drawnTags(font.axes));
     const source = { original: shipped, axes: font.axes, category: font.category };
     // One maker for every setting, as the download worker keeps it while the user moves the sliders.
     const maker = fontMaker(hb, source);
@@ -271,7 +271,7 @@ describe("fontMaker with Serifs and Softness", () => {
     /** Every axis's value as the preview draws these settings, the weight balanced as ui/drawn balances it. */
     const values = (settings: Record<string, number>) => ({
       ...Object.fromEntries(font.axes.filter((a) => (a.synthetic !== "switch" && a.synthetic !== "dot") || axesOf(readTables(preview).get("fvar")!).includes(a.tag)).map((a) => [a.tag, a.default])),
-      ...balanceSettings(font.axes, settings, () => (stretched ??= previewFont(shipped, font.axes, font.category, false))),
+      ...balanceSettings(font.axes, settings, () => (stretched ??= previewFont(shipped, font.axes, font.category, []))),
     }) as Record<string, number>;
     /** Each letter's largest gap between the made font and the preview font. */
     const gaps = (settings: Record<string, number>) => {
@@ -317,6 +317,17 @@ describe("fontMaker with Serifs and Softness", () => {
     const settings = { SOFT: 100, wdth: 85 };
     expect(sono.values(settings).wght).not.toBe(sono.font.axes.find((a) => a.tag === "wght")!.default);
     expect(sono.apart(settings)).toEqual([]);
+  });
+
+  it("says how tall the letters stand once their heights moved, and keeps the tallest whole", () => {
+    const told = (settings: Record<string, AxisSetting>) => {
+      const t = readTables(instrument.make(settings)), v = view(t.get("OS/2")!);
+      return { small: v.getInt16(86), capital: v.getInt16(88), room: v.getUint16(74) - view(t.get("head")!).getInt16(42), axes: t.has("fvar") ? axesOf(t.get("fvar")!) : [] };
+    };
+    const was = told({}), now = told({ YTLC: 110, YTUC: 130 });
+    expect(now).toMatchObject({ small: Math.round(was.small * 1.1), capital: Math.round(was.capital * 1.3), axes: [] });
+    expect(now.room).toBeGreaterThanOrEqual(0);
+    expect(told({ YTLC: [75, 120] })).toMatchObject({ small: was.small, axes: ["YTLC"] });
   });
 
   it("leaves no two points of a contour on each other", () => {

@@ -26,7 +26,7 @@ export function exploreMenu(store: Store, kept: () => ReadonlySet<string>, sampl
     picks = Array.from({ length: COUNT }, () => surprise(s, Math.random, fixed));
     grid.replaceChildren(...picks.map((p, i) => h("button", {
       class: "explore-tile", type: "button", "aria-label": t("explore.pick", { n: i + 1 }),
-      style: `font-family: ${sampleFamilies(s.font).replaceAll('"', "'")}; font-variation-settings: ${drawnSettings(p)}; font-feature-settings: ${featureSettings(p) || "normal"}`,
+      style: `font-family: ${sampleFamilies(s).replaceAll('"', "'")}; font-variation-settings: ${drawnSettings(p)}; font-feature-settings: ${featureSettings(p) || "normal"}`,
       onclick: (e: Event) => { (e.currentTarget as HTMLElement).closest<HTMLElement>("[popover]")?.hidePopover(); store.update(() => p); },
     }, words)));
   };

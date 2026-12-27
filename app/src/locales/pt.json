@@ -195,6 +195,7 @@
   "closeUp.auto": "Auto",
   "closeUp.close": "Fechar a vista de perto",
   "adjust.keys": "As setas movem 1 passo, com Shift 10, com {key} 0,1. Home e End vão para as extremidades.",
+  "adjust.heights": "Alturas",
   "adjust.dots": "Ajustar os pontos das letras",
   "adjust.dotsTitle": "Pontos das letras",
   "adjust.on": "ligado",

@@ -2,7 +2,7 @@ import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
-import { drawnMoved, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
+import { drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
 import { afterPause } from "./pause";
 import { withAccented } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
@@ -484,27 +484,30 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   };
 
   // Each font on the way to the one that draws everything: the first look, the shipped file, the stretched
-  // one, then the one with Serifs and Softness drawn. A later one never gives way to an earlier one.
+  // one, then those with axes of Fontbend's drawn. A later one never gives way to an earlier one.
   let shown = 0;
+  const DRAWN = 4; // a font with other axes drawn takes the place of one
   const showFamily = (font: CatalogFont, rank: number, family: string) => {
-    if (store.get().font !== font || rank <= shown) return false;
+    if (store.get().font !== font || rank < shown || (rank === shown && rank < DRAWN)) return false;
     shown = rank;
     sample.style.setProperty("--family", `"${family}"`);
     // Another font's letters stand at another height in a line that keeps its own, which no resize tells of.
     requestAnimationFrame(drawGuides);
     return true;
   };
-  // Asked for once Serifs or Softness moves, as drawing them takes seconds (core/previewFont).
+  // Asked for once an axis Fontbend draws moves, as drawing takes seconds (core/previewFont); other axes start over.
+  let drawnOn = "";
   const draw = (moved: boolean) => {
-    const s = store.get(), font = s.font;
-    const next = stepDrawing(drawing, { type: "settings", wanted: movesDrawn(s), drawnMoved: moved });
+    const s = store.get(), font = s.font, tags = drawnNow(s), family = drawnFamily(font, tags);
+    if (tags.length && family !== drawnOn) { drawnOn = family; drawing = NOT_DRAWN; }
+    const next = stepDrawing(drawing, { type: "settings", wanted: tags.length > 0, drawnMoved: moved });
     if (next === drawing) return;
     const started = drawing = next;
     setStatus();
-    loadDrawn(font).then(() => {
+    loadDrawn(font, tags).then(() => {
       if (drawing !== started) return;
       drawing = stepDrawing(drawing, { type: "done" });
-      if (showFamily(font, 4, drawnFamily(font))) fillAxes(true);
+      if (showFamily(font, DRAWN, family)) fillAxes(true);
       setStatus();
     }, (e: unknown) => {
       if (drawing !== started) return;

@@ -8,7 +8,7 @@ import { beforeAll, describe, it } from "vitest";
 import { fontMaker } from "./build";
 import { glyphMap } from "./cmap";
 import { parseCatalog } from "./catalog";
-import { withSynthetic } from "./axis";
+import { drawnTags, withSynthetic } from "./axis";
 import { catalogFiles, only, subsetWasm } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
 import { readFontFile } from "./open";
@@ -70,7 +70,7 @@ describe.skipIf(!dir)("made fonts", () => {
     const maker = fontMaker(hb, { original: file, category: font.category, axes: font.axes });
     const own = font.axes.filter((a) => !a.synthetic);
     const write = writer(font.id);
-    write("preview", previewFont(file, font.axes, font.category, false));
+    write("preview", previewFont(file, font.axes, font.category, []));
     write("min", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("max", maker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
     const options = letterOptions(file).map((o) => o.tag);
@@ -90,7 +90,7 @@ describe.skipIf(!dir)("made fonts", () => {
     if (drawnAxes.length) write("variable-drawn", maker(Object.fromEntries([...own.map((a) => [a.tag, [a.min, (a.min + a.max) / 2] as [number, number]]), ...drawnAxes.map((a) => [a.tag, [a.min, a.max] as [number, number]])]), names).bytes);
     const next = fonts[(k + 1) % fonts.length]!, donor = catalogFiles.find(([f]) => f.startsWith(`${next.id}.`))![1];
     const mixed = kernLetters(followAccents(tweakLetters(drawLetters(mixLetters(file, [{ bytes: donor, chars: "agR7" }]), DRAWN), { a: { size: 130, width: 80, up: -40, left: 20, right: 60 }, n: { size: 90, width: 120, up: 30, left: -20, right: 0 } }), new Set(["a", "g", "R", "7", "b", "n"])), { AV: -60, To: 40, "a\u{E000}": 100 }), mixMaker = fontMaker(hb, { original: mixed, category: font.category, axes: font.axes });
-    write("mix-preview", previewFont(mixed, font.axes, font.category, false));
+    write("mix-preview", previewFont(mixed, font.axes, font.category, []));
     write("mix-min", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.min])), names).bytes);
     write("mix-max", mixMaker(Object.fromEntries(font.axes.map((a) => [a.tag, a.max])), names).bytes);
     write("stencil", mixMaker({}, names, "all", { effect: { id: "stencil", values: [120] } }).bytes);
@@ -154,7 +154,7 @@ describe.skipIf(!dir)("made fonts", () => {
     const plain = hb.instance(file, Object.fromEntries(own.map((a) => [a.tag, a.default])), {}, null), opened = await readFontFile(plain, async (b) => b);
     if (!opened.ok) throw new Error(`${font.id} as one drawing: ${opened.problem.kind}`);
     const axes = withSynthetic([...opened.file.axes, ...(opened.file.weight ? [opened.file.weight] : [])], false), drawing = fontMaker(hb, { original: opened.file.bytes, category: null, axes });
-    write("drawing-preview", previewFont(opened.file.bytes, axes, null, true));
+    write("drawing-preview", previewFont(opened.file.bytes, axes, null, drawnTags(axes)));
     write("drawing", drawing({}, names).bytes);
     write("drawing-min", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.min])), names).bytes);
     write("drawing-max", drawing(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names, "all", { tracking: 300, leading: 300 }).bytes);
@@ -171,7 +171,7 @@ describe.skipIf(!dir)("made fonts", () => {
     if (!blank.ok) throw new Error(`the blank alphabet: ${blank.problem.kind}`);
     const blankAxes = withSynthetic(blank.file.axes, false), filled = kernLetters(drawLetters(blank.file.bytes, DRAWN), { bA: -40 });
     const blankMaker = fontMaker(hb, { original: filled, category: null, axes: blankAxes });
-    writeFileSync(`${dir}/blank--preview.ttf`, previewFont(filled, blankAxes, null, true));
+    writeFileSync(`${dir}/blank--preview.ttf`, previewFont(filled, blankAxes, null, drawnTags(blankAxes)));
     writeFileSync(`${dir}/blank--min.ttf`, blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.min])), names).bytes);
     const blankMax = blankMaker(Object.fromEntries(blankAxes.map((a) => [a.tag, a.max])), names, "basic").bytes;
     writeFileSync(`${dir}/blank--max.ttf`, blankMax);

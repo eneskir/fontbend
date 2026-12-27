@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reach } from "./axis";
 import { parseCatalog } from "./catalog";
 import { LANGS, useLang } from "../i18n";
-import { BIG_SLIDERS, axisCode, axisLabel, bigSliders, fineStep, fingerHold, flipped, fontAxes, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "./sliders";
+import { BIG_SLIDERS, axisCode, axisLabel, bigSliders, fineStep, fingerHold, flipped, fontAxes, heightAxes, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "./sliders";
 import data from "../catalog.json";
 
 const fonts = parseCatalog(data).fonts;
@@ -54,11 +54,13 @@ describe("font axes", () => {
 
   it("name every axis of every catalog font, Roboto Flex's parametric ones by the font's own names", () => {
     expect(fontAxes(font("fraunces")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Wonky"]);
-    expect(fontAxes(font("roboto-flex")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Grade", "Thick stroke", "Thin stroke", "Counter width",
-      "Uppercase height", "Lowercase height", "Ascender height", "Descender depth", "Figure height"]);
+    expect(fontAxes(font("roboto-flex")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Grade", "Thick stroke", "Thin stroke", "Counter width"]);
+    const heights = ["Uppercase height", "Lowercase height", "Ascender height", "Descender depth"];
+    expect(heightAxes(font("roboto-flex")).map((a) => axisLabel(a.tag))).toEqual([...heights, "Figure height"]);
+    expect(heightAxes(font("fraunces")).map((a) => axisLabel(a.tag))).toEqual(heights);
     for (const lang of LANGS) {
       useLang(lang.code);
-      for (const f of fonts) for (const a of fontAxes(f)) expect(axisLabel(a.tag), `${lang.code} ${f.id} ${a.tag}`).not.toBe(a.tag);
+      for (const f of fonts) for (const a of [...fontAxes(f), ...heightAxes(f)]) expect(axisLabel(a.tag), `${lang.code} ${f.id} ${a.tag}`).not.toBe(a.tag);
     }
     useLang("en");
   });

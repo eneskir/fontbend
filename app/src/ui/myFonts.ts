@@ -5,7 +5,7 @@
  * font list or from a file.
  */
 import type { Catalog } from "../core/catalog";
-import { axisValue, featureSettings, movesDrawn, pictured, variationSettings, type EditorState } from "../core/editor";
+import { axisValue, drawnNow, featureSettings, movesDrawn, pictured, variationSettings, type EditorState } from "../core/editor";
 import { FAMILY_MAX } from "../core/download";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
@@ -161,10 +161,11 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     const synthetic = (tag: string) => s.font.axes.some((a) => a.tag === tag && a.synthetic === "map");
     const scale = synthetic("wdth") ? axisValue(s, "wdth") / 100 : 1, slant = synthetic("slnt") ? axisValue(s, "slnt") : 0;
     if (scale !== 1 || slant !== 0) sample.style.transform = `scaleX(${scale}) skewX(${slant}deg)`;
-    // Serifs and Softness show once the preview has drawn them, with every added axis in the font;
+    // The axes Fontbend draws show once the preview has drawn them, with every added axis in the font;
     // a font is never drawn just for its thumbnail, as that takes seconds.
-    if (movesDrawn(s) && !s.settings.effect) startedLoad(drawnFamily(s.font))?.then(() => {
-      sample.style.fontFamily = `"${drawnFamily(s.font)}"`;
+    const family = drawnFamily(s.font, drawnNow(s));
+    if (movesDrawn(s) && !s.settings.effect) startedLoad(family)?.then(() => {
+      sample.style.fontFamily = `"${family}"`;
       sample.style.fontVariationSettings = drawnSettings(s);
       sample.style.transform = "";
     }, () => {});

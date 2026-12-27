@@ -22,8 +22,8 @@ import { deltasFor, readTuples, scalar, type Tuple } from "./variation";
 /** Where a glyph's origin and advance lie along x, at a master. */
 export type Frame = { readonly left: number; readonly right: number };
 
-/** What the axis end draws: a new place for each point of an outline, in its frame. */
-export type Drawing = (outline: Glyph, frame: Frame) => readonly { readonly x: number; readonly y: number }[];
+/** What the axis end draws: a new place for each point of an outline, in its frame. `coords`: the master's, empty for the default. */
+export type Drawing = (outline: Glyph, frame: Frame, coords?: readonly number[]) => readonly { readonly x: number; readonly y: number }[];
 
 /** One end of a new axis: its index among the font's axes with it, their count, and the side. */
 export type AxisEnd = { readonly axis: number; readonly total: number; readonly sign: 1 | -1 };
@@ -78,7 +78,7 @@ export function endTuples(glyph: Glyph, tuples: readonly Tuple[], draw: Drawing,
   }));
   // weight[t][u]: how much tuple u applies at tuple t's peak (1 for t itself).
   const weight = tuples.map((t) => tuples.map((u) => scalar(u, t.peak)));
-  const missing = (w: readonly number[] | null): [number[], number[]] => {
+  const missing = (w: readonly number[] | null, coords: readonly number[]): [number[], number[]] => {
     const xs = glyph.points.map((p) => p.x), ys = glyph.points.map((p) => p.y);
     let { left, right } = frame;
     w?.forEach((s, u) => {
@@ -88,15 +88,15 @@ export function endTuples(glyph: Glyph, tuples: readonly Tuple[], draw: Drawing,
       left += s * moves[u]![0]!;
       right += s * moves[u]![1]!;
     });
-    const to = draw({ points: glyph.points.map((p, i) => ({ x: xs[i]!, y: ys[i]!, on: p.on })), ends: glyph.ends }, { left, right });
+    const to = draw({ points: glyph.points.map((p, i) => ({ x: xs[i]!, y: ys[i]!, on: p.on })), ends: glyph.ends }, { left, right }, coords);
     if (to.length !== n) fail(`the drawing has ${to.length} points, the outline ${n}`);
     return [to.map((p, i) => p.x - xs[i]!), to.map((p, i) => p.y - ys[i]!)];
   };
 
-  const [bx, by] = missing(null).map((d) => d.map(Math.round)) as [number[], number[]];
+  const [bx, by] = missing(null, []).map((d) => d.map(Math.round)) as [number[], number[]];
   const solved: ([number[], number[]] | null)[] = tuples.map(() => null);
   for (const t of order(weight)) {
-    const [mx, my] = missing(weight[t]!);
+    const [mx, my] = missing(weight[t]!, tuples[t]!.peak);
     for (let i = 0; i < n; i++) { mx[i]! -= bx[i]!; my[i]! -= by[i]!; }
     weight[t]!.forEach((s, u) => {
       const e = solved[u];

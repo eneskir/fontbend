@@ -36,6 +36,9 @@ describe("letters that follow the ones drawn by hand", () => {
     for (const more of [{}, own]) for (const by of [60, -60]) expect(gap(plain + by, "ĺ", "l", more)).toBeCloseTo(gap(plain, "ĺ", "l", more), 0);
     // Over a small letter the user's own sign stands where they drew it.
     expect(gap(540, "í", "ı", own)).toBe(60);
+    // Drawn over letters far lower than the alphabet's, it clears a capital as well.
+    const low: Shape = { ink: "add", nodes: sign.nodes.map((p) => ({ ...p, y: p.y - 230 })) }, sunk = { x: stem(300), "´": { ...drawnOutline({ shapes: [low], advance: 80 })!, shapes: [low] } };
+    expect([gap(300, "í", "ı", sunk), gap(700, "Í", "I", sunk)]).toEqual([70, 70]);
     // One below stays where it is.
     expect(boxOf(kitLetters(KIT, { l: stem(plain + 60) }, ["ļ"]).get("ļ")!.shapes)!.b).toBe(boxOf(kitLetters(KIT, { l: stem(plain) }, ["ļ"]).get("ļ")!.shapes)!.b);
   });

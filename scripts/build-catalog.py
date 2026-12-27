@@ -140,6 +140,8 @@ def break_points(path: str, named: str) -> dict:
     (app/src/core/stretch.ts); a side with no range of its own mirrors the other end. A letter breaks
     where a contour turns inside out."""
     font = TTFont(path)
+    if "fvar" not in font:
+        return {}
     pins = {a.axisTag: a.defaultValue for a in font["fvar"].axes}
     base = outlines(instancer.instantiateVariableFont(TTFont(path), pins))
     glyph_of = font.getBestCmap()
@@ -173,7 +175,7 @@ def describe(path: str) -> dict:
         "licenseDescription": name.getDebugName(13) or "",
         "trademark": bool((name.getDebugName(7) or "").strip()),
         "glyphs": font["maxp"].numGlyphs,
-        "axes": [{"tag": a.axisTag, "min": a.minValue, "default": a.defaultValue, "max": a.maxValue} for a in font["fvar"].axes],
+        "axes": [{"tag": a.axisTag, "min": a.minValue, "default": a.defaultValue, "max": a.maxValue} for a in (font["fvar"].axes if "fvar" in font else [])],
         "missingTurkish": [c for c in TURKISH if ord(c) not in cmap],
     }
 

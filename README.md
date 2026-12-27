@@ -16,7 +16,7 @@ Or draw your own, point by point or with a brush. A click on a photo of letterin
   <img src=".github/pictures/draw-en-light.png" alt="The letter a open in the Draw view with its points">
 </picture>
 
-Saw a word you like on a sign? Give Fontbend the picture and it finds the nearest of 348 fonts.
+Saw a word you like on a sign? Give Fontbend the picture and it finds the nearest of 398 fonts.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-en-dark.png">
@@ -56,7 +56,7 @@ node fontbend.mjs make harbor.json
 
 fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every build makes both from the repository's `app/src/catalog.json`, `app/src/own.json` and `app/src/library.json`, so they are not copies of them.
 
-- `llms.txt`: what Fontbend is, what each of 35 fonts suits, its axes and a settings link to try it, then the ids of the others.
+- `llms.txt`: what Fontbend is, what each of 85 fonts suits, its axes and a settings link to try it, then the ids of the others.
 - `catalog.json`: every font with its axes, at `schemaVersion` 1. The version goes up when a field changes meaning or is removed.
 
 | Field | What it holds |

@@ -23,7 +23,7 @@ const OWN_SHOWN = 6;
 const SVG = "http://www.w3.org/2000/svg";
 
 /** A library font's letters for its cell, on the same line as the letters the catalog's cells set in text: 28 px letters in 32 px. */
-function cellLetters({ width, path }: NonNullable<CatalogFont["cell"]>): SVGElement {
+function cellLetters(width: number, path: string): SVGElement {
   const svg = document.createElementNS(SVG, "svg"), letters = document.createElementNS(SVG, "path");
   svg.setAttribute("viewBox", `0 -920 ${width} 1143`);
   svg.setAttribute("class", "font-cell-letters");
@@ -62,7 +62,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   const buttons = new Map<string, HTMLButtonElement>();
   const item = (font: CatalogFont) => {
     // A cell: "Ag" in the font, its name under it in the interface's (design 19.12, Kasa).
-    const sample = font.cell ? cellLetters(font.cell) : h("span", { class: "font-cell-sample", "aria-hidden": "true" }, "Ag");
+    const sample = font.cell ? cellLetters(font.cell.width, font.cell.path) : font.own ? cellLetters(1, "") : h("span", { class: "font-cell-sample", "aria-hidden": "true" }, "Ag");
     const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) },
       sample, h("span", { class: "font-cell-name" }, font.family));
     buttons.set(font.id, button);
@@ -180,6 +180,9 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   store.subscribe((now, before) => { if (now.font !== before.font) { mark(); narrow(); } });
   // The library comes after the page's own work, and a search typed meanwhile is made again over it.
   const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
+  idle(() => import("../ownCells.json").then(({ default: cells }) => {
+    for (const [id, [width, path]] of Object.entries(cells as unknown as Record<string, [number, string]>)) buttons.get(id)?.firstElementChild?.replaceWith(cellLetters(width, path));
+  }, (e: unknown) => console.warn("Fontbend couldn't load the letters of its fonts' cells:", e)));
   idle(() => loadLibrary(catalog).then(addLibrary, (e: unknown) => console.warn("Fontbend couldn't load its library of fonts:", e)));
 
   // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.

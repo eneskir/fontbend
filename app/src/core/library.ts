@@ -26,7 +26,8 @@ type Entry = {
   readonly script?: string;
   /** How many bytes its Latin letters take in the file of letters; none where a picture isn't compared with it. */
   readonly letters?: number;
-  readonly cell: readonly [width: number, path: string];
+  /** Fontbend's own fonts past the first few keep theirs in ownCells.json, which waits until the page is up. */
+  readonly cell?: readonly [width: number, path: string];
   /** The first look of one of Fontbend's own: its file and the letters it draws. */
   readonly first?: readonly [path: string, text: string];
 };
@@ -75,14 +76,14 @@ export function parseLibrary(data: unknown, taken: Iterable<string> = [], own = 
     if (!e.family || !e.copyright || !(e.glyphs > 0)) fail("no family name, copyright line or glyph count");
     if (/reserved\s+font\s+names?/i.test(e.copyright)) fail("declares a Reserved Font Name");
     if (e.files.length < 1 || e.files.length > 2 || e.files.some(([source, bytes, sha]) => !source.startsWith(home) || !(bytes > 0) || !/^[0-9a-f]{8}(-[0-9a-f]{8}){7}$/.test(sha))) fail("bad files");
-    if (!(e.cell[0] > 0) || !e.cell[1]) fail("no outline for its cell");
+    if (e.cell ? !(e.cell[0] > 0) || !e.cell[1] : !own) fail("no outline for its cell");
     if (own !== !!e.first) fail("only Fontbend's own fonts have a first look");
     const axes = e.axes.flatMap((raw) => {
       const axis = axisOf(e, raw);
       if (!axis) fail(`bad axis ${JSON.stringify(raw)}`);
       return axis ? [axis] : [];
     });
-    if (axes.length === 0) fail("not a variable font");
+    if (axes.length === 0 && !own) fail("not a variable font");
     if (axes.some((a) => a.tag === "wght") === (e.weight !== undefined)) fail("names its one weight only when it has no Weight axis");
     const [upright, italic] = e.files.map(([source, bytes, sha], i): FontFile => ({ path: libraryPath(e.id, sha, i === 1), source, bytes }));
     return {
@@ -90,7 +91,7 @@ export function parseLibrary(data: unknown, taken: Iterable<string> = [], own = 
       axes: withSynthetic(e.weight === undefined ? axes : [...axes, drawnWeight(e.weight)], SERIFED.has(category)),
       files: italic ? { upright: upright!, italic } : { upright: upright! },
       licenseFile: `catalog/${e.id}/OFL.txt`,
-      cell: { width: e.cell[0], path: e.cell[1] },
+      ...(e.cell && { cell: { width: e.cell[0], path: e.cell[1] } }),
       ...(e.script !== undefined && { script: e.script }),
       ...(e.first && { own: true, firstLook: { path: e.first[0], text: e.first[1] } }),
     };

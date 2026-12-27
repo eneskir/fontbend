@@ -38,6 +38,9 @@ FONTS = {
     "flatbed-wide": ("sans", 600, 900),
     "hitchpost": ("display", 100, 200),
     "low-battery": ("display", 300, 900),
+    "kerfblock": ("display", 100, 400),
+    "slatgate": ("display", 300, 900),
+    "loopwire": ("display", 100, 200),
 }
 # Its strokes are thin upright and thick level, so its alphabet counts as a Thin, which nobody would call it.
 NAMED = {"hitchpost": 400}

@@ -83,16 +83,20 @@ function topApart(glyph: Glyph): readonly [readonly number[], readonly number[]]
   return over < 1 ? null : [tall.slice(0, over).map(({ k }) => k).sort((a, b) => a - b), tall.slice(over).map(({ k }) => k).sort((a, b) => a - b)];
 }
 
+/** Letters with a dot over them, their accents apart. */
+const DOTTED = /[ij\u0307\u0308]/u;
+
 /** Two dots run together long before their letter does, so what stands above it moves by itself; as one where that changes the letter's look. */
-function moves(glyph: Glyph, made: Strokes, by: number, advance: number): Moves {
+function moves(glyph: Glyph, made: Strokes, by: number, advance: number, c: string): Moves {
   const apart = by ? topApart(glyph) : null;
   if (!apart) return movesOf(glyph, made, by, advance);
   const from = (k: number) => (k ? glyph.ends[k - 1]! + 1 : 0), dx: number[] = [], dy: number[] = [];
-  const alone = (contours: readonly number[]): Part => {
+  // A letter cut into bands has pieces as low as a dot or a dash, which are neither.
+  const sign = !/[\p{L}\p{N}]/u.test(c), alone = (contours: readonly number[], signs: boolean): Part => {
     const at = contours.flatMap((k) => Array.from({ length: glyph.ends[k]! + 1 - from(k) }, (_, i) => from(k) + i)), points = at.map((i) => glyph.points[i]!);
     let end = -1;
-    return { at, points, m: movesOf({ points, ends: contours.map((k) => (end += glyph.ends[k]! + 1 - from(k))) }, made, by, advance) };
-  }, letter = alone(apart[0]), over = alone(apart[1]);
+    return { at, points, m: movesOf({ points, ends: contours.map((k) => (end += glyph.ends[k]! + 1 - from(k))) }, made, by, advance, signs) };
+  }, letter = alone(apart[0], sign), over = alone(apart[1], sign || DOTTED.test(c.normalize("NFD")));
   const middle = ({ points, m }: Part, share: number) => { const xs = points.map((p, i) => p.x + m.dx[i]! * share); return (Math.min(...xs) + Math.max(...xs)) / 2; }, shift = Math.round(middle(letter, 1) - middle(letter, 0) - middle(over, 1) + middle(over, 0));
   for (const [{ at, m }, x] of [[letter, 0], [over, shift]] as const) at.forEach((to, i) => { dx[to] = m.dx[i]! + x; dy[to] = m.dy[i]!; });
   const out = { dx, dy, width: letter.m.width, short: !!letter.m.short || !!over.m.short }, was = looks(glyph), now = looks(moved(glyph, out));
@@ -100,10 +104,11 @@ function moves(glyph: Glyph, made: Strokes, by: number, advance: number): Moves 
 }
 type Part = { readonly at: readonly number[]; readonly points: Glyph["points"]; readonly m: Moves };
 
-function movesOf(glyph: Glyph, made: Strokes, by: number, advance: number): Moves {
+/** `signs`: it may be a dot or a dash, which grow their own way. */
+function movesOf(glyph: Glyph, made: Strokes, by: number, advance: number, signs = true): Moves {
   const steps = Math.max(1, Math.ceil(Math.abs(by) / (AT_ONCE * made.stem)));
   const large = { ...made, xHeight: made.xHeight * FINE, capital: made.capital * FINE };
-  const sign = signOf({ points: glyph.points.map((p) => ({ ...p, x: p.x * FINE, y: p.y * FINE })), ends: glyph.ends }, large);
+  const sign = !signs ? null : signOf({ points: glyph.points.map((p) => ({ ...p, x: p.x * FINE, y: p.y * FINE })), ends: glyph.ends }, large);
   const step = (points: Glyph["points"], wide: number, k: number) => reweighed({ points, ends: glyph.ends }, { ...large, stem: (made.stem + (2 * by * k) / steps) * FINE }, (by * FINE) / steps, { left: 0, right: wide }, THIN * large.capital, sign);
   type At = { readonly points: Glyph["points"]; readonly wide: number };
   const way: At[] = [{ points: glyph.points.map((p) => ({ ...p, x: p.x * FINE, y: p.y * FINE })), wide: advance * FINE }];
@@ -156,13 +161,13 @@ const short = new WeakSet<Drawing>();
 /** Whether a drawing that `heavier` made stopped before its weight, as its strokes would have parted or run together. */
 export const stopped = (d: Drawing): boolean => short.has(d);
 
-/** A drawing with each edge of its strokes `by` further out (thousandths of an em), beside letters like `made`. */
-export function heavier(drawing: Outline, made: Strokes, by: number): Drawing {
-  const all = known.get(drawing) ?? new Map<string, Drawing>(), key = JSON.stringify([made, by]), had = all.get(key);
+/** A drawing with each edge of its strokes `by` further out (thousandths of an em), beside letters like `made`; `c`: what it is a drawing of. */
+export function heavier(drawing: Outline, made: Strokes, by: number, c = ""): Drawing {
+  const all = known.get(drawing) ?? new Map<string, Drawing>(), key = JSON.stringify([made, by, c]), had = all.get(key);
   if (had) return had;
   const glyph = readOutline(drawing.d, 1000);
   if (!glyph) return drawing;
-  const m = moves(glyph, made, by, drawing.advance), to = moved(glyph, m), out: Drawing = { d: pathOf(to), shapes: shapesAt(to, glyph), advance: Math.round(drawing.advance + m.width) };
+  const m = moves(glyph, made, by, drawing.advance, c), to = moved(glyph, m), out: Drawing = { d: pathOf(to), shapes: shapesAt(to, glyph), advance: Math.round(drawing.advance + m.width) };
   if (m.short) short.add(out);
   if (all.size >= KNOWN) all.clear();
   known.set(drawing, all.set(key, out));
@@ -189,7 +194,7 @@ export function followWeight(font: Uint8Array, plain: Uint8Array, homes: Homes, 
     const small = measure(at(along(home)), true), big = measure(at(along(home)), false);
     const made: Strokes = { xHeight: (small ?? here).tall, capital: (big ?? here).tall, stem: here.stem, level: here.level, fixed, lean: here.lean };
     const stops = [...new Set([0, home, ...turns, ...(axis.min < axis.def ? [-ONE] : []), ...(axis.max > axis.def ? [ONE] : [])])].sort((a, b) => a - b);
-    const drawn = stops.map((s) => (s === home ? { dx: glyph.points.map(() => 0), dy: glyph.points.map(() => 0), width: 0 } : moves(glyph, made, ((look(s) ?? here).stem - here.stem) / 2, advance)));
+    const drawn = stops.map((s) => (s === home ? { dx: glyph.points.map(() => 0), dy: glyph.points.map(() => 0), width: 0 } : moves(glyph, made, ((look(s) ?? here).stem - here.stem) / 2, advance, c)));
     const base = drawn[stops.indexOf(0)]!, data = encodeSimple(moved(glyph, base), true);
     replaced.set(g, { data, lsb: view(data).getInt16(2) });
     advances.set(g, advance + base.width);

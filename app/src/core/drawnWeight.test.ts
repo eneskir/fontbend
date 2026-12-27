@@ -70,6 +70,15 @@ describe("letters drawn by hand at the font's other weights", () => {
     expect(Math.abs(side(ring + dots) - side(ring))).toBeLessThan(2);
   });
 
+  it("thickens a letter cut into bands as one that is whole, and none of its bands as a dash", () => {
+    const made = { xHeight: 500, capital: 700, stem: 100, level: 1, fixed: false, lean: 0 };
+    const box = (l: number, b: number, r: number, t: number) => `M${l} ${b}L${l} ${t}L${r} ${t}L${r} ${b}Z`;
+    const banded = ([[0, 130], [160, 290], [320, 700]] as const).map(([b, t]) => box(50, b, 150, t)).join(""), foot = box(40, 0, 400, 100) + box(170, 140, 270, 700);
+    const wide = (d: string, y: number, c: string) => { const [a, b] = inkAt(readOutline(heavier({ d, advance: 440 }, made, 40, c).d, 1000)!, y)[0]!; return b - a; };
+    for (const y of [60, 220, 500]) expect(Math.abs(wide(banded, y, "l") - 180), `band at ${y}`).toBeLessThanOrEqual(3);
+    expect(wide(foot, 50, "Z")).toBeGreaterThan(425);
+  });
+
   it("keeps a dot round and a dash as long, and says when a letter stops on the way", () => {
     const made = { xHeight: 500, capital: 700, stem: 100, level: 1, fixed: false, lean: 0 };
     const box = (l: number, b: number, r: number, t: number) => `M${l} ${b}L${l} ${t}L${r} ${t}L${r} ${b}Z`;

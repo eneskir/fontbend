@@ -6,8 +6,9 @@ import { BLANK_CHARS } from "./blank";
 import { CAP, KIT, KIT_CHARS, KIT_RANGE, kitLetters, rootOf, drawnOf, type Kit } from "./kit";
 import type { Drawing, Drawings } from "./draw";
 import { withDotless } from "./ownAccents";
-import { boxOf, flipped, moveNodes } from "./shapeEdit";
-import { drawnOutline, type Drawn } from "./shapes";
+import { handOf, mapped, SHEET_SIGNS, sheetSigns } from "./ownSigns";
+import { boxOf, flipped, inkBoxOf, moveNodes } from "./shapeEdit";
+import { drawnOutline, type Drawn, type Shape } from "./shapes";
 
 /** How wide the ink of the outline `d` is where the line at `at` first meets it; null where it meets none. */
 function strokeAt(d: string, at: number, upright: boolean): number | null {
@@ -58,6 +59,36 @@ export function withAccented(own: Drawings): Drawings {
   if (!missing.length) return all;
   const made = [...kitLetters(guideKit(own), all, missing)].flatMap(([c, letter]): [string, Drawing][] => { const o = drawnOutline(letter); return o ? [[c, { ...o, shapes: letter.shapes }]] : []; });
   return { ...all, ...Object.fromEntries(made) };
+}
+
+/** What the alphabet's own rules (core/kit) make of signs drawn by hand, and what each needs. */
+const FOLLOW: Readonly<Record<string, string>> = {
+  ":": ".", ";": ".,", "…": ".", "·": ".", ")": "(", "]": "[", "}": "{", ">": "<", "‹": "›", "›": "‹", "«": "‹", "»": "‹", "‚": ",", "„": ",", "’": ",", "”": ",", "‘": ",", "“": ",", "¡": "!", "¿": "?",
+  "¹": "1", "²": "2", "³": "3", "ª": "a", "º": "o",
+};
+/** The room beside a sign, as a sheet's reader leaves it (core/handwriting); lines that go on into the next have little. */
+const ROOM = 60, ON = 10;
+
+/** The signs that follow from those in `own` and are not among them, as they would have been written: what the handwriting sheets leave out. */
+export function signsFrom(own: Drawings): Drawings {
+  const kit = guideKit(own), to = (shapes: readonly Shape[], x: number, y: number) => mapped(shapes, (a, b) => [a + x, b + y]);
+  const made = new Map<string, readonly Shape[]>(Object.entries(sheetSigns(handOf(own, to, { small: kit.small, capital: CAP }, { stem: kit.stem, bar: kit.bar, small: Math.min(kit.stem * 1.34, Math.max(kit.stem, 205)) }), { small: kit.small, capital: CAP })).map(([c, s]) => [c, s.shapes]));
+  const outline = (c: string, shapes: readonly Shape[]): [string, Drawing][] => {
+    const box = inkBoxOf(shapes), room = c === "_" ? ON : ROOM, o = box && drawnOutline({ shapes: to(shapes, room - box.l, 0), advance: box.r - box.l + 2 * room });
+    return o ? [[c, o]] : [];
+  };
+  const first = Object.fromEntries([...made].flatMap(([c, shapes]) => outline(c, shapes))), all = { ...first, ...own };
+  const rest = Object.keys(FOLLOW).filter((c) => !all[c] && [...FOLLOW[c]!].every((from) => all[from]));
+  // Only what they are made of and what says how tall the letters are: reading every letter for its accent takes far longer.
+  const near = Object.fromEntries(["x", "H", ...rest.flatMap((c) => [...FOLLOW[c]!])].flatMap((c) => (all[c] ? [[c, all[c]!]] : [])));
+  return { ...first, ...Object.fromEntries([...kitLetters(kit, near, rest)].flatMap(([c, { shapes }]) => outline(c, shapes))) };
+}
+
+/** `own` with letters written on a sheet, and the signs that follow from them; one that followed from what was there before is made anew. */
+export function withWritten(own: Drawings, written: Drawings): Drawings {
+  const follows = new Set([...SHEET_SIGNS, ...Object.keys(FOLLOW)]), before = signsFrom(Object.fromEntries(Object.entries(own).filter(([c]) => !follows.has(c))));
+  const drawn = { ...Object.fromEntries(Object.entries(own).filter(([c, o]) => before[c]?.d !== o.d)), ...written };
+  return { ...drawn, ...signsFrom(drawn) };
 }
 
 /** How a letter turns into another: as it is, turned over left to right, top to bottom, or both. */

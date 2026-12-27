@@ -6,6 +6,7 @@ import { drawable, inOrder, type Drawing } from "./draw";
 import { weighs } from "./drawnWeight";
 import { effectText, type Effect } from "./effects";
 import { kitText, type Kit } from "./kit";
+import { withWritten } from "./fromBlank";
 import { codingText, type Coding } from "./coding";
 import type { Script } from "./scripts";
 import { AMOUNT, livingText, type Living } from "./living";
@@ -215,9 +216,9 @@ export function setLiving(state: EditorState, living: Living | null, fonts: read
   return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, living } };
 }
 
-/** Written letters in their places. Where some were written more than once, the letters go through their shapes as they repeat (core/living), each only a little changed. */
+/** Written letters in their places, and the signs that follow from them (core/fromBlank). Where some were written more than once, the letters go through their shapes as they repeat (core/living), each only a little changed. */
 export function setHandwriting(state: EditorState, written: Readonly<Record<string, Drawing>>): EditorState {
-  const next = setDrawings(state, written);
+  const next = setDrawings(state, withWritten(state.settings.drawings, written));
   if (next.settings.living || !Object.keys(written).some(variantOf)) return next;
   const living: Living = { kind: "hand", amount: AMOUNT.min };
   return { ...next, font: withOwn(next.font, { living }), settings: { ...next.settings, living } };

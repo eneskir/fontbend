@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HAND_LANGS, handKeys, handPages, keysOf, OLD_PAGES, pageNumber } from "./handSheets";
 import { HAND_LINES, handBox, readPage, SHEET, templateSvg, type Gray } from "./handwriting";
 import { charName } from "./draw";
-import { paper, photo, WRITTEN } from "./handPaper.fixture";
+import { paper, photo, printed, WRITTEN } from "./handPaper.fixture";
 import { GROUPS } from "./charcheck";
 import { variantKey } from "./variants";
 
@@ -17,7 +17,7 @@ describe("Handwriting template", () => {
     const names = { Czech: "cs", French: "fr", German: "de", Polish: "pl", Portuguese: "pt", Spanish: "es", Turkish: "tr" } as const;
     for (const [name, lang] of Object.entries(names)) {
       const keys = handKeys(lang, 1);
-      expect([name, GROUPS.find((g) => g.name === name)!.letters.filter((c) => !keys.includes(c))]).toEqual([name, []]);
+      expect([name, GROUPS.find((g) => g.name === name)!.letters.filter((c) => /\p{L}/u.test(c) && !keys.includes(c))]).toEqual([name, []]);
     }
     for (const lang of HAND_LANGS) {
       const keys = handKeys(lang, 3);
@@ -98,6 +98,16 @@ describe("Reading a written page", () => {
       return Object.keys(read.outlines);
     });
     expect(taken.sort()).toEqual(Object.keys(written).sort());
+  });
+
+  it("still reads a page of the first sheets, with boxes for signs that are made now", () => {
+    // The second French page as it was printed.
+    const keys = [..."vwxyzàâæçéèêëîïôœùûüÿ0123456789.,:;!?'\"-()&@#%$€/+=*«»", ...[..."abcdefghi"].map((c) => variantKey(c, 1))];
+    const written = { ":": WRITTEN.i!, "=": WRITTEN.x!, ")": WRITTEN.l!, "é": WRITTEN.O!, [variantKey("i", 1)]: WRITTEN.i! };
+    const read = readPage(photo(printed(keys, 5 * 16 + 1, written), 1500, 2000, tilted));
+    if (!read.ok) throw new Error(read.problem);
+    expect(read.keys).toEqual(keys);
+    expect(Object.keys(read.outlines).sort()).toEqual(Object.keys(written).sort());
   });
 
   it("still reads the pages printed before the languages came", () => {

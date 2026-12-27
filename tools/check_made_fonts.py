@@ -4,6 +4,7 @@ breaks the OpenType rules, which other programs may read wrongly, so it fails to
 
 Needs opentype-sanitizer from tools/requirements-ots.txt.
 Usage: python3 tools/check_made_fonts.py
+MADE_FONTS_PART, such as "0/3", makes and checks one part of them, as each machine of the Check does.
 """
 import os
 import pathlib
@@ -11,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 
 import ots
 
@@ -22,16 +22,9 @@ def main() -> int:
     out = pathlib.Path(tempfile.mkdtemp(prefix="fontbend-made-"))
     try:
         npx = shutil.which("npx") or "npx"
-        # One process for each real core, which counts as two: with more, the largest font runs out of its test's time.
-        parts = max(1, min(3, (os.cpu_count() or 1) // 2))
-
-        def make(part: int) -> int:
-            env = {**os.environ, "MADE_FONTS_DIR": str(out), "MADE_FONTS_PART": f"{part}/{parts}"}
-            return subprocess.run([npx, "vitest", "run", "app/src/core/madeFonts.test.ts"], cwd=ROOT, env=env).returncode
-
-        with ThreadPoolExecutor(parts) as pool:
-            failed = any(list(pool.map(make, range(parts))))
-        if failed:
+        env = {**os.environ, "MADE_FONTS_DIR": str(out)}
+        made = subprocess.run([npx, "vitest", "run", "app/src/core/madeFonts.test.ts"], cwd=ROOT, env=env)
+        if made.returncode != 0:
             print("Making the fonts failed.")
             return 1
         files = sorted([*out.glob("*.ttf"), *out.glob("*.otf")])

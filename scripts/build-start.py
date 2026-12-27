@@ -5,12 +5,14 @@ Open is as wide as its font goes. The letters come from the catalog's own fonts,
 Run it after a change to WORDS here: python3 scripts/build-start.py
 """
 import json
+from math import hypot
 from pathlib import Path
 
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
+from fontTools.qu2cu import quadratic_to_curves
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,12 +26,13 @@ WORDS = {
     "de": ("Ändern", "Zeichnen", "Finden", "Öffnen"),
     "es": ("Cambiar", "Dibujar", "Buscar", "Abrir"),
     "fr": ("Modifier", "Dessiner", "Trouver", "Ouvrir"),
+    "it": ("Cambia", "Disegna", "Trova", "Apri"),
     "pt": ("Mudar", "Desenhar", "Achar", "Abrir"),
     "ru": ("Изменить", "Рисовать", "Найти", "Открыть"),
 }
-# Fraunces and Bricolage Grotesque have no Cyrillic.
-DRAW, FIND = ("fraunces", {"wght": 600, "opsz": 144, "SOFT": 0, "WONK": 0}), ("bricolage-grotesque", {"wght": 800, "wdth": 75, "opsz": 96})
-DRAW_CYRILLIC, FIND_CYRILLIC = ("playfair", {"wght": 700, "opsz": 40}), ("roboto-flex", {"wght": 800, "wdth": 40, "opsz": 100})
+# Moonrind Sans is drawn with few points. It and Bricolage Grotesque have no Cyrillic.
+DRAW, FIND = ("moonrind-sans", {}), ("bricolage-grotesque", {"wght": 800, "wdth": 75, "opsz": 96})
+DRAW_CYRILLIC, FIND_CYRILLIC = ("geologica", {"wght": 500}), ("roboto-flex", {"wght": 800, "wdth": 40, "opsz": 100})
 OPEN = ("roboto-flex", {"wght": 560, "wdth": 151, "opsz": 144})
 # Pairs moved closer by eye, as the fonts are read letter by letter here.
 CLOSER = {"Tr": 45, "Fi": 0}
@@ -41,6 +44,43 @@ def font(name: str) -> TTFont:
     if name not in fonts:
         fonts[name] = TTFont(next((CATALOG / name).glob(f"{name}.*.ttf")))
     return fonts[name]
+
+
+def contours(glyphs, glyph: str):
+    """Each contour as lines (2 points) and cubic curves (4), as a hand would set them: a TrueType font cuts one curve
+    into many, and those that run on into each other are joined again."""
+    record = DecomposingRecordingPen(glyphs)
+    glyphs[glyph].draw(record)
+    made, run, last, start = [], [], (0, 0), (0, 0)
+    way = lambda p, q: ((q[0] - p[0]) / (hypot(q[0] - p[0], q[1] - p[1]) or 1), (q[1] - p[1]) / (hypot(q[0] - p[0], q[1] - p[1]) or 1))
+
+    def join() -> None:
+        if run:
+            made.extend(quadratic_to_curves([list(q) for q in run], max_err=2.5, all_cubic=True))
+            run.clear()
+
+    for op, args in record.value:
+        if op == "moveTo":
+            made, start, last = [], args[0], args[0]
+        elif op == "lineTo" and args[0] != last:
+            join()
+            made.append((last, args[0]))
+            last = args[0]
+        elif op == "qCurveTo":
+            if args[-1] is None:
+                args = (*args[:-1], ((args[0][0] + args[-2][0]) / 2, (args[0][1] + args[-2][1]) / 2))
+                start = last = args[-1]
+            if run:
+                (a, b), (c, d) = way(*run[-1][-2:]), way(last, args[0])
+                if a * c + b * d < 0.985:
+                    join()
+            run.append((last, *args))
+            last = args[-1]
+        elif op in ("closePath", "endPath"):
+            join()
+            if last != start:
+                made.append((last, start))
+            yield made
 
 
 def word(letters: list, space: int = 0, points: bool = False, frames: bool = False) -> dict:
@@ -60,18 +100,13 @@ def word(letters: list, space: int = 0, points: bool = False, frames: bool = Fal
             (a, d), (c, b) = place(bounds.bounds[:2]), place(bounds.bounds[2:])
             extra["frames"] += f"M{a - FRAME} {b - FRAME}H{c + FRAME}V{d + FRAME}H{a - FRAME}Z"
         if points:
-            record, last = DecomposingRecordingPen(glyphs), (0, 0)
-            glyphs[glyph].draw(record)
-            for op, args in record.value:
-                at_ = [place(p) for p in args if p]
-                if not at_:
-                    continue
-                if op == "qCurveTo":
-                    for px, py in at_[:-1]:
-                        extra["off"] += f"M{px - 9} {py}a9 9 0 1 0 18 0a9 9 0 1 0-18 0"
-                    extra["arms"] += "".join(f"M{p[0]} {p[1]}L{q[0]} {q[1]}" for p, q in ((last, at_[0]), (at_[-2], at_[-1])))
-                last = at_[-1]
-                extra["on"] += f"M{last[0] - DOT} {last[1] - DOT}h{2 * DOT}v{2 * DOT}h{-2 * DOT}z"
+            for curves in contours(glyphs, glyph):
+                for piece in curves:
+                    at_ = [place(p) for p in piece]
+                    if len(at_) == 4:
+                        extra["off"] += "".join(f"M{px - 9} {py}a9 9 0 1 0 18 0a9 9 0 1 0-18 0" for px, py in at_[1:3])
+                        extra["arms"] += "".join(f"M{p[0]} {p[1]}L{q[0]} {q[1]}" for p, q in (at_[:2], at_[2:]))
+                    extra["on"] += f"M{at_[-1][0] - DOT} {at_[-1][1] - DOT}h{2 * DOT}v{2 * DOT}h{-2 * DOT}z"
         x += glyphs[glyph].width * k + space
     return {"w": round(x - space), "d": "".join(paths), **{key: value for key, value in extra.items() if value}}
 

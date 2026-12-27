@@ -10,6 +10,7 @@ export const GROUPS: readonly Group[] = [
   { name: "Czech", letters: letters("Áá Čč Ďď Éé Ěě Íí Ňň Óó Řř Šš Ťť Úú Ůů Ýý Žž") },
   { name: "French", letters: letters("Àà Ââ Ææ Çç Éé Èè Êê Ëë Îî Ïï Ôô Œœ Ùù Ûû Üü Ÿÿ") },
   { name: "German", letters: letters("Ää Öö Üü ẞß") },
+  { name: "Italian", letters: letters("Àà Èè Éé Ìì Òò Ùù") },
   { name: "Nordic", letters: letters("Åå Ææ Øø Ää Öö Ðð Þþ") },
   { name: "Polish", letters: letters("Ąą Ćć Ęę Łł Ńń Óó Śś Źź Żż") },
   { name: "Portuguese", letters: letters("Àà Áá Ââ Ãã Çç Éé Êê Íí Óó Ôô Õõ Úú") },

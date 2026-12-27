@@ -1,5 +1,5 @@
 /**
- * Ready starts: a few named looks, each a set of slider values and spacing for the font in hand, for someone who does
+ * Quick staquick startsts: a few named looks, each a set of slider values and spacing for the font in hand, for someone who does
  * not know the sliders yet. The font stays, and so do its letters, drawings, pairs and options; the values stay inside
  * the range where no letter breaks (core/surprise), so a start is always a font one could download.
  */

@@ -9,7 +9,7 @@ import type { CatalogFont, Category } from "./catalog";
 import { isItalic } from "./italic";
 import { baseFont, creditsOf } from "./mixing";
 import type { License } from "./open";
-import { menuFamily, stemOf, type FontInfo, type Style } from "./names";
+import { SIGNATURE, menuFamily, stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { ZipEntry } from "./zip";
@@ -65,6 +65,17 @@ export function saleOf(font: CatalogFont): Sale {
   if (license === "unknown") return { may: false, why: "unknown" };
   if (isOfl(font)) return { may: false, why: "ofl", families: [...(licensed(font) ? [base.family] : []), ...takenFrom(font).filter((f) => f !== base.family)] };
   return license === "own" && base.local?.sha256 !== BLANK_SHA256 ? { may: false, why: "maker" } : { may: true };
+}
+
+/** The text that goes with a font whose maker holds its rights: one drawn here, or made from one of Fontbend's own. */
+export function ownTerms(family: string, info: FontInfo = {}): string {
+  const by = info.designer?.trim(), url = info.url?.trim();
+  return `${[family, ...(by ? [`Copyright ${info.year ?? new Date().getFullYear()} ${by}${url ? ` (${url})` : ""}`] : [])].join("\n")}
+
+The maker of this font decides how it may be used, changed, shared and sold. Fontbend claims no rights to it.
+
+${SIGNATURE}
+`;
 }
 
 /** The title over that text: the OFL's wherever letters of an open font are, whoever drew the rest. */
@@ -162,8 +173,8 @@ export type MadeFile = { readonly names: MadeNames; readonly ttf?: Uint8Array; r
 /** A font made for the other formats, which hold no sliders: an OTF, and a UFO's many files (core/otf, core/ufo). */
 export type FixedFile = { readonly otf?: ZipEntry; readonly ufo?: readonly ZipEntry[] };
 
-/** The ZIP's files: each font in the formats the user kept, TTF first, then the OTFs, the UFOs, the fonts of lines and the license, which always goes with an OFL font (null for another license). */
-export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | null, fixed: readonly FixedFile[] = [], lines: readonly ZipEntry[] = []): ZipEntry[] {
+/** The ZIP's files: each font in the formats the user kept, TTF first, then the OTFs, the UFOs, the fonts of lines and the text of its rights: OFL.txt always goes with an OFL font, License.txt with one of the maker's own, none with one whose license is unknown. */
+export function downloadFiles(fonts: readonly MadeFile[], license: ZipEntry | null, fixed: readonly FixedFile[] = [], lines: readonly ZipEntry[] = []): ZipEntry[] {
   return [
     ...fonts.flatMap((f) => {
       const stem = fileStem(f.names);
@@ -172,6 +183,6 @@ export function downloadFiles(fonts: readonly MadeFile[], license: Uint8Array | 
     ...fixed.flatMap((f) => (f.otf ? [f.otf] : [])),
     ...fixed.flatMap((f) => f.ufo ?? []),
     ...lines,
-    ...(license ? [{ name: "OFL.txt", bytes: license }] : []),
+    ...(license ? [license] : []),
   ];
 }

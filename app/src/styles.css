@@ -112,23 +112,12 @@ ul { list-style: none; }
 .guide-control::before, .guide-control::after { content: ""; position: absolute; width: var(--step); height: var(--step); background: radial-gradient(circle at 0 0, transparent calc(var(--step) - 0.5px), var(--surface) var(--step)); pointer-events: none; }
 .guide-control::before { right: 100%; bottom: 0; }
 .guide-control::after { right: 0; bottom: 100%; }
-/* It slides open and shut between its row's width (--row, ui/preview.ts) and none, and takes the step's edge along.
-   Shut, its controls leave the Tab order once the slide ends. The row's padding is room for its focus rings. */
-.guide-slide { width: var(--row, auto); overflow: hidden; transition: width var(--slide), visibility var(--slide); }
-.is-folded > .guide-slide { width: 0; visibility: hidden; }
-.guide-row { display: flex; align-items: center; gap: 8px; width: max-content; padding: 4px 0; }
-.guide-row > :last-child { margin-right: 8px; }
-.drawer-grip::before, .guide-grip::before { transition: transform var(--slide); }
-/* The canvas's scrollbars end where the step's curves begin, the one along the foot as the step slides (--step-width,
-   ui/preview.ts). In Draw the words under the letter end above the step. */
+.drawer-grip::before { transition: transform var(--slide); }
+/* The canvas's scrollbars end where the step's curves begin (--step-width, ui/preview.ts). */
 @media (width > 760px) {
   .canvas:has(> .guide-control:not([hidden])) > .stage::-webkit-scrollbar-track:vertical { margin-bottom: 46px; }
   .canvas:has(> .guide-control:not([hidden])) > .stage::-webkit-scrollbar-track:horizontal { margin-right: calc(var(--step-width, 0px) + 10px); }
-  .canvas > .stage.is-draw { padding-bottom: 36px; }
 }
-.guide-opacity { width: 72px; height: var(--small); accent-color: var(--ink-muted); }
-.guide-strength { display: flex; align-items: center; gap: 6px; }
-.guide-row > .chip { flex: none; }
 /* The document's tab: the canvas grows up into it, with concave corners where the two meet. */
 .doc-name { position: relative; flex: none; align-self: flex-end; display: flex; max-width: 240px; height: calc(var(--control) + 4px); align-items: center; margin-left: 0; padding: 0 14px 4px; /* its words on the line of the fields' words, its curve in the bar's gap */ background: var(--paper); border-radius: var(--radius) var(--radius) 0 0; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; }
 .doc-name::before, .doc-name::after { content: ""; position: absolute; bottom: 0; width: 8px; height: 8px; }
@@ -145,15 +134,18 @@ ul { list-style: none; }
 .is-short-1 .text-button:has(.bar-word) { padding: 0 8px; }
 .is-short-4 .primary-button { gap: 4px; padding: 0 8px; }
 .view-group .icon { display: none; }
-.is-short-5 .view-group .icon { display: block; }
+.is-short-5 :is(.view-group, .field-menu) .icon { display: block; }
 .is-short-5 .view-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .is-short-5 .view-group .text-button { padding: 0 8px; }
+.is-short-5 .field-group .select { max-width: 80px; text-overflow: ellipsis; }
 .is-short-2 .field-group > .meta { display: none; }
 .is-short-2, .is-short-2 .toolbar, .is-short-2 .bar-end { gap: 4px; }
 .is-short-2 > .toolbar { margin-left: 4px; }
 .is-short-3 .doc-name { max-width: 160px; }
 .is-short-5 .doc-name { flex: 0 1 auto; min-width: 72px; max-width: 240px; }
 .icon-glyphs { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.75 2.75h10.5v10.5H2.75zM8 2.75v10.5M2.75 8h10.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-sample { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.25 5V3.25h9.5V5M8 3.25v9.5M6 12.75h4' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-lines { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 4.25h12M2 8h12M2 11.75h12' fill='none' stroke='%23000' stroke-width='1.5' stroke-dasharray='3 1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-usage { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.75 2.75h8.5v10.5h-8.5zM6 5.75h4M6 8.25h4' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-compare { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.75 3.75h4.5v8.5h-4.5zM9.75 3.75h4.5v8.5h-4.5z' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-undo { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 4.5 3 7l2.5 2.5M3.25 7H10a3 3 0 0 1 0 6H7' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -201,13 +193,13 @@ ul { list-style: none; }
 #app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
 /* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
 /* The drawer's handle stands in the bar, just before the document's tab. */
-.drawer-grip, .guide-grip { position: relative; display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: var(--control); margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
-.guide-grip { margin-left: 0; }
-.drawer-grip::before, .guide-grip::before { content: ""; display: block; width: 10px; height: 10px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.drawer-grip { position: relative; display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: var(--control); margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
+.drawer-grip::before, .foot-grip::before { content: ""; display: block; width: 10px; height: 10px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* The pointer reaches 24 px across, the arrow's own box stays narrow. */
-.drawer-grip::after, .guide-grip::after { content: ""; position: absolute; inset: 0 -4px; }
-.drawer-grip:hover, .drawer-grip:focus-visible, .guide-grip:hover, .guide-grip:focus-visible { color: var(--ink); }
-#app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before, .is-folded > .guide-grip::before { transform: scaleX(-1); }
+.drawer-grip::after { content: ""; position: absolute; inset: 0 -4px; }
+.foot-grip::after { content: ""; position: absolute; inset: -4px 0; }
+.drawer-grip:hover, .drawer-grip:focus-visible, .foot-grip:hover, .foot-grip:focus-visible { color: var(--ink); }
+#app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before { transform: scaleX(-1); }
 .drawer, .stage, .panel { overflow: auto; }
 /* Scrollbars in the interface's colours: a thin bar with the controls' slight corner (1 px on the 4 px bar), no arrows. */
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -258,6 +250,9 @@ ul { list-style: none; }
 .menu-options legend { padding: 0 8px 0 32px; line-height: 24px; }
 .menu-option { position: relative; display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 4px 8px; border-radius: var(--radius); font-weight: 500; cursor: pointer; }
 .menu-option:hover { background: var(--hover); }
+/* A slider among the choices starts where their words do. */
+.menu-range { display: flex; align-items: center; gap: 12px; min-height: var(--control); padding: 4px 8px 4px 32px; font-weight: 500; }
+.menu-range input { flex: 1; min-width: 0; accent-color: var(--ink-muted); }
 .menu-option input { position: absolute; opacity: 0; pointer-events: none; }
 .menu-option::before { content: ""; flex: none; width: 16px; height: 16px; }
 .menu-option:has(:checked)::before { background: var(--ink); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.25 8.25l2.5 2.5 5-5.5' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='square'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -283,7 +278,22 @@ hr.menu-rule { margin: 4px 0; }
 .menu-link:hover, .menu-link:focus-visible { background: var(--hover); }
 /* The two buttons under the drawer's list are as wide as the list's boxes and stand level with the strip's last two. */
 .drawer-column .foot-link { flex: none; width: auto; margin: 0 20px 4px 8px; color: inherit; text-decoration: none; }
-.drawer-column .foot-item > .foot-link { margin-top: 8px; }
+/* The arrow over them slides them away downwards, as the canvas's corner folds to its side. */
+.foot-shelf { flex: none; }
+.foot-grip { position: relative; display: grid; place-items: center; width: calc(100% - 28px); height: 16px; margin: 4px 20px 4px 8px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
+.foot-grip::before { transform: rotate(90deg); }
+.is-folded > .foot-grip::before { transform: rotate(-90deg); }
+.foot-slide { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--slide), visibility var(--slide); }
+.is-folded > .foot-slide { grid-template-rows: 0fr; visibility: hidden; }
+.foot-buttons { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+/* Microsoft's badge at the button's size: its own bag, name and ground, the name on one line. */
+.store-link.foot-link { background: #202020; }
+:root[data-theme="light"] .store-link.foot-link { background: #FDFDFD; }
+.store-link:is(:hover, :focus-visible) { background-image: linear-gradient(var(--hover), var(--hover)); }
+.store-bag { width: 20px; height: 20px; }
+.store-name { width: 100px; height: 15px; }
+.store-link .on-light, :root[data-theme="light"] .store-link .on-dark { display: none; }
+:root[data-theme="light"] .store-link .on-light { display: block; }
 .icon-plug { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 2v3M10.5 2v3M3.75 5.25h8.5v2.5a4.25 4.25 0 0 1-8.5 0zM8 12v2.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4cbb6c; }
 .icon-money { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M1.75 4h12.5v8H1.75z'/%3E%3Ccircle cx='8' cy='8' r='1.75'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
@@ -294,14 +304,19 @@ hr.menu-rule { margin: 4px 0; }
 .live-steps li::before { content: counter(step); color: var(--ink-muted); }
 .live-steps li > * { grid-column: 2; }
 .live-steps li > :first-child { grid-row: 1; }
-.live-phrase { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--control); padding: 0 8px; background: var(--surface); border-radius: var(--radius); font: 13px var(--mono); text-align: left; }
+.live-phrase { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; background: var(--surface); border-radius: var(--radius); font: 13px/20px var(--mono); text-align: left; overflow-wrap: anywhere; }
 .live-phrase:is(:hover, :focus-visible) { background: linear-gradient(var(--hover), var(--hover)) var(--surface); }
 .live-code { display: flex; gap: 8px; }
 .live-code .input { flex: 1; min-width: 0; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .live-say:empty { display: none; }
-.live-setup { display: inline-flex; align-items: center; margin: -4px -8px; color: inherit; text-decoration: none; }
-.live-setup:hover { background: var(--hover); }
-.live-note { position: absolute; left: 50%; bottom: 60px; z-index: 4; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); height: var(--bar); padding: 0 3px 0 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); white-space: nowrap; }
+.live-note { position: absolute; left: 50%; bottom: 60px; z-index: 4; transform: translateX(-50%); max-width: calc(100% - 32px); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); white-space: nowrap; }
+.live-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); padding: 0 3px 0 12px; }
+/* The changed letters, in the font itself; they wrap when there are many. */
+.live-letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 8px 0; }
+.live-letters[hidden] { display: none; }
+.live-letter { padding: 4px 8px; border-radius: var(--radius); color: var(--ink); }
+.live-letter:hover { background: var(--hover); }
+.live-letter svg { display: block; height: 72px; fill: currentColor; }
 .live-note[hidden] { display: none; }
 .live-did { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A short window, or one at 200% zoom, gives the list its room. */
@@ -345,8 +360,11 @@ hr.menu-rule { margin: 4px 0; }
 .match-font:hover, .match-font:focus-visible { background: var(--hover); }
 .match-font[aria-current] { background: var(--ink); color: var(--paper); }
 .match-font[aria-current] .meta { color: inherit; opacity: 0.75; }
-.font-groups { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }
-.font-group h3 { padding: 0 8px 4px; }
+.font-groups { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.font-group h3 { padding: 0 8px; }
+.font-group .fold-button { color: inherit; }
+.font-group .fold-button:hover { color: var(--ink); }
+.font-group .fold-button:disabled { color: inherit; cursor: default; }
 /* Fonts as cells of a type case, two to a row, hairlines between them (design 19.12, Kasa). */
 /* Cells as many to a row as fit (two in the drawer); an empty end of a row stays blank. The grid's edges line up with the search field's. */
 .font-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); padding: 1px 0 0 1px; }
@@ -411,7 +429,7 @@ hr.menu-rule { margin: 4px 0; }
 .fold-button:hover::before, .fold-button:focus-visible::before { border-left-color: var(--ink); }
 .fold-body { padding-bottom: 12px; }
 .panel > .section:first-of-type { margin-top: 12px; }
-/* Ready starts (ui/adjust.ts): the font list's cells, each start drawn at its own values over its name. */
+/* Quick staquick startsts (ui/adjust.ts): the font list's cells, each start drawn at its own values over its name. */
 .panel > .starts > .panel-head.is-sub { border-top: 0; }
 .starts > .fold-body { padding-bottom: 4px; }
 .start-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
@@ -643,9 +661,11 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .canvas { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; min-height: 0; background: var(--paper); color: var(--ink); border-radius: var(--radius-out); overflow: hidden; }
 .stage { position: relative; flex: 1; padding: 24px 32px 48px; background: var(--paper); color: var(--ink); border-radius: inherit; }
 .toolbar { display: flex; align-items: center; gap: 8px; }
-.view-group { display: flex; gap: 4px; }
-/* An on toggle wears the fields' ground, as the Sample and Size fields beside it. */
-.toolbar .text-button[aria-pressed="true"] { background: var(--paper); }
+/* What the canvas shows, one of four: a single bar on the fields' ground, the chosen part raised by the band's tone. */
+.view-group { display: flex; background: var(--paper); border-radius: var(--radius); }
+.view-group .text-button { border: 2px solid transparent; background-clip: padding-box; color: var(--ink-muted); }
+.view-group .text-button:is(:hover, [aria-pressed="true"]) { color: var(--ink); }
+.toolbar .view-group .text-button[aria-pressed="true"] { background-color: var(--surface); }
 .field-group {
   position: relative;
   display: inline-flex;
@@ -656,12 +676,12 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
   background: var(--paper); /* on the band, told apart by tone (design Y1, no border) */
   border-radius: var(--radius);
 }
-/* The ruler's mark for the original value, as a button that is held, not clicked: a press on a phone neither scrolls
-   nor selects. On a wide screen it sits in the sample's toolbar, on a phone at the end of the slider names. */
-.compare-button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control); padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.compare-button::before { content: ""; width: 14px; height: 14px; background: currentColor; mask: var(--tri-hollow) center / contain no-repeat; }
-.compare-button:disabled { color: var(--ink-muted); cursor: default; }
-.compare-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.field-menu { padding-right: 24px; border: 0; color: var(--ink); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.field-menu .icon { display: none; }
+.field-menu:disabled { color: var(--ink-muted); cursor: default; }
+.field-menu:disabled::after { background: var(--ink-muted); }
+.field-menu.is-on { background: var(--ink); color: var(--paper); }
+.field-menu.is-on::after { background: var(--paper); }
 .field-group:has(:focus-visible) { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--focus-shadow); }
 .select { appearance: none; height: var(--control); padding-right: 20px; background: none; border: 0; font-weight: 500; cursor: pointer; }
 /* The field group carries the shadow; the select inside would draw a second one. */
@@ -683,7 +703,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .status-result { color: var(--ink-muted); }
 #app:has(.canvas.is-failed) .status { color: var(--red); }
 /* A shared link's band (design E7): under the controls, over the sample, closed by the user. */
-.banner { flex: none; display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 8px 8px 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
+/* A card on the canvas, which runs on around it up to its tab; its text stands over the sample. */
+.banner { flex: none; display: flex; align-items: center; gap: 16px; min-height: 64px; margin: 8px 8px 0; padding: 8px 8px 8px 24px; background: var(--surface); border-radius: var(--radius); }
 .banner[hidden] { display: none; }
 .banner-texts { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .banner-body { color: var(--ink-muted); }
@@ -722,10 +743,12 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .line, .paragraph { letter-spacing: var(--tracking, normal); word-spacing: var(--word-spacing, normal); }
 .line { line-height: var(--leading, 1.2); overflow-wrap: normal; }
 .line.is-main { white-space: pre-wrap; font-size: var(--size); line-height: var(--leading, 1.1); padding-bottom: 16px; font-variation-settings: var(--axes-moving, var(--axes)); }
-/* Held «Compare with original» (ui/compare.ts): the sample at the font's original values; the measure keeps the user's. */
-:root[data-original] .sample, :root[data-original] .sample .line.is-main { font-variation-settings: var(--original); font-feature-settings: normal; }
-:root[data-original] .sample { font-family: var(--family), sans-serif; }
-:root[data-original] .sample :is(.line, .paragraph) { letter-spacing: normal; word-spacing: normal; }
+/* Compare (ui/compare.ts), only the original: the sample as the font was; the measure keeps the user's. */
+.sample.is-original:not(.is-waiting), .sample.is-original:not(.is-waiting) .line.is-main { font-family: var(--original-family), sans-serif; font-variation-settings: var(--original-axes); font-feature-settings: normal; }
+.sample.is-original:not(.is-waiting) :is(.line, .paragraph) { letter-spacing: normal; word-spacing: normal; }
+/* Ghost: the letters as they were, a blue line over the user's. */
+.ghost { position: absolute; inset: 0; z-index: 2; pointer-events: none; filter: url(#fb-ghost-outline); font-family: var(--original-family), sans-serif; font-variation-settings: var(--original-axes); font-feature-settings: normal; }
+.ghost > span { position: absolute; white-space: pre; line-height: normal; letter-spacing: normal; }
 .line.is-main:focus-visible { outline-offset: 8px; background: var(--surface); box-shadow: 0 0 0 8px var(--surface), 0 0 2px 9px color-mix(in srgb, var(--ink) 70%, transparent); }
 .icon-sliders { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.25'%3E%3Cpath d='M2 5h6m3.5 0H14M2 11h1.5M7 11h7'/%3E%3Ccircle cx='9.75' cy='5' r='1.75'/%3E%3Ccircle cx='5.25' cy='11' r='1.75'/%3E%3C/g%3E%3C/svg%3E") center / 16px no-repeat; }
 .icon-draw { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.5 13.5 3.6 9.6 10.8 2.4l2.8 2.8-7.2 7.2zM9 4.2 11.8 7'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
@@ -875,7 +898,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .compare-cell { min-width: 0; padding: 0 0 24px 24px; }
 .compare-cell.is-original { padding: 0 24px 24px 0; border-right: 1px solid var(--line); font-family: var(--original-family), sans-serif; font-variation-settings: var(--original-axes); font-feature-settings: normal; --tracking: normal; --word-spacing: normal; --leading: initial; }
-.compare-grid.is-waiting .is-original .line { visibility: hidden; }
+.is-waiting .compare-cell.is-original .line { visibility: hidden; }
 .compare-cell .line.is-large { font-size: var(--size); line-height: var(--leading, 1.1); }
 .compare-label { padding-bottom: 8px; font-family: "Recursive Text", system-ui, sans-serif; font-variation-settings: normal; font-feature-settings: normal; }
 .is-yours > .compare-label { color: var(--ink); }
@@ -1189,7 +1212,7 @@ label.file:has(:disabled) { cursor: default; }
   .fold summary { min-height: var(--control); }
   .history-item { align-items: center; min-height: var(--control); }
   /* The shared link's words take the width, its Reset all goes under them. */
-  .banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding-left: 16px; }
+  .banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding-left: 8px; }
   .banner > .text-button { grid-row: 2; justify-self: start; margin-left: -8px; }
   #app { height: auto; }
   /* The slider reaches 44 px for a finger above and below its drawn 22 px. */
@@ -1208,7 +1231,7 @@ label.file:has(:disabled) { cursor: default; }
   .welcome-rows { container-type: inline-size; flex: none; overflow: visible; }
   .welcome-row { --size: min(84px, (100cqw - 40px) / var(--widest, 4)); flex: none; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 32px 16px 16px; }
   /* The Store sells a Windows app and an AI's program runs on a computer. */
-  .drawer-column .foot-link { display: none; }
+  .foot-shelf { display: none; }
   .doc-name-full { display: none; }
   .doc-name-short { display: block; }
   .drawer-head { order: 0; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -1241,7 +1264,8 @@ label.file:has(:disabled) { cursor: default; }
   /* One big slider at a time, under the row of their names (ui/adjust.ts), without its ends row: the ruler still
      shows where the font ends. */
   .slider-tab-row { display: flex; align-items: center; min-width: 0; margin: 0 -16px; padding-right: 10px; }
-  .toolbar .compare-button { display: none; }
+  /* The views stay beside Compare: the open one pressed again goes back to the text. */
+  .app-bar .view-group > :first-child, .foot-item > [popovertarget="lines-menu"] { display: none; }
   .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 24px 0 16px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
   .slider-tabs::-webkit-scrollbar { display: none; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */

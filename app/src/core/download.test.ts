@@ -3,7 +3,7 @@ import { withSynthetic } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
-import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, saleOf, madeNames, menuName, nameHint, titled } from "./download";
+import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, saleOf, madeNames, menuName, nameHint, titled, ownTerms } from "./download";
 import { isSloped, settingsCode } from "./settingsCode";
 import { crc32, makeZip } from "./zip";
 
@@ -147,8 +147,12 @@ describe("madeNames", () => {
     expect(fileStem(n)).toBe("MyRobotoFlex-wght700wdth75slnt-10");
     expect(fileStem(madeNames(font, "My Roboto Flex", roboto, {}))).toBe("MyRobotoFlex-Regular");
     const one = new Uint8Array(1);
-    expect(downloadFiles([{ names: n, ttf: one, woff2: one }], one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.ttf", "MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
-    expect(downloadFiles([{ names: n, woff2: one }], one).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
+    expect(downloadFiles([{ names: n, ttf: one, woff2: one }], { name: "OFL.txt", bytes: one }).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.ttf", "MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
+    expect(downloadFiles([{ names: n, woff2: one }], { name: "OFL.txt", bytes: one }).map((f) => f.name)).toEqual(["MyRobotoFlex-wght700wdth75slnt-10.woff2", "OFL.txt"]);
+  });
+  it("tells whose the rights of a font of the maker's own are", () => {
+    expect(ownTerms("Little Oven")).toBe("Little Oven\n\nThe maker of this font decides how it may be used, changed, shared and sold. Fontbend claims no rights to it.\n\nMade with Fontbend (fontbend.com)\n");
+    expect(ownTerms("Little Oven", { designer: "Mira Type", url: "https://example.com", year: 2026 })).toMatch(/^Little Oven\nCopyright 2026 Mira Type [(]https:[/][/]example[.]com[)]\n\n/);
   });
   it("keeps the letters of the name in the file's name, in any script", () => {
     const stem = (typed: string, settings = {}) => fileStem(madeNames(font, typed, roboto, settings));

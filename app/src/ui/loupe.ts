@@ -8,18 +8,18 @@ import { drawnSettings } from "./drawn";
 import { fontChars, sampleFamilies } from "./faces";
 
 const SVG = "http://www.w3.org/2000/svg";
-const FILTER = "fb-loupe-outline", SIZE = 300;
+const SIZE = 300;
 const OPEN_KEY = "fontbend.closeUp";
 
 /** Turns filled letters into a blue line 2 px wide along their edge. A filter, not a text stroke: a variable font's strokes overlap, and a text stroke would draw every overlap inside the letter. */
-function outlineFilter(): SVGSVGElement {
+export function outlineFilter(id: string): SVGSVGElement {
   const make = (name: string, attributes: Record<string, string>) => {
     const el = document.createElementNS(SVG, name);
     for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, value);
     return el;
   };
   const svg = make("svg", { class: "loupe-defs", "aria-hidden": "true" }) as SVGSVGElement;
-  const filter = make("filter", { id: FILTER, "color-interpolation-filters": "sRGB" });
+  const filter = make("filter", { id, "color-interpolation-filters": "sRGB" });
   filter.append(
     make("feMorphology", { in: "SourceAlpha", operator: "dilate", radius: "1", result: "wide" }),
     make("feMorphology", { in: "SourceAlpha", operator: "erode", radius: "1", result: "narrow" }),
@@ -94,7 +94,7 @@ export function loupe(store: Store): HTMLButtonElement {
     h("span", { class: "icon icon-close", "aria-hidden": "true" }));
   const head = h("div", { class: "loupe-head" }, h("span", { class: "loupe-title" }, t("closeUp.title")), letter, close);
   const win = h("div", { class: "loupe", role: "dialog", "aria-label": t("closeUp.title"), hidden: true },
-    head, view, h("p", { class: "meta loupe-note" }, t("closeUp.note")), outlineFilter());
+    head, view, h("p", { class: "meta loupe-note" }, t("closeUp.note")), outlineFilter("fb-loupe-outline"));
 
   const toggle = h("button", { class: "chip loupe-toggle", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "L", title: `${t("closeUp.title")} (L)`, onclick: () => setOpen(!open) }, t("closeUp.title"));
   document.addEventListener("keydown", (e) => {

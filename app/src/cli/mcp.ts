@@ -2,7 +2,7 @@
  * The commands as tools of the Model Context Protocol, for AI programs without a terminal: one JSON-RPC message in,
  * one out or none. Speaks the version without a handshake (2026-07-28) and those that begin with `initialize`.
  */
-import { live, type Listen } from "./live";
+import { live, WRITES, type Listen } from "./live";
 import { FORMAT, run, type Around } from "./run";
 
 const NOW = "2026-07-28", EARLIER = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -38,7 +38,6 @@ const TOOLS: readonly Tool[] = [
 ];
 /** The one tool that needs a program around it to wait for a page. */
 const CONNECT: Tool = { name: "connect", description: "Works on the font a person has open on fontbend.com, live: gives a code they enter there. Use it when they ask to connect to Fontbend. A new file gets their font; one that is there opens on their page.", takes: { file: FILE }, needs: ["file"] };
-const WRITES = ["change", "take", "hand"];
 const SCHEMAS = { text: { type: "string" }, texts: { type: "array", items: { type: "string" } }, object: { type: "object" }, yes: { type: "boolean" } };
 const listed = (tools: readonly Tool[]) => tools.map(({ name, description, takes, needs, reads }) => ({
   name, description, annotations: { readOnlyHint: !!reads, destructiveHint: false, openWorldHint: false },

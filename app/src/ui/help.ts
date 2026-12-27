@@ -17,7 +17,8 @@ export function helpMenu(): HTMLElement {
     [...githubLink(REPORT, t("help.report"), "help-report-note"), link(ABOUT, "help.about"), link(STORE, "help.store", " store-link")]);
 }
 
-/** The Store's page, as a button like the one over it at the drawer's foot. Microsoft's own badge has another size and stands on the About page. */
+/** The Store's page, as a button like the one over it at the drawer's foot. Its bag and name are cut from Microsoft's own badge, which stands whole on the About page. */
 export function storeButton(): HTMLElement {
-  return h("a", { class: "secondary-button foot-link store-link", href: STORE, target: "_blank", rel: "noopener noreferrer" }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), "Microsoft Store");
+  return h("a", { class: "secondary-button foot-link store-link", href: STORE, target: "_blank", rel: "noopener noreferrer" }, ...["dark", "light"].flatMap((on) => [["store-bag", "9,9.5,24,24", ""], ["store-name", "39,19,113,17", "Microsoft Store"]].map(([part, box, alt]) =>
+      h("img", { class: `${part} on-${on}`, src: `/store-badge-${on}.svg#svgView(viewBox(${box}))`, alt: alt! }))));
 }

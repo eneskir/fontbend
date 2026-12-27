@@ -15,7 +15,8 @@ import { baseFont } from "../core/mixing";
 import type { Store } from "../store";
 import type { Opened } from "./asOpened";
 import type { DrawView } from "./drawView";
-import { compareButton, comparing, onCompare } from "./compare";
+import { compareMenu, fieldMenu, type Compare } from "./compare";
+import { outlineFilter } from "./loupe";
 import { h, typedText } from "./dom";
 import { drawnSettings, drawnValues, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
@@ -109,7 +110,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     const note = drawingNote(drawing, movesDrawn(s));
     const drawMessage = note ? t(note === "drawing" ? "preview.drawing" : "preview.noDraw", { family: s.font.family }) : "";
     if (loadMessage || drawMessage) { status.textContent = loadMessage || drawMessage; return; }
-    if (comparing()) { status.textContent = t("preview.comparing", { family: s.font.family }); return; }
+    if (compare === "original") { status.textContent = originalName(); return; }
+    if (compare === "ghost") { status.textContent = t("closeUp.note"); return; }
     const broken = breakNotice(s);
     // Only the sample's own line can be typed into.
     result.textContent = !hasChanges(s) && view === "sample" ? t("preview.typeHint") : "";
@@ -138,12 +140,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   // Fills while a font loads (loadingStatus).
   const bar = h("div", { class: "load-bar", hidden: true, "aria-hidden": "true" });
   const retry = h("button", { class: "text-button", type: "button", hidden: true, onclick: () => show() }, t("common.tryAgain"));
-  // While held the row keeps the height it had, so the sample stays put and only its letters change.
   const statusRow = h("div", { class: "status-row" }, status, retry);
-  onCompare((on) => {
-    statusRow.style.minHeight = on ? `${statusRow.getBoundingClientRect().height}px` : "";
-    setStatus();
-  });
 
   // Glyphs: every character the font draws, in its settings, in place of the sample lines; a click copies one.
   const glyphGrid = h("div", { class: "glyph-grid" });
@@ -233,22 +230,58 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     const share = Math.min(1, ...[originalLines[0], yourLines[0]].map((l) => (l && l.scrollWidth > l.clientWidth ? l.clientWidth / l.scrollWidth : 1)));
     if (share < 1) compareGrid.style.setProperty("--size", `${Math.floor(size * share)}px`);
   };
+  // The font without the letters, drawings and pairs the user changed, which are in the font file itself; an alphabet of
+  // their own as they opened it.
+  const isOwn = () => baseFont(store.get().font).local?.sha256 === BLANK_SHA256;
+  const designed = () => (isOwn() ? opened.get() : resetAxes(store.get()));
+  const originalName = () => (isOwn() ? t("preview.opened") : t("preview.original", { family: designed().font.family }));
+  let compare: Compare = "off";
   const fillCompare = () => {
-    if (compareBox.hidden) return;
-    // The font without the letters, drawings and pairs the user changed, which are in the font file itself.
-    const own = baseFont(store.get().font).local?.sha256 === BLANK_SHA256, designed = () => (own ? opened.get() : resetAxes(store.get())), original = designed();
+    if (compare === "off") return;
+    const original = designed();
     for (const line of [...originalLines, ...yourLines]) line.textContent = lineText();
-    for (const label of originalLabels) label.textContent = own ? t("preview.opened") : t("preview.original", { family: original.font.family });
-    compareGrid.style.setProperty("--original-family", `"${stretchedFamily(original.font)}", "${previewFamily(original.font)}"`);
-    compareGrid.style.setProperty("--original-axes", drawnSettings(original));
+    for (const label of originalLabels) label.textContent = originalName();
+    sample.style.setProperty("--original-family", `"${stretchedFamily(original.font)}", "${previewFamily(original.font)}"`);
+    sample.style.setProperty("--original-axes", drawnSettings(original));
     fitCompare();
-    // Never another font under the original's name: its lines wait for it.
-    compareGrid.classList.add("is-waiting");
+    // Never another font under the original's name: its letters wait for it.
+    sample.classList.add("is-waiting");
     loadPreview(original.font).then(() => {
       if (designed().font.id !== original.font.id) return;
-      compareGrid.classList.remove("is-waiting");
+      sample.classList.remove("is-waiting");
       fitCompare();
+      drawGhost();
     }, () => { /* the status line says the font did not load */ });
+  };
+  // Ghost: a line around each letter of the main line as it was, centred on the user's letter, so one letter's new
+  // width does not push the next one's line aside.
+  const ghost = h("div", { class: "ghost", "aria-hidden": "true", hidden: true });
+  const ghostDefs = outlineFilter("fb-ghost-outline");
+  const drawGhost = () => {
+    ghost.hidden = compare !== "ghost" || view !== "sample" || sample.classList.contains("is-waiting");
+    if (ghost.hidden) return ghost.replaceChildren();
+    const row = mainRow.getBoundingClientRect(), range = document.createRange(), letters: { c: string; x: number; y: number }[] = [];
+    const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      for (const { segment, index } of new Intl.Segmenter().segment(node.nodeValue ?? "")) {
+        if (!segment.trim()) continue;
+        range.setStart(node, index);
+        range.setEnd(node, index + segment.length);
+        const box = range.getBoundingClientRect();
+        letters.push({ c: segment, x: box.left + box.width / 2 - row.left, y: box.top - row.top });
+      }
+    }
+    ghost.style.fontSize = getComputedStyle(main).fontSize;
+    const same = ghost.children.length === letters.length && letters.every(({ c }, i) => ghost.children[i]!.textContent === c);
+    if (!same) ghost.replaceChildren(...letters.map(({ c }) => h("span", {}, c)));
+    const spans = [...ghost.children] as HTMLElement[], sizes = spans.map((el) => {
+      range.selectNodeContents(el);
+      return { width: el.offsetWidth, above: range.getBoundingClientRect().top - el.getBoundingClientRect().top };
+    });
+    spans.forEach((el, i) => {
+      el.style.left = `${(letters[i]!.x - sizes[i]!.width / 2).toFixed(2)}px`;
+      el.style.top = `${(letters[i]!.y - sizes[i]!.above).toFixed(2)}px`;
+    });
   };
   // The effect drawn on the letters on show, or on every letter for the glyph grid; the rest of the page shows the
   // font in --fx too (Download, the close-up).
@@ -263,12 +296,29 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     const s = store.get();
     effect(s.settings.effect ? { state: s, text: view === "glyphs" ? null : [...new Set(PLAIN + sampleText())].join("") } : null);
   };
-  // The sample, Draw, Glyphs, In use or Compare; a view's button pressed again goes back to the sample.
+  // The sample, Draw, Glyphs, In use or the two columns of Compare; a view's button pressed again goes back to the sample.
   type View = "sample" | "draw" | "glyphs" | "usage" | "compare";
   let view: View = "sample";
   const setView = (next: View) => {
+    // The two columns and the line over the letters are ways to see the sample's own text.
+    if (compare !== "original" || next === "draw") setCompare("off");
+    go(view === next ? "sample" : next);
+  };
+  const setCompare = (to: Compare) => {
+    if (compare === to) return;
+    compare = to;
+    compares.show(to);
+    sample.classList.toggle("is-original", to === "original");
+    if (to === "beside") go("compare");
+    else if (view === "compare" || view === "draw" || to === "ghost") go("sample");
+    fillCompare();
+    drawGhost();
+    setStatus();
+  };
+  const compares = compareMenu(setCompare);
+  const go = (next: View) => {
     const from = view;
-    view = view === next ? "sample" : next;
+    view = next;
     desk.show(view === "draw");
     stage.classList.toggle("is-draw", view === "draw");
     drawButton.setAttribute("aria-pressed", String(view === "draw"));
@@ -278,24 +328,25 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     sample.classList.toggle("is-glyphs", view !== "sample");
     glyphsButton.setAttribute("aria-pressed", String(view === "glyphs"));
     usageButton.setAttribute("aria-pressed", String(view === "usage"));
-    compareViewButton.setAttribute("aria-pressed", String(view === "compare"));
+    textButton.setAttribute("aria-pressed", String(view === "sample" || view === "compare"));
     glyphNote.textContent = t("preview.glyphsHint");
     fillGlyphs();
     if (view === "usage") fillUsage();
-    fillCompare();
     fillEffect();
-    guidesControl.hidden = view !== "sample" && view !== "draw";
+    guidesControl.hidden = view !== "sample";
+    linesMenu.button.disabled = view !== "sample" && view !== "draw";
     drawGuides();
+    drawGhost();
     if ((from === "draw") !== (view === "draw")) viewed(view === "draw");
     setStatus();
   };
   // Each has an icon for a top bar too short for its word (ui/appBar.ts).
-  const viewButton = (to: Exclude<View, "sample">, label: Key) => h("button", { class: "text-button", type: "button", title: t(label), "aria-pressed": "false", onclick: () => setView(to) },
+  const viewButton = (to: Exclude<View, "compare">, label: Key) => h("button", { class: "text-button", type: "button", title: t(label), "aria-pressed": String(to === "sample"), onclick: () => (to === "sample" && view === "sample" ? undefined : setView(to)) },
     h("span", { class: `icon icon-${to}`, "aria-hidden": "true" }), h("span", { class: "view-word" }, t(label)));
+  const textButton = viewButton("sample", "preview.viewText");
   const drawButton = viewButton("draw", "preview.draw");
   const glyphsButton = viewButton("glyphs", "preview.glyphs");
   const usageButton = viewButton("usage", "preview.inUse");
-  const compareViewButton = viewButton("compare", "preview.compareView");
 
   // Metric guides: lines on the main line where its letters reach (core/metrics), always there and following every
   // change; how strongly they show is the user's (0 hides them), kept between visits (design 19.12).
@@ -306,7 +357,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   ] as const;
   const GUIDE_KEY = "fontbend.guideOpacity";
   let opacity = (() => { try { const v = Number(localStorage.getItem(GUIDE_KEY) ?? 50); return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 50; } catch { return 50; } })();
-  const opacityInput = h("input", { type: "range", class: "guide-opacity", min: "0", max: "100", step: "5", value: String(opacity), "aria-label": t("preview.guidesOpacity"),
+  const opacityInput = h("input", { type: "range", class: "guide-opacity", min: "0", max: "100", step: "5", value: String(opacity), "aria-label": t("preview.guidesOpacity"), title: t("preview.guidesOpacity"),
     oninput: () => {
       opacity = Number(opacityInput.value);
       showGuides();
@@ -319,34 +370,17 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   // start off: the text fills the line, and the names behind it can't be read (design 27.12).
   const NAMES_KEY = "fontbend.guideNames";
   let named = (() => { try { const kept = localStorage.getItem(NAMES_KEY); if (kept) return kept === "on"; } catch { /* nothing is kept */ } return !matchMedia("(max-width: 760px)").matches; })();
-  const namesButton = h("button", { class: "chip guide-names", type: "button", "aria-pressed": String(named),
-    onclick: () => {
-      named = !named;
-      namesButton.setAttribute("aria-pressed", String(named));
-      showGuides();
-      try { localStorage.setItem(NAMES_KEY, named ? "on" : "off"); } catch { /* kept until the page closes */ }
-      drawGuides();
-    } }, t("preview.guideNames"));
-  const guideRow = h("div", { class: "guide-row" },
-    h("label", { class: "guide-strength", title: t("preview.guidesOpacity") }, h("span", { class: "meta" }, t("preview.guides")), opacityInput), namesButton);
-  const guideSlide = h("div", { class: "guide-slide" }, guideRow);
-  const guidesControl = h("div", { class: "guide-control" }, guideSlide);
-  // Folded, the step in the canvas's corner is its arrow alone; open on the first visit, then as it was left (design 24.12).
-  const FOLD_KEY = "fontbend.viewOptions";
-  let folded = (() => { try { return localStorage.getItem(FOLD_KEY) === "off"; } catch { return false; } })();
-  const foldButton = h("button", { class: "guide-grip", type: "button", onclick: () => {
-    folded = !folded;
-    try { localStorage.setItem(FOLD_KEY, folded ? "off" : "on"); } catch { /* kept until the page closes */ }
-    showFold();
-  } });
-  const showFold = () => {
-    const label = t(folded ? "preview.optionsShow" : "preview.optionsHide");
-    guidesControl.classList.toggle("is-folded", folded);
-    foldButton.title = label;
-    foldButton.setAttribute("aria-label", label);
-  };
-  guidesControl.append(foldButton);
-  showFold();
+  const namesInput = h("input", { type: "checkbox", onchange: () => {
+    named = namesInput.checked;
+    showGuides();
+    try { localStorage.setItem(NAMES_KEY, named ? "on" : "off"); } catch { /* kept until the page closes */ }
+    drawGuides();
+  } }) as HTMLInputElement;
+  namesInput.checked = named;
+  const linesMenu = fieldMenu("lines-menu", "preview.guides", "lines", [
+    h("div", { class: "menu-options" }, h("label", { class: "menu-range" }, t("preview.guides"), opacityInput), h("label", { class: "menu-option" }, namesInput, t("preview.guideNames")))]);
+  // The step in the canvas's corner: Close up, right below the card it opens (design 24.12).
+  const guidesControl = h("div", { class: "guide-control" });
   // Every name always shows at the right end over its line, behind the text: a letter covers a name, never the
   // other way round. Names of lines closer than a name's height are pushed apart, in line order.
   const NAME = 16;
@@ -375,7 +409,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     heights.set(font.id, null);
     stretchedFont(font).then((b) => { heights.set(font.id, heightsOf(new Uint8Array(b))); drawGuides(); }, () => { /* no guides for a font that would not stretch */ });
   };
-  const mainRow = h("div", { class: "row is-main-row" }, mainSize, main, guides);
+  const mainRow = h("div", { class: "row is-main-row" }, mainSize, main, guides, ghost, ghostDefs);
 
   const sample = h("div", { class: "sample" },
     mainRow,
@@ -388,8 +422,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const toolbar = h("div", { class: "toolbar" },
     h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.sample")), sampleSelect),
     h("label", { class: "field-group" }, h("span", { class: "meta" }, t("preview.size")), sizeSelect),
-    h("span", { class: "view-group" }, drawButton, glyphsButton, usageButton, compareViewButton),
-    compareButton(store));
+    compares.el, linesMenu.el,
+    h("span", { class: "view-group" }, textButton, drawButton, glyphsButton, usageButton));
   const stage = h("div", { class: "stage" }, bar, sample, desk.el);
   const canvas = h("main", { class: "canvas" }, banner, stage, guidesControl);
 
@@ -608,18 +642,19 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     if (now.font !== before.font) fillAxes(true);
     else if (now.settings !== before.settings) fillAxes(false);
     if (now.font === before.font && now.settings !== before.settings) draw(drawnMoved(before, now));
-    if (now.font !== before.font) guideFont(now.font); else if (now.settings !== before.settings || now.size !== before.size) requestAnimationFrame(drawGuides);
+    if (now.font !== before.font) guideFont(now.font);
+    // A slider moved with only the original on show would seem to do nothing.
+    if (compare === "original" && (now.font !== before.font || now.settings !== before.settings)) setCompare("off");
+    if (now !== before) requestAnimationFrame(() => { drawGuides(); drawGhost(); });
     // The poster's word fits again once the letters change width.
     if (now.font !== before.font) fillCompare();
     if (view === "usage" && (now.font !== before.font || now.settings !== before.settings)) fillUsage();
   });
   guideFont(store.get().font);
   if (typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(() => drawGuides()).observe(mainRow);
+    new ResizeObserver(() => { drawGuides(); drawGhost(); }).observe(mainRow);
     new ResizeObserver(() => fitCompare()).observe(compareBox);
     new ResizeObserver(() => stage.style.setProperty("--step-width", `${guidesControl.offsetWidth}px`)).observe(guidesControl);
-    // The row's own width, so the slide goes from it to none and back at an even pace.
-    new ResizeObserver(() => guideSlide.style.setProperty("--row", `${guideRow.getBoundingClientRect().width}px`)).observe(guideRow);
   }
-  return { canvas, toolbar, status: statusRow, guides: guideRow, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
+  return { canvas, toolbar, status: statusRow, guides: guidesControl, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
 }

@@ -5,8 +5,8 @@ const files = import.meta.glob<Record<string, { w: number; d: string; on?: strin
 const locales = Object.keys(import.meta.glob("../locales/*.json")).map((path) => path.split("/").at(-1)!).sort();
 
 describe("the start screen's words", () => {
-  it("are drawn for every interface language", () => {
-    expect(Object.keys(files).map((path) => path.split("/").at(-1)!).sort()).toEqual(locales);
+  it("are drawn for every interface language the fonts have letters of", () => {
+    expect(Object.keys(files).map((path) => path.split("/").at(-1)!).sort()).toEqual(locales.filter((name) => !["ja.json", "ko.json", "zh.json"].includes(name)));
   });
   it("hold the four tasks, Draw with its points and Find with its frames", () => {
     for (const [path, words] of Object.entries(files)) {

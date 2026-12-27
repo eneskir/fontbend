@@ -9,7 +9,7 @@ import { breakNotice } from "./summary";
 const fonts = parseCatalog(catalog, drawnBreaks).fonts;
 const font = (id: string) => fonts.find((f) => f.id === id)!;
 
-describe("ready starts", () => {
+describe("quick starts", () => {
   it("offers every font at least three, none that breaks a letter, each unlike the others and the font itself", () => {
     for (const f of fonts) {
       const fresh = startEditing(f), ids = startsFor(fresh);

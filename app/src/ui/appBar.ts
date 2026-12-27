@@ -1,8 +1,8 @@
 /**
  * The top bar keeps one row: where it runs short (a narrow window, a long language), its buttons drop their words
  * for their icons first, then the Sample and Size fields drop their names and the gaps close, then a long document
- * name is cut at 160 px, then Download keeps only its icon, and last the canvas views (Glyphs, In use, Compare)
- * do, and the name takes what room is left. Each step is taken only while the row still overflows, so a wide
+ * name is cut at 160 px, then Download keeps only its icon, and last the canvas views, Compare and Lines do, the
+ * Sample field is cut at 80 px and the name takes what room is left. Each step is taken only while the row still overflows, so a wide
  * window keeps every word. A phone's bar wraps instead: there Download keeps only its icon where the font's name
  * would be cut.
  */

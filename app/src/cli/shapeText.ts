@@ -97,7 +97,7 @@ function readCorners(text: string): [Corner[], (Bend | null)[]] {
   for (const word of text.match(/[(][^)]*[)]?|[^ (]+/g) ?? []) {
     if (word[0] !== "(") { corners.push(readCorner(word)); bends.push(null); continue; }
     const m = BEND.exec(word);
-    if (!m) throw new Error(`"${word}" is no curve: write its two handles as (x,y x,y)`);
+    if (!m) throw new Error(`"${word}" is no curve: write its two handles as (x,y x,y), between the corners it runs between`);
     if (!corners.length || bends.at(-1)) throw new Error(`"${word}" has to stand between two corners`);
     bends[bends.length - 1] = [{ x: Number(m[1]), y: Number(m[2]) }, { x: Number(m[3]), y: Number(m[4]) }];
   }

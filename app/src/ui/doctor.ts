@@ -18,7 +18,7 @@ import { once } from "./jobs";
 /** Letters shown of a long list of missing ones. */
 const SHOWN = 44;
 /** Languages that write a language's name small inside a sentence. */
-const SMALL_NAMES = ["es", "fr", "pt", "ru"];
+const SMALL_NAMES = ["es", "fr", "it", "pt", "ru"];
 const languageName = (group: string) => { const name = t(`group.${group}` as Key), lang = currentLang(); return SMALL_NAMES.includes(lang) ? name.toLocaleLowerCase(lang) : name; };
 
 const found = new Map<string, Promise<Finding[]>>();

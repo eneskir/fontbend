@@ -27,7 +27,6 @@ import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sli
 import { num, t, tn, type Key } from "../i18n";
 import type { Store } from "../store";
 import { alphabetSection } from "./alphabet";
-import { compareButton } from "./compare";
 import { h, tabArrows } from "./dom";
 import { afterPause } from "./pause";
 import { slider, type Slider } from "./slider";
@@ -44,7 +43,7 @@ const FOLDS_KEY = "fontbend.openSections";
 
 /**
  * The panel's lower sections fold to their title (design 19.12), so the big sliders and their legend stay in view;
- * which ones are open is kept between visits. A section's title becomes the button that opens it. The ready starts are
+ * which ones are open is kept between visits. A section's title becomes the button that opens it. The quick starts are
  * for a first visit, so they start open; closed by the user, their name is kept with a minus.
  */
 const OPEN_AT_FIRST = new Set(["starts", "alphabet"]);
@@ -107,7 +106,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     italicRow.hidden = !uprightFont(baseFont(s.font)).files.italic;
     italicBox.checked = s.settings.italic;
   };
-  // Ready starts (core/starts), each a tile with a few letters at its values, over the sliders it sets (design 22.12).
+  // Quick starts (core/starts), each a tile with a few letters at its values, over the sliders it sets (design 22.12).
   const startsState = h("span", { class: "count" });
   const startGrid = h("div", { class: "start-grid" });
   const startsBox = h("div", { class: "starts" },
@@ -618,11 +617,10 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   let chosen: string | null = null;
   const names: HTMLElement = h("div", { class: "slider-tabs", role: "tablist", "aria-label": t("adjust.title"),
     onkeydown: tabArrows(() => [...names.children] as HTMLElement[], (tab) => choose(tab.dataset.tag!, true)) });
-  // «Compare with original» at the end of the names, beside the thumb that moves the slider.
   // On a phone the other settings sit far below in the page; the strip ends in a way to them (persona round 20.12).
   const more = h("button", { class: "foot-button slider-more", type: "button",
     onclick: () => panel.querySelector(".section:not([hidden])")?.scrollIntoView({ block: "start", behavior: "smooth" }) }, t("adjust.more"));
-  const tabRow = h("div", { class: "slider-tab-row" }, names, more, compareButton(store));
+  const tabRow = h("div", { class: "slider-tab-row" }, names, more);
   // `picked`: the user chose it, so the arrow keys move it from then on.
   const choose = (tag: string, picked = false) => {
     chosen = tag;

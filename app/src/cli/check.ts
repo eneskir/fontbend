@@ -74,6 +74,13 @@ export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<s
   return [...missing(font), ...undrawn(shapes, own), ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known, even), ...light(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!, square) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...[...known].flatMap(([c, ink]) => (/[a-z0-9]/i.test(c) ? gaps(c, ink) : [])), ...feet(known), ...dark(letterAt("*", {})?.ink ?? []), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k), ...(even ? [] : meeting(font, shape, k))];
 }
 
+/** The sizes a letter drawn into a font has to match, in the words of the help. */
+export function measures(font: Uint8Array): string {
+  const at = lettersOf(font), ink = (c: string) => at(c, {})?.ink ?? [], said = (what: string, v: number | null) => (v === null ? [] : [`${what} ${n(v)}`]);
+  const high = (c: string) => (ink(c).length ? boxOf(ink(c)).top : null);
+  return [...said("stem of H", ink("H").length ? upright(ink("H")) : null), ...said("of n", ink("n").length ? upright(ink("n")) : null), ...said("H stands", high("H")), ...said("x", high("x")), ...said("h", high("h"))].join(", ");
+}
+
 function missing(font: Uint8Array): Finding[] {
   const f = examine(font).find((f) => f.kind === "letters");
   if (f?.kind !== "letters") return [];
@@ -483,7 +490,8 @@ function pairs(font: Uint8Array, shape: Shaper, known: ReadonlyMap<string, Conto
   const room = new Map(both.map((p, i) => { const [a, b] = [...p] as [string, string]; return [p, widths[i]!.width * k - wide.get(a)! - wide.get(b)!]; }));
   const letters = Object.fromEntries(chars.map((c) => [c, { d: outlineOf(known.get(c)!), advance: n(wide.get(c)!) }]));
   const all = unevenPairs(letters, (a, b) => room.get(a + b) ?? 0, (a, b) => !own(a, b)).filter((u) => !RARE.test(u.pair) || Math.abs(u.move) >= RARELY), shown = all.slice(0, PAIRS);
+  const touching = shown.filter((u) => u.why === "touching").map((u) => u.pair);
   // In a font for code every pair keeps its place.
   if (!all.length || new Set(chars.map((c) => n(wide.get(c)!))).size === 1) return [];
-  return [{ kind: "pair", of: shown.map((u) => u.pair).join(" "), say: `${all.length} pair${all.length > 1 ? "s stand" : " stands"} out; what "pairs" needs to put ${all.length > PAIRS ? "the worst" : "them"} right: ${shown.map((u) => `${u.pair} ${u.move > 0 ? "+" : ""}${u.move}${u.why === "touching" ? " (they touch)" : ""}`).join(", ")}` }];
+  return [{ kind: "pair", of: shown.map((u) => u.pair).join(" "), say: `${all.length} pair${all.length > 1 ? "s stand" : " stands"} out; "pairs": ${JSON.stringify(Object.fromEntries(shown.map((u) => [u.pair, u.move])))} puts ${all.length > PAIRS ? "the worst" : "them"} right${touching.length ? `; ${touching.join(" ")} touch` : ""}` }];
 }

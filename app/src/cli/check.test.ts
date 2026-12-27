@@ -168,8 +168,8 @@ describe("the check of a font", () => {
 
   it("names the pairs that stand out in one line, with what puts them right", async () => {
     const [pair, ...more] = await said({ pairs: { AV: 180, Ko: -190 } }, "pair");
-    expect(pair).toMatch(/^pair [^:]*AV[^:]*: [0-9]+ pairs stand out; .*AV -[0-9]+/);
-    expect(pair).toMatch(/Ko [+][0-9]+ [(]they touch[)]/);
+    expect(pair).toMatch(/^pair [^:]*AV[^:]*: [0-9]+ pairs stand out; "pairs": [{].*"AV":-[0-9]+/);
+    expect(pair).toMatch(/"Ko":[0-9]+.*; .*Ko.* touch$/);
     expect(more).toEqual([]);
   });
 

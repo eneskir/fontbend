@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import ots
 
@@ -21,8 +22,16 @@ def main() -> int:
     out = pathlib.Path(tempfile.mkdtemp(prefix="fontbend-made-"))
     try:
         npx = shutil.which("npx") or "npx"
-        made = subprocess.run([npx, "vitest", "run", "app/src/core/madeFonts.test.ts"], cwd=ROOT, env={**os.environ, "MADE_FONTS_DIR": str(out)})
-        if made.returncode != 0:
+        # One core stays free, or the largest font runs out of its test's time.
+        parts = max(1, min(3, (os.cpu_count() or 1) - 1))
+
+        def make(part: int) -> int:
+            env = {**os.environ, "MADE_FONTS_DIR": str(out), "MADE_FONTS_PART": f"{part}/{parts}"}
+            return subprocess.run([npx, "vitest", "run", "app/src/core/madeFonts.test.ts"], cwd=ROOT, env=env).returncode
+
+        with ThreadPoolExecutor(parts) as pool:
+            failed = any(list(pool.map(make, range(parts))))
+        if failed:
             print("Making the fonts failed.")
             return 1
         files = sorted([*out.glob("*.ttf"), *out.glob("*.otf")])

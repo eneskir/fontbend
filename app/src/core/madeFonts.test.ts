@@ -2,7 +2,7 @@
 /**
  * Writes the font files Fontbend makes from every catalog font for tools/check_made_fonts.py,
  * which runs them through OpenType Sanitizer, the checker browsers load web fonts with. It runs
- * only when that tool sets MADE_FONTS_DIR.
+ * only when that tool sets MADE_FONTS_DIR, in as many parts at once as it asks for: MADE_FONTS_PART is "0/3" to "2/3".
  */
 import { beforeAll, describe, it } from "vitest";
 import { fontMaker } from "./build";
@@ -48,6 +48,7 @@ const RING = fitOutline(`<svg viewBox="0 0 10 10"><path fill-rule="evenodd" d="M
 const DRAWN = { b: RING, "\u{E000}": RING };
 const { mkdirSync, writeFileSync } = (await import(/* @vite-ignore */ `node:${"fs"}`)) as Files;
 const dir = process.env.MADE_FONTS_DIR;
+const [part, parts] = (process.env.MADE_FONTS_PART ?? "0/1").split("/").map(Number) as [number, number];
 
 // The preview font, and downloads at every axis's minimum and maximum (Serifs and Softness drawn), with the font's own axes kept variable (Serifs and Softness too),
 // with every letter option made the default, with spacing and line height at their ends, with the dots of i and j moved and sized to their ends, with the maker's details,
@@ -56,6 +57,8 @@ const dir = process.env.MADE_FONTS_DIR;
 describe.skipIf(!dir)("made fonts", () => {
   const names = { family: "Test Fontbend", style: "Regular" as const };
   const fonts = parseCatalog(data).fonts;
+  // This part's fonts, and the tests of no one font, which the first part runs.
+  const mine = <T>(_: T, k: number) => k % parts === part, once = it.runIf(part === 0);
   let hb: Awaited<ReturnType<typeof loadInstancer>>;
   beforeAll(async () => {
     mkdirSync(dir!, { recursive: true });
@@ -65,7 +68,7 @@ describe.skipIf(!dir)("made fonts", () => {
     writeFileSync(`${dir}/${id}--${kind}.ttf`, bytes);
     if (["max", "options", "drawing-min", "mix-max", "stencil", "glitch", "living", "coding", "alphabets", "filled"].includes(kind)) writeFileSync(`${dir}/${id}--${kind}.otf`, toOtf(bytes));
   };
-  it.each(fonts.map((font, k) => [font.id, font, k] as const))("writes the preview and downloads of %s", async (_, font, k) => {
+  it.each(fonts.map((font, k) => [font.id, font, k] as const).filter(mine))("writes the preview and downloads of %s", async (_, font, k) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1];
     const maker = fontMaker(hb, { original: file, category: font.category, axes: font.axes });
     const own = font.axes.filter((a) => !a.synthetic);
@@ -148,7 +151,7 @@ describe.skipIf(!dir)("made fonts", () => {
       if (own.length) write("alphabets-variable", widened(Object.fromEntries(own.map((a) => [a.tag, [a.min, a.max] as [number, number]])), names).bytes);
     }
   }, 180000);
-  it.each(fonts.map((font) => [font.id, font] as const))("writes %s as a font of one drawing", async (_, font) => {
+  it.each(fonts.map((font) => [font.id, font] as const).filter(mine))("writes %s as a font of one drawing", async (_, font) => {
     const file = catalogFiles.find(([f]) => f.startsWith(`${font.id}.`))![1], own = font.axes.filter((a) => !a.synthetic), write = writer(font.id);
     // The same font as one drawing with no axes, as a font editor exports it (core/seed).
     const plain = hb.instance(file, Object.fromEntries(own.map((a) => [a.tag, a.default])), {}, null), opened = await readFontFile(plain, async (b) => b);
@@ -166,7 +169,7 @@ describe.skipIf(!dir)("made fonts", () => {
     write("from-otf", fontMaker(hb, { original: otf.file.bytes, category: null, axes })(Object.fromEntries(axes.map((a) => [a.tag, a.max])), names).bytes);
   }, 180000);
   // The blank alphabet (core/blank) with a drawn letter, a drawn symbol and a pair spaced, and downloads at its axes' ends.
-  it("writes the blank alphabet", async () => {
+  once("writes the blank alphabet", async () => {
     const blank = await readFontFile(blankFont(), async (b) => b);
     if (!blank.ok) throw new Error(`the blank alphabet: ${blank.problem.kind}`);
     const blankAxes = withSynthetic(blank.file.axes, false), filled = kernLetters(drawLetters(blank.file.bytes, DRAWN), { bA: -40 });

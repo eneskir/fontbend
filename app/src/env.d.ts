@@ -6,3 +6,9 @@ declare module "*?raw" {
   const text: string;
   export default text;
 }
+
+// The tests read the catalog's fonts from the disk (core/fixtures); Node's own types would let the app use its names too.
+declare module "node:fs" {
+  export function readdirSync(folder: URL): string[];
+  export function readFileSync(file: URL): Uint8Array;
+}

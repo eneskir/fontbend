@@ -37,9 +37,9 @@ describe("Fontbend's own fonts", () => {
     for (const path of [...own.flatMap((f) => (f.cell ? [f.cell.path] : [])), ...Object.values(ownCells).map((c) => c[1])]) expect(path).toMatch(/^M/);
   });
 
-  it("are the files the site holds, under their own names and the OFL", async () => {
+  it("are the files the site holds, under their own names and the OFL", () => {
     for (const f of own) {
-      const file = await catalogFile(f.files.upright.path);
+      const file = catalogFile(f.files.upright.path);
       const names = Object.fromEntries(readNames(readTables(file).get("name")!).map((r) => [r.id, r.text]));
       expect(file.length, f.id).toBe(f.files.upright.bytes);
       expect([names[0], names[1], names[6]], f.id).toEqual([f.copyright, f.family, `${f.family.replaceAll(" ", "")}-Regular`]);
@@ -48,9 +48,9 @@ describe("Fontbend's own fonts", () => {
   });
 
   // Browsers refuse the whole font otherwise; the list itself draws from the first look and would not show it.
-  it("say that a letter's shapes overlap at its first point alone", async () => {
+  it("say that a letter's shapes overlap at its first point alone", () => {
     for (const f of own) {
-      const tables = readTables(await catalogFile(f.files.upright.path)), wrong: number[] = [];
+      const tables = readTables(catalogFile(f.files.upright.path)), wrong: number[] = [];
       for (let g = 0; g < view(tables.get("maxp")!).getUint16(4); g++) {
         const data = glyphData(tables, g);
         if (!data?.length || view(data).getInt16(0) <= 0) continue;

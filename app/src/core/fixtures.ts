@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 /** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, places and characters to compare fonts at, and where a line crosses an outline. */
+import { readdirSync, readFileSync } from "node:fs";
 import subsetFile from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
 import own from "../own.json";
 import { glyphMap } from "./cmap";
@@ -8,11 +9,13 @@ import { glyphData, outline, segments, type Glyph } from "./glyf";
 import { readTables, tagAt, view, writeFont } from "./sfnt";
 import { readSource, type Source } from "./transform";
 
-const files = import.meta.glob<string>(["../../public/catalog/fraunces/fraunces.*.ttf", "../../public/catalog/inter/inter.*.ttf", "../../public/catalog/recursive/recursive.*.ttf"], { query: "?inline", import: "default", eager: true });
-const bytes = (id: string) => {
-  const file = Object.entries(files).find(([path]) => path.includes(`/${id}.`))![1];
-  return Uint8Array.from(atob(file.slice(file.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-};
+// Read from the disk: as modules, a hundred fonts would sit in every test's memory as text.
+const PUBLIC = new URL("../../public/", import.meta.url), CATALOG = new URL("catalog/", PUBLIC);
+/** A font file of the catalog, by its path on the site. */
+export const catalogFile = (path: string): Uint8Array => new Uint8Array(readFileSync(new URL(path, PUBLIC)));
+/** The path of a font's upright file on the site. */
+const fileOf = (id: string): string => `catalog/${id}/${readdirSync(new URL(`${id}/`, CATALOG)).find((f) => f.startsWith(`${id}.`) && f.endsWith(".ttf"))}`;
+const bytes = (id: string) => catalogFile(fileOf(id));
 /** Fraunces's character map is format 4 only; Inter's also has format 12. */
 export const fraunces = bytes("fraunces");
 export const inter = bytes("inter");
@@ -33,18 +36,12 @@ export function checksumOk(font: Uint8Array): boolean {
   return font.length % 4 === 0 && sum === 0xb1b0afba;
 }
 
-const all = import.meta.glob<string>("../../public/catalog/*/*.ttf", { query: "?inline", import: "default" });
-const load = async (path: string): Promise<Uint8Array> => {
-  const file = await all[path]!();
-  return Uint8Array.from(atob(file.slice(file.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-};
-/** A font file of the catalog, by its path on the site. */
-export const catalogFile = (path: string): Promise<Uint8Array> => load(`../../public/${path}`);
 /** Fontbend's own fonts that stand for the rest of them, as one writer makes them all; VITE_EVERY_FONT=1 tests every one. */
 const STAND = new Set(["moonrind-sans", "billsticker", "ledgerline", "softloaf", "ironquill", "dockside-stencil", "chiselwood", "crate-slab", "evenly-mono", "flatbed-wide", "hitchpost", "low-battery", "kerfblock", "slatgate", "loopwire", "beadwick", "floorplan-walls", "glitchhook"]);
 const others = new Set(own.fonts.map((f) => f.id).filter((id) => !import.meta.env.VITE_EVERY_FONT && !STAND.has(id)));
 /** The font files of the catalog, by file name. */
-export const catalogFiles: readonly [string, Uint8Array][] = await Promise.all(Object.keys(all).filter((path) => !others.has(path.split("/").at(-2)!)).map(async (path): Promise<[string, Uint8Array]> => [path.slice(path.lastIndexOf("/") + 1), await load(path)]));
+export const catalogFiles: readonly [string, Uint8Array][] = readdirSync(CATALOG).filter((id) => !id.includes(".") && !others.has(id)).flatMap((id) =>
+  readdirSync(new URL(`${id}/`, CATALOG)).filter((f) => f.endsWith(".ttf")).map((f): [string, Uint8Array] => [f, catalogFile(`catalog/${id}/${f}`)]));
 
 /** HarfBuzz's subset build as the page loads it: from bytes, its memory can grow. */
 export const subsetWasm = Uint8Array.from(atob(subsetFile.slice(subsetFile.indexOf(",") + 1)), (c) => c.charCodeAt(0));

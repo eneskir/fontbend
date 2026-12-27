@@ -7,6 +7,7 @@ import { nameTable, sfnt, table } from "./blank";
 import { trueTypePoints, type Drawn } from "./curves";
 import { writeCmap } from "./draw";
 import type { Point } from "./glyf";
+import { plainOs2 } from "./os2";
 import { writePost } from "./glyphNames";
 import { pairTable, type PairGroups } from "./pairGroups";
 import type { Pt } from "./svg";
@@ -36,6 +37,8 @@ export type SourceFont = {
 const XY_VALUES = 2, ROUND_XY = 4;
 /** Glyphs may be made of glyphs made of others this deep. */
 const DEEPEST = 8;
+/** The most parts and points drawn for all glyphs together; the largest fonts there are stay well under it. */
+const MOST_STEPS = 10_000_000;
 
 type Made = { points: Point[]; ends: number[]; parts: { gid: number; dx: number; dy: number }[] | null };
 
@@ -71,8 +74,11 @@ export function sourceFont(source: SourceFont): Uint8Array {
   if (rest.length >= 0xffff) throw new Error("more glyphs than a font can hold");
 
   /** A glyph's own contours and those of its parts, in one. */
+  let steps = 0;
   const flat = (g: SourceGlyph, depth = 0): Drawn[] => {
     if (depth > DEEPEST) throw new Error(`${g.name} is made of itself`);
+    // Parts made of parts multiply, so a small file could ask for more than a computer holds.
+    if ((steps += g.contours.reduce((n, d) => n + d.segs.length, 1)) > MOST_STEPS) throw new Error("more parts within parts than can be drawn");
     return [...g.contours, ...g.parts.flatMap((p) => {
       const base = known.get(p.base);
       if (!base) return [];
@@ -132,16 +138,9 @@ export function sourceFont(source: SourceFont): Uint8Array {
       w.setUint16(10, most(composite.map((m) => m.points.length))); w.setUint16(12, most(composite.map((m) => m.ends.length))); w.setUint16(14, 2);
       w.setUint16(28, most(composite.map((m) => m.parts!.length))); w.setUint16(30, composite.length ? 1 : 0);
     })],
-    ["OS/2", table(96, (w) => {
-      const wide = widths.filter((x) => x > 0), k = em / 1000, r = Math.round;
-      w.setUint16(0, 4); w.setInt16(2, r(wide.reduce((s, x) => s + x, 0) / Math.max(1, wide.length))); w.setUint16(4, Math.max(1, Math.min(1000, r(source.weight)))); w.setUint16(6, 5);
-      [650, 600, 0, 75, 650, 600, 0, 350, 50, 250].forEach((v, i) => w.setInt16(10 + i * 2, r(v * k)));
-      w.setUint32(42, 1);
-      for (let i = 0; i < 4; i++) w.setUint8(58 + i, "NONE".charCodeAt(i));
-      w.setUint16(62, 0x80 | (bold || italic ? 0 : 0x40) | (bold ? 0x20 : 0) | (italic ? 1 : 0)); w.setUint16(64, Math.min(0xffff, codes.reduce((a, b) => Math.min(a, b)))); w.setUint16(66, Math.min(0xffff, most(codes)));
-      w.setInt16(68, ascent); w.setInt16(70, descent); w.setInt16(72, gap); w.setUint16(74, Math.max(0, ascent, box[3])); w.setUint16(76, Math.max(0, -descent, -box[1]));
-      w.setUint32(78, 1); w.setInt16(86, r(source.xHeight ?? boxes[cmap.get(0x78) ?? 0]?.[3] ?? 0)); w.setInt16(88, r(source.capHeight ?? boxes[cmap.get(0x48) ?? 0]?.[3] ?? 0));
-      w.setUint16(92, 0x20); w.setUint16(94, 1);
+    ["OS/2", plainOs2({
+      em, widths, weight: source.weight, bold, italic, ascent, descent, gap, box, codes,
+      xHeight: source.xHeight ?? boxes[cmap.get(0x78) ?? 0]?.[3] ?? 0, capHeight: source.capHeight ?? boxes[cmap.get(0x48) ?? 0]?.[3] ?? 0,
     })],
     ["hmtx", table(n * 4, (w) => widths.forEach((x, i) => { w.setUint16(i * 4, x); w.setInt16(i * 4 + 2, boxes[i]?.[0] ?? 0); }))],
     ["loca", table((n + 1) * 4, (w) => starts.forEach((s, i) => w.setUint32(i * 4, s)))],

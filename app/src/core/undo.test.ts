@@ -22,6 +22,15 @@ function run(start: EditorState, changes: ((s: EditorState) => EditorState)[], g
 describe("undo", () => {
   const start = startEditing(inter);
 
+  it("takes back a name, and nothing comes forward over one given after an undo", () => {
+    const { history, state } = run(start, [(s) => setAxis(s, "wght", 700), (s) => ({ ...s, name: "Harbor" })]);
+    const back = history.undo(state)!;
+    expect([back.name, back.settings.axes.wght]).toEqual([null, 700]);
+    const named = { ...back, name: "Marrow" };
+    history.record(named, back, 1e6);
+    expect(history.canRedo).toBe(false);
+  });
+
   it("steps back and forward through changes, font switches included", () => {
     const { history, state } = run(start, [(s) => setAxis(s, "wght", 700), (s) => selectFont(s, fraunces), (s) => setAxis(s, "wght", 300)]);
     const one = history.undo(state)!;

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { glyphMap } from "./cmap";
 import { blankFont } from "./blank";
-import { drawLetters, withXHeight, drawingsKey, drawingsText, readDrawings } from "./draw";
+import { drawLetters, withXHeight, writeCmap, drawingsKey, drawingsText, readDrawings } from "./draw";
 import { catalogFiles } from "./fixtures";
 import { glyphData } from "./glyf";
 import { KITS } from "./kit";
 import { wholeAlphabet } from "./kitExtras";
 import { advanceOffset } from "./newaxes";
-import { readTables, view } from "./sfnt";
+import { readTables, view, writeFont } from "./sfnt";
 import { shapesOf } from "./shapes";
 import { fitOutline } from "./svg";
 import { variableGlyph } from "./variation";
@@ -47,6 +47,26 @@ describe("the user's drawings as letters", () => {
     expect(drawingsKey(drawings)).toBe(drawingsKey({ a: star, "\u{E000}": star }));
     expect(drawingsKey(drawings)).not.toBe(drawingsKey({ a: star }));
     expect(drawingsKey({ a: { ...star, shapes: shapesOf(star)!.shapes } })).not.toBe(drawingsKey({ a: star }));
+  });
+
+  it("stay apart where the font has one glyph for both characters", () => {
+    const font = file("inter"), t = readTables(font), map = new Map(glyphMap(t.get("cmap")!)), A = map.get(0x41)!;
+    const shared = writeFont(font, new Map(t).set("cmap", writeCmap(t.get("cmap")!, map.set(0x410, A))));
+    const made = drawLetters(shared, { A: star, "\u0410": { ...star, advance: 333 } }), now = glyphMap(readTables(made).get("cmap")!);
+    expect(now.get(0x41)).toBe(A);
+    expect(now.get(0x410)).not.toBe(A);
+    expect([advance(made, 0x41), advance(made, 0x410)]).toEqual([star.advance, 333].map((n) => Math.round((n * view(t.get("head")!).getUint16(18)) / 1000)));
+    // Drawn alone, it changes both, as they are one letter of the font.
+    expect(glyphMap(readTables(drawLetters(shared, { A: star })).get("cmap")!).get(0x410)).toBe(A);
+  });
+
+  it("are found in a font whose characters are too scattered for the short map", () => {
+    for (const n of [8187, 8188, 8189, 9000]) {
+      const map = new Map(Array.from({ length: n }, (_, i) => [0x20 + i * 2, (i * 7) % 60000 + 1])), written = writeCmap(null, map);
+      expect(glyphMap(written), `${n}`).toEqual(map);
+      const v = view(written), at = v.getUint32(8);
+      expect(v.getUint16(at + 2), `${n}`).toBe(16 + (v.getUint16(at + 6) / 2) * 8);
+    }
   });
 
   it("replace a letter and add a symbol, both as drawn at every axis value, leaving the other letters", () => {

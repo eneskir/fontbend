@@ -15,7 +15,7 @@ export const STEPS_KEPT = 100;
 export type Entry = { readonly step: Step; readonly at: number };
 
 const stepOf = (s: EditorState): Step => ({ font: s.font, settings: s.settings, name: s.name });
-const makesFont = (now: EditorState, before: EditorState) => now.font !== before.font || now.settings !== before.settings;
+const makesFont = (now: EditorState, before: EditorState) => now.font !== before.font || now.settings !== before.settings || now.name !== before.name;
 
 export type History = {
   /**

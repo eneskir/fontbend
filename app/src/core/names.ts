@@ -52,6 +52,12 @@ export function readNames(name: Uint8Array): NameRecord[] {
   return out;
 }
 
+/** What a font says under `id`: in Windows' English record, else any of Windows', else any at all, as some fonts have only the Mac's. */
+export function textOf(names: readonly NameRecord[], id: number): string | undefined {
+  const all = names.filter((r) => r.id === id);
+  return (all.find((r) => r.platform === 3 && r.language === 0x409) ?? all.find((r) => r.platform === 3) ?? all[0])?.text;
+}
+
 /** Windows' font menus and GDI read at most 31 characters of a family name. */
 const MENU_MAX = 31;
 
@@ -107,7 +113,6 @@ function copyrightOf(original: string | undefined, maker: string | undefined): s
  */
 export function writeNames(name: Uint8Array, opts: { family: string; style: Style; code?: string; menu?: string | undefined; linked?: boolean; signed?: boolean; variable: boolean; info?: FontInfo }): Uint8Array {
   const old = readNames(name);
-  const winText = (id: number) => old.find((r) => r.platform === 3 && r.id === id)?.text;
   const info = opts.info ?? {};
   const designer = info.designer?.trim(), url = info.url?.trim(), version = info.version?.trim();
   // 5 version, 9 designer, 12 designer's address, 13 license, 14 its address: the maker's replace the original's, on every platform.
@@ -117,13 +122,13 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   const ps = postScriptName(opts.family, opts.style, opts.code, opts.linked);
   const full = code ? `${opts.family} ${code}` : opts.family;
   const fresh = new Map<number, string>([
-    [0, copyrightOf(winText(0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`)],
+    [0, copyrightOf(textOf(old, 0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`)],
     [1, menuFamily(opts.family, code)],
     [2, opts.style],
     [3, `${ps};Fontbend`],
     [4, opts.style === "Regular" ? full : `${full} ${opts.style}`],
     [6, ps],
-    [10, opts.signed === false ? winText(10) ?? "" : SIGNATURE],
+    [10, opts.signed === false ? textOf(old, 10) ?? "" : SIGNATURE],
   ]);
   if (code) {
     fresh.set(16, opts.family);
@@ -164,7 +169,7 @@ function records(name: Uint8Array): RawRecord[] {
 export function addCopyright(font: Uint8Array, lines: readonly string[]): Uint8Array {
   const tables = readTables(font), name = tables.get("name");
   if (!name || !lines.length) return font;
-  const own = readNames(name).find((r) => r.platform === WINDOWS.platform && r.id === 0)?.text;
+  const own = textOf(readNames(name), 0);
   const rest = records(name).filter((r) => r.platform !== WINDOWS.platform || r.id !== 0);
   return writeFont(font, tables.set("name", pack([...rest, { ...WINDOWS, id: 0, bytes: utf16([own, ...lines].filter(Boolean).join("\n")) }].sort(inOrder))));
 }

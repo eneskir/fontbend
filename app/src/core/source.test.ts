@@ -9,7 +9,8 @@ import { isGlyphs, parseOpenStep } from "./glyphsRead";
 import { KIT, kitDrawings } from "./kit";
 import { readFontFile } from "./open";
 import { advances, nameText, toOtf } from "./otf";
-import { readTables, view } from "./sfnt";
+import { writeGlyphs } from "./newaxes";
+import { readTables, view, writeFont } from "./sfnt";
 import { oval } from "./shapeEdit";
 import { drawnOutline, type Drawn } from "./shapes";
 import { kernRows, toUfo } from "./ufo";
@@ -89,6 +90,17 @@ describe("a font source opened as a font", () => {
     const mirrored = outline(tables, gidOf(tables, "\u2200"))!.points;
     expect(mirrored.reduce((s, q, i) => s + q.x * mirrored[(i + 1) % 4]!.y - mirrored[(i + 1) % 4]!.x * q.y, 0)).toBe(-40000);
     await expect(async () => open(await makeZip(ufo([["A", "0041", 400, `<component base="B"/>`], ["B", "0042", 400, `<component base="A"/>`]])))).rejects.toThrow("made of itself");
+  });
+
+  it("puts a part that hangs on another's point where the two meet, in the font and in its UFO", async () => {
+    const { bytes } = await open(await makeZip(ufo([["A", "0041", 400, SQUARE], ["B", "0042", 600, SQUARE]]))), tables = readTables(bytes), [A, B] = [gidOf(tables, "A"), gidOf(tables, "B")];
+    const plain = outline(tables, A)!.points, data = new Uint8Array(22), w = view(data), out = new Map([...tables].filter(([tag]) => tag !== "fvar" && tag !== "gvar"));
+    w.setInt16(0, -1); w.setUint16(10, 0x22); w.setUint16(12, A); w.setUint16(16, 0); w.setUint16(18, A); w.setUint8(20, 2); w.setUint8(21, 0);
+    writeGlyphs(tables, out, new Map([[B, { data, lsb: 0 }]]));
+    const moved = plain.map((p) => ({ ...p, x: p.x + plain[2]!.x - plain[0]!.x, y: p.y + plain[2]!.y - plain[0]!.y }));
+    expect(outline(out, B)!.points).toEqual([...plain, ...moved]);
+    const glyph = toUfo(writeFont(bytes, out), "Test").find((f) => f.name.endsWith("glif") && new TextDecoder().decode(f.bytes).includes('hex="0042"'))!;
+    expect(new TextDecoder().decode(glyph.bytes)).not.toContain("<component");
   });
 
   it("spaces pairs by letter before by group, as UFO orders them", async () => {

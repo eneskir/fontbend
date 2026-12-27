@@ -82,6 +82,7 @@ export function drawingsKey(drawings: Drawings): string {
   return h.toString(36);
 }
 
+const MOST_SEGMENTS = Math.floor((0xffff - 16) / 8) - 1;
 /** cmap with Unicode subtables for `map` (format 4, and 12 past the BMP); `old`'s variation sequence subtable is kept. */
 export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, number>): Uint8Array {
   const codes = [...map.keys()].sort((a, b) => a - b);
@@ -94,8 +95,8 @@ export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, numbe
   }
   const bmp = runs.filter((r) => r.start <= 0xffff).map((r) => ({ ...r, end: Math.min(r.end, 0xffff) }));
   if (bmp[bmp.length - 1]?.end === 0xffff) throw new Error("drawLetters: U+FFFF is mapped");
-  // The closing segment maps U+FFFF to glyph 0.
-  const segs = [...bmp, { start: 0xffff, end: 0xffff, glyph: 0 }];
+  // The closing segment maps U+FFFF to glyph 0. Format 4 says its length in 16 bits: a map in more pieces is whole in format 12 only.
+  const segs = [...bmp.slice(0, MOST_SEGMENTS), { start: 0xffff, end: 0xffff, glyph: 0 }];
   const n = segs.length, f4 = new Uint8Array(16 + n * 8), w4 = view(f4);
   w4.setUint16(0, 4); w4.setUint16(2, f4.length);
   const pow = 2 ** Math.floor(Math.log2(n));
@@ -105,7 +106,7 @@ export function writeCmap(old: Uint8Array | null, map: ReadonlyMap<number, numbe
     w4.setUint16(16 + n * 2 + i * 2, s.start);
     w4.setUint16(16 + n * 4 + i * 2, (s.glyph - s.start) & 0xffff);
   });
-  const wide = runs.some((r) => r.end > 0xffff);
+  const wide = bmp.length > MOST_SEGMENTS || runs.some((r) => r.end > 0xffff);
   let f12: Uint8Array | null = null;
   if (wide) {
     f12 = new Uint8Array(16 + runs.length * 12);
@@ -148,8 +149,10 @@ export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font
   const need = (tag: string) => tables.get(tag) ?? (() => { throw new Error(`drawLetters: no ${tag} table`); })();
   const em = view(need("head")).getUint16(18), map = glyphMap(need("cmap")), count = view(need("maxp")).getUint16(4);
   const drawn = Object.keys(drawings);
-  const single = drawn.filter((c) => !joins(c) && !variantOf(c) && !formOf(c)), fresh = single.filter((c) => !map.has(c.codePointAt(0)!));
-  const glyphOf = (c: string) => map.get(c.codePointAt(0)!) ?? (fresh.includes(c) ? count + fresh.indexOf(c) : undefined);
+  const single = drawn.filter((c) => !joins(c) && !variantOf(c) && !formOf(c)), taken = new Set<number>();
+  // Of two drawn characters that share one glyph, as Latin A and Cyrillic А may, the second gets a glyph of its own.
+  const fresh = single.filter((c) => { const g = map.get(c.codePointAt(0)!), own = g !== undefined && !taken.has(g); if (own) taken.add(g); return !own; });
+  const glyphOf = (c: string) => (fresh.includes(c) ? count + fresh.indexOf(c) : map.get(c.codePointAt(0)!));
   // Letters that join need each of their letters in the font.
   const joining = new Map(drawn.filter(joins).flatMap((c) => {
     const parts = [...c].map(glyphOf);

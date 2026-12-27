@@ -108,15 +108,19 @@ function pairSubtable(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>, r
 /** The most bytes a pair table may hold and still reach its own parts. */
 export const SUBTABLE_MAX = 60000;
 
-/** `pairs` in as many subtables as they need; a first glyph's pairs stay together. */
+/** `pairs` in as many subtables as they need; a first glyph's pairs stay together where they fit. */
 export function pairSubtables(pairs: ReadonlyMap<number, ReadonlyMap<number, number>>, rowOf?: (first: number, second: number) => number | null): Uint8Array[] {
   const data: Uint8Array[] = [];
   let batch = new Map<number, ReadonlyMap<number, number>>(), size = 0;
   const flush = () => { if (batch.size) data.push(pairSubtable(batch, rowOf)); batch = new Map(); size = 0; };
   for (const [g, row] of [...pairs].sort((p, q) => p[0] - q[0])) {
-    const own = 6 + row.size * (rowOf ? 12 : 4);
-    if (size + own > SUBTABLE_MAX) flush();
-    if (own <= SUBTABLE_MAX) { batch.set(g, row); size += own; }
+    const each = rowOf ? 12 : 4, most = Math.floor((SUBTABLE_MAX - 6) / each), all = [...row];
+    for (let i = 0; i < all.length; i += most) {
+      const some = new Map(all.slice(i, i + most)), own = 6 + some.size * each;
+      if (size + own > SUBTABLE_MAX) flush();
+      batch.set(g, some);
+      size += own;
+    }
   }
   flush();
   return data;

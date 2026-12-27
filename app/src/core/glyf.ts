@@ -47,13 +47,16 @@ export function parseGlyph(g: Uint8Array): Glyph | null {
 
 const WORDS = 1, XY_VALUES = 2, SCALE = 8, MORE = 0x20, XY_SCALE = 0x40, TWO_BY_TWO = 0x80, SCALED_OFFSET = 0x800;
 
+/** The most parts within parts a glyph is read with, so a damaged font can't ask for billions. */
+const MOST_PARTS = 4096;
+
 /**
- * A glyph's outline with composites resolved into their parts' points. Null when the glyph is
- * missing, or a part is placed by matching points (rare; its place would need the parts' points).
+ * A glyph's outline with composites resolved into their parts' points. Null when the glyph is missing or its parts can't
+ * be read.
  */
-export function outline(tables: Map<string, Uint8Array>, gid: number, depth = 0): Glyph | null {
+export function outline(tables: Map<string, Uint8Array>, gid: number, depth = 0, read = { parts: 0 }): Glyph | null {
   const g = glyphData(tables, gid);
-  if (!g || depth > 8) return null;
+  if (!g || depth > 8 || ++read.parts > MOST_PARTS) return null;
   if (g.length === 0 || view(g).getInt16(0) >= 0) return parseGlyph(g);
   const v = view(g), points: Point[] = [], ends: number[] = [];
   let at = 10, flags: number;
@@ -61,17 +64,23 @@ export function outline(tables: Map<string, Uint8Array>, gid: number, depth = 0)
     flags = v.getUint16(at);
     const part = v.getUint16(at + 2);
     at += 4;
-    const dx = flags & WORDS ? v.getInt16(at) : v.getInt8(at), dy = flags & WORDS ? v.getInt16(at + 2) : v.getInt8(at + 1);
+    const byPoints = !(flags & XY_VALUES), one = (o: number) => (byPoints ? v.getUint8(o) : v.getInt8(o)), two = (o: number) => (byPoints ? v.getUint16(o) : v.getInt16(o));
+    const dx = flags & WORDS ? two(at) : one(at), dy = flags & WORDS ? two(at + 2) : one(at + 1);
     at += flags & WORDS ? 4 : 2;
-    if (!(flags & XY_VALUES)) return null;
     const f2 = () => { const n = v.getInt16(at) / 16384; at += 2; return n; };
     let a = 1, b = 0, c = 0, d = 1;
     if (flags & SCALE) a = d = f2();
     else if (flags & XY_SCALE) { a = f2(); d = f2(); }
     else if (flags & TWO_BY_TWO) { a = f2(); b = f2(); c = f2(); d = f2(); }
-    const p = outline(tables, part, depth + 1);
+    const p = outline(tables, part, depth + 1, read);
     if (!p) return null;
-    const [ox, oy] = flags & SCALED_OFFSET ? [a * dx + c * dy, b * dx + d * dy] : [dx, dy];
+    let [ox, oy] = flags & SCALED_OFFSET ? [a * dx + c * dy, b * dx + d * dy] : [dx, dy];
+    if (byPoints) {
+      // The two numbers are points: the part goes where its own lies on the one already there.
+      const to = points[dx], from = p.points[dy];
+      if (!to || !from) return null;
+      [ox, oy] = [to.x - a * from.x - c * from.y, to.y - b * from.x - d * from.y];
+    }
     for (const e of p.ends) ends.push(points.length + e);
     for (const q of p.points) points.push({ x: a * q.x + c * q.y + ox, y: b * q.x + d * q.y + oy, on: q.on });
   } while (flags & MORE);

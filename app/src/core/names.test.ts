@@ -14,6 +14,13 @@ describe("the names of a made font", () => {
     expect(said.slice(1)).toEqual(["Copyright 2026 A Studio", "Modified with Fontbend (fontbend.com)."]);
   });
 
+  it("keep a copyright that only the Mac's records hold", () => {
+    const text = "Copyright 1994 A Foundry", v = new Uint8Array(6 + 12 + text.length), w = new DataView(v.buffer);
+    w.setUint16(2, 1); w.setUint16(4, 18); w.setUint16(6, 1); w.setUint16(14, text.length);
+    v.set(new TextEncoder().encode(text), 18);
+    expect(texts(writeNames(v, names))[0]).toBe(`${text}\nModified with Fontbend (fontbend.com).`);
+  });
+
   it("say a font drawn in Fontbend from nothing was made with it, once, however often it is saved", () => {
     const blank = writeNames(new Uint8Array([0, 0, 0, 0, 0, 6]), names);
     expect(texts(blank)[0]).toBe("Made with Fontbend (fontbend.com).");

@@ -36,16 +36,14 @@ export function accentOf(c: string): { base: string; mark: number } | null {
 }
 
 /** The glyphs a composite glyph uses, at any depth. */
-function uses(tables: Map<string, Uint8Array>, gid: number, depth = 0): Set<number> {
-  const out = new Set<number>();
+function uses(tables: Map<string, Uint8Array>, gid: number, depth = 0, out = new Set<number>()): Set<number> {
   const data = glyphData(tables, gid);
   if (!data || data.length < 10 || depth > 8) return out;
   const v = view(data);
   if (v.getInt16(0) >= 0) return out;
   for (let at = 10; ; ) {
     const flags = v.getUint16(at), g = v.getUint16(at + 2);
-    out.add(g);
-    for (const inner of uses(tables, g, depth + 1)) out.add(inner);
+    if (!out.has(g)) uses(tables, g, depth + 1, out.add(g));
     at += 4 + (flags & 1 ? 4 : 2) + (flags & 0x80 ? 8 : flags & 0x40 ? 4 : flags & 0x8 ? 2 : 0);
     if (!(flags & 0x20)) break;
   }

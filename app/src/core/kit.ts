@@ -121,7 +121,8 @@ export type Letter = { readonly shapes: readonly Shape[]; readonly sides: readon
 
 /** The numbers worked out, and the strokes, bowls and parts every letter is put together from. */
 function tools(kit: Kit) {
-  const { stem: S, bar: H, small: X } = kit, S2 = S * kit.second / 100, round = kit.round / 100;
+  // Level strokes that would close the small letters are as thick as leaves them open.
+  const { stem: S, small: X } = kit, H = Math.min(kit.bar, X / 2 - 20), S2 = S * kit.second / 100, round = kit.round / 100;
   /** How far round letters go past the lines; one of nearly square corners stands on them as a flat one does. */
   const over = 11 * Math.max(0, (round - 0.3) / 0.7);
   /** The space inside n and inside H; heavier strokes grow the letter outward more than they fill it. */

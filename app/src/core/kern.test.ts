@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogFiles, checksumOk, shaper } from "./fixtures";
-import { kernLetters, kernText, readKerns } from "./kern";
+import { kernLetters, kernText, pairSubtables, readKerns, SUBTABLE_MAX } from "./kern";
 import { withSynthetic } from "./axis";
 import { blankFont } from "./blank";
 import { readFontFile } from "./open";
@@ -28,6 +28,13 @@ describe("Pair spacing", () => {
     // Only before V: the A of "VA", before a space, keeps its advance.
     expect(advance(after, "AVA") - advance(before, "AVA")).toBe(units);
     expect(after("VA Hamburgefonstiv", "tr")).toBe(before("VA Hamburgefonstiv", "tr"));
+  });
+
+  it("keeps every pair of a letter that has more than one table holds", () => {
+    const row = new Map(Array.from({ length: 20000 }, (_, i) => [i + 1, -10])), tables = pairSubtables(new Map([[5, row], [6, new Map([[1, 7]])]]));
+    expect(tables.every((t) => t.length <= SUBTABLE_MAX + 100)).toBe(true);
+    const pairs = tables.reduce((n, t) => { const v = view(t), sets = v.getUint16(8); return n + Array.from({ length: sets }, (_, i) => v.getUint16(v.getUint16(10 + i * 2))).reduce((a, b) => a + b, 0); }, 0);
+    expect(pairs).toBe(20001);
   });
 
   it("leaves a font alone when no pair has both characters", () => {

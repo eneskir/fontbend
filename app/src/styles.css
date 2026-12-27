@@ -1182,6 +1182,12 @@ label.file:has(:disabled) { cursor: default; }
   .bar-end > .history { order: -1; }
   .app-bar > .bar-end { order: 2; margin-left: 0; }
   .workspace > .toolbar { order: -1; flex-wrap: wrap; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  /* Two rows: the sample, its size and Compare, then the four views side by side. */
+  .workspace > .toolbar .field-group > .meta { display: none; }
+  .workspace > .toolbar > .field-group:first-child { flex: 1 1 0; min-width: 0; }
+  .workspace > .toolbar > .field-group:first-child .select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .workspace > .toolbar > .view-group { flex: 1 0 100%; }
+  .workspace > .toolbar > .view-group .text-button { flex: 1 1 auto; padding: 0 4px; }
   .history .text-button, .copy-link, .sheet-turn { min-width: var(--control); justify-content: center; }
   .history .bar-word, .copy-link .bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .status-bar { order: 0; padding: 0 16px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -1261,8 +1267,7 @@ label.file:has(:disabled) { cursor: default; }
   /* One big slider at a time, under the row of their names (ui/adjust.ts), without its ends row: the ruler still
      shows where the font ends. */
   .slider-tab-row { display: flex; align-items: center; min-width: 0; margin: 0 -16px; padding-right: 10px; }
-  /* The views stay beside Compare: the open one pressed again goes back to the text. */
-  .view-group > :first-child, .foot-item > [popovertarget="lines-menu"] { display: none; }
+  .foot-item > [popovertarget="lines-menu"] { display: none; }
   .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 24px 0 16px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
   .slider-tabs::-webkit-scrollbar { display: none; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */

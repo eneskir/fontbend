@@ -69,6 +69,15 @@ describe("the letter on the desk", () => {
     expect(Object.keys(store.get().settings.drawings).sort().join("")).toBe("hmn");
     expect(store.get().settings.drawings.h!.shapes!.flatMap((s) => s.nodes).filter((p) => p.y === -30)).toHaveLength(2);
     expect(desk.spreads(letters).map((o) => o.char)).toEqual(["n"]);
+    // A dot moved sideways looks the same after it, and is still not moved again.
+    desk.open("i");
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBe(2));
+    const dot = desk.drawn.shapes.findIndex((s) => s.nodes.every((p) => p.y > 500));
+    desk.editShapes(moveNodes(desk.drawn.shapes, desk.drawn.shapes[dot]!.nodes.map((_, node) => ({ shape: dot, node })), 40, 0));
+    const again = desk.spreads(["j"]);
+    expect(again).toHaveLength(1);
+    desk.spreadTo(again);
+    expect(desk.spreads(["j"])).toEqual([]);
     store.update(() => before);
     store.update(() => own);
     expect(desk.spreads(letters)).toEqual([]);

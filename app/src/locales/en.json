@@ -240,6 +240,8 @@
   "scripts.from": "Letters from",
   "scripts.show": "Show in the preview",
   "scripts.note": "Ask a native reader to check it.",
+  "scripts.has": "This font already has Cyrillic and Greek.",
+  "scripts.needsLatin": "Only a font with Latin letters can get Cyrillic or Greek.",
   "effect.none": "None",
   "effect.outline": "Outline",
   "effect.inline": "Inline",

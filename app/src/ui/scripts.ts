@@ -20,8 +20,11 @@ const WORDS: Readonly<Record<Script, { readonly lang: string; readonly line: str
   cyrillic: { lang: "ru", line: "Жизнь Любовь Яблоки", sample: "russian" }, greek: { lang: "el", line: "Θάλασσα Ψυχή Ξένος", sample: "greek" },
 };
 
-/** Whether the font lacks an alphabet the section can add. */
-export const lacksScripts = (font: CatalogFont): Promise<boolean> => { const base = uprightFont(baseFont(font)); return base.local?.sha256 === BLANK_SHA256 ? Promise.resolve(false) : offersOf(base).then((o) => o.lacks.length > 0, () => false); };
+/** Why the section has no alphabet to add to the font: it writes them all, or it has no Latin letters to fit them to; null where it has one. */
+export const noScripts = async (font: CatalogFont): Promise<"has" | "needsLatin" | null> => {
+  const base = uprightFont(baseFont(font)), offer = base.local?.sha256 === BLANK_SHA256 ? null : await offersOf(base).catch(() => null);
+  return !offer?.fits ? "needsLatin" : offer.lacks.length ? null : "has";
+};
 
 export function scriptsSection(store: Store, catalog: readonly CatalogFont[]): HTMLElement {
   const count = h("span", { class: "count" });

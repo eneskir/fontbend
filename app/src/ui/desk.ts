@@ -60,6 +60,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   const blank = (s = store.get()) => fromBlank(s) && !s.settings.kit;
   const values = (s = store.get()) => drawnValues({ ...s, font: plain(s) });
   const drawingOf = (c: string) => store.get().settings.drawings[c];
+  /** Drawings that took the open letter's change, each with the drawing it came from: a part moved whole looks the same after it, and would be moved again. */
+  const given = new WeakMap<object, object>();
   // In the blank alphabet: the letters with the accented ones that come by themselves, and the ready ones to draw over.
   let accented: { from: object; all: ReturnType<typeof withAccented> } | null = null, guides: { key: string; letters: ReturnType<typeof guideLetters> } | null = null;
   const withThem = () => { const { drawings } = store.get().settings; if (accented?.from !== drawings) accented = { from: drawings, all: withAccented(drawings) }; return accented.all; };
@@ -273,14 +275,18 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       return chars.flatMap((c) => {
         // An accented letter follows its own by itself.
         if (c !== char && !drawingOf(c) && accentOf(c) && !"ij".includes(c)) return [];
+        if (given.has(drawingOf(c)!) && given.get(drawingOf(c)!) === drawingOf(char)) return [];
         const from = c === char ? drawn : read(c), shapes = from.shapes.length ? spread(changes, from.shapes, c === char ? changes.kept : null) : null;
-        return shapes ? [{ char: c, drawn: { ...from, shapes } }] : [];
+        const next = shapes && { ...from, shapes };
+        // A change can leave another letter without ink.
+        return next && drawnOutline(next) ? [{ char: c, drawn: next }] : [];
       });
     },
     /** Those letters drawn so, all in one step. */
     spreadTo(letters: readonly { readonly char: string; readonly drawn: Drawn }[]) {
       const change = Object.fromEntries(letters.flatMap(({ char, drawn }) => { const o = drawnOutline(drawn); return o ? [[char, { ...o, shapes: drawn.shapes }]] : []; }));
       store.update((s) => Object.keys(change).reduce((all, c) => setTweak(all, c, null), setDrawings(s, change)));
+      for (const c of Object.keys(change)) given.set(drawingOf(c)!, drawingOf(char)!);
     },
     /** The letter as it is while something is dragged. */
     show(next: Drawn) {

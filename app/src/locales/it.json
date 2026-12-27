@@ -235,6 +235,8 @@
   "scripts.from": "Lettere da",
   "scripts.show": "Mostra nell’anteprima",
   "scripts.note": "Fai controllare le lettere a un madrelingua.",
+  "scripts.has": "Questo font ha già il cirillico e il greco.",
+  "scripts.needsLatin": "Cirillico e greco si aggiungono solo a un font con lettere latine.",
   "effect.none": "Nessuno",
   "effect.outline": "Contorno",
   "effect.inline": "Filetto interno",

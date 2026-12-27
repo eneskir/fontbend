@@ -167,17 +167,25 @@ const welcome = startScreen({
   ask: live.open && (async () => {
     welcome.hide(); tabs.unfold(); shelf.unfold();
     await Promise.allSettled((column.getAnimations?.({ subtree: true }) ?? []).map((a) => a.finished));
-    live.open!();
+    if (!welcome.open()) live.open!();
   }),
   draw: () => startBlank().then(welcome.hide),
   // The sheet to print and the photos of it are in the letter panel of an empty alphabet.
-  write: () => startBlank().then(() => { welcome.hide(); const row = panel.querySelector(".draw-hand")!; row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".draw-hand-buttons button")!.focus({ preventScroll: true }); }),
+  write: () => startBlank().then(() => { welcome.hide(); const row = panel.querySelector(".draw-hand")!; row.closest("details")!.open = true; row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".draw-hand-buttons button")!.focus({ preventScroll: true }); }),
   find: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts"); list.byPicture(); },
   open: () => opener.choose(),
-}, (tool) => opener.choose(() => {
+}, (tool) => opener.choose((font) => {
+  // The file as it is, not the work once done on it, which stays in My fonts.
+  mine.detach();
+  store.update((s) => startFont(s, font));
+  tabs.select("fonts");
+  opened.mark();
   closeDraw();
-  if (tool === "check") dl.openFaults(); else if (tool === "scripts") void adjust.openScripts(); else dl.openAt(tool);
-}), (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .workspace > :not(.strip, .welcome)")) el.inert = on; });
+  if (tool === "check") dl.openFaults();
+  else if (tool === "scripts") void adjust.openScripts().then((why) => { if (why) opener.tell(font.local!.fileName, t(`scripts.${why}`)); });
+  else dl.openAt(tool);
+  // The toolbar is in another place on a phone, and the window may change its size meanwhile.
+}), (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .toolbar, .workspace > :not(.strip, .welcome)")) el.inert = on; });
 tabs.bar.addEventListener("click", (e) => {
   const tab = (e.target as Element).closest(".drawer-tab");
   if (!tab || !welcome.open()) return;

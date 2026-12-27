@@ -240,6 +240,8 @@
   "scripts.from": "Letras de",
   "scripts.show": "Mostrar na prévia",
   "scripts.note": "Peça a quem lê o idioma para conferir.",
+  "scripts.has": "Esta fonte já tem cirílico e grego.",
+  "scripts.needsLatin": "Cirílico e grego só entram em fontes com letras latinas.",
   "effect.none": "Nenhum",
   "effect.outline": "Contorno",
   "effect.inline": "Linha interna",

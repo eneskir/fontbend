@@ -43,10 +43,10 @@ describe("the fonts an alphabet can come from", () => {
     expect(scriptDonors(mine, "greek", fonts, false)[0]!.id).toBe("commissioner");
   });
   it("are offered for what a font lacks, and none to a font without letters to fit them to", () => {
-    expect(scriptOffers(inter).lacks).toEqual([]);
-    expect(scriptOffers(file("fraunces"))).toEqual({ lacks: ["cyrillic", "greek"], serif: true });
-    expect(scriptOffers(file("instrument-sans"))).toEqual({ lacks: ["cyrillic", "greek"], serif: false });
-    expect(scriptOffers(only(inter, (c) => c >= 0x30 && c <= 0x39)).lacks).toEqual([]);
+    expect(scriptOffers(inter)).toMatchObject({ lacks: [], fits: true });
+    expect(scriptOffers(file("fraunces"))).toEqual({ lacks: ["cyrillic", "greek"], serif: true, fits: true });
+    expect(scriptOffers(file("instrument-sans"))).toEqual({ lacks: ["cyrillic", "greek"], serif: false, fits: true });
+    expect(scriptOffers(only(inter, (c) => c >= 0x30 && c <= 0x39))).toMatchObject({ lacks: [], fits: false });
   });
 });
 

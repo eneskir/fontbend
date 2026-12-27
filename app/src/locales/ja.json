@@ -235,6 +235,8 @@
   "scripts.from": "文字を取り込むフォント",
   "scripts.show": "プレビューに表示",
   "scripts.note": "その言語を読む人に確認してもらってください。",
+  "scripts.has": "このフォントにはキリル文字とギリシャ文字がすでにあります。",
+  "scripts.needsLatin": "キリル文字とギリシャ文字は、ラテン文字のあるフォントにだけ追加できます。",
   "effect.none": "なし",
   "effect.outline": "アウトライン",
   "effect.inline": "インライン",

@@ -235,6 +235,8 @@
   "scripts.from": "字母来源",
   "scripts.show": "在预览中显示",
   "scripts.note": "请懂这种文字的人检查一下。",
+  "scripts.has": "这款字体已经有西里尔字母和希腊字母。",
+  "scripts.needsLatin": "只有带拉丁字母的字体才能添加西里尔字母或希腊字母。",
   "effect.none": "无",
   "effect.outline": "描边",
   "effect.inline": "内线",

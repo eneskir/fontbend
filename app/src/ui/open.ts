@@ -31,9 +31,9 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
 export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void, faults: { readonly left: () => Promise<number>; readonly show: () => void }) {
   const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,.pfb,.pfa,.afm,.pfm,${PROJECT_EXTENSION}`, multiple: true, hidden: true });
   const status = h("div", { class: "open-status", hidden: true });
-  /** What to do with the chosen file's font once it is open; forgotten if another file is opened another way. */
-  let after: (() => void) | null = null;
-  const choose = (then?: () => void) => { after = then ?? null; input.value = ""; input.click(); };
+  /** Takes the chosen file's font instead of `opened`; forgotten if another file is opened another way. */
+  let after: ((font: CatalogFont) => void) | null = null;
+  const choose = (then?: (font: CatalogFont) => void) => { after = then ?? null; input.value = ""; input.click(); };
   const chooseButton = (label: string, primary: boolean) =>
     h("button", { class: primary ? "primary-button is-wide" : "text-button", type: "button", onclick: () => choose(after ?? undefined) }, label);
 
@@ -109,7 +109,10 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     if (file instanceof File) return openFile(file);
     failed(file === null ? { kind: "broken", why: "the folder couldn't be read" } : { kind: "too-big", bytes: file }, folder.name);
   };
-  input.addEventListener("change", () => { void together([...(input.files ?? [])]).then((f) => { const next = after; if (f) void openFile(f, next ? (font) => { after = null; opened(font); next(); } : opened); }); });
+  input.addEventListener("change", () => {
+    const id = ++job, next = after;
+    void together([...(input.files ?? [])]).then((f) => { if (f && id === job) void openFile(f, next ? (font) => { after = null; next(font); } : opened); });
+  });
 
   /** The blank alphabet (core/blank), made and opened as a file of the user's own, so no license question. */
   const addBlank = async (): Promise<CatalogFont> => {
@@ -120,7 +123,13 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
 
   // Some browsers open the file picker only for an input in the page.
   document.body.append(input);
-  return { status, choose, openFile, openFolder, addBlank };
+  return {
+    status, choose, addBlank,
+    openFile: (file: File) => { after = null; return openFile(file); },
+    openFolder: (folder: FileSystemDirectoryEntry) => { after = null; return openFolder(folder); },
+    /** Says something about the file just opened, where its other notes stand. */
+    tell: (name: string, text: string) => { job++; say(name, true, h("div", { class: "notice", role: "status" }, h("p", { class: "meta" }, text))); },
+  };
 }
 
 /** Several files opened at once: a Type 1 font keeps its pairs in a file beside it, so the two go in as one; of others, the first. */

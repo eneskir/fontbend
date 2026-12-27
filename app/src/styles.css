@@ -1239,7 +1239,7 @@ label.file:has(:disabled) { cursor: default; }
   .welcome-rows { container-type: inline-size; flex: none; overflow: visible; }
   .welcome-row { --size: min(84px, (100cqw - 40px) / var(--widest, 4)); flex: none; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 32px 16px 16px; }
   /* The Store sells a Windows app and an AI's program runs on a computer. */
-  .foot-shelf { display: none; }
+  .foot-shelf, .welcome-row[data-task="ask"] { display: none; }
   .doc-name-full { display: none; }
   .doc-name-short { display: block; }
   .drawer-head { order: 0; background: var(--surface); border-bottom: 1px solid var(--line); }

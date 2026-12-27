@@ -75,7 +75,32 @@ function looks(glyph: Glyph): { readonly pieces: number; readonly eyes: readonly
   return { pieces: parts.length - eyes.length, eyes: eyes.map((p) => p.wide).sort((a, b) => a - b) };
 }
 
+/** The contours of a letter and of what stands clear above it, or null for one with nothing there. */
+function topApart(glyph: Glyph): readonly [readonly number[], readonly number[]] | null {
+  const tall = glyph.ends.map((end, k) => { const ys = glyph.points.slice(k ? glyph.ends[k - 1]! + 1 : 0, end + 1).map((p) => p.y); return { k, b: Math.min(...ys), t: Math.max(...ys) }; }).sort((a, b) => a.b - b.b);
+  let top = tall[0]?.t ?? 0;
+  const over = tall.findIndex(({ b, t }) => { if (b > top + 2) return true; top = Math.max(top, t); return false; });
+  return over < 1 ? null : [tall.slice(0, over).map(({ k }) => k).sort((a, b) => a - b), tall.slice(over).map(({ k }) => k).sort((a, b) => a - b)];
+}
+
+/** Two dots run together long before their letter does, so what stands above it moves by itself; as one where that changes the letter's look. */
 function moves(glyph: Glyph, made: Strokes, by: number, advance: number): Moves {
+  const apart = by ? topApart(glyph) : null;
+  if (!apart) return movesOf(glyph, made, by, advance);
+  const from = (k: number) => (k ? glyph.ends[k - 1]! + 1 : 0), dx: number[] = [], dy: number[] = [];
+  const alone = (contours: readonly number[]): Part => {
+    const at = contours.flatMap((k) => Array.from({ length: glyph.ends[k]! + 1 - from(k) }, (_, i) => from(k) + i)), points = at.map((i) => glyph.points[i]!);
+    let end = -1;
+    return { at, points, m: movesOf({ points, ends: contours.map((k) => (end += glyph.ends[k]! + 1 - from(k))) }, made, by, advance) };
+  }, letter = alone(apart[0]), over = alone(apart[1]);
+  const middle = ({ points, m }: Part, share: number) => { const xs = points.map((p, i) => p.x + m.dx[i]! * share); return (Math.min(...xs) + Math.max(...xs)) / 2; }, shift = Math.round(middle(letter, 1) - middle(letter, 0) - middle(over, 1) + middle(over, 0));
+  for (const [{ at, m }, x] of [[letter, 0], [over, shift]] as const) at.forEach((to, i) => { dx[to] = m.dx[i]! + x; dy[to] = m.dy[i]!; });
+  const out = { dx, dy, width: letter.m.width }, was = looks(glyph), now = looks(moved(glyph, out));
+  return was && now && was.pieces === now.pieces && was.eyes.length === now.eyes.length ? out : movesOf(glyph, made, by, advance);
+}
+type Part = { readonly at: readonly number[]; readonly points: Glyph["points"]; readonly m: Moves };
+
+function movesOf(glyph: Glyph, made: Strokes, by: number, advance: number): Moves {
   const steps = Math.max(1, Math.ceil(Math.abs(by) / (AT_ONCE * made.stem)));
   const large = { ...made, xHeight: made.xHeight * FINE, capital: made.capital * FINE };
   const step = (points: Glyph["points"], wide: number, k: number) => reweighed({ points, ends: glyph.ends }, { ...large, stem: (made.stem + (2 * by * k) / steps) * FINE }, (by * FINE) / steps, { left: 0, right: wide }, THIN * large.capital);

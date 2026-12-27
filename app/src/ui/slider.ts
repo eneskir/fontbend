@@ -1,7 +1,7 @@
 import { breakPast, isBeyond, reach, type Axis } from "../core/axis";
 import { fineStep, formatDelta, formatValue, nudged, nudgeSize, shownValue, stepFor, typedValue, type Nudge } from "../core/sliders";
 import { t, withUnit } from "../i18n";
-import { h } from "./dom";
+import { h, keepChosen } from "./dom";
 
 /** `nudge` moves the slider for an arrow key press and says whether the key was one; `focus` gives its ruler the focus. */
 export type Slider = { readonly el: HTMLElement; set(value: number): void; nudge(e: KeyboardEvent): boolean; focus(): void };
@@ -41,6 +41,7 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
     class: "slider-number", type: "text", inputmode: "decimal", enterkeyhint: "done", autocomplete: "off", spellcheck: "false",
     "aria-label": t("slider.typed", { name: opts.label }),
     onfocus: () => { show(); typed.select(); },
+    onmousedown: keepChosen,
     oninput: () => { typing = true; },
     onchange: () => apply(),
     onblur: () => show(),

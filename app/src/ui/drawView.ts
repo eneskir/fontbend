@@ -81,8 +81,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   // The picture tool asks for one first.
   const choose = (next: Tool) => { if (next === "picture" && !backdrop.there) file.click(); else pick(next); };
   const setCut = (on: boolean) => {
-    cut = on;
-    cutButton.setAttribute("aria-pressed", String(on));
+    cut = on && desk.drawn.shapes.length > 0;
+    cutButton.setAttribute("aria-pressed", String(cut));
     draw();
   };
   const ink = (): Shape["ink"] => (cut ? "cut" : "add");
@@ -514,6 +514,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (fingers.size > 1) return;
       begun = { drawn: desk.drawn, pen };
     }
+    press = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
     start(e);
   });
   svg.addEventListener("pointermove", (e) => {
@@ -534,10 +535,17 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     done?.();
     draw();
   };
-  svg.addEventListener("pointerup", end);
+  // The browser tells of no double click once the first press has drawn the shape under it anew, so it is counted here.
+  let press: Pt | null = null, tapped: (Pt & { readonly at: number }) | null = null;
+  svg.addEventListener("pointerup", (e) => {
+    const still = press && !pinch && Math.hypot(press.x - e.clientX, press.y - e.clientY) <= 4, again = still && tapped && e.timeStamp - tapped.at < 450 && Math.hypot(tapped.x - e.clientX, tapped.y - e.clientY) <= 6;
+    end(e);
+    tapped = still && !again ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
+    if (again) twice(e);
+  });
   svg.addEventListener("pointercancel", (e) => { touches = []; end(e); });
   // On an edge a double click adds a point; on a point it turns it from sharp to smooth and back.
-  svg.addEventListener("dblclick", (e) => {
+  const twice = (e: PointerEvent) => {
     if (tool !== "move" || !desk.ready) return;
     const p = point(e), on = hit(p, REACH), { shapes } = desk.drawn;
     if (on && !on.side) {
@@ -546,7 +554,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     }
     const edge = nearestEdge(shapes, p);
     if (edge && edge.far * view.k < REACH) desk.editShapes(addNode(shapes, edge, edge.t), { shape: edge.shape, spots: [{ shape: edge.shape, node: edge.node + 1 }] });
-  });
+  };
   svg.addEventListener("wheel", (e) => {
     e.preventDefault();
     const r = svg.getBoundingClientRect();
@@ -621,6 +629,9 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (empty && tool === "move") { pick("brush"); brushed = true; } else if (!empty && brushed) { if (tool === "brush") pick("move"); brushed = false; }
   };
   desk.subscribe((news) => {
+    // Nothing can be cut from an empty letter: its first shape adds ink.
+    cutButton.disabled = !desk.drawn.shapes.length;
+    if (cut && cutButton.disabled) setCut(false);
     if (!shown) return;
     if (news === "tool") { if (desk.tool !== tool) pick(desk.tool); restroke(); }
     if (news === "letter") {
@@ -629,6 +640,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (desk.drawn.shapes.at(-1) !== stroked?.shape) stroked = null;
       // Another letter is fitted anew; an undo leaves the view where the user took it.
       if (seen !== desk.char) { endPen(false); marquee = null; own = false; }
+      if (seen !== desk.char) setCut(false);
       seen = desk.char;
       nothing = false;
       takeUp();

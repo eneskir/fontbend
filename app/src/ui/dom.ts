@@ -13,6 +13,12 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
   return el;
 }
 
+/** A field's mousedown listener: a press on text that is chosen whole leaves it so, as the next digits replace it. */
+export function keepChosen(event: Event): void {
+  const field = event.currentTarget as HTMLInputElement;
+  if (document.activeElement === field && field.value && field.selectionEnd! - field.selectionStart! === field.value.length) event.preventDefault();
+}
+
 /**
  * A tab list's keydown listener: the left and right arrows go from the focused tab to its neighbour, round the ends,
  * pick it and focus it. `tabs` is read at each key, so the list may be rebuilt.

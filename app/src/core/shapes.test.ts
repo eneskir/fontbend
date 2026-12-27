@@ -3,7 +3,7 @@ import { blankFont } from "./blank";
 import { drawLetters } from "./draw";
 import { segments, type Segment } from "./glyf";
 import { pointAt } from "./planar";
-import { drawnOutline, readShapes, shapesOf, shapesText, type Node, type Shape } from "./shapes";
+import { drawnOutline, inkOf, readShapes, shapesOf, shapesText, type Node, type Shape } from "./shapes";
 import { readOutline, type Outline } from "./svg";
 
 const box = (ink: Shape["ink"], l: number, b: number, r: number, t: number): Shape => ({ ink, nodes: [{ x: l, y: b }, { x: r, y: b }, { x: r, y: t }, { x: l, y: t }] });
@@ -110,5 +110,15 @@ describe("a letter taken apart", () => {
     const [ink] = shapesOf(b)!.shapes, at = (x: number, y: number) => ink!.nodes.find((n) => Math.hypot(n.x - x, n.y - y) < 2);
     expect(at(550, 260)!.smooth).toBe(true);
     expect(at(50, 740)!.smooth).toBeUndefined();
+  });
+
+  it("keeps the ink where a straight edge has a handle past its other end", () => {
+    // The top edge runs from 144 to 192 with a handle at 42: a line that goes back over itself, on the box's own height.
+    const bowl: Shape = { ink: "add", nodes: [{ x: 144, y: 500 }, { x: 192, y: 500, in: { x: 42, y: 500 }, out: { x: 232, y: 500 } }, { x: 204, y: 425 }, { x: 192, y: 350, in: { x: 232, y: 350 }, out: { x: 42, y: 350 } }, { x: 144, y: 350 }] };
+    const ink = inkOf([box("add", 200, 200, 260, 676), bowl]);
+    expect(ink).not.toBeNull();
+    const xs = ink!.flat().flatMap((s) => [s.x0, s.x1]);
+    expect(Math.max(...xs)).toBeCloseTo(260, 0);
+    expect(Math.min(...xs)).toBeLessThan(145);
   });
 });

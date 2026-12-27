@@ -477,6 +477,7 @@ hr.menu-rule { margin: 4px 0; }
 .letter-whole { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
 .letter-ways { display: flex; flex-direction: column; align-items: flex-start; margin-top: 8px; }
 .letter-ways > .text-button { margin-left: -8px; }
+.letter-spread > .secondary-button { width: 100%; margin: 8px 0 12px; }
 .letter-ways > .draw-hand { width: 100%; margin-top: 16px; }
 .letter-another { margin: 4px 0 12px -8px; }
 .mix-add { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
@@ -842,7 +843,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .letter-cell svg { width: 100%; height: 100%; fill: currentColor; }
 .letter-cell.is-empty { color: var(--ink-muted); }
 .letter-cell:hover, .letter-cell:focus-visible { background: var(--hover); }
-.letter-cell[aria-current="true"] { background: var(--ink); color: var(--paper); }
+.letter-cell:is([aria-current="true"], [aria-pressed="true"]) { background: var(--ink); color: var(--paper); }
 /* The Draw view's panel (ui/letterPanel.ts). */
 .panel[hidden] { display: none; }
 .letter-panel > .axis-list { margin-top: 8px; }

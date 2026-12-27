@@ -51,6 +51,29 @@ describe("the letter on the desk", () => {
     expect(desk.isDrawn("a")).toBe(false);
   });
 
+  it("offers a changed foot to the other stems, and one step takes it back from all of them", async () => {
+    const { store, desk } = await setUp();
+    desk.open("n");
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(0));
+    const letters = [..."nhmoeñ"], own = store.get();
+    expect(desk.spreads(letters)).toEqual([]);
+    const { nodes } = desk.drawn.shapes[0]!, node = nodes.reduce((at, p, i) => (p.y === 0 && (nodes[at]!.y !== 0 || p.x < nodes[at]!.x) ? i : at), 0);
+    desk.editShapes(moveNodes(desk.drawn.shapes, [{ shape: 0, node }], -20, -30));
+    const before = store.get(), offer = desk.spreads(letters);
+    // The letter's own second stem ends as its first did; an accented letter follows by itself.
+    expect(offer.map((o) => o.char).join("")).toBe("nhm");
+    let steps = 0;
+    store.subscribe(() => steps++);
+    desk.spreadTo(offer.slice(1));
+    expect(steps).toBe(1);
+    expect(Object.keys(store.get().settings.drawings).sort().join("")).toBe("hmn");
+    expect(store.get().settings.drawings.h!.shapes!.flatMap((s) => s.nodes).filter((p) => p.y === -30)).toHaveLength(2);
+    expect(desk.spreads(letters).map((o) => o.char)).toEqual(["n"]);
+    store.update(() => before);
+    store.update(() => own);
+    expect(desk.spreads(letters)).toEqual([]);
+  });
+
   it("opens the one letter an undo changed", async () => {
     const { store, desk } = await setUp(), first = store.get();
     await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));

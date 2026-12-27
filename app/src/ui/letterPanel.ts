@@ -3,15 +3,15 @@ import { boxOf, flipped, moveNodes, removeNodes, reordered, resized, roomOf, set
 import { charName } from "../core/draw";
 import { KITS, KIT_IDS, type Kit } from "../core/kit";
 import { joins } from "../core/ligatures";
-import type { Shape } from "../core/shapes";
+import { drawnOutline, type Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
-import { t, num, type Key } from "../i18n";
+import { t, tn, num, type Key } from "../i18n";
 import { letterPicture, tileLetters } from "./alphabet";
 import type { Backdrop } from "./backdrop";
 import type { Desk } from "./desk";
 import { choice } from "./choice";
 import { h, keepChosen, listStep } from "./dom";
-import { ORDER } from "./letterList";
+import { ORDER, inCell } from "./letterList";
 import { slider, type Slider } from "./slider";
 
 const ROOM = { min: -100, max: 300 };
@@ -110,6 +110,33 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const pictureBox = h("div", { class: "letter-picture", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.picture")), h("button", { class: "text-button", type: "button", onclick: () => backdrop.remove() }, t("desk.pictureRemove"))),
     h("div", { class: "axis-list" }, fade.el, lean.el));
 
+  // Other letters with the edge that was changed here: each as it would be, all of them chosen at first.
+  const spreadCells = h("div", { class: "letter-cells" }), spreadButton = h("button", { class: "secondary-button", type: "button", onclick: () => desk.spreadTo(spreads.filter((s) => !left.has(s.char))) });
+  const spreadBox = h("div", { class: "letter-spread", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.spread"))), spreadCells, spreadButton);
+  let spreads: ReturnType<Desk["spreads"]> = [], left = new Set<string>(), spreadsFor = "", looking = 0;
+  const countSpreads = () => { const n = spreads.filter((s) => !left.has(s.char)).length; spreadButton.textContent = tn("desk.spreadTo", n); spreadButton.disabled = !n; };
+  const fillSpreads = () => {
+    spreads = desk.spreads([desk.char, ...new Set([...ORDER, ...desk.drawnKeys].filter((c) => c !== desk.char && !joins(c) && !variantOf(c)))]);
+    const key = spreads.map((s) => s.char).join("");
+    // Which are left out holds while the same letters are on offer.
+    if (key !== spreadsFor) left = new Set();
+    spreadsFor = key;
+    spreadBox.hidden = !spreads.length;
+    spreadCells.classList.toggle("is-few", spreads.length < 5);
+    const at = [...spreadCells.children].indexOf(document.activeElement!);
+    spreadCells.replaceChildren(...spreads.map(({ char, drawn }) => {
+      const cell = h("button", { class: "letter-cell", type: "button", "aria-label": charName(char), title: charName(char), "aria-pressed": String(!left.has(char)), onclick: () => {
+        if (!left.delete(char)) left.add(char);
+        cell.setAttribute("aria-pressed", String(!left.has(char)));
+        countSpreads();
+      } }, inCell(drawnOutline(drawn)!));
+      return cell;
+    }));
+    (spreadCells.children[at] as HTMLElement | undefined)?.focus();
+    countSpreads();
+  };
+  const spreadLater = () => { clearTimeout(looking); looking = window.setTimeout(() => { if (!el.hidden) fillSpreads(); }, 250); };
+
   const plus = () => h("span", { class: "icon icon-plus", "aria-hidden": "true" });
   const another = h("button", { class: "text-button letter-another", type: "button", onclick: () => { const key = desk.another; if (key) desk.open(key); } }, plus(), t("desk.another"));
   // An empty letter starts from one that is drawn, or from the ready one.
@@ -138,7 +165,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const steps = h("div", { class: "letter-steps" }, act("desk.previous", "back", () => go(-1)), act("desk.next", "next", () => go(1)));
 
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset, steps), note, follows, brushBox, pictureBox, startBox, rooms, past, shapesBox, pointBox, shapeBox, another, whole);
+    h("div", { class: "panel-head" }, title, reset, steps), note, follows, brushBox, pictureBox, startBox, rooms, past, shapesBox, pointBox, shapeBox, spreadBox, another, whole);
   // A number typed and entered gives the keys back to the drawing: copy, paste and undo are for shapes again.
   el.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target as Element).matches(".slider-number")) document.querySelector<SVGElement>(".draw-canvas")?.focus({ preventScroll: true }); });
 
@@ -202,11 +229,14 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     requestAnimationFrame(() => { queued = false; if (!el.hidden) fill(); });
   };
   desk.subscribe((news) => {
+    if (news !== "selection" && news !== "tool") spreadLater();
+    // Another letter's own offer takes the place of this one's at once.
+    if (news === "letter") spreadBox.hidden = true;
     if (news === "letters") return;
     if (news === "letter") { clearTimeout(resting); sliding = false; buildRooms(); }
     later();
   });
   backdrop.subscribe(later);
-  new MutationObserver(() => { if (!el.hidden) { buildRooms(); fill(); } }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(() => { if (!el.hidden) { buildRooms(); fill(); spreadLater(); } }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
   return el;
 }

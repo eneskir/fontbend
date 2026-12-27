@@ -2,6 +2,7 @@
  * The language menu at the foot of the drawer (design: language menu). A new language reloads the
  * page, which then comes back as it was: the font and its settings, the sample text and size.
  */
+import { linkText } from "../core/link";
 import { currentLang, LANGS, saveLang, SOON, t, type Lang } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
@@ -26,11 +27,14 @@ export function githubLink(href: string, label: string, noteId: string): HTMLEle
 export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">, atStart: () => boolean): HTMLElement {
   const choose = (next: Lang) => {
     if (next === currentLang()) return;
-    carryPage(store, mine, { start: atStart(), tab: document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4), keys: !!item.querySelector(":focus-visible") });
+    const kept = carryPage(store, mine, { start: atStart(), tab: document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4), keys: !!item.querySelector(":focus-visible") });
     const url = new URL(location.href);
     // Where the browser keeps nothing, the address carries the choice.
     if (saveLang(next)) url.searchParams.delete("lang"); else url.searchParams.set("lang", next);
-    location.replace(url);
+    // Nor the page: the address then brings the font along, as a shared link does.
+    if (!kept) url.hash = linkText(store.get());
+    history.replaceState(null, "", url);
+    location.reload();
   };
   const option = ({ code, name, beta }: (typeof LANGS)[number]) =>
     h("label", { class: "menu-option", lang: code },

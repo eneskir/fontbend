@@ -21,7 +21,8 @@ export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement 
 /** `first`: the letter board, whose own cleared letter Undo brings back before any step. Starts keeping steps from now: what the page opened with is the first state, not a step. `stepped` hears of each step back or forward. `kept`: the versions of the font being edited. */
 export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; reset(): void }, kept?: VersionsOf): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void; readonly apart: (change: (s: EditorState) => EditorState) => void; readonly links: string[]; readonly bring: (fonts: readonly CatalogFont[]) => void } {
   let history = createHistory(Date.now());
-  let stepping = false;
+  // `fresh`: something was done since the steps were last kept.
+  let stepping = false, fresh = false;
   const go = (step: (s: EditorState) => EditorState | null) => {
     const before = store.get(), next = step(before);
     if (!next) return;
@@ -38,7 +39,7 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   // Back to a version: one step, so Undo leaves it again.
   const versions = kept && versionList(kept, () => store.get(), (step: Step) => {
     const before = store.get();
-    store.update((s) => ({ ...s, ...step }));
+    apart((s) => ({ ...s, font: step.font, settings: step.settings, name: step.name }));
     stepped(store.get(), before);
     render();
   }, (at) => when(at));
@@ -69,6 +70,7 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   document.addEventListener("pointerdown", () => { press = ++presses; }, true);
   document.addEventListener("keydown", () => { press = null; }, true);
   store.subscribe((now, before) => {
+    if (now.settings !== before.settings || now.name !== before.name) fresh = true;
     if (stepping) return;
     history.record(now, before, Date.now(), press);
     show();
@@ -83,23 +85,24 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   });
   show();
   /** The page's own font has come after a wait: what it opened with is the first state, not a step. */
-  const begin = () => { history = createHistory(Date.now()); show(); };
+  const begin = () => { history = createHistory(Date.now()); fresh = false; show(); };
   let left: ReturnType<typeof readSteps> = null;
   try { left = readSteps(localStorage.getItem(KEY)); } catch { /* this browser keeps nothing */ }
   /** The steps of the last visit, once the fonts they need are here. */
   const bring = (fonts: readonly CatalogFont[]) => {
-    const found = stepsFrom(fonts, left, history.entries(store.get()).list[0]!.step);
+    const found = stepsFrom(fonts, left, history.entries(store.get()).list[0]!.step, kept?.own);
     left = null;
     if (!found) return;
     history.bring(found.list, found.here);
     show();
     render();
   };
-  // Until they are back, leaving the page must not write over them.
+  // Until they are back, leaving the page must not write over them; nor may a tab where nothing was done, over another's.
   const leave = () => {
-    if (left) return;
+    if (left || !fresh) return;
+    fresh = false;
     const { list, here } = history.entries(store.get());
-    try { localStorage.setItem(KEY, packSteps(list, here)); } catch { /* no room: the next visit starts without */ }
+    try { localStorage.setItem(KEY, packSteps(list, here, undefined, kept?.ownerOf)); } catch { /* no room: the next visit starts without */ }
   };
   window.addEventListener("pagehide", leave);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leave(); });

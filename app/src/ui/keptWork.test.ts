@@ -1,0 +1,192 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import data from "../catalog.json";
+import { parseCatalog } from "../core/catalog";
+import { setOption, setTracking, startEditing } from "../core/editor";
+import { readSteps, stepsFrom } from "../core/keptSteps";
+import { linkText, openLink } from "../core/link";
+import { entryState } from "../core/recent";
+import { versionOf } from "../core/versions";
+import { createStore } from "../store";
+
+type Fake = { onclick?: () => void; kids: Fake[]; [key: string]: unknown };
+vi.mock("./dom", () => ({
+  listStep: () => null,
+  h: (tag: string, props: object, ...kids: Fake[]): Fake => {
+    const el: Fake = { tag, ...props, kids, replaceChildren(...k: Fake[]) { el.kids = k; }, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, click() { el.onclick?.(); } };
+    return el;
+  },
+}));
+vi.mock("./menu", () => ({ menuButton: () => ({ addEventListener() {}, querySelector() {} }) }));
+vi.mock("./open", () => ({ MB: () => "1 MB" }));
+vi.mock("./opened", () => ({ allFonts: (c: { fonts: unknown }) => c.fonts, fileOf: () => null }));
+vi.mock("./effectFace", () => ({}));
+vi.mock("./faces", () => ({}));
+vi.mock("./drawn", () => ({}));
+
+const { myFonts } = await import("./myFonts"), { undoControls } = await import("./undo"), { versionList } = await import("./versions");
+const catalog = parseCatalog(data), inter = catalog.fonts.find((f) => f.id === "inter")!;
+const KEY = "fontbend.recent", noop = () => {};
+const disk = new Map<string, string>(), session = new Map<string, string>();
+const full = new Set<string>();
+const storage = (kept: Map<string, string>) => ({ getItem: (k: string) => kept.get(k) ?? null, removeItem: (k: string) => kept.delete(k), setItem(k: string, v: string) { if (full.has(k)) throw new Error("full"); kept.set(k, v); } });
+
+/** A tab of the app, with what keeps its work. */
+function tab() {
+  const heard: Record<string, ((e: unknown) => void)[]> = {};
+  const addEventListener = (kind: string, f: (e: unknown) => void) => void (heard[kind] ??= []).push(f);
+  vi.stubGlobal("window", { addEventListener, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms) });
+  const page = { addEventListener, visibilityState: "hidden", activeElement: null, documentElement: {} };
+  vi.stubGlobal("document", page);
+  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("HTMLElement", class {}); vi.stubGlobal("HTMLInputElement", class {}); vi.stubGlobal("HTMLTextAreaElement", class {});
+  const store = createStore(startEditing(inter)), mine = myFonts(store, catalog, noop, noop, noop, noop, {} as HTMLElement, noop);
+  const steps = undoControls(store, noop, undefined, { ...mine, on: true, stateOf: async (v) => entryState(catalog.fonts, { id: "", ...v }) });
+  const say = (kind: string, e: unknown = {}) => { vi.stubGlobal("document", page); for (const f of heard[kind] ?? []) f(e); };
+  return {
+    store, mine, steps, say,
+    space: (n: number) => { store.update((s) => setTracking(s, n)); },
+    get at() { return store.get().settings.tracking; },
+    told: () => say("storage", { key: KEY, newValue: disk.get(KEY) }),
+  };
+}
+const rest = () => vi.advanceTimersByTime(1000);
+const kept = () => (JSON.parse(disk.get(KEY) ?? '{"entries":[]}') as { entries: { id: string; link: string; name: string | null }[] }).entries;
+const spaceOf = (link: string) => openLink(catalog.fonts, link).state.settings.tracking;
+const spaces = () => kept().map((e) => spaceOf(e.link)).sort((a, b) => a - b);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  disk.clear(); session.clear(); full.clear();
+  vi.stubGlobal("requestAnimationFrame", noop);
+  vi.stubGlobal("localStorage", storage(disk));
+  vi.stubGlobal("sessionStorage", storage(session));
+});
+
+describe("work kept in My fonts", () => {
+  /** Two fonts made from the same one, the first opened again. */
+  const two = () => {
+    const a = tab();
+    a.space(10); rest();
+    const first = a.mine.currentId()!;
+    a.mine.detach(); a.space(20); rest();
+    const second = a.mine.currentId()!;
+    a.mine.openId(first); rest();
+    return { a, first, second };
+  };
+
+  it("goes back to the right font when Undo leaves the one just opened", () => {
+    const { a, first, second } = two();
+    a.steps.undo.click(); rest();
+    expect([a.mine.currentId(), a.at]).toEqual([second, 20]);
+    a.space(25); rest();
+    expect([first, second].map((id) => spaceOf(kept().find((e) => e.id === id)!.link))).toEqual([10, 25]);
+  });
+
+  it("does so after the next visit too", () => {
+    const { a, first, second } = two();
+    a.space(11); a.say("pagehide");
+    const b = tab();
+    b.mine.openId(first); b.steps.begin(); b.steps.bring(catalog.fonts);
+    b.steps.undo.click(); b.steps.undo.click(); rest();
+    expect([b.mine.currentId(), b.at]).toEqual([second, 20]);
+    expect(kept()).toHaveLength(2);
+    expect(spaceOf(kept().find((e) => e.id === first)!.link)).toBe(10);
+  });
+
+  it("leaves what another tab changed as it is, and goes on in a font of its own", () => {
+    const a = tab();
+    a.space(10); rest();
+    const b = tab();
+    b.mine.openLatest(); rest();
+    a.space(42); rest(); b.told();
+    b.store.update((s) => ({ ...s, name: "Harbor" })); rest();
+    expect(spaces()).toEqual([10, 42]);
+    b.steps.undo.click(); rest();
+    expect(spaces()).toEqual([10, 42]);
+  });
+
+  it("does so where the other tab's change was not heard of in time, its versions kept", () => {
+    const a = tab();
+    a.space(10); rest();
+    const b = tab();
+    b.mine.openLatest(); rest();
+    a.mine.setVersions([versionOf(a.store.get(), "Draft", 5)]);
+    vi.advanceTimersByTime(5);
+    b.space(30); b.told(); rest();
+    expect(spaces()).toEqual([10, 30]);
+    a.told();
+    expect(a.mine.versions().map((v) => v.label)).toEqual(["Draft"]);
+  });
+
+  it("is written as soon as the page is hidden", () => {
+    const a = tab();
+    a.space(55); a.say("visibilitychange");
+    expect(spaces()).toEqual([55]);
+  });
+
+  it("holds a font whose only change is a letter option or a name", () => {
+    tab().store.update((s) => setOption(s, "tnum", true)); rest();
+    expect(kept()).toHaveLength(1);
+    tab().store.update((s) => ({ ...s, name: "Harbor" })); rest();
+    expect(kept().map((e) => e.name).sort()).toEqual(["Harbor", null]);
+  });
+
+  it("comes back as it was after a language change, when My fonts had no room for it", async () => {
+    const a = tab(), page = await import("./page");
+    a.space(10); rest();
+    full.add(KEY); a.space(88); rest();
+    expect(page.carryPage(a.store, a.mine, {})).toBe(true);
+    vi.resetModules();
+    const again = await import("./page"), b = tab();
+    expect(again.comeBack(b.store, catalog, b.mine)).toBe(true);
+    expect(b.at).toBe(88);
+    full.add("fontbend.carry");
+    expect(again.carryPage(b.store, b.mine, {})).toBe(false);
+  });
+});
+
+describe("History and versions", () => {
+  it("takes a version back as one step, the sample left as it is", async () => {
+    const a = tab();
+    a.space(10); rest();
+    a.mine.setVersions([versionOf(a.store.get(), "Draft", 1)]);
+    a.space(20); rest();
+    a.store.update((s) => ({ ...s, text: "Kahve" }));
+    a.space(30);
+    const view = a.steps.view as unknown as Fake;
+    view.hidden = false; a.steps.render();
+    view.kids[0]!.kids[1]!.kids[1]!.kids[0]!.onclick!();
+    await vi.advanceTimersByTimeAsync(1);
+    expect([a.at, a.store.get().text]).toEqual([10, "Kahve"]);
+    view.hidden = true;
+    a.steps.undo.click();
+    expect(a.at).toBe(30);
+  });
+
+  it("keeps a version an AI added while another one was renamed", () => {
+    const a = tab();
+    a.space(10); rest();
+    a.mine.setVersions([versionOf(a.store.get(), "Draft", 1)]);
+    const list = versionList({ ...a.mine, on: true, stateOf: async () => null }, a.store.get, noop, String);
+    list.render();
+    const rows = (list.el as unknown as Fake).kids[1]!;
+    rows.kids[1]!.kids[1]!.kids[0]!.onclick!();
+    a.mine.setVersions([versionOf(a.store.get(), "Before AI", 2), ...a.mine.versions()]);
+    list.render();
+    const form = rows.kids[1]! as Fake & { onsubmit(e: object): void };
+    form.kids[0]!.value = "Renamed";
+    form.onsubmit({ preventDefault: noop });
+    expect(a.mine.versions().map((v) => v.label)).toEqual(["Before AI", "Renamed"]);
+  });
+
+  it("are not written over by a tab where nothing was done", () => {
+    const a = tab();
+    a.space(17); rest(); a.say("pagehide");
+    const idle = tab();
+    idle.mine.openLatest(); idle.steps.begin(); idle.steps.bring(catalog.fonts);
+    a.space(43); rest(); a.say("pagehide");
+    idle.say("pagehide");
+    expect(stepsFrom(catalog.fonts, readSteps(disk.get("fontbend.history")!), a.store.get())).not.toBeNull();
+    expect(linkText(a.store.get())).toBe(kept()[0]!.link);
+  });
+});

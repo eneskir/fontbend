@@ -2,7 +2,7 @@ import "./styles.css";
 import data from "./catalog.json";
 import ownFonts from "./own.json";
 import drawnBreaks from "./drawnBreaks.json";
-import { parseCatalog } from "./core/catalog";
+import { parseCatalog, type CatalogFont } from "./core/catalog";
 import { withOwnFonts } from "./core/library";
 import { sameWork, selectFont, setKit, startEditing, startFont, withShapes } from "./core/editor";
 import { KIT } from "./core/kit";
@@ -19,7 +19,7 @@ import { myFonts, storedLinks } from "./ui/myFonts";
 import { dropFiles, fileOpener } from "./ui/open";
 import { allFonts, fileOf, restoreFonts } from "./ui/opened";
 import { dropFiles as dropKept } from "./ui/keptFiles";
-import { openLink } from "./core/link";
+import { linkFonts, openLink } from "./core/link";
 import { withLocalFont } from "./core/project";
 import { entryState } from "./core/recent";
 import { setDonors } from "./ui/faces";
@@ -56,10 +56,11 @@ const store = createStore(startEditing(catalog.fonts[0]!, LANG_SAMPLE[currentLan
 // fresh, shown in the font list.
 const opened = asOpened(store);
 let projects = 0;
-const opener = fileOpener(catalog, (font) => {
+const fileOpened = (font: CatalogFont) => {
   if (mine.openFor(font.local!.sha256)) tabs.select("mine");
   else { store.update((s) => selectFont(s, font)); tabs.select("fonts"); }
-}, () => {
+};
+const opener = fileOpener(catalog, fileOpened, () => {
   // The start screen makes room for what the file says of itself, on a phone too, where the drawer is folded.
   if (welcome.open()) { welcome.hide(); tabs.unfold(); }
   tabs.select("mine");
@@ -67,7 +68,9 @@ const opener = fileOpener(catalog, (font) => {
   // Another project, or another font, was opened while this one's fonts came.
   if (turn !== projects || !sameWork(store.get(), before)) return;
   // A project goes on as a new entry in My fonts, with its own name, sample, text and size.
-  const { state } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
+  const { state, opened: how } = openLink(allFonts(catalog), font?.local ? withLocalFont(p.link, font.local.sha256) : p.link);
+  // Its font did not come: nothing opens in its place.
+  if (how.kind !== "shared" && how.kind !== "older") { const name = p.name ?? linkFonts(p.link)[0] ?? "Fontbend"; return opener.tell(name, t("build.fontFailed", { family: name })); }
   mine.detach();
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   if (p.versions.length) mine.setVersions(p.versions.map((v) => ({ ...v, link: font?.local ? withLocalFont(v.link, font.local.sha256) : v.link })));
@@ -78,7 +81,7 @@ const opener = fileOpener(catalog, (font) => {
 const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => startFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); if (!narrow.matches) tabs.select("letters"); scrollTo(0, 0); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
 const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(startFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
-const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), () => void startBlank(), startAlphabet, opener.status, () => opened.mark());
+const mine = myFonts(store, catalog, () => tabs.select("fonts", true), (id) => opener.choose(id ? (font) => { if (!mine.openId(id)) fileOpened(font); } : undefined), () => void startBlank(), startAlphabet, opener.status, () => opened.mark());
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was left, else the latest font in My fonts comes back; all
 // before anything is drawn, so no font is fetched for nothing.
@@ -117,6 +120,8 @@ const steps = undoControls(store, (now, before) => desk.follow(now, before), des
   stateOf: async (v) => { await knowFonts(catalog, [v.link]); return entryState(allFonts(catalog), { id: "", ...v }); },
 });
 desk.subscribe(steps.show);
+// Heard before My fonts and the page are kept, so the step under way goes with them.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") desk.flush(); }, true);
 const openLetter = (c: string) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); };
 const letters = letterList(desk, openLetter), panel = letterPanel(desk, backdrop, (kit) => { store.update((s) => setKit(s, kit)); closeDraw(); }, () => tabs.select("fonts", true), (say) => handwritingRow(store, async () => BLANK_HEIGHTS.capHeight!, say));
 const tabs = drawerTabs([

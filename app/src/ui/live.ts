@@ -193,7 +193,10 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     if (joined || !until) return;
     joined = tryJoin(() => new WebSocket(`ws://127.0.0.1:${code.port}`) as unknown as Socket, code.code, {
       now, ready,
-      rest: () => new Promise((ok) => { if (down) waiting.push(ok); else ok(); }),
+      rest: async () => {
+        if (down) await new Promise<void>((ok) => waiting.push(ok));
+        desk.flush();
+      },
       joined: (name) => { who = name && name !== "AI" ? name : t("live.someone"); say.textContent = ""; kept.set(code.code); show(); },
       left: (why) => void left(why),
     });

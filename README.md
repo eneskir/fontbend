@@ -1,8 +1,8 @@
 # Fontbend
 
-English | [Türkçe](README.tr.md)
+English | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-A free, open-source font maker in your browser. Change one of about 450 open fonts with sliders and download it with its license.
+A free, open-source font maker in your browser. Change one of more than 500 open fonts with sliders and download it with its license.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/shape-en-dark.png">
@@ -16,24 +16,33 @@ Or draw your own, point by point or with a brush. A click on a photo of letterin
   <img src=".github/pictures/draw-en-light.png" alt="The letter a open in the Draw view with its points">
 </picture>
 
-Saw a word you like on a sign? Give Fontbend the picture and it finds the nearest of 398 fonts.
+Or let an AI do it. Connect Claude Code, Codex or another AI app on your computer and watch its changes on your page.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/connect-en-dark.png">
+  <img src=".github/pictures/connect-en-light.png" alt="The Connect an AI window with the message to copy">
+</picture>
+
+Saw a word you like on a sign? Give Fontbend the picture and it finds the nearest fonts.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-en-dark.png">
   <img src=".github/pictures/find-en-light.png" alt="A picture of the word Harbour and the fonts nearest to it, Oswald first">
 </picture>
 
-- Sliders for weight, width, slant, serifs and softness in every font, past the font's own limits
+- Sliders for weight, width, slant, serifs, softness and letter heights in every font, past the font's own limits
 - Effects such as outline, stencil and shadow, in one or two colors
 - Letters that change as they repeat, like handwriting
+- Your handwriting as a font, from a sheet you print, fill in and photograph
 - Cyrillic or Greek for a font without it, from another font set to match
 - Opens TTF, OTF, WOFF, UFO, Glyphs and Type 1 files, which never leave your computer
 - A font check that finds missing letters and uneven spacing and mends them
 - Downloads TTF, WOFF2, OTF, UFO and single-line fonts for plotters and lasers
+- Says before the download whether you can sell the font, and offers the closest one you can
 - CSS for websites, split by language: an English page loads 33 KB of Inter in place of 116 KB
 - A picture or a PDF that shows the font
 
-The interface is in English and Turkish. German, Spanish, French, Indonesian, Portuguese and Russian are machine translations no one has checked yet. Fixes through the [translation form](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) are welcome.
+The site is in all the languages listed above. Apart from English and Turkish, they are machine translations no one has checked yet, and so are their READMEs. Fixes through the [translation form](../../issues/new?template=2-translation.yml) are welcome.
 
 Fontbend runs at [fontbend.com](https://fontbend.com) and is in the Microsoft Store for Windows.
 
@@ -69,7 +78,7 @@ To let an AI work on the font you have open on fontbend.com, press **Connect an 
 
 fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every build makes both from the repository's `app/src/catalog.json`, `app/src/own.json` and `app/src/library.json`, so they are not copies of them.
 
-- `llms.txt`: what Fontbend is, what each of 85 fonts suits, its axes and a settings link to try it, then the ids of the others.
+- `llms.txt`: what Fontbend is, what each font in this repository suits, its axes and a settings link to try it, then the ids of the others.
 - `catalog.json`: every font with its axes, at `schemaVersion` 1. The version goes up when a field changes meaning or is removed.
 
 | Field | What it holds |
@@ -97,7 +106,7 @@ A value outside an axis's reach is moved to its end, and a tag the font lacks is
 
 ## Run it locally
 
-Fontbend needs Node.js 22.12 or later. From the repository's root, run `npm ci --ignore-scripts`, then `npm run dev` and open the address it prints. `npm test` runs the tests, and `npm run build` writes the app to `dist/`. The repository holds the files of 20 fonts; `python3 tools/fetch_library.py dist` brings the others (about 150 MB) from google/fonts into a build, and `npx vite preview` opens it.
+Fontbend needs Node.js 22.12 or later. From the repository's root, run `npm ci --ignore-scripts`, then `npm run dev` and open the address it prints. `npm test` runs the tests, and `npm run build` writes the app to `dist/`. The repository holds the files of the fonts made with Fontbend and of 20 others; `python3 tools/fetch_library.py dist` brings the rest (about 150 MB) from google/fonts into a build, and `npx vite preview` opens it.
 
 ## How it is made
 

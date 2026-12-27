@@ -1,8 +1,8 @@
 # Fontbend
 
-[English](README.md) | Türkçe
+[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | Türkçe | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. Yaklaşık 450 açık fonttan birini sürgülerle değiştir, lisansıyla birlikte indir.
+Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. 500'den fazla açık fonttan birini sürgülerle değiştir, lisansıyla birlikte indir.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/shape-tr-dark.png">
@@ -16,24 +16,33 @@ Ya da kendi harflerini nokta nokta veya fırçayla çiz. Yazı fotoğrafındaki 
   <img src=".github/pictures/draw-tr-light.png" alt="Çiz görünümünde noktalarıyla açılmış a harfi">
 </picture>
 
-Bir tabelada beğendiğin bir yazı mı var? Resmini ver, Fontbend 398 font arasından en yakınlarını bulsun.
+Ya da işi yapay zekaya bırak. Bilgisayarındaki Claude Code, Codex ya da başka bir yapay zeka uygulamasını bağla, yaptığı değişiklikleri sayfanda izle.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/connect-tr-dark.png">
+  <img src=".github/pictures/connect-tr-light.png" alt="Kopyalanacak mesajıyla Yapay zeka bağla penceresi">
+</picture>
+
+Bir tabelada beğendiğin bir yazı mı var? Resmini ver, Fontbend en yakın fontları bulsun.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-tr-dark.png">
   <img src=".github/pictures/find-tr-light.png" alt="Harbour yazan bir resim ve ona en yakın fontlar, en başta Oswald">
 </picture>
 
-- Her fontta kalınlık, genişlik, eğim, tırnak ve yumuşaklık sürgüleri, fontun kendi sınırlarının da ötesinde
+- Her fontta kalınlık, genişlik, eğim, tırnak, yumuşaklık ve harf yüksekliği sürgüleri, fontun kendi sınırlarının da ötesinde
 - Kontur, şablon ve gölge gibi efektler, tek ya da iki renkli
 - El yazısındaki gibi, tekrar ettikçe değişen harfler
+- Yazdırıp doldurduğun ve fotoğrafını çektiğin bir sayfadan kendi el yazının fontu
 - Kiril ya da Yunan alfabesi olmayan fonta başka bir fonttan uyarlanmış harfler
 - TTF, OTF, WOFF, UFO, Glyphs ve Type 1 dosyalarını açar, dosyaların bilgisayarından çıkmaz
 - Eksik harfleri ve düzensiz aralıkları bulup düzelten font kontrolü
 - TTF, WOFF2, OTF, UFO ve çiziciler, lazerler için tek çizgili font indirme
+- İndirmeden önce fontun satılıp satılamayacağını söyler, satılamıyorsa satabileceğin en yakın fontu önerir
 - Web siteleri için dillere bölünebilen CSS: İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler
 - Fontu gösteren bir resim ya da PDF
 
-Arayüz Türkçe ve İngilizce. Almanca, İspanyolca, Fransızca, Endonezce, Portekizce ve Rusça makine çevirisi, henüz kimse gözden geçirmedi. Düzeltmeleri [çeviri formuyla](https://github.com/eneskir/fontbend/issues/new?template=2-translation.yml) gönderebilirsin.
+Site yukarıda sayılan dillerin hepsinde. Türkçe ve İngilizce dışındakiler makine çevirisi, henüz kimse gözden geçirmedi; README'leri de öyle. Düzeltmeleri [çeviri formuyla](../../issues/new?template=2-translation.yml) gönderebilirsin.
 
 Fontbend [fontbend.com](https://fontbend.com) adresinde çalışıyor; Windows için Microsoft Store'da da var.
 

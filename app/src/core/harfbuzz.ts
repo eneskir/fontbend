@@ -42,7 +42,7 @@ const tagNumber = (t: string) => ((t.charCodeAt(0) << 24) | (t.charCodeAt(1) << 
 export class TooLarge extends Error {}
 
 /** The pages of 64 KB HarfBuzz may have for the largest fonts, instead of the 1040 it was built with. */
-const MOST = 4096;
+const MOST = 8192;
 /** One axis from end to end, and none of it. */
 const WHOLE: Reach = [-16384, 16384], STILL: Reach = [0, 0];
 

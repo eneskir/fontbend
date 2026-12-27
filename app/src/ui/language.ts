@@ -24,15 +24,15 @@ export function githubLink(href: string, label: string, noteId: string): HTMLEle
 }
 
 /** The language button and its menu; `atStart` tells whether the start screen is open, to open it again in the new language. */
-export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">, atStart: () => boolean): HTMLElement {
+export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId" | "save" | "on" | "full">, atStart: () => boolean): HTMLElement {
   const choose = (next: Lang) => {
     if (next === currentLang()) return;
     const kept = carryPage(store, mine, { start: atStart(), tab: document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4), keys: !!item.querySelector(":focus-visible") });
     const url = new URL(location.href);
     // Where the browser keeps nothing, the address carries the choice.
     if (saveLang(next)) url.searchParams.delete("lang"); else url.searchParams.set("lang", next);
-    // Nor the page: the address then brings the font along, as a shared link does.
-    if (!kept) url.hash = linkText(store.get());
+    // Nor the page: My fonts then opens the font again, or the address brings it along, as a shared link does.
+    if (!kept) url.hash = mine.on && mine.currentId() && !mine.full() ? "" : linkText(store.get());
     history.replaceState(null, "", url);
     location.reload();
   };

@@ -56,6 +56,8 @@ export type MyFonts = {
   openLatest(): boolean;
   /** Opens the latest entry of an opened font file, chosen again; false when it has none. */
   openFor(sha256: string): boolean;
+  /** Writes the list at once, what another tab changed read first. */
+  save(): void;
   /** The next change starts a new entry instead of updating the one being edited. */
   detach(): void;
   /** Lists the font on screen as it is, changed or not: it was saved to a file, so it is the user's work. */
@@ -101,6 +103,9 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   let read = 0;
   const parted = new Set<string>();
   const partFrom = (theirs: RecentList) => {
+    // Another font changed there too: Undo back to it here goes on in one of its own.
+    const known = new Map(list.entries.map((e) => [e.id, e.at]));
+    for (const e of theirs.entries) if (e.id !== current && e.at > (known.get(e.id) ?? Infinity)) parted.add(e.id);
     const other = theirs.entries.find((e) => e.id === current), own = entry();
     if (!other || !own || other.at <= read) return;
     list = { ...list, entries: list.entries.filter((e) => e !== own) };
@@ -318,6 +323,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     render,
     openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
     openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
+    save,
     detach() { setCurrent(null); },
     keep() { if (!current) { add(store.get()); render(); } },
     full: () => full,

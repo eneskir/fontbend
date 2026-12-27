@@ -95,6 +95,8 @@ describe("a font file", () => {
     const own = file({ alphabet: { stem: 90 }, axes: { SERF: 40 } }), taken = file({ font: "inter", axes: { wght: 300 } });
     expect(changed(own, '{"alphabet": {"stem": 120}}').source.axes).toEqual({ SERF: 40 });
     expect(changed(taken, '{"alphabet": {"stem": 120}}').source).not.toHaveProperty("axes");
+    expect(changed(taken, '{"font": null, "alphabet": {"stem": 120}}').source).not.toHaveProperty("axes");
+    expect(changed(taken, '{"alphabet": {"stem": 120}, "axes": {"SERF": 40}}').source.axes).toEqual({ SERF: 40 });
   });
 
   it("tells every mistake at once", () => {

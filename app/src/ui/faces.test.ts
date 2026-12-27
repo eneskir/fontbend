@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FontFile } from "../core/catalog";
 import { fontBytes, onArrival } from "./faces";
 
-const BYTES = [1, 2, 3, 4, 5, 6, 7, 8];
+/** The smallest file that reads as a font with sliders: one empty fvar table. */
+const BYTES = [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ...new TextEncoder().encode("fvar"), 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0];
 const file = (name: string): FontFile => ({ path: `catalog/${name}.ttf`, source: `${name}.ttf`, bytes: BYTES.length });
 const whole = () => new Response(new Uint8Array(BYTES));
 
@@ -57,7 +58,7 @@ describe("fontBytes", () => {
     send.close();
     expect([...(await second)]).toEqual(BYTES);
     expect([...(await first)]).toEqual(BYTES);
-    expect(heard).toEqual([[2, 8], [8, 8]]);
+    expect(heard).toEqual([[2, BYTES.length], [BYTES.length, BYTES.length]]);
     stop();
     expect(asked).toHaveBeenCalledTimes(1);
   });

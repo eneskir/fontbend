@@ -10,7 +10,7 @@ import { selectFont, setAxis, setMix, startEditing } from "./editor";
 import { libraryLetters, parseLibrary, withOwnFonts } from "./library";
 import { linkFonts, linkText, openLink } from "./link";
 import { reach } from "./axis";
-import { catalogFile } from "./fixtures";
+import { catalogFile, catalogSize } from "./fixtures";
 import { glyphData } from "./glyf";
 import { readNames } from "./names";
 import { readTables, view } from "./sfnt";
@@ -41,7 +41,7 @@ describe("Fontbend's own fonts", () => {
     for (const f of own) {
       const file = catalogFile(f.files.upright.path);
       const names = Object.fromEntries(readNames(readTables(file).get("name")!).map((r) => [r.id, r.text]));
-      expect(file.length, f.id).toBe(f.files.upright.bytes);
+      expect(catalogSize(f.files.upright.path), f.id).toBe(f.files.upright.bytes);
       expect([names[0], names[1], names[6]], f.id).toEqual([f.copyright, f.family, `${f.family.replaceAll(" ", "")}-Regular`]);
       expect(names[13], f.id).toContain("SIL Open Font License, Version 1.1");
     }

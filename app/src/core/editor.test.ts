@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, variationSettings, withoutDrawn } from "./editor";
+import { axisValue, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setKit, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
 import { KIT } from "./kit";
 import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
@@ -53,6 +53,8 @@ describe("editor state", () => {
     expect(next.settings.source).toEqual({ kind: "catalog", id: "inter" });
     expect([next.text, next.size]).toEqual(["Merhaba", 48]);
     expect(selectFont(s, fraunces)).toBe(s);
+    // A new font from the same one starts without the changes.
+    expect(startFont({ ...s, name: "Mine" }, fraunces)).toEqual({ ...startEditing(fraunces), sample: s.sample, text: s.text, size: s.size });
   });
 
   it("puts back only the Serifs and Softness Fontbend adds, for the close-up's original", () => {

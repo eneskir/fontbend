@@ -79,8 +79,11 @@ const freshSettings = (font: CatalogFont): FontSettings => ({
 
 /** Switching fonts starts from the new font's defaults and name, and keeps the text and size. */
 export function selectFont(state: EditorState, font: CatalogFont): EditorState {
-  return font.id === uprightFont(baseFont(state.font)).id ? state : { ...state, font, settings: freshSettings(font), name: null };
+  return font.id === uprightFont(baseFont(state.font)).id ? state : startFont(state, font);
 }
+
+/** A new font from `font`, also when the one being edited was made from it as well. */
+export const startFont = (state: EditorState, font: CatalogFont): EditorState => ({ ...state, font, settings: freshSettings(font), name: null });
 
 /**
  * Takes `char` from the catalog font `from`, or back to the font's own with null; the font becomes

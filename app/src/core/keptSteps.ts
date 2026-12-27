@@ -69,7 +69,7 @@ export function readSteps(text: string | null): { readonly list: readonly Kept[]
 /** The kept states as steps again, if `now` is the one the page was left in; a state whose font is not here is left out. */
 export function stepsFrom(fonts: readonly CatalogFont[], kept: ReturnType<typeof readSteps>, now: Step): { readonly list: readonly Entry[]; readonly here: number } | null {
   const left = kept?.list[kept.here], own = textOf(now);
-  if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes) return null;
+  if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes || left.name !== now.name) return null;
   const steps = kept.list.map((e, i): Entry | null => {
     if (i === kept.here) return { step: now, at: e.at };
     const s = entryState(fonts, { id: "", ...e });

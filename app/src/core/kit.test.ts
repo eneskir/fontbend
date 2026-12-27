@@ -33,6 +33,17 @@ test("every ready alphabet, and one at each slider's end, draws every letter of 
   }
 });
 
+test("the thickest level strokes leave the lowest small letters open", () => {
+  for (const round of [0, 100]) for (const small of [380, 420, 460]) {
+    const kit = { ...KIT, small, bar: KIT_RANGE.bar.max, round };
+    for (const c of "obdpq") {
+      const inside = kitLetters(kit, {}, [c]).get(c)!.shapes.filter((s) => s.ink === "cut").flatMap((s) => s.nodes.map((p) => p.y)), ink = kitDrawings(kit)[c]!.d;
+      expect(Math.max(...inside) - Math.min(...inside), `${c} ${kitText(kit)}`).toBeGreaterThanOrEqual(40);
+      expect(ink.split("M").length - 1, `${c} ${kitText(kit)}`).toBe(2);
+    }
+  }
+});
+
 test("the numbers do what they say", () => {
   const at = (part: Partial<Kit>, c: string) => { const o = kitDrawings({ ...KIT, ...part })[c]!; return { ...boxOf(o.d), advance: o.advance }; };
   const wide = (b: { l: number; r: number }) => b.r - b.l;

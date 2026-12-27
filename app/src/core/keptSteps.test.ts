@@ -27,6 +27,12 @@ describe("kept steps", () => {
     expect(again.redo(back)!.settings.axes.wght).toBe(300);
   });
 
+  it("bring back the name a font had", () => {
+    const { history, state } = made([(s) => setAxis(s, "wght", 700), (s) => ({ ...s, name: "Harbor" })]), { list, here } = history.entries(state);
+    const kept = readSteps(packSteps(list, here));
+    expect(stepsFrom(fonts, kept, state)!.list.map((e) => e.step.name)).toEqual([null, null, "Harbor"]);
+  });
+
   it("stand before what was done meanwhile", () => {
     const { history, state } = made(changes), { list, here } = history.entries(state), again = createHistory(9000), next = setAxis(state, "wght", 400);
     again.record(next, state, 10000);

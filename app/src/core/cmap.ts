@@ -26,12 +26,18 @@ export function glyphMap(cmap: Uint8Array): Map<number, number> {
   return best.format === 12 ? format12(v, best.at) : format4(v, best.at);
 }
 
+/** The last code point there is. */
+const LAST = 0x10ffff;
+
 function format12(v: DataView, at: number): Map<number, number> {
   const out = new Map<number, number>();
   const groups = v.getUint32(at + 12);
+  let mapped = 0;
   for (let g = 0; g < groups; g++) {
     const p = at + 16 + g * 12;
     const start = v.getUint32(p), end = v.getUint32(p + 4), glyph = v.getUint32(p + 8);
+    // A damaged file may give a few bytes that stand for billions of characters.
+    if (end > LAST || (mapped += Math.max(0, end - start + 1)) > LAST + 1) throw new Error("a character map past the last character");
     for (let c = start; c <= end; c++) if (glyph + (c - start) !== 0) out.set(c, glyph + (c - start));
   }
   return out;

@@ -15,7 +15,7 @@ import { united, type Contours } from "./planar";
 import { readTables, view } from "./sfnt";
 import { edgeOf, inkOf, type Drawn, type Node, type Shape } from "./shapes";
 import type { Pt } from "./svg";
-import { plainOffset, readSource } from "./transform";
+import { plainOffset, readSource, XY_VALUES } from "./transform";
 import type { ZipEntry } from "./zip";
 
 const xml = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/[^\t\n\r\x20-\uFFFD\u{10000}-\u{10FFFF}]/gu, "");
@@ -152,8 +152,10 @@ function kerning(tables: ReadonlyMap<string, Uint8Array>, names: readonly string
 
 /** One glyph's file: its width, characters, and its points or parts as the font stores them. */
 function glif(tables: Map<string, Uint8Array>, gid: number, names: readonly string[], width: number, chars: readonly number[], hand: readonly string[] | null): string {
-  const source = readSource(glyphData(tables, gid));
-  const lines: string[] = [];
+  const found = readSource(glyphData(tables, gid)), lines: string[] = [];
+  // UFO places parts by numbers only, so a letter whose parts hang on each other's points is written out whole.
+  const whole = found.kind === "composite" && found.parts.some((p) => !(p.flags & XY_VALUES)) ? outline(tables, gid) : null;
+  const source = whole ? { kind: "simple" as const, glyph: whole } : found;
   if (hand) lines.push(...hand);
   else if (source.kind === "composite") {
     for (const p of source.parts) {

@@ -41,6 +41,8 @@ describe("what changed", () => {
     expect(stepChange(startEditing(robotoFlex), a)).toBe("Weight 400 → 500");
     expect(stepChange(a, startEditing(robotoFlex))).toBe("Weight: original");
     expect(stepChange(a, startEditing(interFont))).toBe("Font: Inter");
+    expect(stepChange(a, { ...a, name: "Harbor" })).toBe("Font name Roboto Flex → Harbor");
+    expect(stepChange({ ...a, name: "Harbor" }, a)).toBe("Font name Harbor → Roboto Flex");
   });
 
   // Persona round 25.12: a letter drawn was listed as «Font: Bricolage Grotesque», as if the font had been chosen again.

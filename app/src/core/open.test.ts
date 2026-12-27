@@ -90,6 +90,21 @@ describe("opening a font file", () => {
     }
   }, 4000);
 
+  it("gives a font without an OS/2 table one, so it can be downloaded", async () => {
+    const was = view(readTables(inter).get("OS/2")!), r = await read(without(inter, "OS/2"));
+    if (!r.ok) throw new Error("not opened");
+    const now = view(readTables(r.file.bytes).get("OS/2")!);
+    for (const [at, off] of [[4, 0], [62, 0], [68, 0], [70, 0], [86, 20], [88, 20]] as const) expect(Math.abs(now.getInt16(at) - was.getInt16(at)), `at ${at}`).toBeLessThanOrEqual(at === 62 ? 0x80 : off);
+  });
+
+  it("says no to a character map that stands for more characters than there are", async () => {
+    const cmap = new Uint8Array(12 + 16 + 12), w = view(cmap);
+    w.setUint16(2, 1); w.setUint16(4, 3); w.setUint16(6, 10); w.setUint32(8, 12);
+    w.setUint16(12, 12); w.setUint32(16, 28); w.setUint32(24, 1); w.setUint32(32, 0xffffffff); w.setUint32(36, 1);
+    const r = await read(writeFont(inter, readTables(inter).set("cmap", cmap)));
+    expect(r.ok).toBe(false);
+  });
+
   it("names what it can't open", async () => {
     const problem = async (bytes: Uint8Array) => { const r = await read(bytes); return r.ok ? "opened" : r.problem.kind; };
     expect(await problem(new Uint8Array(OPEN_MAX + 1))).toBe("too-big");

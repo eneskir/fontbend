@@ -7,8 +7,10 @@ import { TAG, type CatalogFont } from "./catalog";
 import { cffToTrueType } from "./cff";
 import { isGlyphs, readGlyphs } from "./glyphsRead";
 import { BLANK_SHA256 } from "./blank";
-import { MADE_LINE, readNames, type NameRecord } from "./names";
+import { MADE_LINE, readNames, textOf, type NameRecord } from "./names";
 import { isStatic, seedVariable } from "./seed";
+import { glyphMap } from "./cmap";
+import { withOs2 } from "./os2";
 import { readTables, tagAt, view } from "./sfnt";
 import { sourceFont } from "./source";
 import { readUfo, ufoFolders } from "./ufoRead";
@@ -136,6 +138,9 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
   }
   if (!tables.has("glyf")) return broken("no glyf table");
   for (const tag of ["head", "hhea", "hmtx", "maxp", "loca", "cmap", "name", "post"]) if (!tables.has(tag)) return broken(`no ${tag} table`);
+  if (!tables.has("OS/2")) {
+    try { bytes = withOs2(bytes, tables); tables = readTables(bytes); } catch (err) { return broken(err instanceof Error ? err.message : String(err)); }
+  }
   // A font of one drawing gets empty variation tables, so it stretches as any other (core/seed).
   if (isStatic(tables)) {
     try { bytes = seedVariable(bytes); tables = readTables(bytes); } catch (err) { return broken(err instanceof Error ? err.message : String(err)); }
@@ -143,6 +148,8 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
   if (!tables.has("fvar") || !tables.has("gvar")) return broken(`${tables.has("fvar") ? "fvar" : "gvar"} without ${tables.has("fvar") ? "gvar" : "fvar"}`);
 
   try {
+    // Every part of the app asks which characters there are: a map that can't be read is found here.
+    glyphMap(tables.get("cmap")!);
     const axes = readAxes(tables.get("fvar")!);
     const names = readNames(tables.get("name")!);
     const copyright = nameText(names, 0);
@@ -178,11 +185,7 @@ export function licenseOf(copyright: string, license: string): License {
 }
 
 /** A name in English where the font has one, else in any language it has. */
-function nameText(names: readonly NameRecord[], id: number): string {
-  const all = names.filter((r) => r.id === id);
-  const pick = all.find((r) => r.platform === 3 && r.language === 0x409) ?? all.find((r) => r.platform === 3) ?? all[0];
-  return pick?.text.trim() ?? "";
-}
+const nameText = (names: readonly NameRecord[], id: number): string => textOf(names, id)?.trim() ?? "";
 
 /** The axes of an fvar table; a bad one makes the whole file unreadable. */
 function readAxes(fvar: Uint8Array): Axis[] {

@@ -139,7 +139,8 @@ export function stepChange(before: EditorState, now: EditorState): string {
     return from === null || from === "" ? `${r.label} ${r.to}`.trim() : `${r.label} ${from} → ${r.to}`;
   });
   const back = [...was].filter(([key]) => !there.has(key)).map(([, r]) => t("history.reset", { label: r.name ?? r.label }));
-  const all = [...changed, ...back];
+  const name = (s: EditorState) => s.name ?? s.font.family, named = name(before) === name(now) ? [] : [`${t("download.fontName")} ${name(before)} → ${name(now)}`];
+  const all = [...changed, ...back, ...named];
   return all.length > 0 ? all.join(", ") : t("history.other");
 }
 

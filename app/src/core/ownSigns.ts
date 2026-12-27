@@ -29,7 +29,7 @@ export function handOf(own: Drawings, move: KitParts["moved"], heights: { readon
     if (!d) return null;
     const key = small ? [made.xHeight, made.capital, made.stem, made.level, strokes.small].join() : "", known = seen.get(d) ?? new Map<string, Sign | null>();
     seen.set(d, known);
-    if (!known.has(key)) known.set(key, read(small ? heavier(outlineOf(d), made, (strokes.small - strokes.stem) / 2) : d));
+    if (!known.has(key)) known.set(key, read(small ? heavier(outlineOf(d), made, (strokes.small - strokes.stem) / 2, c) : d));
     return known.get(key)!;
   };
 }

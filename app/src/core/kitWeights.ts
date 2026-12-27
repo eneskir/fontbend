@@ -55,7 +55,7 @@ export function kitAt(kit: Kit, weight: number): Kit {
 /** The letters the user drew for an alphabet, at another weight of its family: their strokes grow as much as its own do, and `fixed` ones keep their width. */
 export function ownAt(kit: Kit, own: Drawings, weight: number, fixed = cellOf(own) !== null): Drawings {
   const made = { xHeight: kit.small, capital: CAP, stem: kit.stem, level: Math.min(1, kit.bar / kit.stem), fixed, lean: 0 }, by = (kitAt(kit, weight).stem - kit.stem) / 2;
-  return Object.fromEntries(Object.entries(own).map(([c, d]) => [c, weighs(c) ? heavier(d, made, by) : d]));
+  return Object.fromEntries(Object.entries(own).map(([c, d]) => [c, weighs(c) ? heavier(d, made, by, c) : d]));
 }
 
 /** The user's letters that stop before Thin or before Black, where their strokes would part or run together. */

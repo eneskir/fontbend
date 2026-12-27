@@ -66,6 +66,9 @@ test("a curve that leaves a stem runs into it whole: no dent beside the stem, an
   const plain = kitDrawings(KIT);
   // Halfway up, n is its two stems and nothing more; the same for u, and r is one stem.
   for (const [c, stems] of [["n", 2], ["h", 2], ["u", 2], ["m", 3], ["r", 1]] as const) expect(cuts(plain[c]!.d, 250.5).map(Math.round), c).toEqual(Array(stems).fill(90));
+  // In a light, wide m no tooth stands between the two arches.
+  const light = { ...KIT, stem: 38, bar: 38, width: 140, small: 400 }, m = kitDrawings(light).m!.d;
+  for (let y = 200.5; y < 400; y += 5) expect(Math.min(...cuts(m, y)), `m at ${y}`).toBeGreaterThan(20);
   // A notch beside the stem leaves no tooth of ink: just under the arch there is the stem and the arch's own leg.
   for (const kit of [{ ...KITS.heavy, notch: 50 }, { ...KITS.narrow, notch: 45 }, { ...KIT, notch: 60 }]) expect(cuts(kitDrawings(kit).n!.d, kit.small + 11 - kit.bar - 3.5), kitText(kit)).toHaveLength(2);
   // With a thin second stroke or the deepest notch, d and its like are still one piece of ink around one space.

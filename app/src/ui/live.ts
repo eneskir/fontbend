@@ -105,7 +105,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   });
 
   const label = h("span"), icon = h("span", { "aria-hidden": "true" }), body = h("div", { class: "live-body" });
-  const item = menuButton("live-menu", t("live.connect"), [icon, label], [body], "live-button");
+  const item = menuButton("live-menu", t("live.connect"), [icon, label], [body], "secondary-button foot-link live-button");
   const say = h("p", { class: "meta live-say", role: "status" });
   const code = h("input", { class: "input", type: "text", maxlength: "9", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", "aria-label": t("live.enter"), oninput: () => { say.textContent = ""; } });
   const go = h("button", { class: "primary-button", type: "submit" }, t("live.join"));
@@ -140,7 +140,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   const form = h("form", { class: "live-code", onsubmit: (e) => void join(e) }, code, go);
   const steps = h("ol", { class: "live-steps" }, h("li", {}, h("span", {}, t("live.write")), copy), h("li", {}, h("span", {}, t("live.enter")), form, say));
   const setup = h("a", { class: "text-button live-setup", href: "/about/#ai", target: "_blank", rel: "noopener" }, t("live.setup"));
-  const leave = h("button", { class: "line-button", type: "button", onclick: () => { joined?.leave(); item.querySelector("button")?.focus(); } }, t("live.leave"));
+  const leave = h("button", { class: "secondary-button", type: "button", onclick: () => { joined?.leave(); item.querySelector("button")?.focus(); } }, t("live.leave"));
   function show() {
     label.textContent = who ? t("live.on", { who }) : t("live.connect");
     icon.className = who ? "live-dot" : "icon icon-plug";

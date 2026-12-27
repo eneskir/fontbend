@@ -39,7 +39,7 @@ import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
 import { compactBar } from "./ui/appBar";
 import { loupe } from "./ui/loupe";
-import { helpMenu, storeBadge } from "./ui/help";
+import { helpMenu, storeButton } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "./core/blank";
 import { handwritingRow } from "./ui/handwriting";
@@ -203,7 +203,7 @@ document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
-    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, live.button, storeBadge()),
+    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, live.button, storeButton()),
     bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );

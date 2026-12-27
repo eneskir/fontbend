@@ -32,6 +32,7 @@
   --line: #3D3D3B;
   --line-strong: #7C7B78;
   --ink: #E9E8E5;
+  --hover: color-mix(in srgb, var(--ink) 9%, transparent);
   --ink-muted: #B6B5B1;
 }
 :root[data-theme="light"] {
@@ -88,9 +89,10 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   gap: 8px;
   height: 32px;
   padding: 0 8px 0 4px;
-  border-radius: 2px;
+  border-radius: 6px;
   font-weight: 500;
 }
+.back:hover { background: var(--hover); }
 .back svg { fill: currentColor; }
 
 .layout { display: grid; grid-template-columns: 288px minmax(0, 1fr); }
@@ -111,11 +113,11 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   align-items: center;
   height: 32px;
   padding: 0 8px;
-  border-radius: 2px;
+  border-radius: 6px;
   color: var(--ink-muted);
   font-weight: 500;
 }
-.sections a:hover { color: var(--ink); }
+.sections a:hover { background: var(--hover); color: var(--ink); }
 /* The selected section follows the address (#licenses and so on), About when there is none. */
 body:not(:has(:target)) .sections a[href="#about"],
 body:has(#about:target) .sections a[href="#about"],

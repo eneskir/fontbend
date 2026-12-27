@@ -13,7 +13,7 @@ import { edgeOf, outlineOf, type Shape } from "../core/shapes";
 import { ownWay, roomBetween, unevenPairs } from "../core/uneven";
 
 type Contours = NonNullable<Letter["ink"]>;
-export type Finding = { readonly kind: "missing" | "undrawn" | "crossed" | "place" | "stroke" | "height" | "accent" | "arch" | "step" | "waist" | "gap" | "foot" | "dark" | "radius" | "points" | "dot" | "alike" | "pair"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
+export type Finding = { readonly kind: "missing" | "undrawn" | "crossed" | "place" | "stroke" | "height" | "accent" | "arch" | "step" | "waist" | "gap" | "foot" | "dark" | "radius" | "points" | "dot" | "alike" | "pair" | "width"; /** The letter or letters it is about. */ readonly of: string; readonly say: string };
 
 const CAPITALS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], SMALL = [..."abcdefghijklmnopqrstuvwxyz"], FIGURES = [..."0123456789"], MARKS = [...".,'’-"];
 /** Letters whose upright strokes are thin ones where a font has thick and thin, and those with none. */
@@ -70,8 +70,8 @@ export function check(font: Uint8Array, shape: Shaper, shapes: Readonly<Record<s
   for (const c of [...CAPITALS, ...SMALL, ...FIGURES, ...MARKS, "í", "ı"]) { const l = letterAt(c, {}); if (l?.ink.length) { known.set(c, l.ink); wide.set(c, l.advance); } }
   // Where O has small round corners, a tight curve beside a waist is one more of them.
   const square = known.has("O") && known.get("O")!.flat().some((s) => s.cx !== null && bendOf(s) < BEND * 1.5);
-  const even = new Set([..."imWo"].map((c) => n(wide.get(c) ?? 0))).size === 1;
-  return [...missing(font), ...undrawn(shapes, own), ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known, even), ...light(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!, square) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...[...known].flatMap(([c, ink]) => (/[a-z0-9]/i.test(c) ? gaps(c, ink) : [])), ...feet(known), ...dark(letterAt("*", {})?.ink ?? []), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k), ...(even ? [] : meeting(font, shape, k))];
+  const odd = unlike(wide), even = odd.length > 0 || new Set([..."imWo"].map((c) => n(wide.get(c) ?? 0))).size === 1;
+  return [...missing(font), ...undrawn(shapes, own), ...odd, ...crossed(shapes), ...outside(known, wide, shapes), ...signs(known, shapes), ...strokes(known, even), ...light(known), ...levels(known), ...heights(known, shapes), ...[..."nhu"].flatMap((c) => (known.has(c) ? arch(c, known.get(c)!) : [])), ...WAISTED.flatMap((c) => (known.has(c) ? waist(c, known.get(c)!, square) : [])), ...[...known].flatMap(([c, ink]): Finding[] => { const at = step(ink); return at ? [{ kind: "step", of: c, say: `its edge has a small step at ${n(at.x)},${n(at.y)}; let the two shapes meet there in one point` }] : []; }), ...[...known].flatMap(([c, ink]) => (/[a-z0-9]/i.test(c) ? gaps(c, ink) : [])), ...feet(known), ...dark(letterAt("*", {})?.ink ?? []), ...dot(known), ...alike(known), ...radii(tight), ...points(shapes), ...pairs(font, shape, known, wide, k), ...(even ? [] : meeting(font, shape, k))];
 }
 
 /** The sizes a letter drawn into a font has to match, in the words of the help. */
@@ -79,6 +79,12 @@ export function measures(font: Uint8Array): string {
   const at = lettersOf(font), ink = (c: string) => at(c, {})?.ink ?? [], said = (what: string, v: number | null) => (v === null ? [] : [`${what} ${n(v)}`]);
   const high = (c: string) => (ink(c).length ? boxOf(ink(c)).top : null);
   return [...said("stem of H", ink("H").length ? upright(ink("H")) : null), ...said("of n", ink("n").length ? upright(ink("n")) : null), ...said("H stands", high("H")), ...said("x", high("x")), ...said("h", high("h"))].join(", ");
+}
+
+/** The few letters of another width in a font where all the rest share one. */
+function unlike(wide: ReadonlyMap<string, number>): Finding[] {
+  const all = [...CAPITALS, ...SMALL, ...FIGURES].filter((c) => wide.has(c)), most = middle(all.map((c) => n(wide.get(c)!))), off = all.filter((c) => n(wide.get(c)!) !== most);
+  return off.length && off.length <= all.length / 10 ? off.map((c) => ({ kind: "width" as const, of: c, say: `${n(wide.get(c)!)} wide, where the other letters are ${most}; a font of one width needs them all alike` })) : [];
 }
 
 function missing(font: Uint8Array): Finding[] {

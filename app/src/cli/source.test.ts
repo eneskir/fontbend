@@ -90,4 +90,16 @@ describe("a font file", () => {
     expect(read({ advance: 90, shapes: ["@constructor"] })).toThrow('no part or letter "constructor"');
     expect(read({ advance: 90, shapes: ["0,0 0,500 90,500 90,0"] }, { pairs: { AV: -900 } })).toThrow("from -300 to 300");
   });
+
+  it("keeps a font's axes when its alphabet changes, and drops them with the font they were of", () => {
+    const own = file({ alphabet: { stem: 90 }, axes: { SERF: 40 } }), taken = file({ font: "inter", axes: { wght: 300 } });
+    expect(changed(own, '{"alphabet": {"stem": 120}}').source.axes).toEqual({ SERF: 40 });
+    expect(changed(taken, '{"alphabet": {"stem": 120}}').source).not.toHaveProperty("axes");
+  });
+
+  it("tells every mistake at once", () => {
+    const said = fails({ letters: { a: { advance: 500, shapes: ["9;9 0,0 1,1"] }, b: { advance: 500, shapes: ["8;8 0,0 1,1"] } } });
+    expect(said).toContain("9;9");
+    expect(said).toContain("8;8");
+  });
 });

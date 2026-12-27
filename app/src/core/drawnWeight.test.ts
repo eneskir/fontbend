@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawnFont, type Drawing } from "./draw";
-import { followWeight, heavier, homesText, readHomes, weighs } from "./drawnWeight";
+import { followWeight, heavier, homesText, readHomes, stopped, weighs } from "./drawnWeight";
 import { followAccents } from "./accents";
 import { catalogFiles, checksumOk } from "./fixtures";
 import { lettersOf } from "./letters";
@@ -68,5 +68,21 @@ describe("letters drawn by hand at the font's other weights", () => {
     const side = (d: string) => { const [a, b] = inkAt(readOutline(heavier({ d, advance: 500 }, made, 60).d, 1000)!, 240)[0]!; return b - a; };
     expect(side(ring)).toBeGreaterThan(140);
     expect(Math.abs(side(ring + dots) - side(ring))).toBeLessThan(2);
+  });
+
+  it("keeps a dot round and a dash as long, and says when a letter stops on the way", () => {
+    const made = { xHeight: 500, capital: 700, stem: 100, level: 1, fixed: false, lean: 0 };
+    const box = (l: number, b: number, r: number, t: number) => `M${l} ${b}L${l} ${t}L${r} ${t}L${r} ${b}Z`;
+    const size = (d: string, by: number) => { const p = readOutline(heavier({ d, advance: 300 }, made, by).d, 1000)!.points, xs = p.map((q) => q.x), ys = p.map((q) => q.y); return { wide: Math.max(...xs) - Math.min(...xs), high: Math.max(...ys) - Math.min(...ys), foot: Math.min(...ys) }; };
+    for (const by of [-50, 60]) {
+      const dot = size(box(50, 0, 160, 110), by), dash = size(box(40, 220, 300, 300), by);
+      expect(Math.abs(dot.wide - dot.high), `dot ${by}`).toBeLessThanOrEqual(2);
+      expect(Math.sign(dot.wide - 110), `dot ${by}`).toBe(Math.sign(by));
+      expect(Math.abs(dot.foot), `dot ${by}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(dash.wide - 260), `dash ${by}`).toBeLessThanOrEqual(6);
+      expect(Math.sign(dash.high - 80), `dash ${by}`).toBe(Math.sign(by));
+    }
+    const slit = { d: `${box(0, 0, 400, 700)}M100 335L300 335L300 365L100 365Z`, advance: 420 };
+    expect([stopped(heavier(slit, made, 60)), stopped(heavier({ d: box(50, 0, 150, 700), advance: 200 }, made, -20))]).toEqual([true, false]);
   });
 });

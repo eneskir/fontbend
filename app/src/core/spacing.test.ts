@@ -7,6 +7,7 @@ import { parseCatalog } from "./catalog";
 import { madeNames } from "./download";
 import { catalogFiles, checksumOk, places, shaper } from "./fixtures";
 import { loadInstancer } from "./harfbuzz";
+import { mixLetters } from "./mix";
 import { oneWidth } from "./oneWidth";
 import { keepOptions, letterOptions } from "./options";
 import { decodeSettings, encodeSettings, type FontSettings } from "./settings";
@@ -138,7 +139,27 @@ describe("word spacing", () => {
   }, 60_000);
 });
 
+describe("letters taken into a font of one width", () => {
+  const file = (id: string) => catalogFiles.find(([n]) => n.startsWith(`${id}.`))![1];
+  const rooms = async (font: Uint8Array, at: Record<string, number>) => new Set((await shaper(font, at))("aiHná", "en").split(" ").map((g) => Number(g.split("@")[1]!.split(",")[0])));
+  it("are as wide as the rest wherever its sliders stand", async () => {
+    for (const [id, places] of [["martian-mono", [{}, { wdth: 75 }, { wdth: 112.5, wght: 800 }]], ["recursive", [{ MONO: 1 }, { MONO: 1, wght: 900 }]], ["sono", [{ MONO: 1 }, { MONO: 1, wght: 800 }]]] as const) {
+      const mixed = mixLetters(file(id), [{ bytes: original, chars: "aiH" }]);
+      for (const at of places) {
+        const wide = [...await rooms(mixed, at)];
+        expect(Math.max(...wide) - Math.min(...wide), `${id} ${JSON.stringify(at)}: ${wide.join(" ")}`).toBeLessThanOrEqual(1);
+      }
+    }
+    expect((await rooms(mixLetters(file("recursive"), [{ bytes: original, chars: "aiH" }]), {})).size).toBeGreaterThan(2);
+  });
+});
+
 describe("line height", () => {
+  it("puts the same capitals at the same height whether or not the font keeps its H", () => {
+    const at = (chars: string) => { const h = view(readTables(make({ YTUC: 120 }, names, "text", { leading: 125, level: true }, chars).bytes).get("hhea")!); return h.getInt16(4) + h.getInt16(6); };
+    expect(Math.abs(at("AV") - at("AVH"))).toBeLessThanOrEqual(1);
+  });
+
   it("puts capitals in the middle of the line, as tall on Windows as on a Mac, in a font that had neither", () => {
     const tables = new Map(readTables(original)), hhea = tables.get("hhea")!.slice(), os2 = tables.get("OS/2")!.slice();
     view(hhea).setInt16(4, upm); view(hhea).setInt16(6, -Math.round(upm * 0.1));

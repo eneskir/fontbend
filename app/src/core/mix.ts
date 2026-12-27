@@ -8,7 +8,8 @@
  * that many units heavier or lighter so its l's stem, scaled, matches this font's l at the default.
  *
  * The letter keeps the donor's advance, except in a monospaced font or a glyph past the font's
- * own advances, where it is centred in the old one. Composites that use the glyph (á on a) follow
+ * own advances, where it is centred in the old one, as wide as that is at each end of an axis; a font whose
+ * slider brings its letters to one width takes it there the same way. Composites that use the glyph (á on a) follow
  * it; kerning, alternates and HVAR's advances of the old letter do not, so HVAR goes.
  */
 import { glyphMap } from "./cmap";
@@ -18,6 +19,7 @@ import { widenGvar, type Written } from "./gvar";
 import { advanceOffset, fvarTags, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
+import { ONE_WIDTH } from "./spacing";
 import { stemAt } from "./stem";
 import { deltasFor, normalizer, scalar, variableGlyph, type Tuple } from "./variation";
 
@@ -93,7 +95,15 @@ export function mixLetters(target: Uint8Array, donors: readonly Donor[]): Uint8A
   const fvar = need("fvar"), gvar = need("gvar"), hhea = need("hhea"), hmtx = need("hmtx");
   const axes = axesOf(fvar), em = view(need("head")).getUint16(18), map = glyphMap(need("cmap"));
   const fixed = tables.has("post") && view(tables.get("post")!).getUint32(12) !== 0;
-  const metrics = view(hhea).getUint16(34), own = heights(tables);
+  const metrics = view(hhea).getUint16(34), own = heights(tables), place = normalizer(tables);
+  /** A glyph's own advance at some axis values. */
+  const advanceOf = (g: number) => {
+    const plain = view(hmtx).getUint16(advanceOffset(hhea, g)), f = flatten(tables, gvar, g), n = f?.glyph.points.length ?? 0;
+    return (values: Readonly<Record<string, number>>) => {
+      const coords = place(values);
+      return (f?.tuples ?? []).reduce((w, t) => w + scalar(t, coords) * (phantom(t, n, 1) - phantom(t, n, 0)), plain);
+    };
+  };
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), tuples = new Map<number, Written[]>(), advances = new Map<number, number>();
 
   for (const donor of donors) {
@@ -127,29 +137,34 @@ export function mixLetters(target: Uint8Array, donors: readonly Donor[]): Uint8A
         return { xs: xs.map((x) => (x - left) * scale), ys: ys.map((y) => y * scale), advance: (right - left) * scale };
       };
       const defaults = Object.fromEntries(axes.map((a) => [a.tag, a.def]));
-      const base = at(defaults);
-      // Kept advance: the letter centred in the old one, at every axis value.
-      const keep = fixed || g >= metrics;
-      const old = view(hmtx).getUint16(advanceOffset(hhea, g));
-      const shift = (s: Drawn) => (keep ? (old - s.advance) / 2 : 0);
-      const glyph: Glyph = { points: base.xs.map((x, i) => ({ x: Math.round(x + shift(base)), y: Math.round(base.ys[i]!), on: f.glyph.points[i]!.on })), ends: f.glyph.ends };
+      const keep = fixed || g >= metrics, old = advanceOf(g);
+      /** The letter where it stands: in the old advance, or on the way to it as the slider that brings letters to one width moves. */
+      const standing = (values: Readonly<Record<string, number>>): Drawn => {
+        const s = at(values), share = keep ? 1 : Math.min(1, Math.max(0, values[ONE_WIDTH] ?? 0)), by = share && share * (old(values) - s.advance);
+        return { xs: s.xs.map((x) => x + by / 2), ys: s.ys, advance: s.advance + by };
+      };
+      const base = standing(defaults), wide = Math.round(base.advance);
+      const glyph: Glyph = { points: base.xs.map((x, i) => ({ x: Math.round(x), y: Math.round(base.ys[i]!), on: f.glyph.points[i]!.on })), ends: f.glyph.ends };
       const written: Written[] = [];
-      axes.forEach((a, k) => {
-        if (!daxes.some((x) => x.tag === a.tag)) return;
-        for (const [sign, end] of [[1, a.max], [-1, a.min]] as const) {
-          if (end === a.def) continue;
-          const e = at({ ...defaults, [a.tag]: end });
-          const dx = e.xs.map((x, i) => Math.round(x + shift(e)) - glyph.points[i]!.x), dy = e.ys.map((y, i) => Math.round(y) - glyph.points[i]!.y);
-          const da = keep ? 0 : Math.round(e.advance) - Math.round(base.advance);
-          if (dx.every((x) => !x) && dy.every((y) => !y) && !da) continue;
-          const peak = axes.map((_, j) => (j === k ? sign * ONE : 0));
-          written.push({ peak, start: null, end: null, points: null, dx: [...dx, 0, da, 0, 0], dy: [...dy, 0, 0, 0, 0] });
-        }
-      });
+      type Move = { k: number; sign: number; end: number; dx: number[]; dy: number[]; da: number };
+      const moves = axes.flatMap((a, k) => ([[1, a.max], [-1, a.min]] as const).filter(([, end]) => end !== a.def).map(([sign, end]): Move => {
+        const e = standing({ ...defaults, [a.tag]: end });
+        return { k, sign, end, dx: e.xs.map((x, i) => Math.round(x) - glyph.points[i]!.x), dy: e.ys.map((y, i) => Math.round(y) - glyph.points[i]!.y), da: Math.round(e.advance) - wide };
+      }));
+      const add = (of: readonly Move[], dx: number[], dy: number[], da: number) => {
+        if (dx.every((x) => !x) && dy.every((y) => !y) && !da) return;
+        written.push({ peak: axes.map((_, j) => (of.find((m) => m.k === j)?.sign ?? 0) * ONE), start: null, end: null, points: null, dx: [...dx, 0, da, 0, 0], dy: [...dy, 0, 0, 0, 0] });
+      };
+      for (const m of moves) add([m], m.dx, m.dy, m.da);
+      // On the way to one width, what another axis adds to the advance fades: said where both stand at their ends.
+      if (!keep) for (const one of moves.filter((m) => axes[m.k]!.tag === ONE_WIDTH)) for (const m of moves.filter((o) => o.k !== one.k)) {
+        const e = standing({ ...defaults, [ONE_WIDTH]: one.end, [axes[m.k]!.tag]: m.end });
+        add([one, m], e.xs.map((x, i) => Math.round(x) - glyph.points[i]!.x - one.dx[i]! - m.dx[i]!), e.ys.map((y, i) => Math.round(y) - glyph.points[i]!.y - one.dy[i]! - m.dy[i]!), Math.round(e.advance) - wide - one.da - m.da);
+      }
       const data = encodeSimple(glyph, true);
       replaced.set(g, { data, lsb: view(data).getInt16(2) });
       tuples.set(g, written);
-      if (!keep) advances.set(g, Math.round(base.advance));
+      if (!keep) advances.set(g, wide);
     }
   }
   if (!replaced.size) return target;

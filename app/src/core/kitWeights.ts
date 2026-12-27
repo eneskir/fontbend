@@ -7,7 +7,7 @@ import { nameAxes } from "./axisNames";
 import { cellOf, intoCell } from "./cells";
 import { glyphMap } from "./cmap";
 import type { Drawing, Drawings } from "./draw";
-import { heavier, weighs } from "./drawnWeight";
+import { heavier, stopped, weighs } from "./drawnWeight";
 import { writeGvar, type Written } from "./gvar";
 import { evenPairs, type OtherPairs } from "./evenPairs";
 import type { Kerns } from "./kern";
@@ -57,6 +57,12 @@ export function ownAt(kit: Kit, own: Drawings, weight: number, fixed = cellOf(ow
   const made = { xHeight: kit.small, capital: CAP, stem: kit.stem, level: Math.min(1, kit.bar / kit.stem), fixed, lean: 0 }, by = (kitAt(kit, weight).stem - kit.stem) / 2;
   return Object.fromEntries(Object.entries(own).map(([c, d]) => [c, weighs(c) ? heavier(d, made, by) : d]));
 }
+
+/** The user's letters that stop before Thin or before Black, where their strokes would part or run together. */
+export const stopShort = (kit: Kit, own: Drawings): { readonly light: readonly string[]; readonly heavy: readonly string[] } => {
+  const at = (w: number) => (w === kitWeight(kit) ? [] : Object.entries(ownAt(kit, own, w)).filter(([, d]) => stopped(d)).map(([c]) => c));
+  return { light: at(FAMILY_WEIGHTS[0]!), heavy: at(FAMILY_WEIGHTS.at(-1)!) };
+};
 
 /** The user's letters worked out at every weight, a few at a time: the page gets its turn in between, and ownAt then has them at hand. */
 async function atTheirWeights(kit: Kit, own: Drawings): Promise<void> {

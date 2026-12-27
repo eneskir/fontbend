@@ -82,8 +82,7 @@ export function readSource(text: string): Source {
     if (room < KERN_RANGE.min || room > KERN_RANGE.max) throw new Error(`pairs: "${pair}" is ${room}; it goes from ${KERN_RANGE.min} to ${KERN_RANGE.max}`);
   }
   // Every letter is read once here, so all mistakes show with their places, whatever is asked of the font.
-  const wrong = Object.keys(source.letters).flatMap((c) => { try { drawnLetter(source, c); return []; } catch (e) { return [(e as Error).message]; } });
-  if (wrong.length) throw new Error([...new Set(wrong)].join("\n"));
+  each(Object.keys(source.letters), (c) => drawnLetter(source, c));
   return source;
 }
 
@@ -106,7 +105,7 @@ export function changed(file: string, text: string): { readonly source: Source; 
   }
   // One start takes the other's place.
   if (set.font && !set.alphabet) delete next.alphabet;
-  if (set.alphabet && !set.font) { delete next.font; delete next.axes; }
+  if (set.alphabet && !set.font && next.font !== undefined) { delete next.font; if (!set.axes) delete next.axes; }
   return { source: readSource(JSON.stringify(next)), touched };
 }
 
@@ -145,9 +144,17 @@ function readParts(data: unknown): Record<string, string[]> {
   }));
 }
 
+/** `read` of each item; what is wrong with any of them is told at once, so nobody mends one mistake to meet the next. */
+export function each<T, U>(items: readonly T[], read: (item: T, i: number) => U): U[] {
+  const wrong = new Set<string>();
+  const all = items.flatMap((item, i) => { try { return [read(item, i)]; } catch (e) { wrong.add((e as Error).message); return []; } });
+  if (wrong.size) throw new Error([...wrong].join("\n"));
+  return all;
+}
+
 function readLetters(data: unknown): Record<string, LetterText> {
   if (!isObject(data)) throw new Error('letters: write { "A": { "advance": 600, "shapes": ["…"] } }');
-  return Object.fromEntries(Object.entries(data).map(([c, l]) => {
+  return Object.fromEntries(each(Object.entries(data), ([c, l]): [string, LetterText] => {
     if (!drawable(c)) throw new Error(`letters: "${c}" is not one character`);
     if (!isObject(l)) throw new Error(`${c}: write { "advance": 600, "shapes": ["…"] }`);
     const odd = Object.keys(l).find((k) => !LETTER_KEYS.includes(k)), { advance, sides } = l;
@@ -183,7 +190,7 @@ function placed<T>(at: string, make: () => T): T {
 /** The shapes in some lines of text, the parts they name put in their place. `within`: the parts being read, for one that names itself; `less`: told of radii without room. */
 function shapesIn(source: Source, where: string, texts: readonly string[], within: readonly string[] = [], less?: Less): Shape[] {
   const sizes = sizesIn(source.sizes);
-  return texts.flatMap((written, i): Shape[] => {
+  return each(texts, (written, i): Shape[] => {
     const at = `${where}${texts.length > 1 ? `, shape ${i + 1}` : ""}`, text = placed(at, () => sized(written, sizes)), use = /^(cut +)?@(\S+)(.*)$/.exec(text.trim());
     if (!use) return placed(at, () => readShapes(text, less));
     const [, cut, name, rest] = use as unknown as [string, string | undefined, string, string], own = source.parts && Object.hasOwn(source.parts, name) ? source.parts[name] : undefined, letter = own || !Object.hasOwn(source.letters, name) ? undefined : source.letters[name];
@@ -206,7 +213,7 @@ function shapesIn(source: Source, where: string, texts: readonly string[], withi
       else throw new Error(`${at}: "${word}" after @${name}; it takes x,y to move it, and mirror, flip, 90% (or 90%,110%: width, height) and 30deg to change it where it stands`);
     }
     return shapes;
-  });
+  }).flat();
 }
 
 /** A letter of the file as it is drawn; undefined where the file has none. `less`: told of each radius its corner has no room for. */

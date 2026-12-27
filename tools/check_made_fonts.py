@@ -22,8 +22,8 @@ def main() -> int:
     out = pathlib.Path(tempfile.mkdtemp(prefix="fontbend-made-"))
     try:
         npx = shutil.which("npx") or "npx"
-        # One core stays free, or the largest font runs out of its test's time.
-        parts = max(1, min(3, (os.cpu_count() or 1) - 1))
+        # One process for each real core, which counts as two: with more, the largest font runs out of its test's time.
+        parts = max(1, min(3, (os.cpu_count() or 1) // 2))
 
         def make(part: int) -> int:
             env = {**os.environ, "MADE_FONTS_DIR": str(out), "MADE_FONTS_PART": f"{part}/{parts}"}

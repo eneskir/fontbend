@@ -2,24 +2,28 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import decompress from "woff2-encoder/decompress";
 import data from "../catalog.json";
+import own from "../own.json";
 import { withSynthetic } from "./axis";
 import { parseCatalog } from "./catalog";
 import type { Gray } from "./handwriting";
 import { lettersIn, match, shapesOnly, told, wordPath, type Candidate } from "./match";
+import { withOwnFonts } from "./library";
 import { inkIn, type Ink } from "./trace";
 
 /** The catalog's small files, which the page searches in too. */
 const files = import.meta.glob<string>("../../public/catalog/*/*-first.*.woff2", { query: "?inline", import: "default", eager: true });
-const IDS = ["inter", "nunito", "playfair", "big-shoulders", "jetbrains-mono"];
-const catalog = parseCatalog(data).fonts;
+const IDS = ["inter", "nunito", "playfair", "big-shoulders", "jetbrains-mono", "kite-parade"];
+const catalog = withOwnFonts(parseCatalog(data), own).fonts;
 let fonts: Candidate[] = [];
 const of = (id: string) => fonts.find((f) => f.id === id)!;
 
+async function small(id: string): Promise<Candidate> {
+  const file = Object.entries(files).find(([path]) => path.includes(`/${id}-first.`))![1], axes = withSynthetic(catalog.find((f) => f.id === id)!.axes, false);
+  return { id, axes, font: shapesOnly((await decompress(Uint8Array.from(atob(file.slice(file.indexOf(",") + 1)), (c) => c.charCodeAt(0)))).slice(), axes) };
+}
+
 beforeAll(async () => {
-  fonts = await Promise.all(IDS.map(async (id) => {
-    const file = Object.entries(files).find(([path]) => path.includes(`/${id}-first.`))![1], axes = withSynthetic(catalog.find((f) => f.id === id)!.axes, false);
-    return { id, axes, font: shapesOnly((await decompress(Uint8Array.from(atob(file.slice(file.indexOf(",") + 1)), (c) => c.charCodeAt(0)))).slice(), axes) };
-  }));
+  fonts = await Promise.all(IDS.map(small));
 });
 
 /** A word drawn by a font as a picture, `size` pixels to the em, its letters `room` further apart. */
@@ -55,6 +59,17 @@ describe("the font nearest to a word in a picture", () => {
     expect(Math.abs(first!.values.wdth! - 85)).toBeLessThan(5);
     expect(Math.abs(first!.values.slnt! + 9)).toBeLessThan(2);
   });
+
+  it("is found when it has one weight, which Fontbend made bolder", () => {
+    const [first] = search(picture("kite-parade", "Harbour", { wght: 700 }), "Harbour");
+    expect(first!.id).toBe("kite-parade");
+    expect(Math.abs(first!.values.wght! - 700)).toBeLessThan(60);
+  });
+
+  it("is looked for among every font with a first look, as one that fails would end the search", async () => {
+    const ink = read(picture("inter", "l", {})), all = await Promise.all(catalog.filter((f) => f.firstLook).map((f) => small(f.id)));
+    expect(match(ink, told(ink, lettersIn(ink), "l", fonts[0]!.font), all).length).toBe(all.length);
+  }, 90_000);
 
   it("is found in a small picture", () => {
     expect(search(picture("playfair", "Harbour", { wght: 600 }, { size: 40 }), "Harbour")[0]!.id).toBe("playfair");

@@ -69,7 +69,6 @@ export function characterCheck(store: Store, back: () => void) {
   const turkish = h("p", { class: "check-sample" });
   const missing = h("p", { class: "meta" });
   const turkishPart = h("div", { class: "download-field" }, turkish, missing);
-  const note = h("p", { class: "meta" }, t("check.note"));
   const errorCode = h("p", { class: "meta notice-code" }, t("common.code", { code: "FB-CHECK-01" }));
   const errorBody = h("p", { class: "meta" });
   const notice = h("div", { class: "notice", role: "alert" }, h("p", { class: "label notice-title" }, t("check.failed")), errorBody, errorCode);
@@ -77,7 +76,7 @@ export function characterCheck(store: Store, back: () => void) {
   const panel = h("div", { class: "check-view", hidden: true },
     backButton,
     h("div", {}, h("h2", { class: "title" }, t("check.title")), subtitle),
-    notice, groups, turkishPart, note, useAll);
+    notice, groups, turkishPart, useAll);
 
   /** Letters in the preview's face, missing ones as this font's box. */
   const draw = (into: HTMLElement, letters: readonly string[], r: Extract<Result, { chars: Set<number> }>) => {
@@ -98,7 +97,7 @@ export function characterCheck(store: Store, back: () => void) {
     const r = inspect(ttf, fileName);
     const failed = "error" in r;
     notice.hidden = !failed;
-    for (const el of [groups, turkishPart, note, useAll]) el.hidden = failed;
+    for (const el of [groups, turkishPart, useAll]) el.hidden = failed;
     if (failed) { errorBody.textContent = r.error; sample.replaceChildren(); count.textContent = t("check.failed"); return; }
 
     draw(sample, SAMPLE, r);
@@ -111,7 +110,6 @@ export function characterCheck(store: Store, back: () => void) {
     draw(turkish, TURKISH, r);
     missing.textContent = t("check.missing", { letters: tr.missing.join(" ") });
     const none = r.groups.every((g) => g.have === 0);
-    note.hidden = !r.groups.some((g) => g.have === 0);
     useAll.hidden = s.settings.subset === "all" || r.groups.every((g) => g.have === g.total);
     useAll.textContent = none ? t("check.useAll", { n: glyphCount(s.font) }) : t("check.addMissing");
   };

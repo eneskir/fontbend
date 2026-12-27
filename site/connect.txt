@@ -2,25 +2,27 @@
 
 Fontbend (https://fontbend.com) is a font maker that runs in the browser. Changes you make appear on their page at once. Their edits come first in the answer to your next command. The connection stays on their computer.
 
-If you already have Fontbend's tools, call `connect` with a file name such as my-font.json, give the person the code, and skip the steps below.
+Their message has a code such as 4K7-29Q. If it has none, ask them to reload fontbend.com, press "Connect an AI" at the lower left and paste the message there again.
 
-You need a terminal and Node.js 22 or later on the computer their browser runs on. If you have no terminal there, tell them so: an AI app that works on their computer, such as Claude Code or Codex, can do this.
+If you already have Fontbend's tools, call `connect` with a file name such as my-font.json and the code, and skip the steps below.
+
+You need a terminal and Node.js 22 or later on the computer their browser runs on. In a container, a virtual machine or the cloud this can't work. If you have no terminal there, tell them so: an AI app that works on their computer, such as Claude Code or Codex, can do this.
 
 If your commands run in a sandbox, as in Codex, steps 1 and 2 need the network and a local port: ask to run them with that permission at once, before they fail.
 
 1. Make a folder for the font and download https://fontbend.com/fontbend.mjs into it. It is one file with nothing to install. Its open source code is linked from https://fontbend.com/about/.
 
-2. In that folder, start this in the background and leave it running. Put your own name after --as; their page shows it.
+2. In that folder, start this in the background and leave it running, with the code from their message and your own name after --as.
 
-   node fontbend.mjs connect my-font.json --as Claude
+   node fontbend.mjs connect my-font.json 4K7-29Q --as Claude
 
-3. Give them the code it prints, such as 4K7-29Q. They have 10 minutes to enter it under "Connect an AI" at the lower left of fontbend.com in Chrome or Edge. If the browser asks, they allow the connection. While you wait for "Connected", read both help texts in the same turn:
+   Their page joins by itself within seconds. If it doesn't, they may have to allow the connection in the browser. Meanwhile, read both help texts:
 
    node fontbend.mjs help
    node fontbend.mjs help drawing
 
-4. "Connected" comes with the contents of my-font.json. Their open font goes into that file. A different copy stays beside it. Use `connect my-font.json --open` only if they want to open your file on the page.
+3. "Connected" comes with the contents of my-font.json. Their open font goes into that file. A different copy stays beside it. Add --open to the line in step 2 only if they want to open your file on the page.
 
    Ask what they want to change. Change one letter or slider at a time, so that they can follow and undo it. To pipe JSON in, use `change my-font.json -`. Check the result with `look`.
 
-When they disconnect or reload the page, the program ends. Run step 2 again for a new code.
+If the program stops, as when your app ends it after an answer, run step 2 again with the same code and the page joins again. Once they press Disconnect, they need a new message.

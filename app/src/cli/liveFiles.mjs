@@ -21,13 +21,17 @@ export async function within(root, path) {
 /** Readers normally see either complete version. Some folders allow writing but refuse replacement. */
 export async function save(path, data, move = rename) {
   const next = `${path}.${randomUUID()}.tmp`;
+  let whole = false;
   try {
     await writeFile(next, data, { flag: "wx" });
+    whole = true;
     try { await move(next, path); } catch (e) {
-      if (!["EPERM", "EACCES", "EBUSY", "ENOTSUP", "EEXIST"].includes(e.code)) throw e;
+      if (!["EPERM", "EACCES", "EBUSY", "ENOTSUP", "EEXIST"].includes(e.code)) { whole = false; throw e; }
+      // Until this is done, the whole font stands beside it.
       await writeFile(path, data);
     }
-  } finally { await rm(next, { force: true }); }
+    whole = false;
+  } finally { if (!whole) await rm(next, { force: true }); }
 }
 
 export const drain = (server) => new Promise((ok) => server.close(ok));
@@ -41,16 +45,15 @@ const read = async (at) => {
 };
 /** Puts the file of a `connect` that ended out of the way, for the next command to say so; one a newer `connect` wrote meanwhile goes back. */
 export async function stopped(at, token) {
+  if ((await read(at))?.token !== token) return;
   const taken = `${at}.${randomUUID()}`;
   try { await rename(at, taken); } catch (e) { if (e.code === "ENOENT") return; throw e; }
   await rename(taken, (await read(taken))?.token === token ? `${at}.left` : at);
 }
 
 export async function claim(path, port, token) {
-  const at = heldAt(path), { held } = await owner(path);
-  // After a restart another program may have the number the last one had, so its port is asked too.
-  if (held && !(await listens(held.port))) await stopped(at, held.token);
-  else if (held) throw new Error(`another connect holds ${path} already`);
+  const at = heldAt(path);
+  if ((await owner(path)).held) throw new Error(`another connect holds ${path} already`);
   try { await writeFile(at, JSON.stringify({ port, token, pid: process.pid }), { flag: "wx", mode: 0o600 }); }
   catch (e) { if (e.code !== "EEXIST") throw e; throw new Error(`another connect holds ${path} already`); }
 }
@@ -87,9 +90,10 @@ export function ask({ port, token }, args) {
 
 export async function owner(path) {
   const at = heldAt(path), held = await read(at);
-  if (held && runs(held.pid)) return { held };
+  // After a restart another program may have the number the last one had, so its port is asked too.
+  if (held && runs(held.pid) && await listens(held.port)) return { held };
   if (held) await stopped(at, held.token);
   // Only the first command after a disconnect finds the notice.
   try { await rm(`${at}.left`); } catch (e) { if (e.code === "ENOENT") return {}; throw e; }
-  return { notice: "Their page is no longer connected. Run connect for a new code." };
+  return { notice: "Their page is no longer connected. Run connect again with the code in their last message." };
 }

@@ -72,6 +72,29 @@ ul { list-style: none; }
 }
 /* The bar's fields and buttons start level with the document's tab and leave as much room under them as over them. */
 @media (width > 760px) { .app-bar { --control: 28px; } }
+/* The installed app's top row stands in the title bar's place (display_override in the manifest) and moves the window: it
+   ends before the window's buttons at the right, or on a Mac starts after those at the left. In a browser's tab both are 0. */
+:root {
+  --buttons-left: env(titlebar-area-x, 0px);
+  --buttons-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+}
+@media (display-mode: window-controls-overlay) {
+  .app-bar, .drawer-title, .welcome-head, body::before { -webkit-app-region: drag; app-region: drag; }
+  :is(.app-bar, .drawer-title, .welcome-head) :is(a, button, input, select, .field-group), .doc-name, .menu, .skip-link, [popover], dialog { -webkit-app-region: no-drag; app-region: no-drag; }
+}
+@media (display-mode: window-controls-overlay) and (width > 1160px) {
+  #app .app-bar { padding-right: calc(8px + var(--buttons-right)); }
+  #app .welcome-head { padding: 0 calc(8px + var(--buttons-right)) 0 max(16px, var(--buttons-left) - 40px); }
+  #app .strip { padding-top: calc(4px + min(36px, var(--buttons-left))); }
+  #app .drawer-title { padding-left: max(16px, var(--buttons-left) - 40px); }
+  #app:has(.drawer-tabs[data-open="false"]) .app-bar { padding-left: max(0px, var(--buttons-left) - 48px); }
+}
+/* A narrower window has no room beside its buttons: the page starts under them. */
+@media (display-mode: window-controls-overlay) and (width <= 1160px) {
+  #app { padding-top: env(titlebar-area-height, 0px); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 9; height: env(titlebar-area-height, 0px); background: var(--surface); }
+}
+@media (display-mode: window-controls-overlay) and (width <= 760px) { #app .welcome { top: env(titlebar-area-height, 0px); } }
 /* The ways of looking at the sample (ui/preview.ts): the chrome steps up into the canvas's lower right corner, with the
    same curves as beside the document's tab, and folds to its arrow (design 24.12). --step is the curve, the canvas's own. */
 .guide-control { --step: 10px; position: absolute; right: 0; bottom: 0; z-index: 2; display: flex; align-items: center; height: 36px; padding: 4px 8px 0; background: var(--surface); border-radius: var(--step) 0 0 0; white-space: nowrap; }

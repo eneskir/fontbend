@@ -38,6 +38,8 @@ export function savedCanvasTheme(): CanvasTheme {
 export function applyTheme(theme: Theme): void {
   const light = theme === "light" || (theme === "system" && lightSystem.matches);
   document.documentElement.dataset.theme = light ? "light" : "dark";
+  // What stands behind the installed app's window buttons, and a phone's bar over the page: the top row's --surface.
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", light ? "#EEEDE8" : "#282826");
 }
 
 /** Gives the canvas its own colours, or hands it back to the interface's. */

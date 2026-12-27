@@ -62,6 +62,8 @@ header {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
+/* In the installed app this row stands in the title bar's place and moves the window. */
+@media (display-mode: window-controls-overlay) { header { padding-left: max(16px, env(titlebar-area-x, 0px)); -webkit-app-region: drag; app-region: drag; } }
 h1 { font-size: 16px; font-weight: 600; line-height: 24px; }
 main { flex: 1; padding: 200px 16px 16px; }
 .not-found {

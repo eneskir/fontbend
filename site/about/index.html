@@ -75,6 +75,11 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
+/* In the installed app this row stands in the title bar's place and moves the window. */
+@media (display-mode: window-controls-overlay) {
+  .app-bar { padding-left: max(8px, env(titlebar-area-x, 0px)); -webkit-app-region: drag; app-region: drag; }
+  .app-bar a { -webkit-app-region: no-drag; app-region: no-drag; }
+}
 .app-name { padding: 0 8px; font-size: 16px; font-weight: 600; line-height: 24px; }
 .divider { width: 1px; height: 20px; background: var(--line); }
 .back {

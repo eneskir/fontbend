@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import script from "../public/boot.js?raw";
+import page from "../index.html?raw";
+import theme from "./ui/theme.ts?raw";
 import { LANGS, pickLang } from "./i18n";
 
 type Page = { stored?: Record<string, string>; search?: string; languages?: string[]; systemLight?: boolean; storageBlocked?: boolean };
 
 /** Runs boot.js on a stand-in page and returns what it set on <html>. */
 function boot({ stored = {}, search = "", languages = ["en"], systemLight = false, storageBlocked = false }: Page) {
-  const root = { dataset: {} as Record<string, string>, lang: "en" };
+  const root = { dataset: {} as Record<string, string>, lang: "en" }, meta = { content: "" };
   const localStorage = { getItem: (key: string) => { if (storageBlocked) throw new Error("blocked"); return stored[key] ?? null; } };
   const matchMedia = () => ({ matches: systemLight });
   new Function("document", "localStorage", "location", "navigator", "matchMedia", script)(
-    { documentElement: root }, localStorage, { search }, { languages, language: languages[0] }, matchMedia);
-  return { theme: root.dataset.theme, canvas: root.dataset.canvas, lang: root.lang };
+    { documentElement: root, querySelector: () => meta }, localStorage, { search }, { languages, language: languages[0] }, matchMedia);
+  return { theme: root.dataset.theme, canvas: root.dataset.canvas, lang: root.lang, bar: meta.content };
 }
 
 describe("boot.js, before the app loads", () => {
@@ -21,6 +23,12 @@ describe("boot.js, before the app loads", () => {
     expect(boot({ stored: { "fontbend.theme": "system" }, systemLight: true }).theme).toBe("light");
     expect(boot({ stored: { "fontbend.theme": "system" } }).theme).toBe("dark");
     expect(boot({ storageBlocked: true }).theme).toBe("dark");
+  });
+
+  it("colours the window's bar as the top row", () => {
+    const [dark, light] = [boot({}).bar, boot({ stored: { "fontbend.theme": "light" } }).bar];
+    expect(page).toContain(`<meta name="theme-color" content="${dark}">`);
+    expect(theme).toContain(`light ? "${light}" : "${dark}"`);
   });
 
   it("gives the canvas its own saved colours", () => {

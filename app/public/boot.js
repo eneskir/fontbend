@@ -9,6 +9,7 @@
   const theme = saved("fontbend.theme");
   const light = theme === "light" || (theme === "system" && matchMedia("(prefers-color-scheme: light)").matches);
   root.dataset.theme = light ? "light" : "dark";
+  document.querySelector("meta[name=theme-color]").content = light ? "#EEEDE8" : "#282826";
   const canvas = saved("fontbend.canvas");
   if (canvas === "light" || canvas === "dark") root.dataset.canvas = canvas;
   const langs = ["en", "tr", "id", "de", "es", "fr", "pt", "ru"];

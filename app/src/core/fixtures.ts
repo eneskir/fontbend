@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 /** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, places and characters to compare fonts at, and where a line crosses an outline. */
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import subsetFile from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
 import own from "../own.json";
 import { glyphMap } from "./cmap";
@@ -14,6 +14,8 @@ import { readSource, type Source } from "./transform";
 const PUBLIC = new URL("../../public/", import.meta.url), CATALOG = new URL("catalog/", PUBLIC);
 /** A font file of the catalog, by its path on the site, as the app reads it (ui/faces). */
 export const catalogFile = (path: string): Uint8Array => seedVariable(new Uint8Array(readFileSync(new URL(path, PUBLIC))));
+/** How large that file is on the site. */
+export const catalogSize = (path: string): number => statSync(new URL(path, PUBLIC)).size;
 /** The path of a font's upright file on the site. */
 const fileOf = (id: string): string => `catalog/${id}/${readdirSync(new URL(`${id}/`, CATALOG)).find((f) => f.startsWith(`${id}.`) && f.endsWith(".ttf"))}`;
 const bytes = (id: string) => catalogFile(fileOf(id));

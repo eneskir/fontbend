@@ -11,4 +11,5 @@ declare module "*?raw" {
 declare module "node:fs" {
   export function readdirSync(folder: URL): string[];
   export function readFileSync(file: URL): Uint8Array;
+  export function statSync(path: URL): { readonly size: number };
 }

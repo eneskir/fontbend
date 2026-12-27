@@ -4,7 +4,7 @@ import ownFonts from "./own.json";
 import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog } from "./core/catalog";
 import { withOwnFonts } from "./core/library";
-import { selectFont, setKit, startEditing, withShapes } from "./core/editor";
+import { selectFont, setKit, startEditing, startFont, withShapes } from "./core/editor";
 import { KIT } from "./core/kit";
 import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
@@ -68,9 +68,9 @@ const opener = fileOpener(catalog, (font) => {
   tabs.select("fonts");
 }), { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
-const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => selectFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
+const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => startFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); });
 // An alphabet made from numbers (core/kit) starts beside its sliders in the Adjust panel.
-const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(selectFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
+const startAlphabet = () => void opener.addBlank().then((font) => { mine.detach(); store.update((s) => setKit(startFont(s, font), KIT)); tabs.select("fonts"); closeDraw(); });
 const mine = myFonts(store, catalog, () => tabs.select("fonts", true), () => opener.choose(), () => void startBlank(), startAlphabet, opener.status, () => opened.mark());
 const links = sharedLinks(store, catalog, mine);
 // A shared link wins, then the page as it was left, else the latest font in My fonts comes back; all

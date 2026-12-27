@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 /** Shared by the tests: Fraunces, Inter and Recursive from the catalog, every catalog font file, HarfBuzz shaping, the whole-file checksum check, places and characters to compare fonts at, and where a line crosses an outline. */
 import subsetFile from "harfbuzzjs/dist/harfbuzz-subset.wasm?url&inline";
+import own from "../own.json";
 import { glyphMap } from "./cmap";
 import { writeCmap } from "./draw";
 import { glyphData, outline, segments, type Glyph } from "./glyf";
@@ -32,10 +33,18 @@ export function checksumOk(font: Uint8Array): boolean {
   return font.length % 4 === 0 && sum === 0xb1b0afba;
 }
 
-const all = import.meta.glob<string>("../../public/catalog/*/*.ttf", { query: "?inline", import: "default", eager: true });
-/** Every font file of the catalog, by file name. */
-export const catalogFiles: readonly [string, Uint8Array][] = Object.entries(all).map(([path, file]) =>
-  [path.slice(path.lastIndexOf("/") + 1), Uint8Array.from(atob(file.slice(file.indexOf(",") + 1)), (c) => c.charCodeAt(0))]);
+const all = import.meta.glob<string>("../../public/catalog/*/*.ttf", { query: "?inline", import: "default" });
+const load = async (path: string): Promise<Uint8Array> => {
+  const file = await all[path]!();
+  return Uint8Array.from(atob(file.slice(file.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+};
+/** A font file of the catalog, by its path on the site. */
+export const catalogFile = (path: string): Promise<Uint8Array> => load(`../../public/${path}`);
+/** Fontbend's own fonts that stand for the rest of them, as one writer makes them all; VITE_EVERY_FONT=1 tests every one. */
+const STAND = new Set(["moonrind-sans", "billsticker", "ledgerline", "softloaf", "ironquill", "dockside-stencil", "chiselwood", "crate-slab", "evenly-mono", "flatbed-wide", "hitchpost", "low-battery", "kerfblock", "slatgate", "loopwire", "beadwick", "floorplan-walls", "glitchhook"]);
+const others = new Set(own.fonts.map((f) => f.id).filter((id) => !import.meta.env.VITE_EVERY_FONT && !STAND.has(id)));
+/** The font files of the catalog, by file name. */
+export const catalogFiles: readonly [string, Uint8Array][] = await Promise.all(Object.keys(all).filter((path) => !others.has(path.split("/").at(-2)!)).map(async (path): Promise<[string, Uint8Array]> => [path.slice(path.lastIndexOf("/") + 1), await load(path)]));
 
 /** HarfBuzz's subset build as the page loads it: from bytes, its memory can grow. */
 export const subsetWasm = Uint8Array.from(atob(subsetFile.slice(subsetFile.indexOf(",") + 1)), (c) => c.charCodeAt(0));
@@ -62,7 +71,10 @@ export const CHARS = [...new TextDecoder("windows-1252").decode(Uint8Array.from(
 
 /** The default, every axis at its minimum, every axis at its maximum, and `between` places in between. */
 export function places(font: Uint8Array, between: number): Record<string, number>[] {
-  const fvar = readTables(font).get("fvar")!, v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
+  const fvar = readTables(font).get("fvar");
+  // A font with one weight is at one place only.
+  if (!fvar) return [{}];
+  const v = view(fvar), at = v.getUint16(4), size = v.getUint16(10);
   const list = Array.from({ length: v.getUint16(8) }, (_, k) => ({ tag: tagAt(fvar, at + k * size), min: v.getInt32(at + k * size + 4) / 65536, def: v.getInt32(at + k * size + 8) / 65536, max: v.getInt32(at + k * size + 12) / 65536 }));
   let seed = 7;
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;

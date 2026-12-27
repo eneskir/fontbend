@@ -14,7 +14,7 @@ Fontbend is a free, open-source browser font maker in English and Turkish, with 
 - `.github/workflows/deploy.yml` → builds the app, combines it with `site/` using `tools/assemble_site.py` and deploys every push to `main` to fontbend.com.
 - `scripts/build-catalog.py` → copies the catalog fonts from google/fonts to `app/public/catalog/`, cuts a name preview of each, and writes `app/src/catalog.json` and the font table in `THIRD-PARTY-NOTICES.md`; `app/src/core/catalog.ts` decides what may enter.
 - `scripts/build-library.py` → lists the other open fonts of google/fonts in `app/src/library.json` and `THIRD-PARTY-NOTICES.md`, from the same commit as the catalog; their files (about 150 MB) stay out of the repository, and `tools/fetch_library.py` puts them into the built site, each checked against its SHA-256. Their Latin letters alone, for Find by picture, are one file of about 6 MB in `app/public/catalog/`. A new rule for what may enter goes into the script and `app/src/core/library.ts`.
-- `scripts/build-own-fonts.py` → makes Fontbend's own fonts from `fonts/` with the command line, puts them into `app/public/catalog/` and writes `app/src/own.json`.
+- `scripts/build-own-fonts.py` → makes Fontbend's own fonts from `fonts/` with the command line, puts them into `app/public/catalog/` and writes `app/src/own.json` and `app/src/ownCells.json`.
 - `scripts/build-site-font.py` → builds the fonts of `site/` and the app's interface from Recursive.
 - `tools/` → the check scripts that CI runs.
 

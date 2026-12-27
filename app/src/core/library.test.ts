@@ -4,12 +4,13 @@ import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import libraryData from "../library.json";
 import ownFonts from "../own.json";
+import ownCells from "../ownCells.json";
 import { parseCatalog } from "./catalog";
 import { selectFont, setAxis, setMix, startEditing } from "./editor";
 import { libraryLetters, parseLibrary, withOwnFonts } from "./library";
 import { linkFonts, linkText, openLink } from "./link";
 import { reach } from "./axis";
-import { catalogFiles } from "./fixtures";
+import { catalogFile } from "./fixtures";
 import { glyphData } from "./glyf";
 import { readNames } from "./names";
 import { readTables, view } from "./sfnt";
@@ -30,13 +31,15 @@ describe("Fontbend's own fonts", () => {
       expect(f.axes.find((a) => a.tag === "wght"), f.id).toMatchObject({ tag: "wght" });
       expect(f.axes[0]!.max - f.axes[0]!.min, f.id).toBeGreaterThanOrEqual(100);
       expect([..."AaĞğİış019?&"].filter((c) => !f.firstLook!.text.includes(c)), f.id).toEqual([]);
-      expect(f.cell!.path.startsWith("M"), f.id).toBe(true);
     }
+    // Each has its cell's letters in one place: the first few on the list, the others in the file that comes later.
+    expect(own.filter((f) => !f.cell).map((f) => f.id)).toEqual(Object.keys(ownCells));
+    for (const path of [...own.flatMap((f) => (f.cell ? [f.cell.path] : [])), ...Object.values(ownCells).map((c) => c[1])]) expect(path).toMatch(/^M/);
   });
 
-  it("are the files the site holds, under their own names and the OFL", () => {
+  it("are the files the site holds, under their own names and the OFL", async () => {
     for (const f of own) {
-      const file = catalogFiles.find(([name]) => f.files.upright.path.endsWith(`/${name}`))![1];
+      const file = await catalogFile(f.files.upright.path);
       const names = Object.fromEntries(readNames(readTables(file).get("name")!).map((r) => [r.id, r.text]));
       expect(file.length, f.id).toBe(f.files.upright.bytes);
       expect([names[0], names[1], names[6]], f.id).toEqual([f.copyright, f.family, `${f.family.replaceAll(" ", "")}-Regular`]);
@@ -45,9 +48,9 @@ describe("Fontbend's own fonts", () => {
   });
 
   // Browsers refuse the whole font otherwise; the list itself draws from the first look and would not show it.
-  it("say that a letter's shapes overlap at its first point alone", () => {
+  it("say that a letter's shapes overlap at its first point alone", async () => {
     for (const f of own) {
-      const tables = readTables(catalogFiles.find(([name]) => f.files.upright.path.endsWith(`/${name}`))![1]), wrong: number[] = [];
+      const tables = readTables(await catalogFile(f.files.upright.path)), wrong: number[] = [];
       for (let g = 0; g < view(tables.get("maxp")!).getUint16(4); g++) {
         const data = glyphData(tables, g);
         if (!data?.length || view(data).getInt16(0) <= 0) continue;

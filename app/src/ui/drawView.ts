@@ -36,6 +36,8 @@ export type DrawView = { readonly el: HTMLElement; /** What the tool in hand doe
 
 /** `unsaved`: this browser has no room left for the user's changes. */
 export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: () => boolean): DrawView {
+  // The brush's last stroke: outlined, and as wide as the brush is set, until the next stroke, tool or Escape.
+  let stroked: { touches: Touch[]; shape: Shape; nib: number } | null = null;
   let shown = false, tool: Tool = "move", cut = false, touches: Touch[] = [], nothing = false, view = { k: 0.6, x: 0, y: 0 }, own = false;
   let width = 0, height = 0, queued = false;
   /** The pen's points so far, and where the pointer is. */
@@ -68,6 +70,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
 
   const pick = (next: Tool) => {
     if (next !== tool) endPen(false);
+    stroked = null;
     tool = next;
     toolButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(TOOLS[i]![0] === tool)));
     svg.dataset.tool = tool;
@@ -197,7 +200,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (guide) out.push(`<path class="draw-guide${shapes.length ? " is-under" : ""}" transform="matrix(${view.k} 0 0 ${-view.k} ${n1(X(0))} ${n1(view.y)})" d="${guide}"/>`);
     if (drawnInk) out.push(glyph(outlineOf(drawnInk), X(0), view.y, view.k, "draw-ink"));
     if (room) out.push(`<text class="draw-room" x="${n1(X(0))}" y="${height - 10}">${num(room.left)}</text><text class="draw-room" x="${n1(X(advance))}" y="${height - 10}">${num(room.right)}</text>`);
-    shapes.forEach((s, i) => { if (s.nodes.length) out.push(`<path class="draw-shape${s.ink === "cut" ? " is-cut" : ""}${i === selection.shape ? " is-on" : ""}" data-shape="${i}" d="${edge(s)}"/>`); });
+    shapes.forEach((s, i) => { if (s.nodes.length) out.push(`<path class="draw-shape${s.ink === "cut" ? " is-cut" : ""}${i === selection.shape || s === stroked?.shape ? " is-on" : ""}" data-shape="${i}" d="${edge(s)}"/>`); });
     // The chosen shape's points over the others', its handles too; another shape's points only while they are few.
     const chosen = (i: number, k: number) => selection.spots.some((p) => p.shape === i && p.node === k);
     const many = shapes.reduce((sum, s) => sum + s.nodes.length, 0) > 60;
@@ -462,8 +465,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (shape) desk.editShapes([...before.shapes, shape], { shape: null, spots: [] });
     });
   }
-  // The stroke just drawn follows the brush's width until the next step.
-  let stroked: { touches: Touch[]; shape: Shape; nib: number } | null = null, resting = 0;
+  let resting = 0;
   const restroke = () => {
     const last = desk.drawn.shapes.at(-1);
     if (!stroked || tool !== "brush" || stroked.nib === desk.nib || last !== stroked.shape) return;
@@ -585,6 +587,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (key === "enter" && pen.length) { endPen(true); return true; }
       if (key === "escape") {
         if (pen.length) endPen(false);
+        else if (stroked) { stroked = null; draw(); }
         else if (tool !== "move") pick("move");
         else desk.select({ shape: spots.length ? shape : null, spots: [] });
         return true;
@@ -622,7 +625,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (news === "tool") { if (desk.tool !== tool) pick(desk.tool); restroke(); }
     if (news === "letter") {
       clearTimeout(resting);
-      stroked = null;
+      // The same letter comes again once its font is made, the stroke still in it.
+      if (desk.drawn.shapes.at(-1) !== stroked?.shape) stroked = null;
       // Another letter is fitted anew; an undo leaves the view where the user took it.
       if (seen !== desk.char) { endPen(false); marquee = null; own = false; }
       seen = desk.char;

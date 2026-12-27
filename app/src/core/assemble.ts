@@ -72,7 +72,10 @@ export function inPlace(read: (file: FontFile) => Promise<Uint8Array>, fonts: re
 /** The file of `font`, a mixed one: its base with the letters of each donor and the user's own drawn in. */
 export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Array<ArrayBuffer>> {
   if (!font.mixed) throw new Error(`${font.id} has no letters of its own`);
-  const { base, mix, kit, tweaks, drawings: given, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, own = !kit && base.local?.sha256 === BLANK_SHA256 ? withAccented(given) : withDotless(given), cell = kit ? cellOf(own) : null, whole = kit ? wholeAlphabet(kit, own) : own, drawings = cell ? inCells(whole, own, cell) : whole;
+  const { base, mix, kit, tweaks: asked, drawings: given, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts, weights: every } = font.mixed, own = !kit && base.local?.sha256 === BLANK_SHA256 ? withAccented(given) : withDotless(given), cell = kit ? cellOf(own) : null, whole = kit ? wholeAlphabet(kit, own) : own, drawings = cell ? inCells(whole, own, cell) : whole;
+  // The blank alphabet has no loose accents to set on a letter again, so its accented letters take their letter's change whole.
+  const alike = base.local?.sha256 === BLANK_SHA256 ? Object.keys(drawings).filter((c) => !given[c] && !asked[c] && asked[accentOf(c)?.base ?? ""]) : [];
+  const tweaks = { ...asked, ...Object.fromEntries(alike.map((c) => [c, asked[accentOf(c)!.base]!])) };
   const by = new Map<string, string>();
   for (const [c, from] of Object.entries(mix)) by.set(from, (by.get(from) ?? "") + c);
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await steps.donor(from), chars })));
@@ -82,7 +85,7 @@ export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Ar
   const mixed = mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), { font: placed, gids } = drawnFont(mixed, drawings);
   const letters = homes && !kit ? followWeight(placed, plain, homes, gids) : placed;
   // An alphabet drew its accented letters from the user's own already, as one shape each; only a letter changed by itself moves on without them.
-  const ready = kit ? Object.keys(drawings).filter((c) => { const a = accentOf(c); return a && !tweaks[a.base] && !tweaks[SIGN[a.mark] ?? ""]; }) : [];
+  const ready = kit ? Object.keys(drawings).filter((c) => { const a = accentOf(c); return a && (tweaks[c] || !tweaks[a.base]) && !tweaks[SIGN[a.mark] ?? ""]; }) : [];
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed, new Set([...changed, ...ready]), plain);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
   const even = cell ? withCells(withSpaces(drawn), cell) : kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings, pairing.even), every ? await otherPairs(kit, own, pairing.even) : undefined)

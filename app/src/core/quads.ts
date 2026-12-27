@@ -38,27 +38,26 @@ export function handles(cubic: Cubic, count: number): Pt[] {
   });
 }
 
-/** The furthest the pieces with these handles stray to the side of the cubic; a place that only comes sooner or later on the same edge is no stray. */
-function strays(cubic: Cubic, hs: readonly Pt[]): number {
-  let most = 0;
-  hs.forEach((h, i) => {
+/** Whether the pieces with these handles stray further than `most` to the side of the cubic; a place that only comes sooner or later on the same edge is no stray. */
+function strays(cubic: Cubic, hs: readonly Pt[], most: number): boolean {
+  return hs.some((h, i) => {
     const [a, b, c, d] = part(cubic, i / hs.length, (i + 1) / hs.length), from = i ? middle(hs[i - 1]!, h) : a, to = i < hs.length - 1 ? middle(h, hs[i + 1]!) : d;
     // Both as cubics, so their difference is one too.
     const off = [{ x: from.x - a.x, y: from.y - a.y }, { x: mix(from, h, 2 / 3).x - b.x, y: mix(from, h, 2 / 3).y - b.y }, { x: mix(to, h, 2 / 3).x - c.x, y: mix(to, h, 2 / 3).y - c.y }, { x: to.x - d.x, y: to.y - d.y }] as const;
     for (let k = 0; k <= 8; k++) {
       const t = k / 8, u = 1 - t, p = part(off, t, t)[0], ahead = (m: "x" | "y") => u * u * (b[m] - a[m]) + 2 * u * t * (c[m] - b[m]) + t * t * (d[m] - c[m]);
       const x = ahead("x"), y = ahead("y"), long = Math.hypot(x, y);
-      most = Math.max(most, long > 1e-6 ? Math.abs(p.x * y - p.y * x) / long : Math.hypot(p.x, p.y));
+      if ((long > 1e-6 ? Math.abs(p.x * y - p.y * x) / long : Math.hypot(p.x, p.y)) > most) return true;
     }
+    return false;
   });
-  return most;
 }
 
 const MOST = 32;
 /** The fewest pieces that draw every one of these cubics within `tolerance`. */
 export function piecesFor(cubics: readonly Cubic[], tolerance: number): number {
   let count = 1;
-  while (count < MOST && cubics.some((c) => strays(c, handles(c, count)) > tolerance)) count++;
+  while (count < MOST && cubics.some((c) => strays(c, handles(c, count), tolerance))) count++;
   return count;
 }
 

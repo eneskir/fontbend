@@ -299,7 +299,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     const s = store.get(), base = uprightFont(baseFont(s.font));
     const font = base.local ? { fileName: base.local.fileName, bytes: await fontBytes(base.files.upright) } : null;
     const text = writeProject(s, linkText(s), font);
-    saveBlob(new Blob([text], { type: "application/json" }), `${fileStem(names ?? madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes))}${PROJECT_EXTENSION}`);
+    saveBlob(new Blob([text], { type: "application/json" }), `${fileStem(names ?? madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes))}${PROJECT_EXTENSION}`, saveProject);
   } }, t("download.saveProject"));
   const licenseSize = h("span", { class: "file-size" });
   const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
@@ -741,9 +741,10 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
 
   // Said under the button that was pressed, on whichever tab; a browser may save without showing it.
   const savedNote = h("p", { class: "meta download-saved", role: "status" });
-  const saveBlob = (blob: Blob, name: string) => {
+  const saveBlob = (blob: Blob, name: string, pressed: Element | null = null) => {
     saved();
-    [...panel.querySelectorAll<HTMLElement>(".download-foot")].find((f) => f.offsetParent)?.append(savedNote);
+    if (pressed) pressed.after(savedNote);
+    else [...panel.querySelectorAll<HTMLElement>(".download-foot")].find((f) => f.offsetParent)?.append(savedNote);
     savedNote.textContent = t("download.saved", { file: name });
     const a = h("a", { href: URL.createObjectURL(blob), download: name });
     a.click();

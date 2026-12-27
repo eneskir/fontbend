@@ -164,8 +164,14 @@ export function oval(ink: Shape["ink"], from: Pt, to: Pt): Shape {
 /** The box around the shapes' edges, curves at their real reach; null when there is nothing. */
 export const boxOf = (shapes: readonly Shape[]): Box | null => around(shapes.flatMap(edgeOf));
 
+const boxes = new WeakMap<readonly Shape[], Box | null>();
 /** The box around the ink the shapes leave: what is cut away takes no room. */
 export function inkBoxOf(shapes: readonly Shape[]): Box | null {
+  let box = boxes.get(shapes);
+  if (box === undefined) boxes.set(shapes, box = measured(shapes));
+  return box;
+}
+function measured(shapes: readonly Shape[]): Box | null {
   const ink = shapes.some((s) => s.ink === "cut") ? inkOf(shapes) : null;
   return ink ? around(ink.flat()) : boxOf(shapes.filter((s) => s.ink === "add"));
 }

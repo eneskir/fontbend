@@ -5,8 +5,8 @@ import { parseCatalog } from "./catalog";
 import { firstLookDraws, LANG_SAMPLE, missingLetters, oneLine, SAMPLES, SAMPLE_IDS } from "./samples";
 
 describe("the opening sample", () => {
-  it("is written in each interface language", () => {
-    for (const { code } of LANGS) expect(SAMPLES[LANG_SAMPLE[code]].lang).toBe(code);
+  it("is written in each interface language the fonts have letters of", () => {
+    for (const { code } of LANGS) expect(SAMPLES[LANG_SAMPLE[code]].lang).toBe(["ja", "ko", "zh"].includes(code) ? "en" : code);
   });
 });
 

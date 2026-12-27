@@ -39,6 +39,12 @@ export const SAMPLES = {
     source: "Allgemeine Erklärung der Menschenrechte, Artikel 1",
     lang: "de",
   },
+  italian: {
+    line: "Ma la volpe, col suo balzo, ha raggiunto il quieto Fido.",
+    paragraph: "Tutti gli esseri umani nascono liberi ed eguali in dignità e diritti. Essi sono dotati di ragione e di coscienza e devono agire gli uni verso gli altri in spirito di fratellanza.",
+    source: "Dichiarazione universale dei diritti umani, articolo 1",
+    lang: "it",
+  },
   indonesian: {
     line: "Muharjo seorang xenofobia universal yang takut pada warga jazirah, contohnya Qatar.",
     paragraph: "Semua orang dilahirkan merdeka dan mempunyai martabat dan hak-hak yang sama. Mereka dikaruniai akal dan hati nurani dan hendaknya bergaul satu sama lain dalam semangat persaudaraan.",
@@ -84,9 +90,9 @@ export const SAMPLE_IDS = Object.keys(SAMPLES) as SampleId[];
 /** The user's own text, or the sample's line, with its line breaks as spaces. */
 export const oneLine = (s: { readonly text: string | null; readonly sample: SampleId }): string => (s.text ?? SAMPLES[s.sample].line).replace(/\s*\n\s*/g, " ").trimEnd();
 
-/** The sample each interface language opens on, so its own letters show first. */
+/** The sample each interface language opens on, so its own letters show first; the fonts have no letters of Chinese, Japanese or Korean. */
 export const LANG_SAMPLE: Readonly<Record<Lang, SampleId>> = {
-  en: "pangram", tr: "turkish", de: "german", es: "spanish", fr: "french", id: "indonesian", pt: "portuguese", ru: "russian",
+  en: "pangram", tr: "turkish", de: "german", es: "spanish", fr: "french", id: "indonesian", it: "italian", pt: "portuguese", ru: "russian", ja: "pangram", ko: "pangram", zh: "pangram",
 };
 
 /**

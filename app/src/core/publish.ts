@@ -77,6 +77,8 @@ export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = [])
     "",
     "A person opens the project at https://fontbend.com/ (My fonts, or dropped on the page), drags points and saves it. `take` brings their changes back into the JSON file. `hand` reads letters from photos (JPEG, PNG) of the handwriting sheet that fontbend.com prints. For a program without a terminal, `node fontbend.mjs mcp <folder>` offers the same commands as tools of the Model Context Protocol.",
     "",
+    "To work on the font a person has open on the site, both at once, follow https://fontbend.com/connect.txt.",
+    "",
     "## Settings links",
     "",
     "A link opens a font with its settings: the app's address, then `#v=1&f=<font id>`, one `&<axis tag>=<value>` per changed axis, `&sub=` with the characters kept (`all`, `western-turkish`, `western` or `basic`) and `&out=` with the files (one or more of `ttf`, `woff2`, `otf` and `ufo`, comma-separated). For example `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`. A value outside an axis's reach is moved to its end.",

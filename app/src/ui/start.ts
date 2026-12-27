@@ -22,7 +22,8 @@ const TASKS: readonly [Task, title: Key, note: Key][] = [
 /** A task's word as outlines, in thousandths of an em, and what is drawn over it (scripts/build-start.py). */
 type Word = { readonly w: number; readonly d: string; readonly arms?: string; readonly off?: string; readonly on?: string; readonly frames?: string };
 const words = import.meta.glob<Record<Task, Word>>("../start/*.json", { import: "default" });
-const wordsOf = (lang: Lang) => words[`../start/${lang}.json`]!();
+/** The fonts have no letters of Chinese, Japanese or Korean, so those start screens draw the English words. */
+const wordsOf = (lang: Lang) => (words[`../start/${lang}.json`] ?? words["../start/en.json"]!)();
 const SVG = "http://www.w3.org/2000/svg", CAP = 700;
 
 function drawn(word: Word): SVGSVGElement {

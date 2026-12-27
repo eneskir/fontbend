@@ -43,9 +43,8 @@ export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId">, atS
     h("div", { class: "menu-option is-soon" },
       h("span", { class: "menu-name", lang: code, ...(dir ? { dir } : {}) }, name), h("span", { class: "menu-tag" }, t("language.soon"))));
   const item = menuButton("language-menu", t("language.title"), [h("span", { class: "icon icon-globe", "aria-hidden": "true" }), h("span", { class: "foot-code", "aria-hidden": "true" }, currentLang().toUpperCase()), h("span", { class: "visually-hidden" }, t("language.title"))], [
-    // Languages people checked come first; the rest carry the beta tag.
     h("fieldset", { class: "menu-options" }, h("legend", { class: "visually-hidden" }, t("language.title")),
-      ...[...LANGS.filter((l) => l.checked), ...LANGS.filter((l) => !l.checked)].map(option)),
+      ...LANGS.map(option)),
     ...soon,
     h("hr", { class: "rule menu-rule" }),
     ...githubLink(TRANSLATE, t("language.suggest"), "language-suggest-note"),

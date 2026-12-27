@@ -20,6 +20,7 @@ type Section = Category | "own" | "other";
 const sectionOf = (font: CatalogFont): Section => (font.own ? "own" : font.script ? "other" : font.category!);
 /** How many of Fontbend's own fonts show before the rest are asked for. */
 const OWN_SHOWN = 6;
+const FOLDED_KEY = "fontbend.foldedFonts";
 const SVG = "http://www.w3.org/2000/svg";
 
 /** A library font's letters for its cell, on the same line as the letters the catalog's cells set in text: 28 px letters in 32 px. */
@@ -36,7 +37,7 @@ export function cellLetters(width: number, path: string): SVGElement {
 /**
  * The left drawer: font files the user opened, then the catalog's fonts by category, each name drawn
  * in its own font, and under each category the library's others, shown on asking; a search or a filter
- * looks through them all. `open` asks for a font file, offered when a search finds nothing.
+ * looks through them all. A section folds to its title, which is kept between visits. `open` asks for a font file, offered when a search finds nothing.
  */
 export function fontList(store: Store, catalog: Catalog, open: () => void): { readonly el: HTMLElement; readonly byPicture: (picture?: File) => void } {
   const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: __FONTS__ }), "aria-label": t("fonts.searchLabel") });
@@ -71,6 +72,17 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
     if (nameFile && font.local?.sha256 !== BLANK_SHA256) loadName({ ...font, nameFile }).then(() => { sample.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
     return h("li", {}, button);
   };
+  const folded = new Set<string>((() => { try { const v: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } })());
+  /** A section's title, the button that folds it. */
+  const title = (id: string, name: string, cells: HTMLElement) => {
+    cells.id = `fonts-${id}`;
+    const button = h("button", { class: "fold-button", type: "button", "aria-controls": cells.id, "aria-expanded": "true", onclick: () => {
+      if (!folded.delete(id)) folded.add(id);
+      try { localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded])); } catch { /* kept until the page closes */ }
+      narrow();
+    } }, name);
+    return h("h3", { class: "meta" }, button);
+  };
   const shelves = ["own" as const, ...CATEGORIES, "other" as const].map((id) => {
     const cells = h("ul", {}, ...catalog.fonts.filter((f) => sectionOf(f) === id).map(item));
     // Its place is kept while the library is on its way, so the sections under it stay where they are.
@@ -80,7 +92,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
       // Folded from its far end, the section would leave the drawer somewhere below it.
       if (!shelf.open) shelf.el.scrollIntoView({ block: "nearest" });
     } });
-    const name = `category.${id}` as Key, el = h("section", { class: "font-group" }, h("h3", { class: "meta" }, t(name)), cells, more);
+    const name = `category.${id}` as Key, el = h("section", { class: "font-group", "data-section": id }, title(id, t(name), cells), cells, more);
     el.hidden = cells.childElementCount === 0;
     const shelf = { id, cells, more, el, names: [t(name), english(name)].map(fold), open: false };
     return shelf;
@@ -106,7 +118,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   };
   // Opened files come first, in a section of their own that appears with the first one.
   const openedList = h("ul", {});
-  const openedGroup = h("section", { class: "font-group", hidden: true }, h("h3", { class: "meta" }, t("fonts.opened")), openedList);
+  const openedGroup = h("section", { class: "font-group", hidden: true, "data-section": "opened" }, title("opened", t("fonts.opened"), openedList), openedList);
   list.prepend(openedGroup);
   onOpened((font) => {
     openedList.append(item(font));
@@ -127,22 +139,27 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
     for (const group of list.children as HTMLCollectionOf<HTMLElement>) {
       const shelf = shelves.find((s) => s.el === group);
       let inGroup = 0;
+      const shut = !looking && folded.has(group.dataset.section!), fold = group.querySelector<HTMLButtonElement>(".fold-button")!;
+      // A search looks into every section, so none folds then.
+      fold.setAttribute("aria-expanded", String(!shut));
+      fold.disabled = looking;
       // "serif" or "handwriting" finds the whole section, and so does "handwritten"; three letters are still the start of a font's name.
       const ofKind = q.length > 3 && !!shelf?.names.some((n) => n.includes(q) || (q.length > 6 && n.startsWith(q.slice(0, 6))));
       for (const button of group.querySelectorAll<HTMLButtonElement>(".font-item")) {
         const match = (ofKind || button.dataset.family!.includes(q)) && (filter === null || button.dataset.filters!.split(" ").includes(filter));
         // One of those waits behind its section's button, but for the one in use.
-        const folded = !looking && !shelf?.open && later.has(button) && !button.hasAttribute("aria-current");
-        button.parentElement!.hidden = !match || folded;
-        inGroup += Number(match && !folded);
+        const waits = shut || (!looking && !shelf?.open && later.has(button) && !button.hasAttribute("aria-current"));
+        button.parentElement!.hidden = !match || waits;
+        inGroup += Number(match && !waits);
       }
       const more = shelf?.more, all = more?.dataset.count;
       if (more && all) {
-        more.hidden = looking;
+        more.hidden = looking || shut;
         more.textContent = shelf.open ? t("fonts.showFewer") : t("fonts.showAll", { n: Number(all) });
         more.setAttribute("aria-expanded", String(shelf.open));
       }
-      group.hidden = inGroup === 0 && (more?.hidden ?? true);
+      group.querySelector("ul")!.hidden = shut;
+      group.hidden = shut ? !group.querySelector("li") : inGroup === 0 && (more?.hidden ?? true);
       shown += inGroup;
     }
     empty.hidden = shown > 0;

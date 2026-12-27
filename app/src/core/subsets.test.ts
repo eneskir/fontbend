@@ -82,8 +82,12 @@ describe("letters a character set leaves out", () => {
     de: { all: 0, "western-turkish": 0, western: 0, basic: 7, text: 0 },
     es: { all: 0, "western-turkish": 0, western: 0, basic: 14, text: 0 },
     fr: { all: 0, "western-turkish": 0, western: 0, basic: 32, text: 0 },
+    it: { all: 0, "western-turkish": 0, western: 0, basic: 12, text: 0 },
     pt: { all: 0, "western-turkish": 0, western: 0, basic: 24, text: 0 },
     ru: { all: 0, "western-turkish": 66, western: 66, basic: 66, text: 0 },
+    ja: { all: 0, "western-turkish": 0, western: 0, basic: 0, text: 0 },
+    ko: { all: 0, "western-turkish": 0, western: 0, basic: 0, text: 0 },
+    zh: { all: 0, "western-turkish": 0, western: 0, basic: 0, text: 0 },
   };
 
   it("counts, for each interface language and set, the letters the set drops", () => {
@@ -104,7 +108,7 @@ describe("letters a character set leaves out", () => {
   });
 
   it("asks about the interface language, the sample's and the browser's languages Fontbend speaks, each once", () => {
-    expect(warnedLanguages("en", "en", ["en-US", "tr-TR", "tr", "ja"])).toEqual(["en", "tr"]);
+    expect(warnedLanguages("en", "en", ["en-US", "tr-TR", "tr", "vi"])).toEqual(["en", "tr"]);
     expect(warnedLanguages("tr", "de", ["tr", "de-AT", "fr"])).toEqual(["tr", "de", "fr"]);
     expect(warnedLanguages("en", "en", [])).toEqual(["en"]);
   });

@@ -52,7 +52,15 @@ node fontbend.mjs make liman.json
 
 `liman.json` fontu yazı olarak tutar: başlanan alfabe ya da açık font ile üstüne çizilen harfler. `look` resmini çıkarır, `check` aksayan yerleri söyler, `make` fontu ve projesini kaydeder. Projeyi fontbend.com'da açıp değiştirebilirsin, `take` değişikliklerini `liman.json` dosyasına yazar. `hand`, yazdırdığın el yazısı sayfasının fotoğraflarını harflere çevirir.
 
-`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar. fontbend.com'daki **Yapay zeka bağla** düğmesiyle yapay zeka, açık olan fontun üzerinde çalışır (Chrome, Edge ve Brave). Bir yapay zeka uygulamasının MCP ayarlarına kendi klasörlerinle şöyle eklenir:
+Bir yapay zekanın fontbend.com'da açık olan fontun üzerinde çalışması için, Chrome, Edge ya da Brave kullanıyorsan, bilgisayarındaki Claude Code, Codex ya da başka bir yapay zeka uygulamasına şunu yapıştır:
+
+```text
+https://fontbend.com/connect.txt adresini oku ve açık olan fontuma bağlan.
+```
+
+Sana bir kod verir, onu **Yapay zeka bağla** penceresine girersin. Yaptığı değişiklikler sayfanda hemen görünür, seninkiler de ona ulaşır.
+
+`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar. Bir yapay zeka uygulamasının MCP ayarlarına kendi klasörlerinle şöyle eklenir:
 
 ```json
 {

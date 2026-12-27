@@ -155,8 +155,8 @@ describe("break notice", () => {
   });
 
   it("says when none of the letters it names breaks", () => {
-    expect(text("literata", { SERF: -86 })).toBe("Some characters break below -85. A-\u2060Z and 0-9 hold.");
-    expect(text("inter", { wght: 15 })).toBe("Some characters break below 20. A-\u2060Z and 0-9 hold.");
+    expect(text("literata", { SERF: -86 })).toBe("Some characters break below -85. A-\u2060Z and 0-9 are fine.");
+    expect(text("inter", { wght: 15 })).toBe("Some characters break below 20. A-\u2060Z and 0-9 are fine.");
   });
 
   it("speaks of one axis at a time: once the first holds, the next one that breaks", () => {

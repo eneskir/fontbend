@@ -43,9 +43,9 @@ describe("interface languages", () => {
     expect(pickLang("tr", ["en-US"])).toBe("tr");
     expect(pickLang(null, ["de-DE", "tr-TR", "en"])).toBe("de");
     expect(pickLang(null, ["pt-BR", "en"])).toBe("pt");
-    expect(pickLang(null, ["zh-CN", "ru"])).toBe("ru");
+    expect(pickLang(null, ["zh-CN", "ru"])).toBe("zh");
     expect(pickLang("xx", ["TR"])).toBe("tr");
-    expect(pickLang(null, ["zh", "ar", "hi"])).toBe("en");
+    expect(pickLang(null, ["vi", "ar", "hi"])).toBe("en");
     expect(pickLang(null, [])).toBe("en");
   });
 

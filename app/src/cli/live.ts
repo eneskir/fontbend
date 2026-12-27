@@ -10,6 +10,9 @@ import { homesOf, ownOf, type Own } from "./engine";
 import { engineOf, type Around } from "./run";
 import { readSource, writeSource } from "./source";
 
+/** The steps that change the file, so the page shows them. */
+export const WRITES = ["change", "take", "hand"];
+
 /** One page, as text both ways. */
 export type Line = { send(text: string): void; close(): void; said: (text: string) => void; gone: () => void };
 /** Waits for pages at one of the ports (core/liveCode); `at` says which. */
@@ -24,7 +27,8 @@ type Answer = { readonly v: number; readonly done: boolean; readonly failed: boo
 /** `theirs`: the font as the page has it now, `held`: as the file has it, by its number. `fonts`: projects that brought a font file. */
 type Page = { readonly line: Line; theirs: Told; held: number; readonly fonts: string[]; readonly waits: Map<number, (a: Answer | null) => void> };
 
-export function live(given: Around, listen: Listen) {
+/** `heard`: a page joined, or it left. */
+export function live(given: Around, listen: Listen, heard: (now: "joined" | "left") => void = () => {}) {
   let file = "", who = "AI", code = "", until = 0, misses = 0, door: Awaited<ReturnType<Listen>> | null = null;
   let page: Page | null = null, owns: readonly Own[] = [], count = 0, news: string[] = [];
   /** The name the file got for a font that has none on the page yet, which stays so there. */
@@ -67,6 +71,7 @@ export function live(given: Around, listen: Listen) {
     for (const w of was.waits.values()) w(null);
     was.line.gone = () => {};
     was.line.close();
+    heard("left");
   };
 
   /** Shows `set` on the page. "late": the person changed something first, which is in `theirs` now. */
@@ -130,6 +135,7 @@ export function live(given: Around, listen: Listen) {
       const set = there ? await project() : null;
       to.line.send(JSON.stringify({ ok: true, who }));
       if (set !== null) await show(set, true);
+      heard("joined");
     } catch (e) {
       to.line.send(JSON.stringify({ no: "font" }));
       leave(`a page joined, but its font can't be used here: ${(e as Error).message}`);

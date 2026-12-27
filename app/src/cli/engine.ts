@@ -291,6 +291,8 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
     if (PLACED.includes(k) || k === "dw" || p.get(k) === q.get(k)) continue;
     const slider = theirs.font.axes.some((x) => x.tag === k), value = b.axes[k];
     said(slider ? `slider ${k}` : `setting ${k}`, p.get(k), q.get(k));
+    const follow = k === "wght" ? Object.keys(theirs.settings.homes) : [];
+    if (follow.length) changes.push(`${follow.join(" ")} follow${follow.length > 1 ? "" : "s"} the Weight by ${follow.length > 1 ? "themselves" : "itself"}: no need to draw again`);
     delete axes[k]; settings.delete(k);
     if (slider && typeof value === "number") axes[k] = value; else if (q.get(k) !== null) settings.set(k, q.get(k)!);
   }

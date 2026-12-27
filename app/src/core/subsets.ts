@@ -53,7 +53,7 @@ export type TextLang = Lang | "el";
 
 /**
  * The letters beyond ASCII each interface language and Greek write, with the key of the language's name; English
- * and Indonesian need none. German leaves out ẞ: German writes SS in capitals as well, and no set but
+ * and Indonesian need none, and the fonts have none of Chinese, Japanese or Korean. German leaves out ẞ: German writes SS in capitals as well, and no set but
  * All keeps ẞ, so it would make every other set a problem.
  */
 export const LANGUAGE_LETTERS: Readonly<Partial<Record<TextLang, { readonly name: Key; readonly letters: readonly string[] }>>> = {
@@ -61,6 +61,7 @@ export const LANGUAGE_LETTERS: Readonly<Partial<Record<TextLang, { readonly name
   de: { name: "group.German", letters: group("German").filter((l) => l !== "ẞ") },
   es: { name: "group.Spanish", letters: group("Spanish") },
   fr: { name: "group.French", letters: group("French") },
+  it: { name: "group.Italian", letters: group("Italian") },
   pt: { name: "group.Portuguese", letters: group("Portuguese") },
   ru: { name: "group.Russian", letters: [..."АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"] },
   el: { name: "group.Greek", letters: [..."ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρσςτυφχψωΆΈΉΊΌΎΏάέήίόύώ"] },

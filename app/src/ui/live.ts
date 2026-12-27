@@ -15,7 +15,9 @@ import { SAMPLE_IDS } from "../core/samples";
 import { stepChange } from "../core/summary";
 import { isVersion, versionOf } from "../core/versions";
 import { t } from "../i18n";
+import { charName } from "../core/draw";
 import type { Store } from "../store";
+import type { Desk } from "./desk";
 import { h } from "./dom";
 import { fontBytes } from "./faces";
 import { knowFonts } from "./library";
@@ -28,12 +30,20 @@ const CAN = "userAgentData" in navigator && !(navigator.userAgentData as { mobil
 const COPIED_FOR = 2000;
 /** How long the note stays, if nothing else changes first. */
 const SEEN_MS = 10_000;
-/** How many letters the note names before it counts the rest. */
+/** How many letters the note names and shows before it counts the rest. */
 const NAMED = 10;
+/** A shown letter's room over and under its baseline, in thousandths of an em. */
+const OVER = 1000, UNDER = 300;
+
+/** The letters whose drawing differs. */
+function redrawn(before: EditorState, now: EditorState): string[] {
+  const a = before.settings.drawings, b = now.settings.drawings;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((c) => a[c] !== b[c] && JSON.stringify(a[c]) !== JSON.stringify(b[c]));
+}
 
 /** What the AI did in one step: the letters it drew by name, then the rest as History tells it. */
 function did(before: EditorState, now: EditorState): string {
-  const a = before.settings.drawings, b = now.settings.drawings, letters = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((c) => a[c] !== b[c] && JSON.stringify(a[c]) !== JSON.stringify(b[c]));
+  const b = now.settings.drawings, letters = redrawn(before, now);
   if (!letters.length) return stepChange(before, now);
   const rest = stepChange({ ...before, settings: { ...before.settings, drawings: b } }, now), named = letters.slice(0, NAMED).join(" ");
   return [letters.length > NAMED ? `${named} +${letters.length - NAMED}` : named, ...(rest === t("history.other") ? [] : [rest])].join(", ");
@@ -48,9 +58,12 @@ export type LiveParts = {
   undo(): void;
   /** The page shows another font now, as when a project is opened. */
   opened(): void;
+  readonly desk: Desk;
+  /** Opens a letter in the Draw view. */
+  openLetter(char: string): void;
 };
 
-export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened }: LiveParts): { readonly button: Node; readonly note: HTMLElement } {
+export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement } {
   const note = h("div", { class: "live-note", role: "status", hidden: true });
   if (!CAN) return { button: document.createComment("no AI here"), note };
 
@@ -58,6 +71,23 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   const waiting: (() => void)[] = [];
   document.addEventListener("pointerdown", () => { down = true; }, true);
   for (const up of ["pointerup", "pointercancel"]) document.addEventListener(up, () => { down = false; for (const go of waiting.splice(0)) setTimeout(go); }, true);
+
+  // The sample may not hold a letter the AI drew, so the note shows each as the font has it now.
+  let changed: string[] = [];
+  const cells = h("div", { class: "live-letters" });
+  const showLetters = () => {
+    cells.hidden = !changed.length;
+    cells.replaceChildren(...changed.slice(0, NAMED).flatMap((c) => {
+      const look = desk.look(c);
+      if (!look || look.empty) return [];
+      const box = document.createElementNS("http://www.w3.org/2000/svg", "svg"), wide = Math.max(look.advance, 1);
+      box.setAttribute("aria-hidden", "true");
+      box.setAttribute("viewBox", `0 ${-OVER} ${wide} ${OVER + UNDER}`);
+      box.innerHTML = `<path d="${look.d}" transform="scale(1 -1)"/>`;
+      return [h("button", { class: "live-letter", type: "button", title: charName(c), "aria-label": charName(c), onclick: () => { note.hidden = true; openLetter(c); } }, box)];
+    }));
+  };
+  desk.subscribe((news) => { if (news !== "selection" && !note.hidden && changed.length) showLetters(); });
 
   // What the AI is told: the font alone, not what the user typed to look at it.
   const now = (): Now => {
@@ -85,7 +115,10 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
         apart((s) => ({ ...next, sample: s.sample, text: s.text, size: s.size, work: open ? next.work : s.work }));
       } finally { ours = false; }
       if (open) return opened();
-      note.replaceChildren(h("span", { class: "live-did" }, t("live.did", { who, what: did(before, store.get()) })), h("button", { class: "text-button", type: "button", onclick: undo }, t("adjust.undo")));
+      changed = redrawn(before, store.get());
+      if (changed.length) desk.wake();
+      showLetters();
+      note.replaceChildren(cells, h("div", { class: "live-line" }, h("span", { class: "live-did" }, t("live.did", { who, what: did(before, store.get()) })), h("button", { class: "text-button", type: "button", onclick: undo }, t("adjust.undo"))));
       note.hidden = false;
       clearTimeout(seen);
       seen = window.setTimeout(() => { note.hidden = true; }, SEEN_MS);
@@ -115,7 +148,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     sign.className = "icon icon-check";
     clearTimeout(rest);
     rest = window.setTimeout(() => { sign.className = "icon icon-copy"; }, COPIED_FOR);
-  }, () => { /* the browser refused the clipboard: the sign stays as it was */ }) }, phrase, sign);
+  }, () => { /* the browser refused the clipboard: the sign stays as it was */ }) }, h("span", {}, phrase), sign);
 
   const permission = async () => { try { return (await navigator.permissions.query({ name: "loopback-network" as PermissionName })).state; } catch { return null; } };
   const left = async (why: "code" | "font" | null) => {
@@ -139,12 +172,11 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   };
   const form = h("form", { class: "live-code", onsubmit: (e) => void join(e) }, code, go);
   const steps = h("ol", { class: "live-steps" }, h("li", {}, h("span", {}, t("live.write")), copy), h("li", {}, h("span", {}, t("live.enter")), form, say));
-  const setup = h("a", { class: "text-button live-setup", href: "/about/#ai", target: "_blank", rel: "noopener" }, t("live.setup"));
   const leave = h("button", { class: "secondary-button", type: "button", onclick: () => { joined?.leave(); item.querySelector("button")?.focus(); } }, t("live.leave"));
   function show() {
     label.textContent = who ? t("live.on", { who }) : t("live.connect");
     icon.className = who ? "live-dot" : "icon icon-plug";
-    body.replaceChildren(...(who ? [leave] : [steps, setup]));
+    body.replaceChildren(...(who ? [leave] : [steps]));
   }
   show();
   return { button: item, note };

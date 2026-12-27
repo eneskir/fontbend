@@ -5,7 +5,7 @@
 import catalogData from "../catalog.json";
 import ownFonts from "../own.json";
 import { parseCatalog, type CatalogFont, type FontFile } from "../core/catalog";
-import { isOfl } from "../core/download";
+import { isOfl, ownTerms, saleOf } from "../core/download";
 import { charName } from "../core/draw";
 import { MAX_SIDE, readPage, shrink, type Gray } from "../core/handwriting";
 import type { Instancer } from "../core/harfbuzz";
@@ -18,9 +18,9 @@ import type { Shaper } from "../core/shaper";
 import { shapesFrom, type Shape } from "../core/shapes";
 import type { Outline } from "../core/svg";
 import { variantOf } from "../core/variants";
-import { licenseText, openLicense } from "./about";
-import { check } from "./check";
-import { charsOf, engine, savedByHand, type Engine, type Own } from "./engine";
+import { infoOf, licenseText, openLicense } from "./about";
+import { check, measures } from "./check";
+import { charsOf, engine, savedByHand, type Engine, type Own, homesOf } from "./engine";
 import { look } from "./look";
 import type { Less } from "./shapeText";
 import { changed, drawnLetter, readSource, writeSource, type Source } from "./source";
@@ -42,20 +42,21 @@ export type Around = {
 /** What a command answers: a few lines, and the same for a program (`--json`). */
 export type Answer = { readonly say: string; readonly data: unknown };
 
-const USAGE = `fontbend makes a font from a small text file.
+const USAGE = `fontbend makes a font from a text file.
 
-  help drawing | settings  good fonts in numbers: read first; effects, room
+  help drawing | settings  good fonts in numbers: read first; effects
   new <file> [--like ${KIT_IDS.join("|")}] [--font <id>]   start
-  letter <file> <letters>  letters as they are
+  letter <file> <letters>  letters as drawn
   change <file> '{"letters": ...}' puts these in
   look <file> [--letters RQa] [--text "..."] [--only] [--before <earlier file>] [-o out.png]
                            letters with points, the alphabet, your lines; --only: just them
-  check <file>             what is off, in numbers
-  make <file> [--weights]  <file>.ttf, .fontbend for fontbend.com; with a Weight slider
+  check <file>             what is off
+  make <file> [--weights]  <file>.ttf, .fontbend for the site; with a Weight slider
   take <file> <theirs>     takes in their changes
   hand <file> <photo> ...  letters from photos of the site's sheet
+  connect <file>           their open font, live
   fonts [word]             to start from
-  mcp [folder]             these tools for an AI
+  mcp [folder]             as AI tools
   licenses                 of its parts
   --json                   as data`;
 
@@ -80,13 +81,13 @@ shapes    closed outlines, added or "cut"; a cut cuts all before it.
           Corners: x,y, x,y/radius or x,y/90,200: 90 back on the edge before, 200 on the next; ~70 after it: squarer; ~58,70: each side.
           Between two corners a curve: x,y (x,y x,y) x,y. SVG paths too.
           @name: a part or letter; x,y moves it, then mirror, flip, 90%, 30deg: 9 is "@6 mirror flip".
-strokes   S thick where upright, B where level; then level, upright, across or round: its ends.
+strokes   S thick where upright, B where level; then level, upright, across or round: ends at its points.
           ring S,B ...            a closed one's outside: O
           stroke S,B outside ...  its outer edge, turning one way: C J U
           arch S,B 0,0 380,top    from a stem's foot to the far corner: n h m r. u: 380,x 0,-10
           bowl S,B 0,-10 430,top  the same all round: b p. d q g: 430,-10 0,top. The far corner takes a radius
           stroke S,B ...          its middle: S s, diagonals; or left, right: its ink's side
-          stroke S,B to 40,34 ... thinner towards its end
+          stroke S,B to 40,34 ... thinner to its end
 pairs     spaced already; numbers add; "evenPairs": false: only them. One "advance" for all: a font for code
 about     "designer", "url", "version", "license": "OFL"`;
 /** What a font of the file takes besides, in the words of a share link. */
@@ -105,6 +106,7 @@ fill=1  letters the font lacks, built from its own
 tf=1    figures of one width; mono=1: every letter
 lvl=1   lines as tall on every system
 sub     what stays: all, western-turkish, western, basic, or text with subt=ABC
+dw      the Weight each drawn letter was drawn at; from there it follows the font's Weight by itself, so it needs no drawing again
 
 Sliders go into "axes", the rest has its own key in the file. "alphabet": "none" leaves only the letters you draw.`;
 /** What a type designer would tell somebody who draws a first font. The numbers are the middle of 94 open sans and slab fonts in bold, in brackets where eight of ten lie. */
@@ -218,7 +220,9 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     const asked = [...rest.join("")], found = await Promise.all(asked.map((c) => app.letter(source, c))), lost = asked.filter((_, i) => !found[i]);
     if (lost.length === asked.length) throw new Error(`the font has no ${lost.join(" ")}`);
     const letters = Object.fromEntries(asked.flatMap((c, i) => (found[i] ? [[c, found[i]]] : [])));
-    return { say: lettersIn(writeSource({ name: "", letters })) + (lost.length ? `\nthe font has no ${lost.join(" ")}` : ""), data: letters };
+    // Whoever draws a few letters of an open font has to match the others.
+    const like = source.font === undefined ? "" : measures((await app.make(await app.stateOf(source))).bytes);
+    return { say: lettersIn(writeSource({ name: "", letters })) + (lost.length ? `\nthe font has no ${lost.join(" ")}` : "") + (like && `\n\nThe font's own: ${like}`), data: letters };
   }
   if (command === "take") {
     if (!rest[0]) throw new Error(`which project of theirs? fontbend take ${path} theirs.fontbend`);
@@ -234,18 +238,22 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     lost.push(...new Set([...(options.text ?? []).join("")].filter((c) => c.trim() && !has.has(c.codePointAt(0)!))));
     if (lost.length) throw new Error(`the font has no ${lost.join(" ")}`);
     if (!/[.]png$/i.test(out)) throw new Error(`-o ${out}: the picture's name ends in .png`);
+    // A letter drawn at another Weight than the font has now stands in the font as it follows, and so in the picture.
+    const weight = state.settings.axes.wght ?? state.font.axes.find((a) => a.tag === "wght")?.default, homes = homesOf(state), moved = Object.keys(homes).filter((c) => homes[c] !== null && homes[c] !== weight);
     const earlier = options.before === undefined ? undefined : await open(options.before);
     const { pixels } = look(await around.shaper(), bytes, {
-      letters, shapes: (c) => drawnLetter(source, c)?.shapes ?? worn(source, bytes, c), only: options.only === true, text: options.text ?? [source.name],
+      letters, shapes: (c) => (moved.includes(c) ? made(bytes, c) : drawnLetter(source, c)?.shapes ?? worn(source, bytes, c)), only: options.only === true, text: options.text ?? [source.name],
       ...(earlier && { before: (await app.make(await app.stateOf(earlier))).bytes }),
     });
     await around.write(out, pixels.png(around.deflate));
-    return { say: `${out}, ${pixels.width} x ${pixels.height}`, data: { file: out, width: pixels.width, height: pixels.height } };
+    return { say: `${out}, ${pixels.width} x ${pixels.height}${moved.length ? `\n${moved.join(" ")}: drawn at another Weight, shown as made at ${weight}; the font does this, so leave the drawing as it is` : ""}`, data: { file: out, width: pixels.width, height: pixels.height } };
   }
   if (command === "check") {
     const tight: Record<string, Parameters<Less>[0][]> = {}, shapes = Object.fromEntries(Object.keys(source.letters).map((c) => [c, drawnLetter(source, c, (corner) => { if (corner.got < corner.asked * 0.9) (tight[c] ??= []).push(corner); })!.shapes]));
     const found = check(bytes, await around.shaper(), shapes, tight, [...`ßẞæÆœŒþÞðŋŊ${source.alphabet ? "" : "łŁđĐøØħĦŧŦ"}@#%&€£$¥+*?!/`].filter((c) => charsOf(bytes).has(c.codePointAt(0)!)));
-    return { say: found.length ? found.map((f) => `${f.kind} ${f.of}: ${f.say}`).join("\n") : "nothing stands out", data: found };
+    // Characters a setting leaves out are not lacking in the font.
+    const sub = new URLSearchParams(source.settings).get("sub"), left = sub && sub !== "all" ? `; "sub=${sub}" in its settings leaves some out, "sub=all" keeps every one` : "";
+    return { say: found.length ? found.map((f) => `${f.kind} ${f.of}: ${f.say}${f.kind === "missing" ? left : ""}`).join("\n") : "nothing stands out", data: found };
   }
   const files = [`${stem}.ttf`, `${stem}.fontbend`] as const;
   // A project someone saved over ours holds their work until it is taken back: it is kept under another name.
@@ -259,11 +267,11 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   }
   await around.write(files[0], bytes);
   await around.write(files[1], await app.projectOf(state));
-  // The license goes wherever the font goes: the maker's own, or the one an open font came with.
+  // The text of its rights goes wherever the font goes: the license its maker chose, the one an open font came with, or that they are its maker's.
   const text = source.about?.license ? licenseText(source.about) : isOfl(state.font) ? openLicense([state.font.copyright, ...creditsOf(state.font)]) : null;
-  const terms = text && `${stem}-OFL.txt`;
-  if (terms) await around.write(terms, text);
-  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [`${terms}, the license; it goes wherever the font goes`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
+  const own = !text && saleOf(state.font).may ? ownTerms(state.name ?? stem, infoOf(source.about ?? {})) : null, terms = text ? `${stem}-OFL.txt` : own && `${stem}-License.txt`;
+  if (terms) await around.write(terms, (text ?? own)!);
+  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [text ? `${terms}, the license; it goes wherever the font goes` : `${terms}, which says that the font's rights are its maker's`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
   return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }) } };
 }
 
@@ -303,10 +311,13 @@ function parted(args: readonly string[]): { readonly words: string[]; readonly o
   return { words, options: { ...one, ...(text.length && { text }), ...(only && { only }), ...(weights && { weights }) } };
 }
 
+/** The shapes of a letter as the made font has it. */
+const made = (font: Uint8Array, c: string): readonly Shape[] | null => { const letter = lettersOf(font)(c, {}); return letter && shapesFrom(letter).shapes; };
+
 /** The shapes of a letter with an accent that was made from a drawn one. */
 function worn(source: Source, font: Uint8Array, c: string): readonly Shape[] | null {
-  const plain = [...c.normalize("NFD")][0]!, letter = plain !== c && drawnLetter(source, plain) ? lettersOf(font)(c, {}) : null;
-  return letter ? shapesFrom(letter).shapes : null;
+  const plain = [...c.normalize("NFD")][0]!;
+  return plain !== c && drawnLetter(source, plain) ? made(font, c) : null;
 }
 
 /** The path without its extension, and the name a file gives the font it starts. */
@@ -315,10 +326,21 @@ const titled = (stem: string) => stem.split(/[/\\]/).pop()!.split(/[-_ ]+/).filt
 /** The lines between `"letters": {` and its end, as they stand in the file. */
 const lettersIn = (text: string) => text.slice(text.indexOf('"letters": {\n') + 13, text.lastIndexOf("\n  }"));
 
+/** Fonts by how they look, under the words someone may ask with. */
+export const LOOKS: Readonly<Record<string, string>> = {
+  "rounded soft friendly bubbly chunky": "nunito softloaf plump-cushion baloo-2 dynapuff gluten sour-gummy grandstander",
+  "narrow condensed tall": "hatpin-tall big-shoulders oswald antonio league-gothic archivo-narrow sofia-sans-extra-condensed teko smooch-sans",
+  "wide extended": "wide-berth flatbed-wide unbounded syne",
+  "pixel": "pixelify-sans tiny5 handjet bitcount doto",
+  "script cursive": "caveat ballet playwrite-us-trad briem-hand",
+  "code typewriter": "jetbrains-mono evenly-mono fira-code martian-mono sono",
+};
+
 async function listed(word: string): Promise<Answer> {
-  const found = (await fonts()).filter((f) => `${f.id} ${f.family} ${f.category ?? ""}`.toLowerCase().includes(word));
+  const kind = word.length > 2 ? Object.keys(LOOKS).filter((words) => words.split(" ").some((w) => w.startsWith(word))) : [], like = new Set(kind.flatMap((k) => LOOKS[k]!.split(" ")));
+  const found = (await fonts()).filter((f) => like.has(f.id) || `${f.id} ${f.family} ${f.category ?? ""}`.toLowerCase().includes(word));
   const row = (f: CatalogFont) => ({ id: f.id, family: f.family, category: f.category, axes: Object.fromEntries(f.axes.filter((a) => !a.synthetic).map((a) => [a.tag, [a.min, a.max]])) });
   const say = found.slice(0, LISTED).map((f) => { const r = row(f); return `${r.id}  ${r.category}  ${Object.entries(r.axes).map(([t, [a, b]]) => `${t} ${a}-${b}`).join(", ")}`; });
   if (found.length > LISTED) say.push(`and ${found.length - LISTED} more; add a word to narrow it down, such as serif`);
-  return { say: say.join("\n") || `no font has "${word}" in its name or kind`, data: found.map(row) };
+  return { say: say.join("\n") || `no font has "${word}" in its name or kind; other words it knows: ${Object.keys(LOOKS).map((k) => k.split(" ")[0]).join(", ")}`, data: found.map(row) };
 }

@@ -39,6 +39,7 @@ import { themeMenu } from "./ui/theme";
 import { undoControls } from "./ui/undo";
 import { compactBar } from "./ui/appBar";
 import { loupe } from "./ui/loupe";
+import { footShelf } from "./ui/footShelf";
 import { helpMenu, storeButton } from "./ui/help";
 import { LANG_SAMPLE } from "./core/samples";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "./core/blank";
@@ -116,7 +117,8 @@ const steps = undoControls(store, (now, before) => desk.follow(now, before), des
   stateOf: async (v) => { await knowFonts(catalog, [v.link]); return entryState(allFonts(catalog), { id: "", ...v }); },
 });
 desk.subscribe(steps.show);
-const letters = letterList(desk, (c) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); }), panel = letterPanel(desk, backdrop, (kit) => { store.update((s) => setKit(s, kit)); closeDraw(); }, () => tabs.select("fonts", true), (say) => handwritingRow(store, async () => BLANK_HEIGHTS.capHeight!, say));
+const openLetter = (c: string) => { desk.open(c); openDraw(); if (narrow.matches) tabs.fold(); };
+const letters = letterList(desk, openLetter), panel = letterPanel(desk, backdrop, (kit) => { store.update((s) => setKit(s, kit)); closeDraw(); }, () => tabs.select("fonts", true), (say) => handwritingRow(store, async () => BLANK_HEIGHTS.capHeight!, say));
 const tabs = drawerTabs([
   { id: "mine", label: t("drawer.mine"), icon: h("span", { class: "icon icon-mine", "aria-hidden": "true" }), panel: mine.view, shown: mine.render },
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
@@ -137,10 +139,9 @@ const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered
   if (on && open !== "letters") listBefore = open;
   if (on || open === "letters") tabs.select(on ? "letters" : listBefore);
 }, (char) => desk.open(char));
-// Close up sits with the other ways of looking at the sample, in the canvas's corner, right below the card it opens (design 24.12).
 guides.prepend(loupe(covered));
 // An AI on this computer can work on the font along with the user.
-const live = liveLink(store, catalog, { mine, blank: () => opener.addBlank(), apart: steps.apart, undo: () => steps.undo.click(), opened: () => { opened.mark(); tabs.select("fonts"); } });
+const live = liveLink(store, catalog, { mine, blank: () => opener.addBlank(), apart: steps.apart, undo: () => steps.undo.click(), opened: () => { opened.mark(); tabs.select("fonts"); }, desk, openLetter });
 canvas.append(live.note);
 dropFiles(canvas, (file) => void opener.openFile(file), (folder) => void opener.openFolder(folder));
 // One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).
@@ -203,7 +204,7 @@ document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
-    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, live.button, storeButton()),
+    h("div", { class: "drawer-column" }, h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, footShelf(live.button, storeButton())),
     bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );

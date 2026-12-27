@@ -1,6 +1,6 @@
 import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, lineNames, lineSettings, madeNames, menuName, nameHint, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, lineNames, lineSettings, madeNames, menuName, nameHint, ownTerms, saleOf, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, ownRegular, weightsOf, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import type { LineFiles } from "../core/lines";
@@ -24,7 +24,7 @@ import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
 import { LANGUAGE_LETTERS, SUBSETS, SUBSET_TEXT_MAX, droppedLetters, keepingSubset, subsetCodePoints, warnedLanguages, type Subset } from "../core/subsets";
 import { breakNotice, breakText } from "../core/summary";
-import { makeZip } from "../core/zip";
+import { makeZip, type ZipEntry } from "../core/zip";
 import type { Store } from "../store";
 import { currentLang, listText, num, t, tn, type Key } from "../i18n";
 import { h, tabArrows } from "./dom";
@@ -59,7 +59,7 @@ type MadeFont = {
   /** The same font with no sliders, which an OTF and a UFO are made from; the TTF itself when it keeps none. */
   fixed: { names: MadeNames; settings: Readonly<Record<string, number>>; ttf?: Uint8Array; files: FixedFile };
 };
-type Made = { fonts: MadeFont[]; license: Uint8Array | null; stands: StandIn[]; /** The fonts of single lines made of these, by file name. */ lines: Map<string, LineFiles> };
+type Made = { fonts: MadeFont[]; license: ZipEntry | null; stands: StandIn[]; /** The fonts of single lines made of these, by file name. */ lines: Map<string, LineFiles> };
 
 // Whether the download holds the weights and italics too, kept in this browser for each font.
 const familyChoices = () => fontChoices<FamilyChoice>("fontbend.family", (stored) => {
@@ -86,13 +86,14 @@ function droppedText(language: Key, letters: readonly string[]): string {
 }
 
 /**
- * The OFL.txt that goes with the font: the catalog's own, or its copyright lines over the same license text for an
- * opened OFL file or a font with letters of others; none for a file whose license Fontbend can't tell.
+ * The text of the font's rights. OFL.txt: the catalog's own, or its copyright lines over the same license text for an
+ * opened OFL file or a font with letters of others. License.txt for a font its maker may sell; none for any other.
  */
-async function licenseFor(font: CatalogFont): Promise<Uint8Array | null> {
+async function licenseFor(font: CatalogFont, family: string, info: FontInfo): Promise<ZipEntry | null> {
+  if (saleOf(font).may) return { name: "License.txt", bytes: new TextEncoder().encode(ownTerms(family, info)) };
   if (!isOfl(font)) return null;
   const bytes = await fetchBytes(font.licenseFile), credits = creditsOf(font);
-  return font.local || credits.length ? new TextEncoder().encode(oflText([font.copyright, ...credits].filter(Boolean).join("\n"), new TextDecoder().decode(bytes))) : bytes;
+  return { name: "OFL.txt", bytes: font.local || credits.length ? new TextEncoder().encode(oflText([font.copyright, ...credits].filter(Boolean).join("\n"), new TextDecoder().decode(bytes))) : bytes };
 }
 
 // The maker's details, kept in this browser for every font they make; nothing leaves the device.
@@ -301,7 +302,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     saveBlob(new Blob([text], { type: "application/json" }), `${fileStem(names ?? madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes))}${PROJECT_EXTENSION}`, saveProject);
   } }, t("download.saveProject"));
   const licenseSize = h("span", { class: "file-size" });
-  const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
+  const licenseName = h("span", { class: "file-name" }), licenseNeed = h("span", { class: "meta" }, t("download.required"));
+  const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), licenseName, licenseNeed, licenseSize);
   const licenseSummary = h("summary", { class: "label" });
   const licenseBody = h("p", {});
   const [before = "", after = ""] = t("download.fullLicense").split("{link}");
@@ -534,7 +536,10 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     subsetSelect.value = s.settings.subset;
     subsetTextField.hidden = s.settings.subset !== "text";
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
-    licenseRow.hidden = !isOfl(s.font);
+    const ofl = isOfl(s.font);
+    licenseRow.hidden = !ofl && !saleOf(s.font).may;
+    licenseName.textContent = ofl ? "OFL.txt" : "License.txt";
+    licenseNeed.hidden = !ofl;
     fullLicense.hidden = !isOfl(s.font);
     const hint = nameHint(s.font);
     nameHintLine.textContent = hint ?? "";
@@ -612,7 +617,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     made = zip = null;
     state("making");
     try {
-      const licensed = licenseFor(s.font).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); });
+      const licensed = licenseFor(s.font, own.family, fontInfo(info)).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); });
       const fonts: Made["fonts"] = [];
       // One at a time: each build holds the whole font in the worker, and the first file is the one the check reads.
       for (const [i, m] of all.entries()) {
@@ -635,7 +640,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
       made = { fonts, license, stands: standIns(fonts.map((f) => ({ face: f, font: f.ttf })), axes, s.font.category), lines: new Map() };
       // The rows name the user's own font, so they give its size; the family line counts the rest.
       ttfRow.meta.textContent = size(fonts[0]!.file.length);
-      licenseSize.textContent = license ? size(license.length) : "";
+      licenseSize.textContent = license ? size(license.bytes.length) : "";
     } catch (err) {
       if (id === job) fail("failed", err instanceof MakeError ? err : new MakeError("INSTANCE_FAILED", String(err)));
       return;

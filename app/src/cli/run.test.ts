@@ -8,7 +8,7 @@ import { axisRanges } from "../core/variation";
 import { variantKey } from "../core/variants";
 import { charsOf } from "./engine";
 import { folder } from "./folder.fixture";
-import { HELP } from "./run";
+import { HELP, LOOKS } from "./run";
 
 describe("the commands", () => {
   it("take a font from nothing to one a person has changed", async () => {
@@ -91,6 +91,24 @@ describe("the commands", () => {
     expect(examples.length).toBe(7);
     for (const fx of examples) expect(readEffect(fx), fx).not.toBeNull();
   });
+
+  it("find open fonts by how they look, each of them there", async () => {
+    const f = folder(), ids = async (word: string) => ((await f.run("fonts", word)).data as { id: string }[]).map((x) => x.id);
+    for (const [words, listed] of Object.entries(LOOKS)) for (const word of words.split(" ")) expect(await ids(word), word).toEqual(expect.arrayContaining(listed.split(" ")));
+    expect((await f.run("fonts", "zzz")).say).toContain("rounded");
+  });
+
+  it("show a drawn letter as the font makes it once its Weight has moved, and say so", async () => {
+    const f = folder(), R = { advance: 640, shapes: ["80,0 80,700 230,700 230,0"] }, file = (wght: number) => JSON.stringify({ name: "Own", font: "inter", axes: { wght }, letters: { R }, settings: "dw=52.850&sub=western" });
+    await f.put("a.json", file(850));
+    await f.put("b.json", file(400));
+    expect((await f.run("look", "a.json", "--letters", "R", "--only")).say).not.toContain("another Weight");
+    expect((await f.run("look", "b.json", "--letters", "R", "--only")).say).toContain("R: drawn at another Weight, shown as made at 400");
+    expect(f.files.get("b.png")).not.toEqual(f.files.get("a.png"));
+    const own = (await f.run("letter", "a.json", "R")).say;
+    expect(own).toMatch(/The font's own: stem of H [0-9]+, of n [0-9]+, H stands [0-9]+, x [0-9]+, h [0-9]+$/);
+    expect((await f.run("check", "a.json")).say).toMatch(/^missing .*"sub=western" in its settings leaves some out/m);
+  }, 60000);
 
   it("list open fonts and start from one", async () => {
     const f = folder(), { data, say } = await f.run("fonts", "slab");

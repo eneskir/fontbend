@@ -8,11 +8,15 @@ import en from "./locales/en.json" with { type: "json" };
 import es from "./locales/es.json" with { type: "json" };
 import fr from "./locales/fr.json" with { type: "json" };
 import id from "./locales/id.json" with { type: "json" };
+import it from "./locales/it.json" with { type: "json" };
+import ja from "./locales/ja.json" with { type: "json" };
+import ko from "./locales/ko.json" with { type: "json" };
 import pt from "./locales/pt.json" with { type: "json" };
 import ru from "./locales/ru.json" with { type: "json" };
 import tr from "./locales/tr.json" with { type: "json" };
+import zh from "./locales/zh.json" with { type: "json" };
 
-export type Lang = "en" | "tr" | "de" | "es" | "fr" | "id" | "pt" | "ru";
+export type Lang = "en" | "tr" | "de" | "es" | "fr" | "id" | "it" | "pt" | "ru" | "ja" | "ko" | "zh";
 export type Key = keyof typeof en;
 /** Keys with a form per count ("share.changes.one", "share.changes.other"), named without the ending. */
 export type CountKey = { [K in Key]: K extends `${infer B}.one` ? B : never }[Key];
@@ -25,21 +29,24 @@ type Vars = Readonly<Record<string, string | number>>;
  */
 export const LANGS: readonly { readonly code: Lang; readonly name: string; readonly checked: boolean; readonly beta?: true }[] = [
   { code: "en", name: "English", checked: true },
-  { code: "tr", name: "Türkçe", checked: true },
-  { code: "id", name: "Bahasa Indonesia", checked: false },
-  { code: "de", name: "Deutsch", checked: false },
   { code: "es", name: "Español", checked: false },
   { code: "fr", name: "Français", checked: false },
   { code: "pt", name: "Português", checked: false },
+  { code: "de", name: "Deutsch", checked: false },
+  { code: "it", name: "Italiano", checked: false },
+  { code: "tr", name: "Türkçe", checked: true },
+  { code: "zh", name: "简体中文", checked: false, beta: true },
   { code: "ru", name: "Русский", checked: false, beta: true },
+  { code: "id", name: "Bahasa Indonesia", checked: false },
+  { code: "ja", name: "日本語", checked: false, beta: true },
+  { code: "ko", name: "한국어", checked: false, beta: true },
 ];
 /** Languages named in the menu but not offered yet: they need their own fonts, samples and, for Arabic, a right-to-left layout. */
 export const SOON: readonly { readonly code: string; readonly name: string; readonly dir?: "rtl" }[] = [
-  { code: "zh", name: "中文" },
   { code: "hi", name: "हिन्दी" },
   { code: "ar", name: "العربية", dir: "rtl" },
 ];
-export const MESSAGES: Readonly<Record<Lang, Readonly<Record<string, string>>>> = { en, tr, de, es, fr, id, pt, ru };
+export const MESSAGES: Readonly<Record<Lang, Readonly<Record<string, string>>>> = { en, tr, de, es, fr, id, it, pt, ru, ja, ko, zh };
 const KEY = "fontbend.lang";
 
 /** A saved choice wins; else the first of the browser's languages Fontbend has; else English. */

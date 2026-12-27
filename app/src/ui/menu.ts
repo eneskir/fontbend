@@ -3,7 +3,8 @@ import { h } from "./dom";
 
 export function menuButton(id: string, label: string, buttonContent: readonly (Node | string)[], content: readonly Node[], buttonClass = "foot-button"): HTMLElement {
   const menu = h("div", { class: "menu", id, popover: "auto", role: "dialog", "aria-label": label }, ...content);
-  const button = h("button", { class: buttonClass, type: "button", popovertarget: id, "aria-haspopup": "dialog", "aria-expanded": "false" }, ...buttonContent);
+  // A button of the strip shows its icon alone, so its name is in the tip.
+  const button = h("button", { class: buttonClass, type: "button", ...(buttonClass === "foot-button" && { title: label }), popovertarget: id, "aria-haspopup": "dialog", "aria-expanded": "false" }, ...buttonContent);
   // The menu opens above the button, its left edge on the button's, moved left where that would cross the
   // screen's right edge. On a phone the foot sits mid-screen and a long menu (eight languages) ran off the
   // top, out of reach: it opens on the side with more room and scrolls inside it.

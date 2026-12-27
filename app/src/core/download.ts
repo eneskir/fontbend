@@ -8,6 +8,7 @@ import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont, Category } from "./catalog";
 import { isItalic } from "./italic";
 import { baseFont, creditsOf } from "./mixing";
+import type { License } from "./open";
 import { menuFamily, stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
@@ -15,7 +16,8 @@ import type { ZipEntry } from "./zip";
 import { WEIGHT_NAMES } from "./axisNames";
 
 /** A trademark the license doesn't cover: told under the name field (`nameHint`) and left out of the suggested name. */
-const coversTrademark = (font: CatalogFont) => font.trademark && (font.local?.license ?? "ofl") === "ofl";
+const coversTrademark = (font: CatalogFont) => font.trademark && licenseKind(font) === "ofl";
+const licenseKind = (font: CatalogFont): License => font.local?.license ?? (font.own ? "free" : "ofl");
 
 /** The word a suggested name takes in place of a trademark; written the same in every language, as type names are. */
 const KIND: Readonly<Record<Category, string>> = { sans: "Sans", serif: "Serif", slab: "Slab", display: "Display", mono: "Mono", handwriting: "Script" };
@@ -37,8 +39,9 @@ export function defaultFamily(font: CatalogFont): string {
  * is said where the name is typed (`nameHint`).
  */
 export function licenseText(font: CatalogFont): string {
-  const license = font.local?.license ?? "ofl";
-  const taken = Object.values(font.mixed?.families ?? {});
+  const license = licenseKind(font);
+  const taken = takenFrom(font);
+  if (license === "free") return taken.length ? t("download.takenText", { families: taken.join(", ") }) : t("download.freeText");
   if (license === "unknown" || license === "own") {
     const theirs = taken.length ? t("download.takenText", { families: taken.join(", ") }) : "";
     // Drawn from nothing here, it is the user's to sell, until a letter comes from an open font.
@@ -49,9 +52,31 @@ export function licenseText(font: CatalogFont): string {
   return t("download.oflText");
 }
 
+/** The open fonts some of `font`'s letters come from; Fontbend's own ask for nothing. */
+const takenFrom = (font: CatalogFont) => Object.entries(font.mixed?.families ?? {}).filter(([id]) => font.mixed!.credits[id]).map(([, family]) => family);
+
+/**
+ * Whether the made font may be sold by itself, and if not, why: it is an open font or holds letters of `families`, it
+ * was drawn here by someone else, or its license can't be told.
+ */
+export type Sale = { readonly may: true } | { readonly may: false; readonly why: "ofl"; readonly families: readonly string[] } | { readonly may: false; readonly why: "maker" | "unknown" };
+export function saleOf(font: CatalogFont): Sale {
+  const license = licenseKind(font), base = baseFont(font);
+  if (license === "unknown") return { may: false, why: "unknown" };
+  if (isOfl(font)) return { may: false, why: "ofl", families: [...(licensed(font) ? [base.family] : []), ...takenFrom(font).filter((f) => f !== base.family)] };
+  return license === "own" && base.local?.sha256 !== BLANK_SHA256 ? { may: false, why: "maker" } : { may: true };
+}
+
+/** The title over that text: the OFL's wherever letters of an open font are, whoever drew the rest. */
+export function licenseTitle(font: CatalogFont): string {
+  const license = licenseKind(font);
+  if (license === "unknown") return t("download.licenseUnknown");
+  return t(isOfl(font) ? "download.licenseOfl" : license === "own" ? "download.licenseOwn" : "download.licenseFree");
+}
+
 /** Whether OFL.txt goes with the font: its own license is the OFL, or letters in it come from a font that has it. */
 export const isOfl = (font: CatalogFont): boolean => licensed(font) || creditsOf(font).length > 0;
-const licensed = (font: CatalogFont) => font.local?.license !== "unknown" && font.local?.license !== "own";
+const licensed = (font: CatalogFont) => ["ofl", "reserved"].includes(licenseKind(font));
 
 /** The line under the name field: the font's name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
 export const nameHint = (font: CatalogFont): string | null => (coversTrademark(font) ? t("download.trademarkHint", { family: font.family }) : null);
@@ -87,7 +112,7 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   const named = WEIGHT_NAMES[at], bold = (!!linked && at === 700) || stillBold;
   const said = linked ? ["slnt", "ital", ...(named ? ["wght"] : [])] : [], rest = Object.fromEntries(Object.entries(settings).filter(([tag, v]) => !said.includes(tag) && !(alphabet && typeof v === "number" && DESIGN.includes(tag))));
   const code = [named && at !== 400 && !bold ? named : "", settingsCode(axes, rest), own, ...(look.options ?? []), ...spacing, ...effect].filter(Boolean).join(" ");
-  return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...((linked || stillBold || font.local?.italic) && { linked: true }), signed: licensed(font), ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
+  return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...((linked || stillBold || font.local?.italic) && { linked: true }), signed: licensed(font) || licenseKind(font) === "free", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
 }
 
 /** The only font of a download under a name the user typed: menus show that name, and its weight when it has one, without the code. */

@@ -7,7 +7,7 @@ import { TAG, type CatalogFont } from "./catalog";
 import { cffToTrueType } from "./cff";
 import { isGlyphs, readGlyphs } from "./glyphsRead";
 import { BLANK_SHA256 } from "./blank";
-import { MADE_LINE, readNames, textOf, type NameRecord } from "./names";
+import { FREE, MADE_LINE, readNames, textOf, type NameRecord } from "./names";
 import { isStatic, seedVariable } from "./seed";
 import { glyphMap } from "./cmap";
 import { withOs2 } from "./os2";
@@ -27,9 +27,9 @@ const UNPACKED_MAX = 30 * 1024 * 1024;
 /**
  * "ofl": SIL OFL 1.1, so the license travels with the made font. "reserved": OFL 1.1 with a
  * Reserved Font Name, which a changed font may not carry. "own": drawn in Fontbend from nothing, so it has
- * no other maker. "unknown": anything else.
+ * no other maker. "free": MIT-0, as Fontbend's own fonts have, so anyone may change it and sell it. "unknown": anything else.
  */
-export type License = "ofl" | "reserved" | "own" | "unknown";
+export type License = "ofl" | "reserved" | "own" | "free" | "unknown";
 
 export type OpenedFile = {
   /** The font as a plain TrueType file: unpacked from WOFF or WOFF2, PostScript outlines turned into TrueType ones (core/cff). */
@@ -181,7 +181,7 @@ export function licenseOf(copyright: string, license: string): License {
   const ofl = /SIL Open Font License,?\s*(Version\s*|v\.?\s*)?1\.1/i.test(license) || /openfontlicense\.org|scripts\.sil\.org\/OFL/i.test(license);
   const reserved = /reserved\s+font\s+names?/i.test(`${copyright} ${license}`);
   if (!ofl && !license.trim() && MADE_LINE.test(copyright)) return "own";
-  return ofl ? (reserved ? "reserved" : "ofl") : "unknown";
+  return ofl ? (reserved ? "reserved" : "ofl") : FREE.test(license) ? "free" : "unknown";
 }
 
 /** A name in English where the font has one, else in any language it has. */

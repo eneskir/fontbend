@@ -260,7 +260,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   await around.write(files[0], bytes);
   await around.write(files[1], await app.projectOf(state));
   // The license goes wherever the font goes: the maker's own, or the one an open font came with.
-  const text = source.about?.license ? licenseText(source.about) : source.font !== undefined && isOfl(state.font) ? openLicense([state.font.copyright, ...creditsOf(state.font)]) : null;
+  const text = source.about?.license ? licenseText(source.about) : isOfl(state.font) ? openLicense([state.font.copyright, ...creditsOf(state.font)]) : null;
   const terms = text && `${stem}-OFL.txt`;
   if (terms) await around.write(terms, text);
   const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [`${terms}, the license; it goes wherever the font goes`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];

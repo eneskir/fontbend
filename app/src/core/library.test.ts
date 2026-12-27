@@ -12,7 +12,7 @@ import { linkFonts, linkText, openLink } from "./link";
 import { reach } from "./axis";
 import { catalogFile, catalogSize } from "./fixtures";
 import { glyphData } from "./glyf";
-import { readNames } from "./names";
+import { FREE, readNames } from "./names";
 import { readTables, view } from "./sfnt";
 
 const catalog = parseCatalog(data, drawnBreaks), ids = catalog.fonts.map((f) => f.id);
@@ -37,13 +37,13 @@ describe("Fontbend's own fonts", () => {
     for (const path of [...own.flatMap((f) => (f.cell ? [f.cell.path] : [])), ...Object.values(ownCells).map((c) => c[1])]) expect(path).toMatch(/^M/);
   });
 
-  it("are the files the site holds, under their own names and the OFL", () => {
+  it("are the files the site holds, under their own names, and anyone may sell them", () => {
     for (const f of own) {
       const file = catalogFile(f.files.upright.path);
       const names = Object.fromEntries(readNames(readTables(file).get("name")!).map((r) => [r.id, r.text]));
       expect(catalogSize(f.files.upright.path), f.id).toBe(f.files.upright.bytes);
       expect([names[0], names[1], names[6]], f.id).toEqual([f.copyright, f.family, `${f.family.replaceAll(" ", "")}-Regular`]);
-      expect(names[13], f.id).toContain("SIL Open Font License, Version 1.1");
+      expect(names[13], f.id).toMatch(FREE);
     }
   });
 

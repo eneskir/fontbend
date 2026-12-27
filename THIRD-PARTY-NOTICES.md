@@ -41,7 +41,7 @@ The fonts people start from in the app. Each `.ttf` is an unchanged copy from go
 
 ## Fontbend's own fonts
 
-The sixty-five fonts of `fonts/` were made with Fontbend. They are under the SIL Open Font License 1.1 and not the MIT License of the code. They reserve no font names. The site serves them from `/catalog/<font>/` with their own `OFL.txt`.
+The sixty-five fonts of `fonts/` were made with Fontbend. They are under MIT No Attribution (`fonts/LICENSE`), so anyone may use, change and sell them, without credit. The site serves them from `/catalog/<font>/` with their `LICENSE.txt`.
 
 ## Library fonts
 

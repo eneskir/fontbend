@@ -58,7 +58,11 @@ export function libraryLetters(data: unknown): LibraryLetters {
 }
 
 /** The catalog with Fontbend's own fonts after it. */
-export const withOwnFonts = (catalog: Catalog, data: unknown): Catalog => ({ ...catalog, fonts: [...catalog.fonts, ...parseLibrary(data, catalog.fonts.map((f) => f.id), true)] });
+export const withOwnFonts = (catalog: Catalog, data: unknown): Catalog => {
+  // Letters of an open font bring the OFL with them, whose text these fonts' folders don't hold.
+  const own = parseLibrary(data, catalog.fonts.map((f) => f.id), true).map((f) => ({ ...f, licenseFile: catalog.fonts[0]!.licenseFile }));
+  return { ...catalog, fonts: [...catalog.fonts, ...own] };
+};
 
 /** The fonts of library.json, or of own.json with `own`; every problem is listed at once. `taken`: the catalog's ids. */
 export function parseLibrary(data: unknown, taken: Iterable<string> = [], own = false): CatalogFont[] {

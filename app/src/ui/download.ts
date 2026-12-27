@@ -1,6 +1,6 @@
 import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, lineNames, lineSettings, madeNames, menuName, nameHint, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, lineNames, lineSettings, madeNames, menuName, nameHint, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, ownRegular, weightsOf, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import type { LineFiles } from "../core/lines";
@@ -19,6 +19,7 @@ import type { Catalog, CatalogFont } from "../core/catalog";
 import { featureSettings, followsWeight, movesDrawn, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
 import { ADDRESS, VERSION, leans, type FontInfo } from "../core/names";
 import { oflText } from "../core/open";
+import { saleRow } from "./sale";
 import { drawnSettings } from "./drawn";
 import { SAMPLES } from "../core/samples";
 import { LANGUAGE_LETTERS, SUBSETS, SUBSET_TEXT_MAX, droppedLetters, keepingSubset, subsetCodePoints, warnedLanguages, type Subset } from "../core/subsets";
@@ -301,7 +302,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   } }, t("download.saveProject"));
   const licenseSize = h("span", { class: "file-size" });
   const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
-  const licenseTitle = h("summary", { class: "label" });
+  const licenseSummary = h("summary", { class: "label" });
   const licenseBody = h("p", {});
   const [before = "", after = ""] = t("download.fullLicense").split("{link}");
   const fullLicense = h("p", { class: "meta" }, before, h("a", { href: "https://openfontlicense.org", target: "_blank", rel: "noopener" }, "openfontlicense.org"), after);
@@ -354,8 +355,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     check.row,
     faults.row,
     infoBox,
-    h("details", { class: "fold license" }, licenseTitle, licenseBody, fullLicense));
-  const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
+    h("details", { class: "fold license" }, licenseSummary, licenseBody, fullLicense));
+  const foot = h("div", { class: "download-foot" }, progress, notice, problems, saleRow(store, catalog, () => title.focus()), save);
   const main = h("div", { class: "download-main", id: "download-font", role: "tabpanel", "aria-labelledby": "download-tab-font" }, body, foot);
   // A line over the foot while fields are hidden under it, so a cut field does not read as the window's end.
   const markCut = () => foot.classList.toggle("is-over", body.scrollHeight - body.clientHeight - body.scrollTop > 1);
@@ -533,13 +534,12 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     subsetSelect.value = s.settings.subset;
     subsetTextField.hidden = s.settings.subset !== "text";
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
-    const license = s.font.local?.license ?? "ofl";
     licenseRow.hidden = !isOfl(s.font);
-    fullLicense.hidden = license === "unknown" || license === "own";
+    fullLicense.hidden = !isOfl(s.font);
     const hint = nameHint(s.font);
     nameHintLine.textContent = hint ?? "";
     nameHintLine.hidden = !hint;
-    licenseTitle.textContent = t(license === "unknown" ? "download.licenseUnknown" : license === "own" ? "download.licenseOwn" : "download.licenseOfl");
+    licenseSummary.textContent = licenseTitle(s.font);
     licenseBody.textContent = licenseText(s.font);
     if (s.settings.formats.some((f) => f === "otf" || f === "ufo" || f === "line")) moreFormats.open = true;
     for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"], [otfRow, "otf"], [ufoRow, "ufo"], [lineRow, "line"]] as const) {

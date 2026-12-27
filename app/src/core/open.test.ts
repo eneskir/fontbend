@@ -125,6 +125,7 @@ describe("opening a font file", () => {
     expect(licenseOf("Copyright 2010 Firstname Lastname, with Reserved Font Name \"Sample\"", ofl)).toBe("reserved");
     expect(licenseOf("Copyright 2010 Example Foundry", "Licensed under the Apache License, Version 2.0")).toBe("unknown");
     expect(licenseOf("", "")).toBe("unknown");
+    expect(licenseOf("Copyright 2026 The Fontbend Project Authors", "MIT No Attribution: anyone may use, change and sell this font. https://opensource.org/license/mit-0")).toBe("free");
   });
 
   it("knows a font drawn in Fontbend from nothing, and only that, as the user's own", () => {

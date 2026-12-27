@@ -22,7 +22,8 @@ SOURCES, OUT = os.path.join(ROOT, "fonts"), os.path.join(ROOT, "app", "src", "ow
 CELLS, SHOWN = os.path.join(ROOT, "app", "src", "ownCells.json"), 6
 PUBLIC = os.path.join(ROOT, "app", "public", "catalog")
 COPYRIGHT = "Copyright 2026 The Fontbend Project Authors (https://fontbend.com)"
-LICENSE = "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org"
+# Anyone may change these fonts and sell them (fonts/LICENSE).
+LICENSE, LICENSE_URL = "MIT No Attribution: anyone may use, change and sell this font.", "https://opensource.org/license/mit-0"
 VERSION = "1.000"
 # 27 December 2026, in the seconds since 1904 a font counts in: the same font gives the same file.
 MADE = timestampFromString("Sun Dec 27 00:00:00 2026")
@@ -137,7 +138,7 @@ def finished(path: str, font_id: str, family: str) -> bytes:
     for i in (7, 8, 9, 10, 11, 12, 16, 17, 21, 22, 25):
         name.removeNames(nameID=i)
     for i, text in {0: COPYRIGHT, 1: family, 2: "Regular", 3: f"{VERSION};{plain}-Regular", 4: f"{family} Regular", 5: f"Version {VERSION}", 6: f"{plain}-Regular",
-                    13: LICENSE, 14: "https://openfontlicense.org"}.items():
+                    13: LICENSE, 14: LICENSE_URL}.items():
         name.removeNames(nameID=i)
         name.setName(text, i, 3, 1, 0x409)
     # Between two weights the hinting may have nothing left to vary, and browsers find a table of zeros broken.
@@ -152,7 +153,7 @@ def finished(path: str, font_id: str, family: str) -> bytes:
 
 
 def one(job: tuple) -> dict:
-    tool, folder, font_id, named, text, ofl = job
+    tool, folder, font_id, named, text, terms = job
     family = json.load(open(os.path.join(SOURCES, f"{font_id}.json"), encoding="utf-8"))["name"]
     data = finished(made(tool, folder, font_id), font_id, family)
     path = os.path.join(folder, f"{font_id}-own.ttf")
@@ -170,7 +171,7 @@ def one(job: tuple) -> dict:
     first_path = f"catalog/{font_id}/{font_id}-first.{hashlib.sha256(first).hexdigest()[:8]}.woff2"
     home = os.path.join(PUBLIC, font_id)
     os.makedirs(home, exist_ok=True)
-    files = {f"{font_id}.{digest[:8]}.ttf": data, os.path.basename(first_path): first, "OFL.txt": (COPYRIGHT + ofl).encode("utf-8")}
+    files = {f"{font_id}.{digest[:8]}.ttf": data, os.path.basename(first_path): first, "LICENSE.txt": terms}
     for old in os.listdir(home):
         if old not in files:
             os.remove(os.path.join(home, old))
@@ -195,10 +196,9 @@ def main() -> None:
     if there != set(FONTS):
         sys.exit(f"fonts/ and FONTS differ: {', '.join(sorted(there ^ set(FONTS)))}; nothing written")
     named, text = catalog.named_letters(ROOT), catalog.first_look_text(ROOT)
-    ofl = open(os.path.join(PUBLIC, "inter", "OFL.txt"), encoding="utf-8").read()
-    ofl = ofl[ofl.index("\n"):]
+    terms = open(os.path.join(SOURCES, "LICENSE"), "rb").read().replace(b"\r\n", b"\n")
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(3) as pool:
-        kept.update((e["id"], e) for e in pool.map(one, [(tool, folder, i, named, text, ofl) for i in asked]))
+        kept.update((e["id"], e) for e in pool.map(one, [(tool, folder, i, named, text, terms) for i in asked]))
     entries = [kept[i] if n < SHOWN else {k: v for k, v in kept[i].items() if k != "cell"} for n, i in enumerate(FONTS)]
     compact = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     catalog.write_if_changed(OUT, ('{"schemaVersion":1,"fonts":[\n' + ",\n".join(compact(e) for e in entries) + "\n]}\n").encode("utf-8"))

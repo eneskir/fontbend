@@ -1,11 +1,10 @@
 /** Who made a font and how it may be used, as its file says it: "about": { "designer", "url", "version", "license" }. */
-import { ADDRESS, VERSION, type FontInfo } from "../core/names";
+import { ADDRESS, OFL_TERMS, VERSION, type FontInfo } from "../core/names";
 import ofl from "./ofl.txt?raw";
 
 export type About = { readonly designer?: string; readonly url?: string; readonly version?: string; /** The one license known here, for fonts that anyone may use and change. */ readonly license?: "OFL" };
 
 const KEYS = ["designer", "url", "version", "license"], LINE = /^[^\r\n]{1,80}$/;
-const TERMS = { license: "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org", licenseUrl: "https://openfontlicense.org" };
 
 /** `open`: the font starts from an open one, which keeps the license it came with. */
 export function readAbout(data: unknown, open: boolean): About {
@@ -26,7 +25,7 @@ export function readAbout(data: unknown, open: boolean): About {
 }
 
 /** What the font file itself says of it. */
-export const infoOf = ({ designer, url, version, license }: About): FontInfo => ({ ...(designer && { designer }), ...(url && { url }), ...(version && { version }), ...(license && TERMS) });
+export const infoOf = ({ designer, url, version, license }: About): FontInfo => ({ ...(designer && { designer }), ...(url && { url }), ...(version && { version }), ...(license && OFL_TERMS) });
 
 /** The license of a font made from open ones, under the copyright lines they came with. */
 export const openLicense = (copyrights: readonly (string | undefined)[]): string => `${copyrights.filter(Boolean).join("\n")}\n\n${ofl}`;

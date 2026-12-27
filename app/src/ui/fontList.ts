@@ -6,8 +6,9 @@ import { baseFont } from "../core/mixing";
 import { uprightFont } from "../core/italic";
 import { english, fold, t, type Key } from "../i18n";
 import type { Store } from "../store";
-import { h, listStep, tabArrows } from "./dom";
+import { h, listStep } from "./dom";
 import { matchBox } from "./match";
+import { menuButton } from "./menu";
 import { loadName, nameFamily } from "./faces";
 import { loadLibrary } from "./library";
 import { onOpened, openedFonts } from "./opened";
@@ -42,18 +43,21 @@ export function cellLetters(width: number, path: string): SVGElement {
 export function fontList(store: Store, catalog: Catalog, open: () => void): { readonly el: HTMLElement; readonly byPicture: (picture?: File) => void } {
   const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: __FONTS__ }), "aria-label": t("fonts.searchLabel") });
   const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
-  // One axis filter at a time, with the search; pressed again, it lets go. The row is one Tab stop and the left
-  // and right arrows move along it, so the fonts stay as near by Tab as before.
-  let filter: FontFilter | null = null;
+  // The filters are in a list of their own behind the button beside the search; a font has to pass each one ticked.
+  const picked = new Set<FontFilter>();
   const FILTER_NAME: Readonly<Record<FontFilter, Key>> = { sell: "download.licenseFree", wdth: "axis.wdth", opsz: "axis.opsz", slnt: "axis.slnt", own: "fonts.ownAxes" };
-  const chips = FONT_FILTERS.map((f) => h("button", { class: "chip", type: "button", "aria-pressed": "false", "data-filter": f, onclick: () => {
-    filter = filter === f ? null : f;
-    for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.filter === filter));
-    narrow();
-  } }, t(FILTER_NAME[f])));
-  const roveChips = (to: HTMLElement) => { for (const c of chips) c.tabIndex = c === to ? 0 : -1; };
-  roveChips(chips[0]!);
-  const filters = h("div", { class: "chips", role: "group", "aria-label": t("fonts.filter"), onkeydown: tabArrows(() => chips, roveChips) }, ...chips);
+  const filters = menuButton("font-filters", t("fonts.filter"), [h("span", { class: "icon icon-filter", "aria-hidden": "true" })], [
+    h("fieldset", { class: "menu-options" }, h("legend", { class: "visually-hidden" }, t("fonts.filter")), ...FONT_FILTERS.map((f) => {
+      const box = h("input", { type: "checkbox", value: f, onchange: () => {
+        if (!picked.delete(f)) picked.add(f);
+        filterButton.classList.toggle("is-on", picked.size > 0);
+        narrow();
+      } });
+      return h("label", { class: "menu-option" }, box, t(FILTER_NAME[f]));
+    }))], "icon-button filter-button");
+  const filterButton = filters.firstElementChild as HTMLButtonElement;
+  filterButton.title = t("fonts.filter");
+  filterButton.setAttribute("aria-label", t("fonts.filter"));
   const list = h("div", { class: "font-groups" });
   const emptyText = h("p", { class: "label" });
   const empty = h("div", { class: "empty", hidden: true }, emptyText);
@@ -133,7 +137,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   });
 
   const narrow = () => {
-    const q = fold(search.value.trim()), looking = q !== "" || filter !== null;
+    const q = fold(search.value.trim()), looking = q !== "" || picked.size > 0;
     let shown = 0;
     list.classList.toggle("is-looking", looking);
     for (const group of list.children as HTMLCollectionOf<HTMLElement>) {
@@ -146,7 +150,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
       // "serif" or "handwriting" finds the whole section, and so does "handwritten"; three letters are still the start of a font's name.
       const ofKind = q.length > 3 && !!shelf?.names.some((n) => n.includes(q) || (q.length > 6 && n.startsWith(q.slice(0, 6))));
       for (const button of group.querySelectorAll<HTMLButtonElement>(".font-item")) {
-        const match = (ofKind || button.dataset.family!.includes(q)) && (filter === null || button.dataset.filters!.split(" ").includes(filter));
+        const match = (ofKind || button.dataset.family!.includes(q)) && [...picked].every((f) => button.dataset.filters!.split(" ").includes(f));
         // One of those waits behind its section's button, but for the one in use.
         const waits = shut || (!looking && !shelf?.open && later.has(button) && !button.hasAttribute("aria-current"));
         button.parentElement!.hidden = !match || waits;
@@ -204,6 +208,6 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
 
   // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.
   const openOwn = h("button", { class: "secondary-button open-own", type: "button", onclick: open }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("fonts.openFile"));
-  const el = h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, search, filters, match.button, match.box, keys, list, empty, openOwn);
+  const el = h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, h("div", { class: "font-search" }, search, filters), match.button, match.box, keys, list, empty, openOwn);
   return { el, byPicture: match.start };
 }

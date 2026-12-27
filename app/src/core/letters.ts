@@ -5,7 +5,7 @@
 import { glyphMap } from "./cmap";
 import { flatten } from "./flatten";
 import { segments } from "./glyf";
-import { EMPTY, readGsub } from "./gsub";
+import { EMPTY, readGsub, swappedAt } from "./gsub";
 import { joined, joins } from "./ligatures";
 import { advanceOffset } from "./newaxes";
 import { united, type Contours } from "./planar";
@@ -46,12 +46,13 @@ export function lettersOf(font: Uint8Array, clean = true): Letters {
     return one.length === 1 ? one[0] : undefined;
   };
   return (char, values) => {
-    const g = glyphOf(char);
-    if (g === undefined) return null;
+    const plain = glyphOf(char), coords = coordsAt(values);
+    if (plain === undefined) return null;
+    const g = swappedAt(subs, plain, coords);
     if (!read.has(g)) read.set(g, flatten(tables, gvar ?? null, g));
     const flat = read.get(g);
     if (!flat) return null;
-    const coords = coordsAt(values), glyph = outlineAt(flat.glyph, flat.tuples, coords), n = glyph.points.length;
+    const glyph = outlineAt(flat.glyph, flat.tuples, coords), n = glyph.points.length;
     // After its points a letter has two more: where it starts and where the next one does.
     const moved = (at: number) => flat.tuples.reduce((sum, t) => sum + scalar(t, coords) * t.dx[n + at]!, 0);
     const from = moved(0), advance = view(hmtx).getUint16(advanceOffset(hhea, g)) + moved(1) - from;

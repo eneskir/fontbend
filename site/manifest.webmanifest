@@ -10,6 +10,7 @@
   "prefer_related_applications": false,
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay"],
   "background_color": "#1B1B1A",
   "theme_color": "#282826",
   "categories": ["design", "productivity", "utilities"],

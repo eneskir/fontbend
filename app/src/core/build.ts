@@ -47,7 +47,7 @@ export type BuildSource = {
   readonly category: Category | null;
   /**
    * The stretched font with its dots kept clear, as the preview made it (core/previewFont), without
-   * and with Serifs and Softness drawn; null where no dot needs it, absent where not made yet.
+   * and with each set of drawn sliders; null where no dot needs it, absent where not made yet.
    */
   readonly dotted?: Readonly<Record<string, Uint8Array | null>>;
 };

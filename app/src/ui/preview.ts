@@ -92,10 +92,10 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const result = h("span", { class: "status-result" });
   const breaks = h("span", {});
   const fallbackNote = h("span", {});
-  // Loading the font wins, then drawing Serifs and Softness. Otherwise: what the changes did (or how to
+  // Loading the font wins, then drawing the sliders the font lacks. Otherwise: what the changes did (or how to
   // type while there are none), then where letters start to break if a value has passed that point.
   let loadMessage = "";
-  // Serifs and Softness of the font on show (core/drawing).
+  // The drawn sliders of the font on show (core/drawing).
   let drawing: Drawing = NOT_DRAWN;
   /** A blank alphabet has a box for every letter; only the drawn ones are there. */
   const undrawn = (s: EditorState) => !s.settings.kit && baseFont(s.font).local?.sha256 === BLANK_SHA256;

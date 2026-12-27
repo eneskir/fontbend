@@ -206,7 +206,7 @@ function rewriteGlyph(data: Uint8Array, axisCount: number, shared: number[][], p
     tuples.push({ index, peak, start, end, explicit, points: index & PRIVATE_POINTS ? body.subarray(0, pointsLen) : null, deltas: body.subarray(pointsLen) });
   }
 
-  const all: Tuple[] = [];
+  let all: Tuple[] = [];
   for (const t of tuples) {
     // Each axis gives one or more pieces that add up to its new weight; the tuple becomes one
     // tuple per combination of pieces, its deltas scaled by the product of their factors.
@@ -223,9 +223,9 @@ function rewriteGlyph(data: Uint8Array, axisCount: number, shared: number[][], p
       all.push({ ...t, start, peak, end, explicit, index: moved ? EMBEDDED_PEAK : t.index, deltas: factor === 1 ? t.deltas : scaleDeltas(t.deltas, factor) });
     }
   }
-  if (all.length > TUPLE_COUNT) fail("too many tuples in one glyph");
-
   const headerOf = (t: Tuple) => 4 + (t.index & EMBEDDED_PEAK ? axisCount * 2 : 0) + (t.explicit ? axisCount * 4 : 0);
+  const fits = fitting(all.map(headerOf), (i) => weight(farthest(all[i]!.deltas), all[i]!.peak));
+  if (fits) all = all.filter((_, i) => fits[i]);
   const headerSize = 4 + all.reduce((n, t) => n + headerOf(t), 0);
   const bodies = all.map((t) => (t.points ? concat(t.points, t.deltas) : t.deltas));
   const size = headerSize + (sharedPoints?.length ?? 0) + bodies.reduce((n, b) => n + b.length, 0);
@@ -253,6 +253,39 @@ function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
   const out = new Uint8Array(a.length + b.length);
   out.set(a); out.set(b, a.length);
   return out;
+}
+
+/** How many bytes the headers of a glyph's tuples may take: gvar says in 16 bits where the data after them starts. */
+const ROOM = 0xffff - 4;
+
+/**
+ * Which tuples of a glyph gvar has room for, by the size of each one's header, or null where it has for all of them.
+ * A font with many masters and every slider drawn on it can have more: those that weigh least are left out.
+ */
+export function fitting(sizes: readonly number[], weigh: (i: number) => number): boolean[] | null {
+  let size = sizes.reduce((n, x) => n + x, 0), count = sizes.length;
+  if (size <= ROOM && count <= TUPLE_COUNT) return null;
+  const kept = sizes.map(() => true), weights = sizes.map((_, i) => weigh(i));
+  for (const i of [...sizes.keys()].sort((a, b) => weights[a]! - weights[b]!)) {
+    if (size <= ROOM && count <= TUPLE_COUNT) break;
+    kept[i] = false; size -= sizes[i]!; count--;
+  }
+  return kept;
+}
+
+/** What a tuple that moves a point this far counts for: half as much for every further slider that has to be moved for it. */
+export const weight = (far: number, peak: readonly number[]) => far / 2 ** peak.filter((x) => x !== 0).length;
+
+/** The farthest move in packed deltas. */
+export function farthest(deltas: Uint8Array): number {
+  const v = view(deltas);
+  let most = 0;
+  for (let at = 0; at < deltas.length;) {
+    const run = deltas[at++]!, n = (run & 0x3f) + 1;
+    if (run & 0x80) continue;
+    for (let k = 0; k < n && at < deltas.length; k++, at += run & 0x40 ? 2 : 1) most = Math.max(most, Math.abs(run & 0x40 ? v.getInt16(at) : v.getInt8(at)));
+  }
+  return most;
 }
 
 /** Byte length of a packed point number list starting at `at`. */

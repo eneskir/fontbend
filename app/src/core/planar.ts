@@ -208,7 +208,7 @@ export function region(sets: readonly Contours[], fills: (turns: readonly number
     return points.push(p) - 1;
   };
   type Piece = { readonly from: number; readonly to: number; readonly s: Segment };
-  const pieces: Piece[] = [], seen = new Map<string, XY[]>();
+  const pieces = new Set<Piece>(), seen = new Map<string, { readonly mid: XY; readonly piece: Piece }[]>();
   all.forEach((whole, i) => {
     const at = [0, ...splits[i]!.filter((t) => t > 0 && t < 1).sort((a, b) => a - b), 1];
     // Two splits at one point leave one.
@@ -220,12 +220,15 @@ export function region(sets: readonly Contours[], fills: (turns: readonly number
       const w = wayAt(s, 0.5), len = Math.hypot(w.x, w.y) || 1, nx = (-w.y / len) * BESIDE, ny = (w.x / len) * BESIDE;
       const left = filled({ x: mid.x + nx, y: mid.y + ny }), right = filled({ x: mid.x - nx, y: mid.y - ny });
       if (left === right) return;
-      // Contours that run over each other give one edge.
-      const key = `${Math.min(from, to)},${Math.max(from, to)}`, mids = seen.get(key) ?? [];
-      if (mids.some((m) => Math.hypot(m.x - mid.x, m.y - mid.y) < 4 * SAME)) return;
-      seen.set(key, [...mids, mid]);
       const a = points[from]!, b = points[to]!, snapped = { ...s, x0: a.x, y0: a.y, x1: b.x, y1: b.y };
-      pieces.push(left ? { from, to, s: snapped } : { from: to, to: from, s: reversed([[snapped]])[0]![0]! });
+      const piece = left ? { from, to, s: snapped } : { from: to, to: from, s: reversed([[snapped]])[0]![0]! };
+      // Contours that run over each other give one edge; the two sides of a sliver too thin to keep give none.
+      const key = `${Math.min(from, to)},${Math.max(from, to)}`, known = seen.get(key) ?? [], twin = known.find((m) => Math.hypot(m.mid.x - mid.x, m.mid.y - mid.y) < 4 * SAME);
+      if (twin?.piece.from === piece.from && from !== to) return;
+      if (twin && from !== to) { pieces.delete(twin.piece); seen.set(key, known.filter((m) => m !== twin)); return; }
+      if (twin) return;
+      seen.set(key, [...known, { mid, piece }]);
+      pieces.add(piece);
     });
   });
 
@@ -244,7 +247,7 @@ export function region(sets: readonly Contours[], fills: (turns: readonly number
       if (!free.length) {
         // A piece too short to tell its sides apart went missing: the way goes on at the nearest end, or is closed.
         const e = points[now.to]!, gap = (p: Piece) => Math.hypot(points[p.from]!.x - e.x, points[p.from]!.y - e.y);
-        const near = pieces.filter((p) => (p === first || !used.has(p)) && gap(p) < BRIDGE).sort((p, q) => gap(p) - gap(q))[0];
+        const near = [...pieces].filter((p) => (p === first || !used.has(p)) && gap(p) < BRIDGE).sort((p, q) => gap(p) - gap(q))[0];
         if (!near) return null;
         contour.push(line(e, points[near.from]!));
         if (near === first) break;

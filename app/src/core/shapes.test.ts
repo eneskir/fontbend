@@ -121,4 +121,17 @@ describe("a letter taken apart", () => {
     expect(Math.max(...xs)).toBeCloseTo(260, 0);
     expect(Math.min(...xs)).toBeLessThan(145);
   });
+
+  const of = (text: string): Shape[] => text.split(" | ").map((t) => ({ ink: t.startsWith("cut") ? "cut" : "add", nodes: t.replace(/^cut /, "").split(" ").map((p) => { const [x, y] = p.split(",").map(Number); return { x: x!, y: y! }; }) }));
+
+  it("keeps a letter whose edge doubles back within a hair of itself", () => {
+    // The points 156,369 187,376 178,374 lie on one line but for a thirtieth of a unit.
+    const ink = inkOf(of("0,466 0,506 156,696 217,710 374,588 374,485 217,295 187,288 196,290 92,163 92,26 0,6 0,179 156,369 187,376 178,374 282,501 282,532 178,613 196,617 92,490"));
+    expect(ink).not.toBeNull();
+    expect(ink!.flat().length).toBeGreaterThan(12);
+  });
+
+  it("leaves nothing of a sliver thinner than it can keep", () => {
+    expect(inkOf(of("156,369 187,376 178,374"))).toEqual([]);
+  });
 });

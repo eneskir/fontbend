@@ -52,7 +52,8 @@ ul { list-style: none; }
 .label { font-size: 14px; line-height: 20px; font-weight: 500; }
 .meta { font-size: 12px; line-height: 16px; color: var(--ink-muted); font-weight: 400; }
 
-#app { display: flex; flex-direction: column; height: 100%; }
+#app { display: flex; flex-direction: column; height: 100%; --slide: 0.24s cubic-bezier(0.4, 0, 0.2, 1); /* how the drawer and the canvas's corner open and shut */ }
+@media (prefers-reduced-motion: reduce) { #app { --slide: 0s; } }
 /* The shell (design 19.12, curves F): a strip of the drawer's tabs at the left, the drawer, then one bar over the canvas
    and the panel, and a status bar at the foot. The canvas is a sheet set into the chrome; curves go only where two
    surfaces meet (the sheet's corners, the document tab growing out of it, the drawer's handle), controls keep --radius. */
@@ -77,14 +78,13 @@ ul { list-style: none; }
 .guide-control::before, .guide-control::after { content: ""; position: absolute; width: var(--step); height: var(--step); background: radial-gradient(circle at 0 0, transparent calc(var(--step) - 0.5px), var(--surface) var(--step)); pointer-events: none; }
 .guide-control::before { right: 100%; bottom: 0; }
 .guide-control::after { right: 0; bottom: 100%; }
-/* It slides open and shut: the column goes between its content's width and none, and takes the step's edge along.
+/* It slides open and shut between its row's width (--row, ui/preview.ts) and none, and takes the step's edge along.
    Shut, its controls leave the Tab order once the slide ends. The row's padding is room for its focus rings. */
-.guide-slide { display: grid; grid-template-columns: 1fr; transition: grid-template-columns 0.2s var(--slide), visibility 0.2s; --slide: cubic-bezier(0.3, 0, 0.1, 1); }
-.is-folded > .guide-slide { grid-template-columns: 0fr; visibility: hidden; }
-.guide-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 0; overflow: hidden; }
+.guide-slide { width: var(--row, auto); overflow: hidden; transition: width var(--slide), visibility var(--slide); }
+.is-folded > .guide-slide { width: 0; visibility: hidden; }
+.guide-row { display: flex; align-items: center; gap: 10px; width: max-content; padding: 4px 0; }
 .guide-row > :last-child { margin-right: 8px; }
-.guide-grip::before { transition: transform 0.2s; }
-@media (prefers-reduced-motion: reduce) { .guide-slide, .guide-grip::before { transition: none; } }
+.drawer-grip::before, .guide-grip::before { transition: transform var(--slide); }
 /* The canvas's scrollbars end where the step's curves begin, the one along the foot as the step slides (--step-width,
    ui/preview.ts). In Draw the words under the letter end above the step. */
 @media (width > 760px) {
@@ -146,7 +146,7 @@ ul { list-style: none; }
 .drawer-tools { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
 .drawer-tools:empty { display: none; }
 
-.workspace { display: grid; grid-template-columns: 48px auto minmax(0, 1fr) 400px; grid-template-rows: 40px minmax(0, 1fr) auto; flex: 1; min-height: 0; background: var(--surface); }
+.workspace { --drawer: 240px; --panel: 400px; display: grid; grid-template-columns: 48px auto minmax(0, 1fr) var(--panel); grid-template-rows: 40px minmax(0, 1fr) auto; flex: 1; min-height: 0; background: var(--surface); }
 /* The strip: the drawer's views as icons at the top, Help, Theme and Language at the foot, a line along its edge. */
 .strip { grid-column: 1; grid-row: 1 / 4; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: 4px 0; border-right: 1px solid var(--line); }
 .strip .drawer-head, .strip .drawer-tabs, .strip .drawer-foot { flex-direction: column; align-items: center; gap: 2px; min-height: 0; padding: 0; }
@@ -155,7 +155,16 @@ ul { list-style: none; }
 .strip .drawer-tab[aria-expanded="true"] { background: var(--paper); color: var(--ink); }
 .strip .drawer-tab[aria-expanded="false"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
 .drawer-title { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 4px 0 16px; }
-#app:has(.drawer-tabs[data-open="false"]) .drawer-column { display: none; }
+/* The drawer slides open and shut under the canvas's edge: what is in it keeps its width and its place. The canvas's
+   content takes its new width at once, so the sample's lines break one time and not on every step of the slide. */
+@media (width > 760px) {
+  #app:has(.drawer-tabs[data-open="false"]) .workspace { --drawer: 0px; }
+  .drawer-column { width: var(--drawer); overflow: hidden; transition: width var(--slide), visibility var(--slide); }
+  .drawer-column > * { width: 240px; }
+  #app:has(.drawer-tabs[data-open="false"]) .drawer-column { visibility: hidden; }
+  .strip { transition: border-color var(--slide); }
+}
+@media (width > 900px) { .canvas > .stage { align-self: flex-start; width: calc(100vw - 48px - var(--drawer) - var(--panel)); } }
 /* The line between the strip and the drawer comes and goes with the drawer. */
 #app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
 /* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
@@ -187,7 +196,7 @@ ul { list-style: none; }
 .text-button:disabled { color: var(--ink-muted); cursor: default; }
 
 /* Left: fonts */
-.drawer-column { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; width: 240px; min-height: 0; background: var(--surface); }
+.drawer-column { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
 .drawer { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; scrollbar-gutter: stable; } /* the scrollbar's room is kept, so a short (filtered) list keeps its cells' width */
 /* Foot of the drawer (design: Help, Theme, language); Theme opens a menu of three choices. */
 .drawer-foot { flex: none; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; }
@@ -809,7 +818,10 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; min-height: 32px; }
 .panel-head > .label { white-space: nowrap; }
 /* Surprise, Undo and Redo, under the Adjust title; the first one's text lines up with the title. */
-.panel-tools { position: sticky; bottom: -32px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: auto -16px -32px; padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--line); }
+.panel-tools { position: sticky; bottom: -32px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: auto -16px -32px; padding: 4px 16px 0; background: var(--surface); }
+/* Its line is as wide as the sliders over it. On a computer it is level with the top of the canvas's corner step, and the
+   buttons with the step's arrow. */
+.panel-tools::before { content: ""; position: absolute; inset: 0 16px auto; height: 1px; background: var(--line); }
 .panel-head.is-sub { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .count { margin-left: 8px; font-family: var(--mono); color: var(--ink-muted); font-weight: 400; }
 .owner { font-size: 12px; color: var(--ink-muted); }
@@ -1034,12 +1046,12 @@ label.file:has(:disabled) { cursor: default; }
 .loupe-baseline { display: inline-block; width: 0; height: 0; }
 .loupe-defs { position: absolute; width: 0; height: 0; }
 @media (max-width: 1100px) {
-  .workspace { grid-template-columns: 48px auto minmax(0, 1fr) 320px; }
+  .workspace { --panel: 320px; }
 }
 /* Below 900 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
 @media (max-width: 900px) {
-  .workspace { position: relative; grid-template-columns: 48px 0 minmax(0, 1fr) 320px; }
-  .drawer-column { position: absolute; z-index: 4; top: 40px; bottom: 0; left: 48px; width: 240px; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
+  .workspace { position: relative; grid-template-columns: 48px 0 minmax(0, 1fr) var(--panel); }
+  .drawer-column { position: absolute; z-index: 4; top: 40px; bottom: 0; left: 0; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
 }
 @media (max-width: 760px) {
   .status-row { min-height: 32px; }
@@ -1075,7 +1087,7 @@ label.file:has(:disabled) { cursor: default; }
   .drawer-title, .drawer-grip { display: none !important; }
   .strip .drawer-tools { padding-right: 8px; }
   .canvas { border-radius: 0; overflow: visible; }
-  .panel-tools { position: static; margin: 0 -16px; }
+  .panel-tools { position: relative; bottom: auto; margin: 0 -16px; padding: 8px 16px; }
   .download { top: calc(var(--control) + 5px); --most: calc(100vh - var(--control) - 13px); }
   .input, .primary-button.is-wide, .picture-saves > button, .download-tab { height: var(--control); }
   .download-tab { min-width: var(--control); text-align: left; }

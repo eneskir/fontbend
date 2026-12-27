@@ -325,7 +325,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     } }, t("preview.guideNames"));
   const guideRow = h("div", { class: "guide-row" },
     h("label", { class: "guide-strength", title: t("preview.guidesOpacity") }, h("span", { class: "meta" }, t("preview.guides")), opacityInput), namesButton);
-  const guidesControl = h("div", { class: "guide-control" }, h("div", { class: "guide-slide" }, guideRow));
+  const guideSlide = h("div", { class: "guide-slide" }, guideRow);
+  const guidesControl = h("div", { class: "guide-control" }, guideSlide);
   // Folded, the step in the canvas's corner is its arrow alone; open on the first visit, then as it was left (design 24.12).
   const FOLD_KEY = "fontbend.viewOptions";
   let folded = (() => { try { return localStorage.getItem(FOLD_KEY) === "off"; } catch { return false; } })();
@@ -610,6 +611,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     new ResizeObserver(() => drawGuides()).observe(mainRow);
     new ResizeObserver(() => fitCompare()).observe(compareBox);
     new ResizeObserver(() => stage.style.setProperty("--step-width", `${guidesControl.offsetWidth}px`)).observe(guidesControl);
+    // The row's own width, so the slide goes from it to none and back at an even pace.
+    new ResizeObserver(() => guideSlide.style.setProperty("--row", `${guideRow.getBoundingClientRect().width}px`)).observe(guideRow);
   }
   return { canvas, toolbar, status: statusRow, guides: guideRow, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
 }

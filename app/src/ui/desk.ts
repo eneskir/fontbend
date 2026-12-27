@@ -6,7 +6,7 @@
 import { accentOf } from "../core/accents";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
-import { followsWeight, movesDrawn, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
+import { bringBack, followsWeight, movesDrawn, setDrawing, setFollows, setTweak, type EditorState } from "../core/editor";
 import { guideKit, guideLetters, nearLetters, withAccented } from "../core/fromBlank";
 import { kitLetters, kitText, rootOf } from "../core/kit";
 import { withDotless } from "../core/ownAccents";
@@ -94,7 +94,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     const letter = own?.letters(char, values());
     return letter ? shapesFrom(letter) : NEW;
   };
-  const aside = new Map<string, { readonly drawing: NonNullable<ReturnType<typeof drawingOf>>; readonly font: ReturnType<typeof baseFont> }>();
+  const aside = new Map<string, { readonly drawing: NonNullable<ReturnType<typeof drawingOf>>; readonly font: ReturnType<typeof baseFont>; readonly home: number | undefined }>();
   const reopen = (keep: boolean) => {
     kept = drawingOf(char) ?? null;
     const before = drawn.shapes;
@@ -279,12 +279,12 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     get laidAside() { const a = aside.get(char); return a && !drawingOf(char) && a.font === baseFont(store.get().font) ? a.drawing : null; },
     /** The letter back as it was when the font was opened, or, as it was then, as the font draws it, and from there as it was drawn. */
     reset() {
-      const c = char, was = opened.get().settings.drawings[c];
-      if (this.changedSinceOpened) { selection = NOTHING; store.update((s) => setDrawing(s, c, was!)); return; }
+      const c = char, { drawings, homes } = opened.get().settings, was = drawings[c];
+      if (this.changedSinceOpened) { selection = NOTHING; store.update((s) => bringBack(s, c, was!, homes[c])); return; }
       selection = NOTHING;
       const back = this.laidAside, drawing = drawingOf(c);
-      if (back) return store.update((s) => setDrawing(s, c, back));
-      if (drawing) { aside.set(c, { drawing, font: baseFont(store.get().font) }); store.update((s) => setDrawing(s, c, null)); }
+      if (back) return store.update((s) => bringBack(s, c, back, aside.get(c)!.home));
+      if (drawing) { aside.set(c, { drawing, font: baseFont(store.get().font), home: store.get().settings.homes[c] }); store.update((s) => setDrawing(s, c, null)); }
       else { reopen(false); tell("letter"); }
     },
     /** The room the font's own pair spacing adds between two characters. */

@@ -3,7 +3,7 @@
  * their sliders already moved (core/match, in a few workers that share the fonts). The picture stays on this page.
  */
 import type { Catalog, CatalogFont } from "../core/catalog";
-import { selectFont, setAxis } from "../core/editor";
+import { setAxis, startFont } from "../core/editor";
 import { stepFor } from "../core/sliders";
 import { valueList } from "../core/summary";
 import { t, type Key } from "../i18n";
@@ -99,7 +99,10 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
     say(t("desk.pictureReading"));
     prepare().catch(() => {}); // the search asks again and says so
     try {
-      const { canvas: drawn, gray } = await pixelsOf(blob), [reply] = await askAll({ read: gray });
+      const { canvas: drawn, gray } = await pixelsOf(blob);
+      // The workers keep the picture they got last, so an older one that took longer to read never goes there.
+      if (mine !== turn) return;
+      const [reply] = await askAll({ read: gray });
       if (mine !== turn || !reply || !("boxes" in reply)) return;
       canvas = drawn; boxes = reply.boxes; left = new Set();
       draw();
@@ -119,7 +122,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   }));
   const pick = (near: Near) => {
     const font = fontOf(near);
-    store.update((s) => Object.entries(settingsOf(near)).reduce((state, [tag, v]) => setAxis(state, tag, v), selectFont(s, font)));
+    store.update((s) => Object.entries(settingsOf(near)).reduce((state, [tag, v]) => setAxis(state, tag, v), startFont(s, font)));
     for (const b of list.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.id === near.id);
   };
   const row = (near: Near) => {

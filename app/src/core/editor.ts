@@ -29,7 +29,12 @@ export type EditorState = {
   readonly size: number | null;
   /** The name the user gave the font they are making; null keeps the suggestion. */
   readonly name: string | null;
+  /** The piece of work this is: another one for each font, link or kept font that is opened, the same for every change of it. */
+  readonly work: object;
 };
+
+/** Whether two states are the same piece of work, so what was begun in one may go into the other. */
+export const sameWork = (a: EditorState, b: EditorState): boolean => a.work === b.work && baseFont(a.font) === baseFont(b.font);
 
 /**
  * The letters a small picture of the font shows: the usual ones, or, for an alphabet drawn from nothing that lacks one
@@ -42,7 +47,7 @@ export function pictured({ font, settings }: EditorState, usual: string): string
 }
 
 export function startEditing(font: CatalogFont, sample: SampleId = "pangram"): EditorState {
-  return { font, settings: freshSettings(font), sample, text: null, size: null, name: null };
+  return { font, settings: freshSettings(font), sample, text: null, size: null, name: null, work: {} };
 }
 
 /** The size the sample shows at: the user's, else 96 px, or 48 px in a window too short for two lines of 96. */
@@ -83,7 +88,7 @@ export function selectFont(state: EditorState, font: CatalogFont): EditorState {
 }
 
 /** A new font from `font`, also when the one being edited was made from it as well. */
-export const startFont = (state: EditorState, font: CatalogFont): EditorState => ({ ...state, font, settings: freshSettings(font), name: null });
+export const startFont = (state: EditorState, font: CatalogFont): EditorState => ({ ...state, font, settings: freshSettings(font), name: null, work: {} });
 
 /**
  * Takes `char` from the catalog font `from`, or back to the font's own with null; the font becomes
@@ -131,6 +136,12 @@ export function setDrawings(state: EditorState, change: Readonly<Record<string, 
     if (drawing && weight !== null && weighs(char)) homes[char] = weight; else delete homes[char];
   }
   return changed ? withDrawings(state, drawings, homes) : state;
+}
+
+/** A drawing laid aside put back as it was, `home` and all: the weight it follows from, undefined for one that stays as drawn. */
+export function bringBack(state: EditorState, char: string, drawing: Drawing, home: number | undefined): EditorState {
+  const { [char]: _home, ...homes } = state.settings.homes;
+  return withDrawings(state, { ...state.settings.drawings, [char]: drawing }, home === undefined ? homes : { ...homes, [char]: home });
 }
 
 /** The place on the font's own Weight slider; null without one, as an alphabet of the user's own and a Weight Fontbend draws take every letter along. */

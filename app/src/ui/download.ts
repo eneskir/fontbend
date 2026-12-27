@@ -31,7 +31,7 @@ import { picturePanel } from "./picture";
 import { sheetPanel } from "./sheet";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
-import { fetchBytes, firstLookFamily, fontBytes, fontChars, forgetFont, glyphCount, loadPreview, loadStretched, sampleFamilies, startedLoad } from "./faces";
+import { fetchBytes, fontBytes, fontChars, forgetFont, glyphCount, loadPreview, loadStretched, sampleFamilies } from "./faces";
 import { MakeError, convertFont, cutFont, lineFiles, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -178,7 +178,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
       family = { ...family, [key]: box.checked };
       families.set(choicesFor, family);
       show();
-      if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
+      if (panel.matches(":popover-open")) again();
     } }) as HTMLInputElement;
     const name = h("span", { class: "option-name" }, label ? t(label) : "");
     return { box, name, el: h("label", { class: "option-row" }, box, name) };
@@ -191,7 +191,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
   const variableHint = h("p", { class: "meta" });
   const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableHint, variableList);
   let variableFor: CatalogFont | null = null;
-  const remake = () => { show(); if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); } };
+  const remake = () => { show(); if (panel.matches(":popover-open")) again(); };
   const fillVariable = (font: CatalogFont) => {
     if (variableFor === font) return;
     variableFor = font;
@@ -245,7 +245,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
       try { localStorage.setItem(INFO_KEY, JSON.stringify(info)); } catch { /* kept until the page closes */ }
       check();
       show();
-      if (panel.matches(":popover-open")) { stopWoff2(); job++; state("making"); later(); }
+      if (panel.matches(":popover-open")) again();
     });
     return h("div", { class: "info-field" }, h("label", { class: "meta", for: id }, t(label)), input, error);
   };
@@ -457,10 +457,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     if (chars?.font === font) return chars.set;
     if (reading !== font) {
       reading = font;
-      // After the font's first look, which comes first and alone (ui/preview.ts): asked beside it, the whole file
-      // held the first look back by 10 s at 50 KB/s (measured 11.12).
-      const first = startedLoad(firstLookFamily(font)) ?? Promise.resolve();
-      first.catch(() => { /* the font itself still comes */ }).then(() => fontChars(font))
+      fontChars(font)
         .then((set) => { chars = { font, set }; if (store.get().font === font) { show(); if (panel.matches(":popover-open")) side()?.changed(false); } }, () => { /* unread: no set warning */ })
         .finally(() => { if (reading === font) reading = null; });
     }
@@ -521,7 +518,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     fixedNote.hidden = !hasSliders(downloadAxes());
     // An axis kept as a slider is in the file at its own range, not at the value that breaks letters.
     const found = breakNotice(s);
-    const broken = found && !(kept.has(found.tag) && variableOffers(s.font.axes).some((a) => a.tag === found.tag)) ? found : null;
+    const broken = found && !Array.isArray(downloadAxes()[found.tag]) ? found : null;
     breakLine.hidden = holdButton.hidden = !broken;
     breakLine.textContent = broken ? breakText(broken) : "";
     // The letters the person reads and writes: the interface's and the sample's languages, and the browser's.
@@ -775,13 +772,16 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
 
   // Typing a name or moving a slider remakes the file after a short pause, only while the panel is open.
   const later = () => { clearTimeout(timer); timer = window.setTimeout(make, 250); };
+  /** The font made before is not this one any more, so nothing is packed or saved from it while the new one is waited for. */
+  const again = () => { stopWoff2(); job++; made = zip = null; state("making"); later(); };
+  panel.addEventListener("beforetoggle", (e) => { if ((e as ToggleEvent).newState === "open") show(); });
   panel.addEventListener("toggle", (e) => {
     const open = (e as ToggleEvent).newState === "open";
     button.setAttribute("aria-expanded", String(open));
     tallest = 0;
     panel.style.removeProperty("--tallest");
     savedNote.remove();
-    if (open) { show(); void faults.update(); const now = side(); if (now) now.show(); else void make(); }
+    if (open) { void faults.update(); const now = side(); if (now) now.show(); else void make(); }
     else { clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true; }
   });
   button.setAttribute("aria-expanded", "false");
@@ -799,12 +799,13 @@ export function download(store: Store, catalog: Catalog, saved: () => void): { b
     const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.wordSpacing !== before.settings.wordSpacing || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
     const other = side();
-    if (other && panel.matches(":popover-open")) { show(); other.changed(remake); return; }
+    // Closed, it is brought up to date as it opens.
+    if (!panel.matches(":popover-open")) return;
+    if (other) { show(); other.changed(remake); return; }
     if (!remake && !repack) return;
     show();
-    if (!panel.matches(":popover-open")) return;
     void faults.update();
-    if (remake) { stopWoff2(); job++; state("making"); later(); }
+    if (remake) again();
     else if (made) { zip = null; void pack(++job); }
   });
   show();

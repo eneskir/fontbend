@@ -3,7 +3,7 @@
  */
 import { grayOf, HAND_PAGES, templateSvg, type PageRead } from "../core/handwriting";
 import type { Drawings } from "../core/draw";
-import { setDrawing } from "../core/editor";
+import { sameWork, setDrawing } from "../core/editor";
 import { num, t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
@@ -49,7 +49,7 @@ export async function readPhoto(file: File, cap: number): Promise<PageRead> {
 export function handwritingRow(store: Store, capOf: () => Promise<number>, say: (text: string) => void): HTMLElement {
   const file = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true }) as HTMLInputElement;
   const take = async (files: readonly File[]) => {
-    const cap = await capOf(), drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], touching: string[] = [];
+    const before = store.get(), cap = await capOf(), drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], touching: string[] = [];
     for (const f of files) {
       say(t("hand.reading", { file: f.name }));
       try {
@@ -61,6 +61,8 @@ export function handwritingRow(store: Store, capOf: () => Promise<number>, say: 
         notes.push(t("hand.failed", { file: f.name }));
       }
     }
+    // Another font opened while they were read has no place for them.
+    if (!sameWork(store.get(), before)) return say("");
     const n = Object.keys(drawn).length;
     if (n || !notes.length) notes.unshift(t("hand.done", { n: num(n) }));
     if (touching.length) notes.push(t("hand.touching", { chars: touching.join(" ") }));

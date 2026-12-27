@@ -39,8 +39,8 @@ export type Steps = {
   readonly base: (font: CatalogFont, fill: boolean, scripts: Scripts) => Promise<Uint8Array>;
   /** The file of a catalog font letters come from. */
   readonly donor: (id: string) => Promise<Uint8Array>;
-  /** `drawn`, the letters of `font` in place, with its pairs evened out; `own`: in the empty alphabet, the letters it has been given. */
-  readonly evened: (font: Mixed, drawn: Uint8Array, own: readonly string[] | null) => Promise<Uint8Array>;
+  /** `drawn`, a font with its letters in place, with its pairs evened out; `own`: in the empty alphabet, the letters it has been given. */
+  readonly evened: (drawn: Uint8Array, own: readonly string[] | null) => Promise<Uint8Array>;
   readonly widthOf: (font: Uint8Array, what: OneWidth) => Promise<Uint8Array>;
   /** `since`: the first glyph the user added; `donor`: the font every so many letters come from. */
   readonly living: (font: Uint8Array, living: Living, since: number, donor: Uint8Array | null) => Promise<Uint8Array>;
@@ -63,7 +63,7 @@ export function inPlace(read: (file: FontFile) => Promise<Uint8Array>, fonts: re
       return made;
     },
     donor: async (id) => read(donorFile(fonts, id)),
-    evened: async (_, drawn, own) => evenFont(drawn, own ? new Set(own) : undefined),
+    evened: async (drawn, own) => evenFont(drawn, own ? new Set(own) : undefined),
     widthOf: async (font, what) => (what === "letters" ? inOneWidth(font) : evenFigures(font)),
     living: async (font, living, since, donor) => livingFont(font, living, since, donor),
   };
@@ -89,7 +89,7 @@ export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Ar
   const drawn = followAccents(tweakLetters(kit && every ? await withWeights(letters, kit, own, gids) : letters, tweaks), changed, new Set([...changed, ...ready]), plain);
   // An alphabet made from numbers brings its own pair spacing; the user's is added to it, as to any font's.
   const even = cell ? withCells(withSpaces(drawn), cell) : kit ? withKitPairs(withSpaces(drawn), kitPairs(kit, own, drawings, pairing.even), every ? await otherPairs(kit, own, pairing.even) : undefined)
-    : pairing.even ? await steps.evened(font.mixed, drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
+    : pairing.even ? await steps.evened(drawn, base.local?.sha256 === BLANK_SHA256 ? [...changed] : null) : drawn;
   const spaced = oneWidth ? await steps.widthOf(even, "letters") : figures ? await steps.widthOf(even, "figures") : even;
   const paired = kernLetters(spaced, pairing.accents ? followedIn(spaced, kerns) : kerns), kerned = coding ? codingFont(paired, coding) : paired;
   if (!living) return kerned.slice();

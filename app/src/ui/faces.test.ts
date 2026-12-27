@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FontFile } from "../core/catalog";
-import { fontBytes, onArrival } from "./faces";
+import { fontBytes, loadFirstLook, onArrival } from "./faces";
 
 /** The smallest file that reads as a font with sliders: one empty fvar table. */
 const BYTES = [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, ...new TextEncoder().encode("fvar"), 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0];
@@ -34,6 +34,23 @@ describe("fontBytes", () => {
     expect(a).toHaveLength(0);
     expect([...b]).toEqual(BYTES);
     expect([...(await fontBytes(f))]).toEqual(BYTES);
+  });
+
+  it("waits for the font's first look, asked for later in the same turn, and goes on without one that failed", async () => {
+    vi.stubGlobal("FontFace", class { load = async () => this; });
+    vi.stubGlobal("document", { baseURI: "https://example.test/", fonts: { add: () => {} } });
+    for (const status of [200, 503]) {
+      asked.mockClear();
+      let answer!: (r: Response) => void;
+      asked.mockImplementation((url) => (url.includes("first") ? new Promise((r) => (answer = r)) : Promise.resolve(whole())));
+      const upright = file(`late${status}`), font = { id: `late${status}`, axes: [], files: { upright }, firstLook: { path: `catalog/first${status}.woff2` } };
+      const bytes = fontBytes(upright), look = loadFirstLook(font as never).catch(() => "failed");
+      await new Promise((r) => setTimeout(r, 20));
+      expect(asked.mock.calls.map(([u]) => u)).toEqual([`https://example.test/catalog/first${status}.woff2`]);
+      answer(status === 200 ? whole() : new Response(null, { status }));
+      expect([...(await bytes)]).toEqual(BYTES);
+      await look;
+    }
   });
 
   it("asks again after a request that failed", async () => {

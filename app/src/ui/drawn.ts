@@ -4,12 +4,12 @@ import { axisValues, variationSettings, type EditorState } from "../core/editor"
 import type { Glyph } from "../core/glyf";
 import { stemWidth } from "../core/summary";
 import { variableGlyph } from "../core/variation";
-import { stretchedFont } from "./faces";
+import { letGoWithFont, stretchedFont } from "./faces";
 
 type GlyphAt = (values: Readonly<Record<string, number>>) => Glyph;
 
 /** H as each stretched font draws it, read once the font has arrived; null when it has no plain H. */
-const letters = new Map<string, GlyphAt | null>();
+const letters = letGoWithFont(new Map<string, GlyphAt | null>());
 
 /** Reads H from the font's stretched file, once; resolves when the values below can balance it. */
 export const loadStems = (font: CatalogFont) =>

@@ -158,8 +158,6 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   lineSample.append(linePath);
   lineSample.toggleAttribute("hidden", true);
   lineRow.el.append(lineSample);
-  // What the SIL license allows, for a font that has it.
-  const licenseLine = h("p", { class: "meta license-line" }, t("download.licenseLine"));
   // What a font's download holds beside the font itself, by its upright's id: its family, its own axes kept as sliders, by tag
   // (core/family), and the range each spans in the file until the page closes, the whole axis when none is set.
   const families = familyChoices(), sliders = sliderChoices(), rangesOf = new Map<string, Record<string, readonly [number, number]>>();
@@ -189,8 +187,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   const familyCount = h("p", { class: "meta" }), familyLinked = h("p", { class: "meta", hidden: true }), familyDrawn = h("p", { class: "meta", hidden: true }, t("download.familyDrawn"));
   const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("div", { class: "option-list" }, weightsRow.el, italicsRow.el), familyCount, familyLinked, familyDrawn);
   const variableList = h("div", { class: "option-list" });
-  const variableHint = h("p", { class: "meta" });
-  const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableHint, variableList);
+  const variableNote = h("p", { class: "meta" }, t("download.variableEffect"));
+  const variableField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.variable")), variableNote, variableList);
   let variableFor: CatalogFont | null = null;
   const remake = () => { show(); if (panel.matches(":popover-open")) again(); };
   const fillVariable = (font: CatalogFont) => {
@@ -252,7 +250,6 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   };
   const infoBox = h("details", { class: "fold font-info" },
     h("summary", { class: "label" }, t("download.info")),
-    h("p", { class: "meta" }, t("download.infoNote")),
     infoField("designer", "download.designer", { maxlength: "80" }),
     infoField("url", "download.url", { maxlength: "200", inputmode: "url", placeholder: "https://" }, { test: ADDRESS, text: "download.urlBad" }),
     infoField("version", "download.version", { maxlength: "8", inputmode: "decimal", placeholder: "1.0" }, { test: VERSION, text: "download.versionBad" }));
@@ -306,7 +303,6 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   const licenseRow = h("li", { class: "file is-locked" }, h("span", { class: "lock", "aria-hidden": "true" }), h("span", { class: "file-name" }, "OFL.txt"), h("span", { class: "meta" }, t("download.required")), licenseSize);
   const licenseTitle = h("summary", { class: "label" });
   const licenseBody = h("p", {});
-  const signature = h("p", { class: "meta" }, t("download.signature"));
   const [before = "", after = ""] = t("download.fullLicense").split("{link}");
   const fullLicense = h("p", { class: "meta" }, before, h("a", { href: "https://openfontlicense.org", target: "_blank", rel: "noopener" }, "openfontlicense.org"), after);
   const progressText = h("p", { class: "meta" });
@@ -351,16 +347,14 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
       // Where the files go next, per program, for a first-time user (persona round 20.12).
       h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")),
         h("ul", { class: "meta" }, wordHelp, ...(["mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
-      licenseLine,
-      copyCss, cssView, saveProject,
-      h("p", { class: "meta" }, t("download.projectHint"))),
+      copyCss, cssView, saveProject),
     variableField,
     familyField,
     h("div", { class: "download-field" }, h("label", { class: "meta", for: "characters" }, t("download.characters")), h("span", { class: "select-field" }, subsetSelect), subsetTextField),
     check.row,
     faults.row,
     infoBox,
-    h("details", { class: "fold license" }, licenseTitle, licenseBody, signature, fullLicense));
+    h("details", { class: "fold license" }, licenseTitle, licenseBody, fullLicense));
   const foot = h("div", { class: "download-foot" }, progress, notice, problems, save);
   const main = h("div", { class: "download-main", id: "download-font", role: "tabpanel", "aria-labelledby": "download-tab-font" }, body, foot);
   // A line over the foot while fields are hidden under it, so a cut field does not read as the window's end.
@@ -496,7 +490,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     italicsRow.box.checked = family.italics;
     fillVariable(s.font);
     variableList.hidden = !!s.settings.effect;
-    variableHint.textContent = t(s.settings.effect ? "download.variableEffect" : "download.variableHint");
+    variableNote.hidden = !s.settings.effect;
     const all = members(), { weight, linked } = all[0]!;
     const said = madeNames(s.font, s.name ?? "", source().axes, downloadAxes(), lookOf(s.settings), fontInfo(info), weight, linked), alone = all.length === 1 && !!s.name;
     names = alone ? titled(said) : said;
@@ -541,7 +535,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
     const license = s.font.local?.license ?? "ofl";
     licenseRow.hidden = !isOfl(s.font);
-    signature.hidden = fullLicense.hidden = licenseLine.hidden = license === "unknown" || license === "own";
+    fullLicense.hidden = license === "unknown" || license === "own";
     const hint = nameHint(s.font);
     nameHintLine.textContent = hint ?? "";
     nameHintLine.hidden = !hint;

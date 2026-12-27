@@ -368,7 +368,6 @@ hr.menu-rule { margin: 4px 0; }
 .section > .panel-head.is-sub > h3 { flex: 1; min-width: 0; white-space: normal; }
 .use-help { margin: 4px 0; }
 .css-code { margin: 6px 0 0; padding: 8px; max-height: 160px; overflow: auto; font: 12px/16px var(--mono); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre; }
-.license-line { margin: 4px 0; }
 .slider-more { display: none; }
 /* One triangle for all that opens in the Download window, the panel sections' own. */
 .use-help > summary, .fold summary { display: flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 500; cursor: pointer; list-style: none; }

@@ -40,7 +40,7 @@ export function copyLinkButton(store: Store): HTMLButtonElement {
  * doesn't open it again. Returns the band, empty until a link opens; a link pasted into this tab
  * later opens too. A link starts a new entry in My fonts, so it never writes over the user's own.
  */
-export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, "detach" | "count">): { readonly banner: HTMLElement; readonly open: () => boolean } {
+export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, "detach">): { readonly banner: HTMLElement; readonly open: () => boolean } {
   const title = h("p", { class: "label" });
   const body = h("p", { class: "banner-body" });
   const code = h("span", { class: "meta notice-code" }, t("common.code", { code: "FB-LINK-01" }));
@@ -49,19 +49,19 @@ export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, 
   const banner = h("section", { class: "banner", "aria-label": t("share.label"), hidden: true }, h("div", { class: "banner-texts" }, title, body), reset, close);
   const hide = () => { banner.hidden = true; };
 
-  const show = (opened: Opened, hadFonts: boolean) => {
-    const family = store.get().font.family, kept = hadFonts ? ` ${t("share.kept")}` : "";
+  const show = (opened: Opened) => {
+    const family = store.get().font.family;
     banner.classList.toggle("is-damaged", opened.kind === "damaged");
     reset.hidden = !(opened.kind === "shared" && opened.changes > 0);
     switch (opened.kind) {
       case "shared":
         title.textContent = t("share.opened");
-        body.textContent = (opened.changes ? tn("share.changes", opened.changes, { family }) : t("share.asDesigned", { family })) + kept;
+        body.textContent = opened.changes ? tn("share.changes", opened.changes, { family }) : t("share.asDesigned", { family });
         break;
       case "older": {
         const names = opened.skipped.map(axisLabel);
         title.textContent = t("share.older");
-        body.textContent = tn("share.gone", names.length, { axes: listText(names), family }) + kept;
+        body.textContent = tn("share.gone", names.length, { axes: listText(names), family });
         break;
       }
       case "newer":
@@ -86,11 +86,10 @@ export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, 
     if (!text) return false;
     history.replaceState(null, "", location.pathname + location.search);
     const { state, opened } = openLink(allFonts(catalog), text);
-    const hadFonts = mine.count() > 0;
     mine.detach();
     // The sample text and size stay as the user left them.
     store.update((s) => ({ ...s, font: state.font, settings: state.settings, name: null }));
-    show(opened, hadFonts);
+    show(opened);
     return true;
   };
   window.addEventListener("hashchange", () => void knowFonts(catalog, [location.hash.slice(1)]).then(open));

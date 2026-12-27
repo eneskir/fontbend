@@ -200,8 +200,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     h("button", { class: "menu-action", type: "button", onclick: pick(blank) }, h("span", { class: "icon-text icon-blank", "aria-hidden": "true" }, "A"), t("mine.blank")),
     h("button", { class: "menu-action", type: "button", onclick: pick(alphabet) }, h("span", { class: "icon icon-sliders", "aria-hidden": "true" }), t("mine.alphabet")),
     h("hr", { class: "menu-rule" }),
-    h("p", { class: "meta menu-note" }, `${t("open.formats", { size: MB(OPEN_MAX) })} ${t("open.orDrop")}`),
-    h("p", { class: "meta menu-note" }, t("open.allowedOnly")),
+    h("p", { class: "meta menu-note" }, t("open.formats", { size: MB(OPEN_MAX) })),
   ], "text-button new-font");
 
   const rowsBox = h("div", { class: "mine-list" });
@@ -269,8 +268,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     }
     const rows = listed();
     if (rows.length === 0) {
-      rowsBox.replaceChildren(h("div", { class: "mine-empty" }, h("p", { class: "label" }, t("mine.empty")),
-        h("p", { class: "banner-body" }, t("mine.emptyBody"))));
+      rowsBox.replaceChildren(h("div", { class: "mine-empty" }, h("p", { class: "label" }, t("mine.empty"))));
       return;
     }
     const states = new Map(rows.map(({ e, s }) => [e.id, s]));

@@ -52,7 +52,7 @@ export function scriptsSection(store: Store, catalog: readonly CatalogFont[]): H
         sync();
       });
     }
-    const family = sampleFamilies(state.font), axes = drawnSettings(state);
+    const family = sampleFamilies(state), axes = drawnSettings(state);
     for (const { id, on, from, line, more } of rows) {
       on.checked = !!scripts[id];
       more.hidden = !scripts[id];

@@ -27,7 +27,7 @@ import { glyphData, type Glyph } from "./glyf";
 import { flatten } from "./flatten";
 import { widenGvar, type Written } from "./gvar";
 import { widenGdef } from "./layout";
-import { DOTG, DOTP, DOTS, DOTZ } from "./axis";
+import { DOTG, DOTP, DOTS, DOTZ, HEIGHT_AXES } from "./axis";
 import { ONE, STRAIGHT, fvarTags, grown, lsbOffset, sideSpan, withNewAxes, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple, pointCount, readSource } from "./transform";
@@ -99,10 +99,12 @@ function places(tuples: readonly Tuple[], axes: number, halves: readonly (readon
 /**
  * The lift for one glyph: how much each tuple's deltas grow on the dot's points along y, or null
  * when the dot keeps clear everywhere. Throws nothing: a dot it cannot keep clear is left as drawn.
+ * `ridden`: the axes on which the dot moves with its letter, so its gap stays.
  */
-function lifts(glyph: Glyph, tuples: readonly Tuple[], axes: number, parts: Parts, halves: readonly (readonly number[])[] | null = null): number[] | null {
+function lifts(glyph: Glyph, tuples: readonly Tuple[], axes: number, parts: Parts, ridden: readonly number[], halves: readonly (readonly number[])[] | null = null): number[] | null {
   const want = KEEP * gap(glyph, parts);
-  const deltas = tuples.map((t) => deltasFor(t, glyph)), dy = deltas.map((d) => d[1]);
+  const none = glyph.points.map(() => 0);
+  const deltas = tuples.map((t) => (ridden.some((k) => t.peak[k] !== 0) ? [none, none] as const : deltasFor(t, glyph))), dy = deltas.map((d) => d[1]);
   const low = parts.dot.reduce((a, b) => (glyph.points[b]!.y < glyph.points[a]!.y ? b : a));
   const xs = parts.dot.map((i) => glyph.points[i]!.x);
   const under = parts.body.filter((i) => glyph.points[i]!.x >= Math.min(...xs) && glyph.points[i]!.x <= Math.max(...xs));
@@ -283,8 +285,8 @@ function dotMarkGlyphs(tables: Map<string, Uint8Array>): number[] {
   return [...marks];
 }
 
-/** The font with the DOTP, DOTG, DOTZ and DOTS axes, or null when it has no i or j whose dot is a contour of its own. */
-export function letterDots(font: Uint8Array): Uint8Array | null {
+/** The font with the DOTP, DOTG, DOTZ and DOTS axes, or null when it has no i or j whose dot is a contour of its own. `drawn`: the axes Fontbend drew on it. */
+export function letterDots(font: Uint8Array, drawn: readonly string[] = []): Uint8Array | null {
   const tables = readTables(font);
   const fvar = tables.get("fvar"), gvar = tables.get("gvar"), cmap = tables.get("cmap"), maxp = tables.get("maxp"), head = tables.get("head");
   if (!fvar || !gvar || !cmap || !maxp || !head) return null;
@@ -304,6 +306,7 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
   const dotted = dottedGlyphs(tables);
   // Each axis's slider halfway to either end, normalized as the font maps it: where a mark is checked between the corners.
   const norm = normalizer(tables), tags = fvarTags(fvar), ends = axisEnds(fvar);
+  const ridden = HEIGHT_AXES.flatMap((a) => (drawn.includes(a.tag) ? [tags.indexOf(a.tag)] : []));
   const halfway = tags.map((tag, k) => [ends[k]![0], ends[k]![2]].map((end) => norm({ [tag]: (end + ends[k]![1]) / 2 })[k]!));
   for (const g of dotted) {
     const data = glyphData(tables, g);
@@ -324,7 +327,7 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
     if (flat) writeFlat(g, data!, glyph, tuples);
     const dot = parts.dot;
     const moves = dotMoves(glyph, [dot], em, at, axes);
-    const lift = lifts(glyph, tuples, axes, parts);
+    const lift = lifts(glyph, tuples, axes, parts, ridden);
     added.set(g, lift ? [...moves, ...keepClear(tuples, lift, dot, axes, total)] : moves);
   }
   // The dots of ä, ö, ü, ė and their capitals: the mark glyphs they are drawn of move, so every letter built of them follows.
@@ -350,7 +353,7 @@ export function letterDots(font: Uint8Array): Uint8Array | null {
     const g0 = gap(f.glyph, parts);
     if (!(g0 > 0 && g0 < Infinity)) continue;
     // A mark that would have to fly off its letter to stay clear somewhere is left as drawn.
-    const lift = lifts(f.glyph, f.tuples, axes, parts, halfway);
+    const lift = lifts(f.glyph, f.tuples, axes, parts, ridden, halfway);
     if (!lift || Math.max(...lift) > MOST_LIFT * em) continue;
     writeFlat(g, data, f.glyph, f.tuples);
     // Flattened, the letter no longer follows its mark glyph: a dotted mark's moves come along.

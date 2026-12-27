@@ -500,7 +500,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
     preview.textContent = names.family;
-    preview.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
+    preview.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s)}`;
     if (named !== s.font.id) nameIn(s.font);
     preview.style.fontVariationSettings = drawnSettings(s);
     preview.style.fontFeatureSettings = featureSettings(s);

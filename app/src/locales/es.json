@@ -195,6 +195,7 @@
   "closeUp.auto": "Auto",
   "closeUp.close": "Cerrar la vista de cerca",
   "adjust.keys": "Las flechas mueven 1 paso, con Mayús 10, con {key} 0,1. Inicio y Fin van a los extremos.",
+  "adjust.heights": "Alturas",
   "adjust.dots": "Ajustar los puntos de las letras",
   "adjust.dotsTitle": "Puntos de las letras",
   "adjust.on": "sí",

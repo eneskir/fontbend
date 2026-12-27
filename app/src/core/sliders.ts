@@ -1,4 +1,4 @@
-import type { Axis } from "./axis";
+import { HEIGHT_AXES, type Axis } from "./axis";
 import type { CatalogFont } from "./catalog";
 import { MESSAGES, num, t, withUnit, type Key } from "../i18n";
 
@@ -30,9 +30,16 @@ export function cardAxis(b: BigSlider): { axis: Axis; sign: 1 | -1 } {
   return b.flip ? { axis: flipped(b.axis), sign: -1 } : { axis: b.axis, sign: 1 };
 }
 
-/** The axes under Font axes: the font's own, less those the big sliders show. */
+/** The axes under Font axes: the font's own, less those the big sliders and the heights show. */
 export function fontAxes(font: CatalogFont): Axis[] {
-  return font.axes.filter((a) => !a.synthetic && !BIG_SLIDERS.some((s) => s.tag === a.tag));
+  return font.axes.filter((a) => !a.synthetic && !BIG_SLIDERS.some((s) => s.tag === a.tag) && !HEIGHTS.includes(a.tag));
+}
+
+const HEIGHTS: readonly string[] = [...HEIGHT_AXES.map((a) => a.tag), "YTFI"];
+
+/** The heights of the letters and figures: the font's own axes for them, else those Fontbend adds. */
+export function heightAxes(font: CatalogFont): Axis[] {
+  return HEIGHTS.flatMap((tag) => font.axes.find((a) => a.tag === tag) ?? []);
 }
 
 /**

@@ -195,6 +195,7 @@
   "closeUp.auto": "Auto",
   "closeUp.close": "Fermer le gros plan",
   "adjust.keys": "Les flèches avancent de 1 pas, de 10 avec Maj, de 0,1 avec {key}. Origine et Fin vont aux extrémités.",
+  "adjust.heights": "Hauteurs",
   "adjust.dots": "Ajuster les points des lettres",
   "adjust.dotsTitle": "Points des lettres",
   "adjust.on": "activé",

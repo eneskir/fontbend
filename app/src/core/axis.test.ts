@@ -18,10 +18,10 @@ describe("reach", () => {
 describe("withSynthetic", () => {
   it("adds the axes a font lacks after its own, and folds serifs only in a serif font", () => {
     const tags = (axes: readonly Axis[]) => axes.map((a) => `${a.tag} ${a.min}..${a.max}${a.synthetic ? ` ${a.synthetic}` : ""}`);
-    expect(tags(withSynthetic([weight], true))).toEqual(["wght 100..1000", "wdth 75..125 map", "slnt -12..0 map", "SERF -100..100 drawn", "SOFT 0..100 drawn", "DOTP 0..1 switch", "DOTG -100..200 dot", "DOTZ 50..200 dot", "DOTS 0..100 dot"]);
-    expect(withSynthetic([weight], false).at(-6)).toEqual({ ...SERF, min: 0 });
+    expect(tags(withSynthetic([weight], true))).toEqual(["wght 100..1000", "wdth 75..125 map", "slnt -12..0 map", "SERF -100..100 drawn", "SOFT 0..100 drawn", "DOTP 0..1 switch", "DOTG -100..200 dot", "DOTZ 50..200 dot", "DOTS 0..100 dot", "YTUC 75..130 drawn", "YTLC 75..120 drawn", "YTAS 88..130 drawn", "YTDE 60..150 drawn"]);
+    expect(withSynthetic([weight], false).find((a) => a.tag === "SERF")).toEqual({ ...SERF, min: 0 });
     const ownSoftness: Axis = { tag: "SOFT", min: 0, default: 0, max: 100 };
-    expect(withSynthetic([weight, slant, ownSoftness], true).map((a) => a.tag)).toEqual(["wght", "slnt", "SOFT", "wdth", "SERF", "DOTP", "DOTG", "DOTZ", "DOTS"]);
+    expect(withSynthetic([weight, slant, ownSoftness], true).map((a) => a.tag)).toEqual(["wght", "slnt", "SOFT", "wdth", "SERF", "DOTP", "DOTG", "DOTZ", "DOTS", "YTUC", "YTLC", "YTAS", "YTDE"]);
   });
 
   it("lets a drawn axis reach only its own ends", () => {

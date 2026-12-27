@@ -179,7 +179,7 @@ describe("the family of an alphabet made from numbers", () => {
     if (!("file" in read)) throw new Error("not read");
     const blank = openedFont(read.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blob:blank", oflTemplate: "" });
     const drawn = withOwn(blank, { drawings: { a: { d: "M0 0L100 0L100 500Z", advance: 300 } } });
-    expect(variableOffers(slidingFont(drawn).axes).map((a) => a.tag)).toEqual(["wght", "SERF", "SOFT"]);
+    expect(variableOffers(slidingFont(drawn).axes).map((a) => a.tag)).toEqual(["wght", "SERF", "SOFT", "YTUC", "YTLC", "YTAS", "YTDE"]);
     expect(new Set(drawn.axes.map((a) => a.tag)).size).toBe(drawn.axes.length);
   });
 

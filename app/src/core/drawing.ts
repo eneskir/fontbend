@@ -1,6 +1,6 @@
 /**
- * Serifs and Softness for the font on show: the preview draws them in a worker the first time either
- * moves, once per font. A start is a new object each time, so an answer can tell whether it still
+ * The axes Fontbend draws on the font on show, Serifs, Softness and the heights: the preview draws them in a worker
+ * the first time one moves, once per font. A start is a new object each time, so an answer can tell whether it still
  * belongs to the current drawing.
  */
 export type Drawing =
@@ -11,7 +11,7 @@ export type Drawing =
   | { readonly kind: "failed"; readonly final: boolean };
 
 export type DrawingEvent =
-  /** The settings were read: `wanted` while Serifs or Softness is moved, `drawnMoved` when this change moved one of them. */
+  /** The settings were read: `wanted` while a drawn axis is moved, `drawnMoved` when this change moved one. */
   | { readonly type: "settings"; readonly wanted: boolean; readonly drawnMoved: boolean }
   | { readonly type: "done" }
   | { readonly type: "failed"; readonly final: boolean };

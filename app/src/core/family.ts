@@ -77,7 +77,7 @@ export function familySettings(axes: readonly Axis[], settings: Settings, choice
 }
 
 /**
- * The axes a download can keep as sliders: the font's own, and Serifs and Softness, which Fontbend draws as
+ * The axes a download can keep as sliders: the font's own, and Serifs, Softness and the heights, which Fontbend draws as
  * real axes. The other added axes (a Width the font lacks, the dots) are drawn at one value.
  */
 export const variableOffers = (axes: readonly Axis[]): readonly Axis[] => axes.filter((a) => (a.synthetic === undefined || a.synthetic === "drawn") && a.min < a.max);

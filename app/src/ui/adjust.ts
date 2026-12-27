@@ -23,7 +23,7 @@ import { readTables } from "../core/sfnt";
 import { letterOptions, type LetterOption } from "../core/options";
 import { figureOffer } from "../core/figures";
 import { oneWidthOffer } from "../core/oneWidth";
-import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes } from "../core/sliders";
+import { axisCode, axisLabel, bigSliders, cardAxis, fontAxes, heightAxes } from "../core/sliders";
 import { num, t, tn, type Key } from "../i18n";
 import type { Store } from "../store";
 import { alphabetSection } from "./alphabet";
@@ -36,7 +36,7 @@ import { codingSection } from "./coding";
 import { scriptsSection } from "./scripts";
 import { donorFonts, donorOptions, onLibrary } from "./library";
 import { livingSection } from "./living";
-import { fontBytes, fontPaired, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
+import { fontBytes, fontChars, fontPaired, fontUneven, hasLetterDots, loadPreview, previewFamily, sampleFamilies } from "./faces";
 import { unevenList } from "./uneven";
 
 const FOLDS_KEY = "fontbend.openSections";
@@ -130,7 +130,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     const s = store.get();
     for (const { id, letters } of startTiles) {
       const at = applyStart(s, id);
-      letters.style.fontFamily = sampleFamilies(s.font);
+      letters.style.fontFamily = sampleFamilies(s);
       letters.style.fontVariationSettings = drawnSettings(at);
       letters.style.fontFeatureSettings = featureSettings(at) || "normal";
       letters.style.letterSpacing = spacingStyle(at).letterSpacing;
@@ -148,6 +148,8 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const axesHead = h("div", { class: "panel-head is-sub" }, axesTitle, axesOwner);
   const expert = h("div", { class: "axis-list" });
   const axesBox = h("div", { class: "own-axes" }, axesHead, expert);
+  const heightList = h("div", { class: "axis-list" });
+  const heightsBox = h("div", { class: "heights" }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("adjust.heights"))), heightList);
   // What the ruler's marks mean; the red one only where a big slider has it.
   const mark = (cls: string, key: Key) => h("span", {}, h("i", { class: cls, "aria-hidden": "true" }), t(key));
   const breaks = mark("legend-break", "adjust.legendBreaks");
@@ -530,7 +532,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     const letters = h("span", { class: "start-letters", "aria-hidden": "true" }, "Agra");
     const tile = h("button", { class: "start", type: "button", onclick: () => store.update((s) => setEffect(s, id && (lastValues.get(id) ?? startingEffect(id)))) }, letters, h("span", { class: "start-name" }, t(`effect.${id ?? "none"}`)));
     let family: string | null = null;
-    const plain = () => { letters.style.fontFamily = `${family ? `"${family}", ` : ""}${sampleFamilies(store.get().font)}`; };
+    const plain = () => { letters.style.fontFamily = `${family ? `"${family}", ` : ""}${sampleFamilies(store.get())}`; };
     const face = id && effectFace((f) => { family = f; plain(); });
     return { id, tile, plain, letters, draw: (s: EditorState) => face?.({ state: setEffect(s, TILE[id!]), text: pictured(s, "Agra") }) };
   });
@@ -599,7 +601,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     drawTiles();
   };
   effectsBox.addEventListener("click", (e) => { if ((e.target as Element).closest(".fold-button")) drawTiles(); });
-  const [alphabet, starts, ...sections] = foldable([[alphabetSection(store), "alphabet"], [startsBox, "starts"], [effectsBox, "effects"], [livingSection(store, catalog), "living"], [codingSection(store), "coding"], [scriptsSection(store, catalog.fonts), "scripts"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
+  const [alphabet, starts, ...sections] = foldable([[alphabetSection(store), "alphabet"], [startsBox, "starts"], [heightsBox, "heights"], [effectsBox, "effects"], [livingSection(store, catalog), "living"], [codingSection(store), "coding"], [scriptsSection(store, catalog.fonts), "scripts"], [dots, "dots"], [optionsBox, "options"], [spacingBox, "spacing"], [mixBox, "mix"], [drawBox, "draw"], [tweakBox, "tweak"], [kernBox, "kern"], [axesBox, "axes"]]);
   const panel = h("section", { class: "panel", "aria-labelledby": "adjust-title" },
     h("div", { class: "panel-head" }, h("h2", { id: "adjust-title", class: "title" }, t("adjust.title")), reset),
     alphabet!, starts!, italicRow,
@@ -664,6 +666,18 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       sliders.push({ tag: a.tag, sign: 1, s });
       expert.append(s.el);
     }
+    heightList.replaceChildren();
+    const rows = heightAxes(state.font).map((a) => {
+      const s = slider({ label: axisLabel(a.tag), axis: a, unit: a.synthetic ? "%" : "", showRange: true, onInput: (v) => store.update((st) => setAxis(st, a.tag, v)) });
+      sliders.push({ tag: a.tag, sign: 1, s });
+      heightList.append(s.el);
+      return { s, letter: a.tag === "YTUC" ? 0x48 : 0x78 };
+    });
+    heightsBox.hidden = rows.length === 0;
+    fontChars(state.font).then((has) => {
+      for (const { s, letter } of rows) s.el.hidden = !has.has(letter);
+      if (store.get().font === state.font) heightsBox.hidden = rows.every((r) => r.s.el.hidden);
+    }, () => {});
     axesBox.hidden = own.length === 0;
     axesCount.textContent = String(own.length);
     // Read aloud, the title and the count beside it would run together ("Font axes10").
@@ -687,7 +701,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       // Where every letter has one width the space keeps it too.
       spacing.words.el.hidden = wordSpacingShare(state, spacing.columns) === 0;
     }
-    const family = sampleFamilies(state.font), axes = drawnSettings(state);
+    const family = sampleFamilies(state), axes = drawnSettings(state);
     for (const { tag, box, letters } of optionRows) {
       box.checked = state.settings.options.includes(tag);
       for (const l of letters) { l.style.fontFamily = family; l.style.fontVariationSettings = axes; }

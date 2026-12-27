@@ -195,6 +195,7 @@
   "closeUp.auto": "Авто",
   "closeUp.close": "Закрыть крупный план",
   "adjust.keys": "Стрелки сдвигают на 1 шаг, с Shift на 10, с {key} на 0,1. Home и End ведут к краям.",
+  "adjust.heights": "Высота",
   "adjust.dots": "Настроить точки букв",
   "adjust.dotsTitle": "Точки букв",
   "adjust.on": "вкл.",

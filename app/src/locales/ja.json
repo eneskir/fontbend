@@ -190,6 +190,7 @@
   "closeUp.auto": "自動",
   "closeUp.close": "拡大表示を閉じる",
   "adjust.keys": "矢印キーで1、Shiftで10、{key}で0.1ずつ動きます。HomeとEndで両端へ。",
+  "adjust.heights": "高さ",
   "adjust.dots": "文字の点を調整",
   "adjust.dotsTitle": "文字の点",
   "adjust.on": "オン",

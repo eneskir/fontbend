@@ -1,8 +1,8 @@
 /**
  * Surprise: new values for the font's sliders, each inside the range where no letter breaks, so a
- * surprise is always a font one could download. The dots and their switch are left as they are.
+ * surprise is always a font one could download. The dots, their switch and the added heights are left as they are.
  */
-import type { Axis } from "./axis";
+import { HEIGHT_AXES, type Axis } from "./axis";
 import type { EditorState } from "./editor";
 import { setAxis } from "./editor";
 
@@ -17,8 +17,8 @@ export function safeRange(a: Axis): [number, number] {
 /** A value with the steps a slider shows: whole numbers, or tenths for an axis narrower than 10. */
 const stepped = (v: number, span: number) => (span < 10 ? Math.round(v * 10) / 10 : Math.round(v));
 
-/** The axes a surprise may move: every slider but the dots and their switch. */
-export const surpriseAxes = (state: EditorState): readonly Axis[] => state.font.axes.filter((a) => a.synthetic !== "switch" && a.synthetic !== "dot");
+/** The axes a surprise may move: every slider but the dots, their switch and the added heights. */
+export const surpriseAxes = (state: EditorState): readonly Axis[] => state.font.axes.filter((a) => a.synthetic !== "switch" && a.synthetic !== "dot" && !(a.synthetic && HEIGHT_AXES.some((h) => h.tag === a.tag)));
 
 /**
  * `random` returns numbers in [0, 1), as Math.random; a test passes a seeded one. A pick that lands on the font as it

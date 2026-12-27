@@ -6,6 +6,7 @@ import { hasPairs } from "../core/kern";
 import type { WidthReply, WidthRequest } from "./width.worker";
 import { fillFont } from "../core/fill";
 import { takenChars } from "../core/accents";
+import { drawnNow, type EditorState } from "../core/editor";
 import { mixedAt } from "../core/mixing";
 import { scriptsText, type Script, type Scripts } from "../core/scripts";
 import type { ScriptReply, ScriptRequest } from "./scripts.worker";
@@ -194,10 +195,10 @@ const stretchWorker = () => jobWorker<StretchReply, Stretched>(
   (r) => ("bytes" in r ? { font: r.bytes.buffer as ArrayBuffer, dotted: r.dotted } : new StretchError(r.error)),
   () => new StretchError("the stretching worker stopped"),
 );
-// Two workers, so drawing Serifs and Softness for one font never holds up stretching the next.
+// Two workers, so drawing axes for one font never holds up stretching the next.
 const stretchJob = stretchWorker(), drawJob = stretchWorker();
-const job = (font: CatalogFont, draw: boolean) => fontBytes(font.files.upright)
-  .then((b) => (draw ? drawJob : stretchJob)({ bytes: b, axes: font.axes, category: font.category, draw }, [b.buffer]));
+const job = (font: CatalogFont, drawn: readonly string[]) => fontBytes(font.files.upright)
+  .then((b) => (drawn.length ? drawJob : stretchJob)({ bytes: b, axes: font.axes, category: font.category, drawn }, [b.buffer]));
 
 /** The font's first look, every axis and the letters of the Latin samples (scripts/build-catalog.py), while the font itself comes. */
 export const firstLookFamily = (font: CatalogFont) => `fb-fl-${font.id}`;
@@ -211,41 +212,58 @@ export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } 
 export const previewFamily = (font: CatalogFont) => `fb-${font.id}`;
 export const loadPreview = (font: CatalogFont) => load(previewFamily(font), () => fontBytes(font.files.upright), false, weights(font));
 
-const stretchedBytes = new Map<string, Promise<Stretched>>(), drawnBytes = new Map<string, Promise<Stretched>>();
+const stretchedBytes = new Map<string, Promise<Stretched>>();
+/** The fonts with axes of Fontbend's drawn, by the font's id and the axes drawn on it. */
+const drawnBytes = new Map<string, Map<string, Promise<Stretched>>>();
+/** The axes to ask a drawn font for: those of one made already that has them all, else `drawn` alone. */
+const madeWith = (font: CatalogFont, drawn: readonly string[]): string => {
+  const own = drawnBytes.get(font.id), key = drawn.join();
+  return own?.has(key) ? key : [...own?.keys() ?? []].find((k) => { const has = k.split(","); return drawn.every((t) => has.includes(t)); }) ?? key;
+};
+const drawnFont = (font: CatalogFont, drawn: readonly string[]) => {
+  const own = drawnBytes.get(font.id) ?? new Map<string, Promise<Stretched>>(), key = madeWith(font, drawn);
+  drawnBytes.set(font.id, own);
+  return once(own, key, () => job(font, key.split(",")));
+};
 
 /** The stretched font's bytes, made once per font, for the preview. */
-export const stretchedFont = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, false)).then((s) => s.font);
+export const stretchedFont = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, [])).then((s) => s.font);
 
 /** Whether the font has dots of its own that the dot sliders move (core/dots), from the stretched font the preview makes. */
-export const hasLetterDots = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, false)).then((s) => s.dotted !== null, () => false);
+export const hasLetterDots = (font: CatalogFont) => once(stretchedBytes, font.id, () => job(font, [])).then((s) => s.dotted !== null, () => false);
 
 /**
- * The stretched font with the letter-dot axes that the preview made or is making, with Serifs and
- * Softness drawn or not, for the download to pin instead of making it again (core/build); empty
- * when the preview never asked for it.
+ * The stretched font with the letter-dot axes that the preview made or is making, by the axes
+ * `drawn` on it, for the download to pin instead of making it again (core/build); empty when the
+ * preview never asked for it.
  */
-export const dottedFonts = async (font: CatalogFont, drawn: boolean): Promise<{ plain?: Uint8Array | null; drawn?: Uint8Array | null }> => {
-  const dotted = await (drawn ? drawnBytes : stretchedBytes).get(font.id)?.then((s) => s.dotted, () => undefined);
-  return dotted === undefined ? {} : { [drawn ? "drawn" : "plain"]: dotted };
+export const dottedFonts = async (font: CatalogFont, drawn: readonly string[]): Promise<Record<string, Uint8Array | null>> => {
+  const key = drawn.join(), dotted = await (key ? drawnBytes.get(font.id)?.get(key) : stretchedBytes.get(font.id))?.then((s) => s.dotted, () => undefined);
+  return dotted === undefined ? {} : { [key]: dotted };
 };
 
 /** The same font rewritten so its axes reach past their own ends, with Width and Slant added where it lacks them (core/previewFont). */
 export const stretchedFamily = (font: CatalogFont) => `fb-x-${font.id}`;
 export const loadStretched = (font: CatalogFont) => load(stretchedFamily(font), () => stretchedFont(font), true, weights(font));
 
-/** The stretched font with Serifs and Softness drawn too, made once one of them moves. */
-export const drawnFamily = (font: CatalogFont) => `fb-xd-${font.id}`;
-export const loadDrawn = (font: CatalogFont) => load(drawnFamily(font), () => once(drawnBytes, font.id, () => job(font, true)).then((s) => s.font), true, weights(font));
+/** The stretched font with the axes `drawn` on it too, made once one of them moves (axis.ts drawnTags). */
+const drawnName = (font: CatalogFont, key: string) => `fb-xd-${font.id}-${key.replaceAll(",", "-")}`;
+export const drawnFamily = (font: CatalogFont, drawn: readonly string[]) => drawnName(font, madeWith(font, drawn));
+export const loadDrawn = (font: CatalogFont, drawn: readonly string[]) => load(drawnFamily(font, drawn), () => drawnFont(font, drawn).then((s) => s.font), true, weights(font));
 
 /**
- * The families a small sample of the font asks for, best first; the browser draws with the first
- * that has arrived, so Serifs and Softness show once the preview has drawn them.
+ * The families a small sample of the state asks for, best first; the browser draws with the first
+ * that has arrived, so an axis Fontbend draws shows once the preview has drawn it.
  */
-export const sampleFamilies = (font: CatalogFont) => `"${drawnFamily(font)}", "${stretchedFamily(font)}", "${previewFamily(font)}", sans-serif`;
+export const sampleFamilies = (state: EditorState) => {
+  const { font } = state, drawn = drawnNow(state);
+  const made = drawn.length ? [...new Set([drawnFamily(font, drawn), ...[...drawnBytes.get(font.id)?.keys() ?? []].map((k) => drawnName(font, k))])] : [];
+  return `${[...made, stretchedFamily(font), previewFamily(font)].map((f) => `"${f}"`).join(", ")}, sans-serif`;
+};
 
-/** The stretched font's bytes, with Serifs and Softness drawn when they have `moved`, for the Draw view to read letters from. */
-export const fontForLetters = async (font: CatalogFont, moved: boolean): Promise<Uint8Array> =>
-  new Uint8Array(moved ? (await once(drawnBytes, font.id, () => job(font, true))).font : await stretchedFont(font));
+/** The stretched font's bytes, with the axes `drawn` on it, for the Draw view to read letters from. */
+export const fontForLetters = async (font: CatalogFont, drawn: readonly string[]): Promise<Uint8Array> =>
+  new Uint8Array(drawn.length ? (await drawnFont(font, drawn)).font : await stretchedFont(font));
 
 const charSets = new Map<string, Promise<Set<number>>>(), uneven = new Map<string, Promise<boolean>>();
 
@@ -261,9 +279,10 @@ export const letGoWithFont = <T>(kept: Map<string, T>): Map<string, T> => { read
 
 /** Lets a font made on the way to a later one go, its faces too; one asked for again is made again. */
 export const releaseFont = (font: CatalogFont) => {
+  const drawn = [...drawnBytes.get(font.id)?.keys() ?? []].map((k) => drawnName(font, k));
   forgetFont(font);
   for (const kept of readers) kept.delete(font.id);
-  for (const family of [previewFamily(font), stretchedFamily(font), drawnFamily(font)]) {
+  for (const family of [previewFamily(font), stretchedFamily(font), ...drawn]) {
     faces.delete(family);
     for (const face of [...document.fonts]) if (face.family.replace(/["']/g, "") === family) document.fonts.delete(face);
   }

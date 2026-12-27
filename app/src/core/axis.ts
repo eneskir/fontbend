@@ -12,7 +12,7 @@ export type Axis = {
   /**
    * Not in the font file: Fontbend adds it to the font it draws with. "map" moves the outlines by
    * a linear map (core/synth, core/transform) and goes on past its ends like the font's own axes;
-   * "drawn" is a shape drawn at each of the font's masters (core/thicken, core/softness, core/serifs) and stops at its ends;
+   * "drawn" is a shape drawn at each of the font's masters (core/thicken, core/softness, core/serifs, core/heights) and stops at its ends;
    * "switch" is on (1) or off (0), a box rather than a slider (core/dots); "dot" moves only the dots of
    * i and j (core/dots) and stops at its ends.
    */
@@ -42,6 +42,16 @@ export const DOTG: Axis = { tag: "DOTG", min: -100, default: 0, max: 200, synthe
 export const DOTZ: Axis = { tag: "DOTZ", min: 50, default: 100, max: 200, synthetic: "dot" };
 /** How square the dots of i and j are, in percent: each point pushed out to the dot's box (core/dots). */
 export const DOTS: Axis = { tag: "DOTS", min: 0, default: 0, max: 100, synthetic: "dot" };
+/**
+ * How tall capitals and small letters stand, how far small letters reach above that and below the line, in percent of
+ * the font's own (core/heights). The tags are those type designers use for the same heights.
+ */
+export const HEIGHT_AXES = [
+  { tag: "YTUC", min: 75, default: 100, max: 130, synthetic: "drawn" },
+  { tag: "YTLC", min: 75, default: 100, max: 120, synthetic: "drawn" },
+  { tag: "YTAS", min: 88, default: 100, max: 130, synthetic: "drawn" },
+  { tag: "YTDE", min: 60, default: 100, max: 150, synthetic: "drawn" },
+] as const satisfies readonly Axis[];
 /** The axes that move only letter dots, which the download pins on the font with them (core/build). */
 export const DOT_AXES: readonly Axis[] = [DOTP, DOTG, DOTZ, DOTS];
 
@@ -58,6 +68,7 @@ export const SYNTHETIC_AXES: readonly Axis[] = [
   DOTG,
   DOTZ,
   DOTS,
+  ...HEIGHT_AXES,
 ];
 
 /**
@@ -68,6 +79,17 @@ export function withSynthetic(axes: readonly Axis[], serifed: boolean): Axis[] {
   return [...axes, ...SYNTHETIC_AXES
     .filter((s) => !axes.some((a) => a.tag === s.tag))
     .map((s) => (s === SERF && !serifed ? { ...s, min: 0 } : s))];
+}
+
+/**
+ * The axes to draw on a font (core/previewFont) for `settings`, or every one Fontbend draws without them. Serifs, Softness
+ * and an added Weight come together once one of them moves, as each changes the corners the others start from; the
+ * heights come apart from those, so neither waits for the other.
+ */
+export function drawnTags(axes: readonly Axis[], settings?: Readonly<Record<string, number | readonly [number, number]>>): string[] {
+  const height = (a: Axis) => HEIGHT_AXES.some((b) => b.tag === a.tag), drawn = axes.filter((a) => a.synthetic === "drawn");
+  return [drawn.filter((a) => !height(a)), drawn.filter(height)].flatMap((group) =>
+    (!settings || group.some((a) => settings[a.tag] !== undefined && settings[a.tag] !== a.default) ? group.map((a) => a.tag) : []));
 }
 
 /** The Weight Fontbend draws for a font without one (core/thicken), from the weight the font is named as. */

@@ -190,6 +190,7 @@
   "closeUp.auto": "자동",
   "closeUp.close": "확대 보기 닫기",
   "adjust.keys": "화살표 키는 1, Shift+화살표는 10, {key}+화살표는 0.1씩 움직입니다. Home과 End는 양 끝으로 갑니다.",
+  "adjust.heights": "높이",
   "adjust.dots": "글자의 점 조정",
   "adjust.dotsTitle": "글자의 점",
   "adjust.on": "켬",

@@ -190,6 +190,7 @@
   "closeUp.auto": "Auto",
   "closeUp.close": "Chiudi l’ingrandimento",
   "adjust.keys": "Le frecce spostano di 1, con Maiusc di 10, con {key} di 0,1. Home e Fine vanno agli estremi.",
+  "adjust.heights": "Altezze",
   "adjust.dots": "Regola i punti delle lettere",
   "adjust.dotsTitle": "Punti delle lettere",
   "adjust.on": "sì",

@@ -145,8 +145,8 @@ describe("letter dots", () => {
     expect(dotGap(iOf(make({ ...HEAVY, DOTP: 0 }, names).bytes))).toBeLessThan(0);
     expect(dotGap(iOf(make(SAVED, names).bytes))).toBeGreaterThan(0);
     // Given the preview's font with its dots kept clear, the download makes the same file from it.
-    const { dotted } = previewParts(robotoFile, roboto.axes, roboto.category, false);
-    const given = fontMaker(await loadInstancer(await initWasm({})), { original: robotoFile, category: roboto.category, axes: roboto.axes, dotted: { plain: dotted } });
+    const { dotted } = previewParts(robotoFile, roboto.axes, roboto.category, []);
+    const given = fontMaker(await loadInstancer(await initWasm({})), { original: robotoFile, category: roboto.category, axes: roboto.axes, dotted: { "": dotted } });
     for (const at of [HEAVY, SAVED, {}]) expect(given(at, names).bytes).toEqual(make(at, names).bytes);
   });
 });

@@ -2,7 +2,7 @@
  * The catalog as the app publishes it at its root, for people and AI agents: catalog.json (schema
  * in README) and llms.txt. Both are made from catalog.json at build time, never written by hand.
  */
-import { reach } from "./axis";
+import { HEIGHT_AXES, reach } from "./axis";
 import { MESSAGES } from "../i18n";
 import type { Catalog, CatalogFont, Category } from "./catalog";
 
@@ -55,7 +55,8 @@ export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = [])
   const font = (f: CatalogFont) => {
     const wght = f.axes.find((a) => a.tag === "wght")!;
     const { min, max } = reach(wght), other = Math.round(max > wght.default ? Math.min(max, wght.default + 200) : Math.max(min, wght.default - 200));
-    const axes = f.axes.map((a) => `${name(a.tag) === a.tag ? a.tag : `${name(a.tag)} (${a.tag}`} ${name(a.tag) === a.tag ? "(" : ""}${a.min} to ${a.max}${a.synthetic ? ", added by Fontbend" : ""})`).join(", ");
+    // The heights, the same for every font, are told once above the fonts.
+    const axes = f.axes.filter((a) => !(a.synthetic && HEIGHT_AXES.some((b) => b.tag === a.tag))).map((a) => `${name(a.tag) === a.tag ? a.tag : `${name(a.tag)} (${a.tag}`} ${name(a.tag) === a.tag ? "(" : ""}${a.min} to ${a.max}${a.synthetic ? ", added by Fontbend" : ""})`).join(", ");
     return [
       `### ${f.family}`,
       `- Category: ${f.category}. Suits ${USES[f.category!]}.`,
@@ -83,6 +84,7 @@ export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = [])
     "",
     "A link opens a font with its settings: the app's address, then `#v=1&f=<font id>`, one `&<axis tag>=<value>` per changed axis, `&sub=` with the characters kept (`all`, `western-turkish`, `western` or `basic`) and `&out=` with the files (one or more of `ttf`, `woff2`, `otf` and `ufo`, comma-separated). For example `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`. A value outside an axis's reach is moved to its end.",
     "",
+    `- In every font, four heights move from 100, the font's own: ${HEIGHT_AXES.map((a) => `${name(a.tag).toLowerCase()} (${a.tag} ${a.min} to ${a.max})`).join(", ")}.`,
     "- [Catalog as JSON](/catalog.json): every font with its axes and their reach.",
     `- Fonts come from ${catalog.source.repository} at commit ${catalog.source.commit}, but for ${catalog.fonts.filter((f) => f.own).map((f) => f.family).join(", ")}, which were made with Fontbend.`,
     "",

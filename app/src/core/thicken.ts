@@ -21,7 +21,7 @@ import { sharedPeaks, writeGvar, type Written } from "./gvar";
 import { widenGdef } from "./layout";
 import { STRAIGHT, advanceOffset, fvarTags, grown, lsbOffset, sideSpan, withNewAxes, writeGlyphs } from "./newaxes";
 import { united } from "./planar";
-import { area, inkSide, onOutline, polygons, type Poly } from "./polygons";
+import { inkRuns, area, inkSide, onOutline, polygons, type Poly } from "./polygons";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple, plainOffset, pointCount, readSource, type Part } from "./transform";
 import { readTuples } from "./variation";
@@ -206,26 +206,6 @@ type Box = { readonly x0: number; readonly x1: number; readonly y0: number; read
 function bounds(polys: readonly Poly[]): Box {
   const xs = polys.flatMap((p) => p.map((q) => q.x)), ys = polys.flatMap((p) => p.map((q) => q.y));
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-}
-
-/** The stretches of ink a line crosses: a level one at height `at` ("y"), or an upright one ("x"). */
-function inkRuns(polys: readonly Poly[], at: number, by: "x" | "y"): [number, number][] {
-  const cuts: [number, number][] = [];
-  for (const poly of polys) poly.forEach((b, k) => {
-    const a = poly[(k + poly.length - 1) % poly.length]!, [p, q] = by === "y" ? [a.y, b.y] : [a.x, b.x];
-    if (p <= at === q <= at) return;
-    const t = (at - p) / (q - p);
-    cuts.push([by === "y" ? a.x + t * (b.x - a.x) : a.y + t * (b.y - a.y), q > p ? 1 : -1]);
-  });
-  cuts.sort((m, n) => m[0] - n[0]);
-  const out: [number, number][] = [];
-  let turns = 0, from = 0;
-  for (const [x, d] of cuts) {
-    if (turns === 0) from = x;
-    turns += d;
-    if (turns === 0 && x > from) out.push([from, x]);
-  }
-  return out;
 }
 
 /** A glyph of its own outline at one end of the axis. */

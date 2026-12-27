@@ -9,7 +9,7 @@ import { view } from "./sfnt";
 export const WEIGHT_NAMES: Readonly<Record<number, string>> = { 100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
 export const WEIGHTS: readonly number[] = Object.keys(WEIGHT_NAMES).map(Number);
 
-const AXIS_NAMES: Readonly<Record<string, string>> = { wght: "Weight", SERF: "Serifs", SOFT: "Softness" };
+const AXIS_NAMES: Readonly<Record<string, string>> = { wght: "Weight", SERF: "Serifs", SOFT: "Softness", YTUC: "Uppercase Height", YTLC: "Lowercase Height", YTAS: "Ascender Height", YTDE: "Descender Depth" };
 const ONE = 65536;
 
 /**

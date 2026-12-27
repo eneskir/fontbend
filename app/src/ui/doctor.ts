@@ -72,7 +72,7 @@ export function fontCheck(store: Store, back: () => void) {
     // A long list is cut, so the letters of the reader's own language come first in it.
     const seen = [...all.filter((c) => mine.includes(c)), ...all.filter((c) => !mine.includes(c))], el = h("p", { class: "check-sample" }, seen.slice(0, SHOWN).join(" ") + (seen.length > SHOWN ? " …" : ""));
     if (s.settings.fill) {
-      el.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s.font)}`;
+      el.style.fontFamily = `var(--fx, "fb-none"), ${sampleFamilies(s)}`;
       el.style.fontVariationSettings = drawnSettings(s);
       el.style.fontFeatureSettings = featureSettings(s);
     }

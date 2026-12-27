@@ -101,7 +101,7 @@ export const FAMILY_MAX = 31;
  */
 export type MadeNames = { readonly family: string; readonly style: Style; readonly code: string; /** What menus show after the family in place of the code. */ readonly menu?: string; readonly signed: boolean; readonly info?: FontInfo; readonly weight?: number; readonly linked?: boolean };
 /** What is part of an alphabet's design, not another style of it, so its name doesn't tell of them. */
-const DESIGN: readonly string[] = ["SERF", "SOFT", "DOTP", "DOTG", "DOTZ", "DOTS"];
+const DESIGN: readonly string[] = ["SERF", "SOFT", "DOTP", "DOTG", "DOTZ", "DOTS", "YTUC", "YTLC", "YTAS", "YTDE"];
 /** How a font of a family download is named beside the others: by its lean and, with `weights`, by its weight. */
 export type Linked = { readonly weights: boolean };
 

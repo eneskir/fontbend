@@ -60,7 +60,7 @@ export function codingSection(store: Store): HTMLElement {
     picked.hidden = !signs; terminal.checked = !!coding?.terminal; look.hidden = !terminal.checked;
     count.textContent = signs?.length ? String(signs.length) : "";
     // Each chip shows its sign as the made font sets it: joined while it is on.
-    const family = sampleFamilies(state.font), axes = drawnSettings(state);
+    const family = sampleFamilies(state), axes = drawnSettings(state);
     look.style.fontFamily = family; look.style.fontVariationSettings = axes;
     for (const { texts, all, chips } of groups) {
       const on = texts.filter((x) => signs?.includes(x)).length;

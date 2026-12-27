@@ -197,9 +197,12 @@ for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
 const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, steps.undo, steps.redo), copyLinkButton(store), dl.button);
 const bar = h("header", { class: "app-bar" }, grip, docName(store), toolbar, barEnd);
 compactBar(bar);
+// A phone's bar stays at the top of the screen with the name, Undo, Redo and Download; its row of fields scrolls away under it.
+const fields = () => { if (phone.matches) bar.after(toolbar); else barEnd.before(toolbar); };
+phone.addEventListener("change", fields);
 // On a phone the bar and its row of fields sit above the drawer's tabs; the open list starts where the tabs end.
 const tabsEnd = () => document.documentElement.style.setProperty("--tabs-end", `${Math.round(tabs.bar.getBoundingClientRect().bottom + scrollY)}px`);
-if (typeof ResizeObserver !== "undefined") new ResizeObserver(tabsEnd).observe(bar);
+if (typeof ResizeObserver !== "undefined") { const sizes = new ResizeObserver(tabsEnd); for (const row of [bar, toolbar]) sizes.observe(row); }
 document.getElementById("app")!.replaceChildren(
   skipLink(adjust.focusSliders),
   h("div", { class: "workspace" },
@@ -208,6 +211,7 @@ document.getElementById("app")!.replaceChildren(
     bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );
+fields();
 if (first) welcome.show();
 if (carried?.keys) language.querySelector("button")?.focus();
 

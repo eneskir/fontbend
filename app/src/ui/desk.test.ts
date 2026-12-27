@@ -95,6 +95,20 @@ describe("the letter on the desk", () => {
     expect(desk.cleared).toBe(false);
   });
 
+  it("brings a drawing back that Reset gave up for the font's own letter", async () => {
+    const { store, desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    desk.editShapes(desk.drawn.shapes.slice(0, 1));
+    const mine = store.get().settings.drawings.a;
+    expect(desk.laidAside).toBeNull();
+    desk.reset();
+    expect(desk.isDrawn("a")).toBe(false);
+    expect(desk.laidAside).toBe(mine);
+    desk.reset();
+    expect(store.get().settings.drawings.a).toBe(mine);
+    expect(desk.laidAside).toBeNull();
+  });
+
   it("goes back to the font's own with Reset", async () => {
     const { desk } = await setUp();
     await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));

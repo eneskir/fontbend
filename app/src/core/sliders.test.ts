@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { reach } from "./axis";
 import { parseCatalog } from "./catalog";
 import { LANGS, useLang } from "../i18n";
-import { BIG_SLIDERS, axisCode, axisLabel, bigSliders, fineStep, flipped, fontAxes, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "./sliders";
+import { BIG_SLIDERS, axisCode, axisLabel, bigSliders, fineStep, fingerHold, flipped, fontAxes, formatDelta, formatValue, nudged, nudgeSize, stepFor, typedValue, type Nudge } from "./sliders";
 import data from "../catalog.json";
 
 const fonts = parseCatalog(data).fonts;
@@ -142,5 +142,36 @@ describe("a typed slider number", () => {
   });
   it("is null for anything that is not a number", () => {
     for (const bad of ["", " ", "abc", "1,2,3", "1.2.3", "--4", "4-", "1e3", "Infinity", "%"]) expect(typedValue(bad, 0, 1000, 1), bad).toBeNull();
+  });
+});
+
+describe("a finger on a slider", () => {
+  const touched = () => { const f = fingerHold(); f.down(100, 100); expect(f.holds(915)).toBe(true); return f; };
+
+  it("changes nothing when it scrolls the page", () => {
+    const f = touched();
+    f.move(103, 88); f.move(160, 40);
+    expect(f.holds(940)).toBe(true);
+    expect(f.up()).toBeNull();
+  });
+
+  it("sets the number where it is lifted without moving", () => {
+    const f = touched();
+    f.move(102, 101);
+    expect(f.up()).toBe(915);
+  });
+
+  it("slides once it goes sideways, and a mouse always does", () => {
+    const f = touched();
+    f.move(112, 103);
+    expect(f.holds(930)).toBe(false);
+    expect(f.up()).toBeNull();
+    expect(fingerHold().holds(500)).toBe(false);
+  });
+
+  it("changes nothing when the browser takes the finger over", () => {
+    const f = touched();
+    f.cancel();
+    expect(f.up()).toBeNull();
   });
 });

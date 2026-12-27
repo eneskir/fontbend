@@ -94,6 +94,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     const letter = own?.letters(char, values());
     return letter ? shapesFrom(letter) : NEW;
   };
+  const aside = new Map<string, { readonly drawing: NonNullable<ReturnType<typeof drawingOf>>; readonly font: ReturnType<typeof baseFont> }>();
   const reopen = (keep: boolean) => {
     kept = drawingOf(char) ?? null;
     const before = drawn.shapes;
@@ -274,12 +275,16 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     },
     /** Whether the open letter differs from the drawing it was opened with, which Reset brings back first. */
     get changedSinceOpened() { const was = opened.get().settings.drawings[char], now = drawingOf(char); return !!was && (!now || !alike(was, now)); },
-    /** The letter back as it was when the font was opened, or, as it was then, as the font draws it. */
+    /** The drawing Reset last gave up for the font's own letter, which it brings back next. */
+    get laidAside() { const a = aside.get(char); return a && !drawingOf(char) && a.font === baseFont(store.get().font) ? a.drawing : null; },
+    /** The letter back as it was when the font was opened, or, as it was then, as the font draws it, and from there as it was drawn. */
     reset() {
       const c = char, was = opened.get().settings.drawings[c];
       if (this.changedSinceOpened) { selection = NOTHING; store.update((s) => setDrawing(s, c, was!)); return; }
       selection = NOTHING;
-      if (drawingOf(c)) store.update((s) => setDrawing(s, c, null));
+      const back = this.laidAside, drawing = drawingOf(c);
+      if (back) return store.update((s) => setDrawing(s, c, back));
+      if (drawing) { aside.set(c, { drawing, font: baseFont(store.get().font) }); store.update((s) => setDrawing(s, c, null)); }
       else { reopen(false); tell("letter"); }
     },
     /** The room the font's own pair spacing adds between two characters. */

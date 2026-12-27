@@ -136,7 +136,9 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const steps = h("div", { class: "letter-steps" }, act("desk.previous", "back", () => go(-1)), act("desk.next", "next", () => go(1)));
 
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset, steps), note, follows, brushBox, pictureBox, startBox, rooms, past, another, shapesBox, pointBox, shapeBox, whole);
+    h("div", { class: "panel-head" }, title, reset, steps), note, follows, brushBox, pictureBox, startBox, rooms, past, shapesBox, pointBox, shapeBox, another, whole);
+  // A number typed and entered gives the keys back to the drawing: copy, paste and undo are for shapes again.
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target as Element).matches(".slider-number")) document.querySelector<SVGElement>(".draw-canvas")?.focus({ preventScroll: true }); });
 
   let rowsFor = "";
   function fill() {
@@ -150,8 +152,8 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     fade.set(Math.round(backdrop.opacity * 100));
     lean.set(Math.round((backdrop.place.a * 1800) / Math.PI) / 10);
     // In an empty alphabet there is no letter of the font's own to go back to.
-    reset.hidden = desk.blank ? !desk.changedSinceOpened : !drawn && shapes.length > 0;
-    reset.textContent = t(desk.changedSinceOpened ? "desk.reset" : "desk.resetOwn");
+    reset.hidden = desk.blank ? !desk.changedSinceOpened : !drawn && shapes.length > 0 && !desk.laidAside;
+    reset.textContent = t(desk.changedSinceOpened ? "desk.reset" : desk.laidAside ? "desk.putBack" : "desk.resetOwn");
     another.hidden = !desk.ready || !desk.another || (desk.blank && !shapes.length);
     note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : !desk.blank && drawn && desk.home ? t("desk.yoursAt", { weight: num(desk.home) }) : "";
     note.hidden = !note.textContent;

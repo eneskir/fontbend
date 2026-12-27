@@ -1,5 +1,5 @@
 import { breakPast, isBeyond, reach, type Axis } from "../core/axis";
-import { fineStep, formatDelta, formatValue, nudged, nudgeSize, shownValue, stepFor, typedValue, type Nudge } from "../core/sliders";
+import { fingerHold, fineStep, formatDelta, formatValue, nudged, nudgeSize, shownValue, stepFor, typedValue, type Nudge } from "../core/sliders";
 import { t, withUnit } from "../i18n";
 import { h, keepChosen } from "./dom";
 
@@ -58,9 +58,17 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
   const original = shownValue(axis.default, axis, unit);
   const from = h("span", { class: "slider-from", "aria-hidden": "true" }, `${original} →`);
   const value = h("label", { class: "slider-value" }, from, ...unitText(before), typed, ...unitText(after));
+  const finger = fingerHold();
   const input = h("input", {
     id, type: "range", "aria-labelledby": `${id}-name`, "aria-describedby": opts.describedBy, min: lo, max: hi, step: fine, value: axis.default,
-    oninput: () => opts.onInput(Number((Math.round(input.valueAsNumber / step) * step).toFixed(6)) + 0),
+    oninput: () => {
+      const v = Number((Math.round(input.valueAsNumber / step) * step).toFixed(6)) + 0;
+      if (finger.holds(v)) input.value = String(current); else opts.onInput(v);
+    },
+    onpointerdown: (e) => { const p = e as PointerEvent; if (p.pointerType === "touch") finger.down(p.clientX, p.clientY); },
+    onpointermove: (e) => finger.move((e as PointerEvent).clientX, (e as PointerEvent).clientY),
+    onpointerup: () => { const v = finger.up(); if (v !== null && v !== current) opts.onInput(v); },
+    onpointercancel: () => finger.cancel(),
     onkeydown: (e) => nudge(e as KeyboardEvent),
   });
   const track = h("div", { class: "slider-track" },

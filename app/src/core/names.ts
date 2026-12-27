@@ -26,6 +26,11 @@ const WITH = "with Fontbend (fontbend.com).";
 /** The whole copyright of a font drawn in Fontbend from nothing: at most its maker's line, then Fontbend's. */
 export const MADE_LINE = /^(?:Modified with|(?:Copyright \d{4} [^\n]+\n)?Made with) Fontbend \(fontbend\.com\)\.$/;
 
+/** What a font under the OFL says of its license. */
+export const OFL_TERMS = { license: "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org", licenseUrl: "https://openfontlicense.org" } as const;
+/** The license of Fontbend's own fonts, as their files say it (scripts/build-own-fonts.py). */
+export const FREE = /\bMIT No Attribution\b|opensource\.org\/licenses?\/mit-0/i;
+
 // Name IDs: 0 copyright, 1 family, 2 subfamily, 3 unique ID, 4 full name, 6 PostScript name,
 // 10 description, 16/17 typographic family and subfamily, 21/22 WWS family and subfamily,
 // 25 variations PostScript prefix.
@@ -115,14 +120,16 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   const old = readNames(name);
   const info = opts.info ?? {};
   const designer = info.designer?.trim(), url = info.url?.trim(), version = info.version?.trim();
+  // A font anyone may sell becomes its maker's once it is made anew: neither the free license nor the first maker's line stays.
+  const free = FREE.test(textOf(old, 13) ?? "");
   // 5 version, 9 designer, 12 designer's address, 13 license, 14 its address: the maker's replace the original's, on every platform.
-  const own = new Set([...(version ? [5] : []), ...(designer ? [9] : []), ...(url ? [12] : []), ...(info.license ? [13, 14] : [])]);
+  const own = new Set([...(version ? [5] : []), ...(designer ? [9] : []), ...(url ? [12] : []), ...(info.license || free ? [13, 14] : [])]);
   const kept = keptRecords(name).filter((r) => !own.has(r.id));
   const code = opts.menu ?? opts.code ?? "";
   const ps = postScriptName(opts.family, opts.style, opts.code, opts.linked);
   const full = code ? `${opts.family} ${code}` : opts.family;
   const fresh = new Map<number, string>([
-    [0, copyrightOf(textOf(old, 0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`)],
+    [0, copyrightOf(free ? undefined : textOf(old, 0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`)],
     [1, menuFamily(opts.family, code)],
     [2, opts.style],
     [3, `${ps};Fontbend`],
@@ -165,13 +172,14 @@ function records(name: Uint8Array): RawRecord[] {
   return out;
 }
 
-/** `font` with more copyright lines, for letters that come from other fonts. */
+/** `font` with more copyright lines, for letters that come from open fonts. They bring their license to a font that had none of its own, or that anyone may sell. */
 export function addCopyright(font: Uint8Array, lines: readonly string[]): Uint8Array {
   const tables = readTables(font), name = tables.get("name");
   if (!name || !lines.length) return font;
-  const own = textOf(readNames(name), 0);
-  const rest = records(name).filter((r) => r.platform !== WINDOWS.platform || r.id !== 0);
-  return writeFont(font, tables.set("name", pack([...rest, { ...WINDOWS, id: 0, bytes: utf16([own, ...lines].filter(Boolean).join("\n")) }].sort(inOrder))));
+  const old = readNames(name), terms = textOf(old, 13), open = !terms || FREE.test(terms);
+  const rest = records(name).filter((r) => !(r.platform === WINDOWS.platform && r.id === 0) && !(open && (r.id === 13 || r.id === 14)));
+  const fresh: [number, string][] = [[0, [textOf(old, 0), ...lines].filter(Boolean).join("\n")], ...(open ? ([[13, OFL_TERMS.license], [14, OFL_TERMS.licenseUrl]] as [number, string][]) : [])];
+  return writeFont(font, tables.set("name", pack([...rest, ...fresh.map(([id, text]) => ({ ...WINDOWS, id, bytes: utf16(text) }))].sort(inOrder))));
 }
 
 /** The name table with `texts` added under numbers of their own, for the tables that name things by number (fvar, STAT). */

@@ -23,7 +23,7 @@ const OWN_SHOWN = 6;
 const SVG = "http://www.w3.org/2000/svg";
 
 /** A library font's letters for its cell, on the same line as the letters the catalog's cells set in text: 28 px letters in 32 px. */
-function cellLetters(width: number, path: string): SVGElement {
+export function cellLetters(width: number, path: string): SVGElement {
   const svg = document.createElementNS(SVG, "svg"), letters = document.createElementNS(SVG, "path");
   svg.setAttribute("viewBox", `0 -920 ${width} 1143`);
   svg.setAttribute("class", "font-cell-letters");
@@ -44,7 +44,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   // One axis filter at a time, with the search; pressed again, it lets go. The row is one Tab stop and the left
   // and right arrows move along it, so the fonts stay as near by Tab as before.
   let filter: FontFilter | null = null;
-  const FILTER_NAME: Readonly<Record<FontFilter, Key>> = { wdth: "axis.wdth", opsz: "axis.opsz", slnt: "axis.slnt", own: "fonts.ownAxes" };
+  const FILTER_NAME: Readonly<Record<FontFilter, Key>> = { sell: "download.licenseFree", wdth: "axis.wdth", opsz: "axis.opsz", slnt: "axis.slnt", own: "fonts.ownAxes" };
   const chips = FONT_FILTERS.map((f) => h("button", { class: "chip", type: "button", "aria-pressed": "false", "data-filter": f, onclick: () => {
     filter = filter === f ? null : f;
     for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.filter === filter));

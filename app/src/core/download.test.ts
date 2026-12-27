@@ -3,7 +3,7 @@ import { withSynthetic } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
-import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, madeNames, menuName, nameHint, titled } from "./download";
+import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, saleOf, madeNames, menuName, nameHint, titled } from "./download";
 import { isSloped, settingsCode } from "./settingsCode";
 import { crc32, makeZip } from "./zip";
 
@@ -84,6 +84,15 @@ describe("a font file the user opened", () => {
     expect([licenseText(mixed), isOfl(mixed)]).toEqual(["Letters from Inter are under the OFL. Include OFL.txt and never sell it alone.", true]);
     // A font made here that someone sent: it is its maker's.
     expect(licenseText({ ...drawn, local: { ...drawn.local!, sha256: "ab".repeat(32) } })).toBe("Drawn in Fontbend. Its maker decides how it may be used.");
+  });
+  it("tells whether it may be sold, and why not", () => {
+    const drawn = { ...font, local: { sha256: BLANK_SHA256, fileName: "Blank.ttf", license: "own" } } as CatalogFont, ours = { ...font, own: true } as CatalogFont;
+    const withInter = (f: CatalogFont) => ({ ...f, mixed: { base: f, families: { inter: "Inter", "moonrind-sans": "Moonrind Sans" }, credits: { inter: "Copyright 2016 The Inter Project Authors", "moonrind-sans": "" } } }) as unknown as CatalogFont;
+    expect([drawn, ours].map(saleOf)).toEqual([{ may: true }, { may: true }]);
+    expect(saleOf(font)).toEqual({ may: false, why: "ofl", families: [font.family] });
+    expect([drawn, ours].map((f) => saleOf(withInter(f)))).toEqual([{ may: false, why: "ofl", families: ["Inter"] }, { may: false, why: "ofl", families: ["Inter"] }]);
+    expect([opened("unknown"), { ...drawn, local: { ...drawn.local!, sha256: "ab".repeat(32) } }].map(saleOf)).toEqual([{ may: false, why: "unknown" }, { may: false, why: "maker" }]);
+    expect([ours, withInter(ours)].map(licenseTitle)).toEqual(["Free to sell", "Free for commercial work (SIL OFL 1.1)"]);
   });
   it("says when the made font needs a name of its own; a trademark is said at the name field instead", () => {
     const rights = "Free for any project. Keep the copyright lines in the font and never sell the file alone.";

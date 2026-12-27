@@ -36,7 +36,7 @@ export function publicCatalog(catalog: Catalog, library: readonly CatalogFont[] 
       family: f.family,
       category: f.category,
       version: f.version,
-      license: "OFL-1.1",
+      license: f.own ? "MIT-0" : "OFL-1.1",
       copyright: f.copyright,
       glyphs: f.glyphs,
       // Both lists admit only fonts with every Turkish letter.
@@ -60,7 +60,7 @@ export function llmsText(catalog: Catalog, library: readonly CatalogFont[] = [])
       `### ${f.family}`,
       `- Category: ${f.category}. Suits ${USES[f.category!]}.`,
       `- Axes: ${axes}.`,
-      `- ${f.glyphs} glyphs, all Turkish letters, SIL Open Font License 1.1.`,
+      `- ${f.glyphs} glyphs, all Turkish letters, ${f.own ? "MIT No Attribution: anyone may change it and sell it" : "SIL Open Font License 1.1"}.`,
       `- Try it: [${f.family} at weight ${other}](/${settingsLink(f, { wght: other })})`,
     ].join("\n");
   };

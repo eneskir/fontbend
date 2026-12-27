@@ -78,7 +78,7 @@ fontbend.com also serves `/llms.txt` and `/catalog.json` at its root. Every buil
 | `fonts[].id` | the font's id in settings links |
 | `fonts[].family`, `version`, `copyright` | strings from the font file |
 | `fonts[].category` | `sans`, `serif`, `slab`, `display`, `mono` or `handwriting` |
-| `fonts[].license` | `OFL-1.1`, for every font |
+| `fonts[].license` | `OFL-1.1`, or `MIT-0` for the fonts made with Fontbend |
 | `fonts[].glyphs` | the number of glyphs in the font |
 | `fonts[].turkish` | always `true`: the list takes only fonts with every Turkish letter |
 | `fonts[].source` | the font file's GitHub page at that commit (`https://github.com/google/fonts/blob/<commit>/<path>`), or the file on fontbend.com for a font made with Fontbend |
@@ -105,7 +105,7 @@ Enes Kır designs Fontbend and approves every change. Claude Code writes the cod
 ## License
 
 - Code: [MIT License](LICENSE).
-- Fonts: each font keeps its own license, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). A font you draw from scratch is yours, and you can sell it. A font you make from an SIL Open Font License font, or that takes letters from one, stays under that license and can't be sold by itself. Catalog fonts reserve no font names. When a font file you open reserves its name, Fontbend asks you for a new one.
+- Fonts: each font keeps its own license, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). A font you draw from scratch is yours, and you can sell it. You can also sell the 65 fonts made with Fontbend ([fonts/](fonts/)), as they are or changed: they are under [MIT No Attribution](fonts/LICENSE). A font you make from an SIL Open Font License font, or that takes letters from one, stays under that license and can't be sold by itself. Catalog fonts reserve no font names. When a font file you open reserves its name, Fontbend asks you for a new one.
 - The Fontbend name and logo are not licensed under the MIT License. See [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Contributing

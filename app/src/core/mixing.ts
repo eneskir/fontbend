@@ -70,8 +70,8 @@ export function mixedFont(base: CatalogFont, mix: Mix, fonts: readonly CatalogFo
   const id = `${base.id}~${text}${kit ? `~a${kitText(kit)}` : ""}${changed ? `~${changed}` : ""}${drawn ? `~d${drawn}` : ""}${home ? `~h${home}` : ""}${kerned ? `~k${kerned}` : ""}${reach ? `~g${reach}` : ""}${living ? `~l${livingText(living)}` : ""}${coding ? `~c${codingText(coding)}` : ""}${fill ? "~f" : ""}${figures ? "~t" : ""}${oneWidth ? "~o" : ""}${added ? `~s${added}` : ""}${weights ? "~w" : ""}`, path = `mix:${id}`;
   const { firstLook: _drawsOldLetters, ...rest } = base;
   const families = Object.fromEntries([...new Set([...Object.values(mix), ...(living?.kind === "font" ? [living.from] : []), ...Object.values(scripts)])].map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.family ?? from]));
-  // Every copy of a font carries the copyright line of each font its letters come from (OFL 1.1, condition 2).
-  const credits = Object.fromEntries(Object.keys(families).map((from) => [from, fonts.find((f) => !f.local && f.id === from)?.copyright ?? ""]));
+  // Every copy of a font carries the copyright line of each open font its letters come from (OFL 1.1, condition 2); Fontbend's own ask for none.
+  const credits = Object.fromEntries(Object.keys(families).map((from) => [from, fonts.find((f) => !f.local && !f.own && f.id === from)?.copyright ?? ""]));
   const hand = Object.keys(drawings).some((c) => /^[a-z]$/i.test(c));
   const font = made.get(path) ?? { ...rest, id, files: { ...base.files, upright: { ...base.files.upright, path } }, ...(kit && { glyphs: base.glyphs + [...KIT_CHARS].length + EXTRA_KEYS.length - [...BLANK_CHARS].length }), ...(kit && { axes: [...(weights ? [weightAxis(kit)] : hand ? [drawnWeight(400)] : []), ...base.axes.filter((a) => a.tag !== "wght")] }), ...(!kit && base.local?.sha256 === BLANK_SHA256 && hand && { axes: [drawnWeight(400), ...base.axes.filter((a) => a.tag !== "wght")] }), mixed: { weights, fill, figures, oneWidth, scripts, base, mix, families, credits, kit, tweaks, drawings, homes, kerns, pairing, living, coding } };
   made.set(path, font);

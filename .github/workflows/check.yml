@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check
+  app:
+    name: App
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,15 +62,48 @@ jobs:
           fontbend make trial.json
           test -s trial.png && test -s trial.ttf && test -s trial.fontbend
 
-      # Browsers load web fonts through OpenType Sanitizer; every font Fontbend makes must pass it without a warning.
-      - name: Made fonts pass OpenType Sanitizer
-        run: |
-          python3 -m pip install --require-hashes --only-binary=:all: -r tools/requirements-ots.txt
-          python3 tools/check_made_fonts.py
-
       # The title is passed through the environment, never pasted into the command,
       # so a crafted title cannot change what runs.
       - name: Pull request title
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: python3 tools/check_pr_title.py
+
+  # Browsers load web fonts through OpenType Sanitizer; every font Fontbend makes must pass it without a warning.
+  # Making them takes the longest, so each third has a machine of its own.
+  fonts:
+    name: Made fonts ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        part: ["0/3", "1/3", "2/3"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Install tools
+        run: npm ci --ignore-scripts
+
+      - name: Made fonts pass OpenType Sanitizer
+        env:
+          MADE_FONTS_PART: ${{ matrix.part }}
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r tools/requirements-ots.txt
+          python3 tools/check_made_fonts.py
+
+  # The one check a pull request needs to be merged.
+  check:
+    name: Check
+    needs: [app, fonts]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: The app and the made fonts passed
+        env:
+          RESULTS: ${{ needs.app.result }} ${{ needs.fonts.result }}
+        run: test "$RESULTS" = "success success"

@@ -31,9 +31,11 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
 export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void, faults: { readonly left: () => Promise<number>; readonly show: () => void }) {
   const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,.pfb,.pfa,.afm,.pfm,${PROJECT_EXTENSION}`, multiple: true, hidden: true });
   const status = h("div", { class: "open-status", hidden: true });
-  const choose = () => { input.value = ""; input.click(); };
+  /** What to do with the chosen file's font once it is open; forgotten if another file is opened another way. */
+  let after: (() => void) | null = null;
+  const choose = (then?: () => void) => { after = then ?? null; input.value = ""; input.click(); };
   const chooseButton = (label: string, primary: boolean) =>
-    h("button", { class: primary ? "primary-button is-wide" : "text-button", type: "button", onclick: choose }, label);
+    h("button", { class: primary ? "primary-button is-wide" : "text-button", type: "button", onclick: () => choose(after ?? undefined) }, label);
 
   let job = 0;
   // A newer file, or Close, makes a file still being read stop counting.
@@ -107,7 +109,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     if (file instanceof File) return openFile(file);
     failed(file === null ? { kind: "broken", why: "the folder couldn't be read" } : { kind: "too-big", bytes: file }, folder.name);
   };
-  input.addEventListener("change", () => { void together([...(input.files ?? [])]).then((f) => { if (f) void openFile(f); }); });
+  input.addEventListener("change", () => { void together([...(input.files ?? [])]).then((f) => { const next = after; if (f) void openFile(f, next ? (font) => { after = null; opened(font); next(); } : opened); }); });
 
   /** The blank alphabet (core/blank), made and opened as a file of the user's own, so no license question. */
   const addBlank = async (): Promise<CatalogFont> => {

@@ -372,6 +372,16 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       looks.set(c, look);
       return look;
     },
+    /** A letter as `drawing` has it, or with null as the font draws it; null while the font is read, and where it has none. */
+    lookAs(c: string, drawing: { readonly d: string; readonly advance: number } | null): Look | null {
+      if (drawing) return { d: drawing.d, advance: drawing.advance, empty: false };
+      const s = store.get(), other = variantOf(c), kit = s.settings.kit;
+      if (other) return this.look(other.char);
+      if (joins(c)) { const o = drawnOutline(together(c)); return o && { ...o, empty: false }; }
+      if (kit) { const { [c]: _, ...rest } = withDotless(s.settings.drawings), drawn = kitLetters(kit, rest, [c]).get(c), o = drawn && drawnOutline(drawn); return o ? { ...o, empty: false } : null; }
+      const letter = blank(s) ? null : own?.letters(c, values());
+      return letter ? { d: outlineOf(letter.ink), advance: letter.advance, empty: false } : null;
+    },
     /** Where the font's letters reach. */
     get heights(): Heights | null { return fromBlank() ? { ...BLANK_HEIGHTS, xHeight: store.get().settings.kit?.small ?? BLANK_HEIGHTS.xHeight } : own?.at?.(values()) ?? null; },
     subscribe(l: (news: News) => void) { listeners.push(l); },

@@ -339,16 +339,24 @@ hr.menu-rule { margin: 4px 0; }
 .live-phrase { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; background: var(--surface); border-radius: var(--radius); font: 13px/20px var(--mono); text-align: left; overflow-wrap: anywhere; }
 .live-phrase:is(:hover, :focus-visible) { background: linear-gradient(var(--hover), var(--hover)) var(--surface); }
 .live-say:empty { display: none; }
-.live-note { position: absolute; left: 50%; bottom: 60px; z-index: 4; transform: translateX(-50%); max-width: calc(100% - 32px); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); white-space: nowrap; }
-.live-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bar); padding: 0 3px 0 12px; }
+.live-note { position: absolute; inset: auto 16px 60px; z-index: 4; width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); white-space: nowrap; }
+.live-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--bar); padding: 0 3px 0 12px; }
 /* The changed letters, in the font itself; they wrap when there are many. */
 .live-letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 8px 0; }
 .live-letters[hidden] { display: none; }
 .live-letter { padding: 4px 8px; border-radius: var(--radius); color: var(--ink); }
 .live-letter:hover { background: var(--hover); }
 .live-letter svg { display: block; height: 72px; fill: currentColor; }
-.live-note[hidden] { display: none; }
-.live-did { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.live-note[hidden], .live-rows[hidden] { display: none; }
+/* Two rows that scroll sideways as one, under a name that stays. */
+.live-rows { display: grid; gap: 4px; padding: 8px 8px 0; overflow-x: auto; }
+.live-row { display: flex; gap: 4px; width: max-content; }
+.live-row > .meta { position: sticky; left: -8px; z-index: 1; flex: none; display: flex; align-items: center; min-width: 64px; margin-left: -8px; padding-left: 12px; background: var(--surface); }
+.live-side { flex: none; display: grid; place-items: center; min-width: 56px; height: 64px; padding: 0 8px; border-radius: var(--radius); color: var(--ink-muted); }
+.live-side:hover { background: var(--hover); }
+.live-side[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.live-side svg { display: block; height: 56px; fill: currentColor; }
+.live-did { min-width: 0; margin-right: auto; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; }
 /* A short window, or one at 200% zoom, gives the list its room. */
 @media (max-height: 620px) { .foot-link.store-link { display: none; } }
 /* Drawing, the letter is already as large as it gets and changes at every step. */

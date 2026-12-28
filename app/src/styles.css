@@ -264,6 +264,22 @@ ul { list-style: none; }
 .text-button.has-caret::after { content: ""; width: 10px; height: 10px; background: currentColor; mask: var(--tri) center / 8px no-repeat; }
 .menu-legend { padding: 4px 8px; }
 .foot-code { flex: none; width: 16px; font-family: var(--mono); font-size: 11px; line-height: 16px; text-align: center; font-weight: 600; }
+/* A list that opens from a field looks as the menus do, where the browser lets a page draw it; elsewhere it is the browser's own. */
+@supports (appearance: base-select) {
+  select:is(.select, .select-field .input) { appearance: base-select; align-items: center; text-align: left; }
+  select::picker(select) { appearance: base-select; }
+  select::picker-icon { display: none; }
+  .select { width: var(--widest, auto); }
+  .select-field .input { display: flex; min-height: 0; }
+  .field-group { anchor-name: --field; anchor-scope: --field; }
+  select::picker(select) { min-width: anchor-size(width); max-height: min(480px, 70vh); margin: 4px 0; padding: 3px; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
+  .select::picker(select) { position-anchor: --field; }
+  select option { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 4px 16px 4px 8px; background: none; border-radius: var(--radius); font-weight: 500; cursor: pointer; }
+  select option:is(:hover, :focus-visible) { background: var(--hover); }
+  select option:focus-visible { outline: none; box-shadow: inset var(--focus-shadow); }
+  select option:disabled { color: var(--ink-muted); cursor: default; }
+  select option::checkmark { content: ""; flex: none; width: 16px; height: 16px; background: var(--ink); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.25 8.25l2.5 2.5 5-5.5' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='square'/%3E%3C/svg%3E") center / contain no-repeat; }
+}
 .menu-name { flex: 1; }
 .menu-code { font-family: var(--mono); font-size: 12px; color: var(--ink-muted); }
 /* "beta" on a language the interface font can't draw, "soon" on one named but not offered yet. */
@@ -1153,17 +1169,39 @@ label.file:has(:disabled) { cursor: default; }
   .big-sliders .slider-delta { display: none; }
 }
 /* The close-up window (ui/loupe.ts): two letters large, filled as the font makes them, the original as a blue line over them. */
-.loupe { position: fixed; right: 344px; bottom: 76px; z-index: 30; width: 400px; padding: 0 8px 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
-.loupe-head { display: flex; align-items: center; gap: 8px; height: var(--bar); cursor: move; touch-action: none; user-select: none; }
+/* Seated, it is the canvas's corner step grown (.guide-control), curves and all; dragged off, a window of its own. */
+.loupe { position: fixed; z-index: 30; display: flex; flex-direction: column; width: 400px; height: 408px; max-width: 100vw; max-height: 100vh; padding: 0 8px; background: var(--surface); border-radius: var(--radius-out) 0 0 0; }
+.loupe::before, .loupe::after { content: ""; position: absolute; width: var(--radius-out); height: var(--radius-out); background: radial-gradient(circle at 0 0, transparent calc(var(--radius-out) - 0.5px), var(--surface) var(--radius-out)); pointer-events: none; }
+.loupe::before { right: 100%; bottom: 0; }
+.loupe::after { right: 0; bottom: 100%; }
+.loupe.is-free { border: 1px solid var(--line-strong); border-radius: var(--radius-out); box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
+.loupe.is-free::before, .loupe.is-free::after { content: none; }
+.loupe:not(.is-free) > .loupe-edge:not(.is-n, .is-w, .is-nw) { display: none; }
+.loupe[hidden] { display: none; }
+.loupe-head { display: flex; align-items: center; gap: 4px; height: var(--bar); flex: none; cursor: move; touch-action: none; user-select: none; }
 .loupe-title { flex: 1; font-weight: 500; }
-.loupe-letter { width: 120px; height: var(--control); padding: 0 8px; font: inherit; color: var(--ink); background: var(--paper); border: 0; border-radius: var(--radius); cursor: text; }
-.loupe-note { margin: 6px 0 0; }
-.loupe-view { position: relative; height: 320px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
+.loupe-letter { width: 80px; margin-right: 4px; height: var(--control); padding: 0 8px; font: inherit; color: var(--ink); background: var(--paper); border: 0; border-radius: var(--radius); cursor: text; }
+.loupe-foot { display: flex; flex: none; align-items: center; justify-content: space-between; height: var(--bar); }
+.loupe-foot p { margin: 0; }
+.loupe-view { position: relative; flex: 1; min-height: 0; touch-action: none; user-select: none; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
 .loupe-layer { position: absolute; top: var(--loupe-top, 0px); left: 16px; margin: 0; font-size: var(--loupe-size, 300px); line-height: 1; white-space: nowrap; color: var(--ink);
   /* Kerning off: it would count a pair's shared room into one letter's width, and the original's letters stand alone. */
   font-kerning: none; }
 .loupe-layer.is-measure { visibility: hidden; }
 .loupe-original { position: absolute; inset: 0; filter: url(#fb-loupe-outline); }
+.loupe-view.is-zoomed { cursor: grab; }
+.loupe-view.is-zoomed:active { cursor: grabbing; }
+/* Taken hold of just inside and outside the window's line. */
+.loupe-edge { position: absolute; touch-action: none; }
+.loupe-edge:is(.is-n, .is-s) { left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+.loupe-edge:is(.is-w, .is-e) { top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+.loupe-edge:is(.is-nw, .is-ne, .is-sw, .is-se) { width: 12px; height: 12px; }
+.loupe-edge:is(.is-nw, .is-se) { cursor: nwse-resize; }
+.loupe-edge:is(.is-ne, .is-sw) { cursor: nesw-resize; }
+.loupe-edge:is(.is-n, .is-nw, .is-ne) { top: -4px; }
+.loupe-edge:is(.is-s, .is-sw, .is-se) { bottom: -4px; }
+.loupe-edge:is(.is-w, .is-nw, .is-sw) { left: -4px; }
+.loupe-edge:is(.is-e, .is-ne, .is-se) { right: -4px; }
 .loupe-baseline { display: inline-block; width: 0; height: 0; }
 .loupe-defs { position: absolute; width: 0; height: 0; }
 @media (max-width: 1100px) {

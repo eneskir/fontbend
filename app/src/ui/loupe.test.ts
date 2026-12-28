@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "../core/catalog";
 import { setAxis, startEditing } from "../core/editor";
-import { layOut, letterFor, movedAxes } from "./loupe";
+import { layOut, letterFor, lookFrom, movedAxes, WHOLE } from "./loupe";
 
 describe("close-up letter", () => {
   const every = () => true;
@@ -43,5 +43,21 @@ describe("close-up placing", () => {
     expect(at.scale).toBe(0.5);
     expect(at.original).toEqual([16]);
     expect(at.made).toBe(116);
+  });
+});
+
+describe("looking closer", () => {
+  const view = { width: 400, height: 300 };
+  it("keeps the point under the pointer in its place", () => {
+    const near = lookFrom(WHOLE, view, 2, 100, 60), nearer = lookFrom(near, view, 1.5, 100, 60);
+    for (const { zoom, x, y } of [near, nearer]) expect([(100 - x) / zoom, (60 - y) / zoom]).toEqual([100, 60]);
+  });
+  it("never leaves the edge of the whole view, and goes back to all of it", () => {
+    const near = lookFrom(WHOLE, view, 2, 200, 150);
+    expect(lookFrom(near, view, 1, 0, 0, 9999, 9999)).toEqual({ zoom: 2, x: 0, y: 0 });
+    expect(lookFrom(near, view, 1, 0, 0, -9999, -9999)).toEqual({ zoom: 2, x: -400, y: -300 });
+    const back = lookFrom(near, view, 0.01, 10, 10);
+    expect([back.zoom, Math.abs(back.x), Math.abs(back.y)]).toEqual([1, 0, 0]);
+    expect(lookFrom(near, view, 100, 0, 0).zoom).toBe(12);
   });
 });

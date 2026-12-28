@@ -840,6 +840,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .draw-canvas[data-tool="picture"] .draw-beside { display: none; }
 .letter-picture .axis-list { margin-top: 16px; }
 .draw-snap { stroke: var(--ink); pointer-events: none; }
+/* Where Enter traces, shown to someone at the keyboard. */
+.draw-target { stroke: var(--ink); stroke-width: 2; pointer-events: none; display: none; }
+.draw-canvas:focus-visible .draw-target { display: inline; }
 .draw-marquee { fill: color-mix(in srgb, var(--ink) 10%, transparent); stroke: var(--ink); pointer-events: none; }
 .draw-tools { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: var(--surface); border-radius: var(--radius-out); }
 .draw-tools { --control: 32px; }

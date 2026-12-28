@@ -235,7 +235,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     }
     if (tool === "picture" && backdrop.there) {
       const corners = rim();
-      out.push(`<path class="draw-frame" d="M${corners.map((p) => `${n1(X(p.x))} ${n1(Y(p.y))}`).join("L")}Z"/>`, ...corners.map((p) => `<rect class="draw-point is-on" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`));
+      out.push(`<path class="draw-frame" d="M${corners.map((p) => `${n1(X(p.x))} ${n1(Y(p.y))}`).join("L")}Z"/>`, ...corners.map((p) => `<rect class="draw-point is-on" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`), `<path class="draw-target" d="M${n1(width / 2 - 8)} ${n1(height / 2)}h16M${n1(width / 2)} ${n1(height / 2 - 8)}v16"/>`);
     }
     const stroke = touches.length ? strokeShape(touches, desk.nib, ink()) : null;
     if (stroke) out.push(`<path class="draw-stroke${cut ? " is-cut" : ""}" d="${edge(stroke)}"/>`);

@@ -2,8 +2,9 @@
  * "Connect an AI" in the drawer: joins this page to an AI's program on the same computer (core/livePage). The user pastes
  * one message into the AI, and the page joins as soon as the program is there, by the code in the message. From then on
  * what the AI does shows on the canvas, each time as a step of History, with a note that says what it was and takes it
- * back. A page that was reloaded, or an AI that was started again, is joined again without a word.
+ * back. Letters it changed stay in the note, before and after, until the user has picked. A page that was reloaded, or an AI that was started again, is joined again without a word.
  */
+import { afterAi, afterUser, pick, redrawn, sideOf, undoAll, type AiLetters, type Side } from "../core/aiLetters";
 import { BLANK_SHA256 } from "../core/blank";
 import type { Catalog } from "../core/catalog";
 import { withShapes, type EditorState } from "../core/editor";
@@ -15,10 +16,10 @@ import { readProject, writeProject } from "../core/project";
 import { SAMPLE_IDS } from "../core/samples";
 import { stepChange } from "../core/summary";
 import { isVersion, versionOf } from "../core/versions";
-import { t } from "../i18n";
+import { t, tn } from "../i18n";
 import { charName } from "../core/draw";
 import type { Store } from "../store";
-import type { Desk } from "./desk";
+import type { Desk, Look } from "./desk";
 import { h } from "./dom";
 import { fontBytes } from "./faces";
 import { knowFonts } from "./library";
@@ -39,12 +40,6 @@ const SEEN_MS = 10_000;
 const NAMED = 10;
 /** A shown letter's room over and under its baseline, in thousandths of an em. */
 const OVER = 1000, UNDER = 300;
-
-/** The letters whose drawing differs. */
-function redrawn(before: EditorState, now: EditorState): string[] {
-  const a = before.settings.drawings, b = now.settings.drawings;
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((c) => a[c] !== b[c] && JSON.stringify(a[c]) !== JSON.stringify(b[c]));
-}
 
 /** What the AI did in one step: the letters it drew by name, then the rest as History tells it. */
 function did(before: EditorState, now: EditorState): string {
@@ -77,7 +72,7 @@ export type LiveParts = {
 };
 
 export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement; readonly open: (() => void) | null } {
-  const note = h("div", { class: "live-note", role: "status", hidden: true });
+  const note = h("div", { class: "live-note", hidden: true });
   if (!CAN) return { button: document.createComment("no AI here"), note, open: null };
 
   let joined: Joined | null = null, who = "", ours = false, down = false, seen = 0;
@@ -87,20 +82,70 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
 
   // The sample may not hold a letter the AI drew, so the note shows each as the font has it now.
   let changed: string[] = [];
-  const cells = h("div", { class: "live-letters" });
+  const picture = (look: Look) => {
+    const box = document.createElementNS("http://www.w3.org/2000/svg", "svg"), wide = Math.max(look.advance, 1);
+    box.setAttribute("aria-hidden", "true");
+    box.setAttribute("viewBox", `0 ${-OVER} ${wide} ${OVER + UNDER}`);
+    box.innerHTML = `<path d="${look.d}" transform="scale(1 -1)"/>`;
+    return box;
+  };
+  const cells = h("div", { class: "live-letters" }), rows = h("div", { class: "live-rows" });
+  const said = h("span", { class: "live-did", role: "status" }), line = h("div", { class: "live-line" });
+  note.append(cells, rows, line);
   const showLetters = () => {
-    cells.hidden = !changed.length;
+    cells.hidden = !!ai || !changed.length;
     cells.replaceChildren(...changed.slice(0, NAMED).flatMap((c) => {
       const look = desk.look(c);
-      if (!look || look.empty) return [];
-      const box = document.createElementNS("http://www.w3.org/2000/svg", "svg"), wide = Math.max(look.advance, 1);
-      box.setAttribute("aria-hidden", "true");
-      box.setAttribute("viewBox", `0 ${-OVER} ${wide} ${OVER + UNDER}`);
-      box.innerHTML = `<path d="${look.d}" transform="scale(1 -1)"/>`;
-      return [h("button", { class: "live-letter", type: "button", title: charName(c), "aria-label": charName(c), onclick: () => { note.hidden = true; openLetter(c); } }, box)];
+      return !look || look.empty ? [] : [h("button", { class: "live-letter", type: "button", title: charName(c), "aria-label": charName(c), onclick: () => { note.hidden = true; openLetter(c); } }, picture(look))];
     }));
   };
-  desk.subscribe((news) => { if (news !== "selection" && !note.hidden && changed.length) showLetters(); });
+
+  // The letters that have a version before the AI and one after it, a column each; a press takes that version.
+  let ai: AiLetters | null = null, columns = "";
+  const buttons = new Map<string, Readonly<Record<Side, HTMLElement>>>();
+  const button = (text: string, onclick: () => void) => h("button", { class: "text-button", type: "button", onclick }, text);
+  const mineToo = (change: (s: EditorState) => EditorState) => { ours = true; try { apart(change); } finally { ours = false; } };
+  const showSides = () => {
+    rows.hidden = !ai;
+    if (!ai) return;
+    const chars = [...ai.letters.keys()], now = store.get();
+    if (columns !== chars.join(" ")) {
+      columns = chars.join(" ");
+      buttons.clear();
+      for (const c of chars) {
+        const cell = (side: Side, name: string) => h("button", { class: "live-side", type: "button", title: charName(c), "aria-label": `${charName(c)}, ${name}`, onclick: () => { if (ai) { mineToo((s) => pick(s, ai!, c, side)); showSides(); } } });
+        buttons.set(c, { before: cell("before", t("live.was")), after: cell("after", t("live.is")) });
+      }
+      const row = (side: Side, name: string) => h("div", { class: "live-row", role: "group", "aria-label": name }, h("span", { class: "meta", "aria-hidden": "true" }, name), ...chars.map((c) => buttons.get(c)![side]));
+      rows.replaceChildren(row("before", t("live.was")), row("after", t("live.is")));
+    }
+    for (const [c, l] of ai.letters) for (const side of ["before", "after"] as const) {
+      const look = desk.lookAs(c, l[side].drawing), at = buttons.get(c)![side];
+      at.setAttribute("aria-pressed", String(sideOf(ai, now, c) === side));
+      at.replaceChildren(...(look ? [picture(look)] : []));
+    }
+  };
+  const close = () => { ai = null; note.hidden = true; };
+  desk.subscribe((news) => { if (news !== "selection" && !note.hidden) { if (ai) showSides(); else if (changed.length) showLetters(); } });
+  /** `now` is what the AI has just left. */
+  const tellOf = (before: EditorState, now: EditorState) => {
+    changed = redrawn(before, now);
+    ai = afterAi(ai, before, now);
+    if (changed.length) desk.wake();
+    showLetters();
+    showSides();
+    if (ai) {
+      const rest = stepChange({ ...ai.first, settings: { ...ai.first.settings, drawings: now.settings.drawings } }, now);
+      said.textContent = [tn("live.letters", ai.letters.size, { who }), ...(rest === t("history.other") ? [] : [rest])].join(", ");
+      line.replaceChildren(said, button(t("live.undoAll"), () => { if (ai) mineToo((s) => undoAll(s, ai!)); close(); }), button(t("live.done"), close));
+    } else {
+      said.textContent = t("live.did", { who, what: did(before, now) });
+      line.replaceChildren(said, button(t("adjust.undo"), undo));
+    }
+    note.hidden = false;
+    clearTimeout(seen);
+    if (!ai) seen = window.setTimeout(() => { note.hidden = true; }, SEEN_MS);
+  };
 
   // What the AI is told: the font alone, not what the user typed to look at it.
   const now = (): Now => {
@@ -127,14 +172,8 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
         if (open) mine.detach();
         apart((s) => ({ ...next, sample: s.sample, text: s.text, size: s.size, work: open ? next.work : s.work }));
       } finally { ours = false; }
-      if (open) return opened();
-      changed = redrawn(before, store.get());
-      if (changed.length) desk.wake();
-      showLetters();
-      note.replaceChildren(cells, h("div", { class: "live-line" }, h("span", { class: "live-did" }, t("live.did", { who, what: did(before, store.get()) })), h("button", { class: "text-button", type: "button", onclick: undo }, t("adjust.undo"))));
-      note.hidden = false;
-      clearTimeout(seen);
-      seen = window.setTimeout(() => { note.hidden = true; }, SEEN_MS);
+      if (open) { close(); return opened(); }
+      tellOf(before, store.get());
     };
   };
   // The font as it was before the AI's first change stays as a version of it.
@@ -146,7 +185,11 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     if (!list[0] || !isVersion(list[0], s)) mine.setVersions([versionOf(s, t("live.before", { who }), Date.now()), ...list]);
   };
   store.subscribe(() => {
-    if (!ours) note.hidden = true;
+    if (!ours && ai) {
+      ai = afterUser(ai, store.get());
+      if (ai) showSides();
+    }
+    if (!ours && !ai) note.hidden = true;
     joined?.changed();
   });
 

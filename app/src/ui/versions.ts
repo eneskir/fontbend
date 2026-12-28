@@ -55,7 +55,7 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
     const go = async () => {
       const mine = ++turn, id = kept.currentId(), before = now(), step = await kept.stateOf(v);
       // Another version was asked for, or the font changed, while this one's fonts came.
-      if (step && mine === turn && id === kept.currentId() && before.settings === now().settings && !isVersion(v, now())) open(step);
+      if (step && mine === turn && id === kept.currentId() && before.settings === now().settings && before.name === now().name && !isVersion(v, now())) open(step);
     };
     const act = (label: string, icon: string, press: () => void) => h("button", { class: "icon-button", type: "button", title: label, "aria-label": label, onclick: press }, h("span", { class: `icon ${icon}`, "aria-hidden": "true" }));
     return h("div", { class: "version" },

@@ -68,8 +68,7 @@ const FOLLOW: Readonly<Record<string, string>> = {
 };
 /** Loose accents, each taken off a letter that wears it. */
 const LOOSE = "`´¨¯¸ˆ˜", WEARS = (sign: string) => Object.entries(SIGN).find(([, s]) => s === sign)![0];
-const wearer = (own: Drawings, sign: string): string | undefined => Object.keys(own).sort((a, b) => Number(a !== a.toLowerCase()) - Number(b !== b.toLowerCase()))
-  .find((c) => { const parts = c.normalize("NFD"); return parts.length === 2 && String(parts.codePointAt(1)) === WEARS(sign); });
+const wearers = (own: Drawings, sign: string): readonly string[] => Object.keys(own).filter((c) => { const parts = c.normalize("NFD"); return parts.length === 2 && String(parts.codePointAt(1)) === WEARS(sign); });
 /** The room beside a sign, as a sheet's reader leaves it (core/handwriting); lines that go on into the next have little. */
 const ROOM = 60, ON = 10;
 
@@ -82,10 +81,10 @@ export function signsFrom(own: Drawings): Drawings {
     return o ? [[c, o]] : [];
   };
   const first = Object.fromEntries([...made].flatMap(([c, shapes]) => outline(c, shapes))), all = { ...first, ...own };
-  const loose = new Map([...LOOSE].flatMap((c) => { const from = !own[c] && wearer(own, c); return from ? [[c, from] as const] : []; }));
+  const loose = new Map([...LOOSE].flatMap((c) => { const from = own[c] ? [] : wearers(own, c); return from.length ? [[c, from] as const] : []; }));
   const rest = Object.keys(FOLLOW).filter((c) => !all[c] && [...FOLLOW[c]!].every((from) => all[from]));
-  const letters = Object.fromEntries(["x", "H", ...loose.values()].flatMap((c) => (own[c] ? [[c, own[c]!]] : []))), marks = loose.size ? withOwnAccents(accentsOf(kit), letters, kit.small) : null;
-  const accents = [...loose].flatMap(([c, from]) => { const mark = marks!.get(from); return mark?.own ? outline(c, mark.draw(0, kit.stem)) : []; });
+  const letters = Object.fromEntries(["x", "H", ...[...loose.values()].flat()].flatMap((c) => (own[c] ? [[c, own[c]!]] : []))), marks = loose.size ? withOwnAccents(accentsOf(kit), letters, kit.small) : null;
+  const accents = [...loose].flatMap(([c, from]) => { const mark = from.map((l) => marks!.get(l)).find((m) => m?.own); return mark?.own ? outline(c, mark.draw(0, kit.stem)) : []; });
   // Only what they are made of and what says how tall the letters are: reading every letter for its accent takes far longer.
   const near = Object.fromEntries(["x", "H", ...rest.flatMap((c) => [...FOLLOW[c]!])].flatMap((c) => (all[c] ? [[c, all[c]!]] : [])));
   return { ...first, ...Object.fromEntries([...kitLetters(kit, near, rest)].flatMap(([c, { shapes }]) => outline(c, shapes))), ...Object.fromEntries(accents) };

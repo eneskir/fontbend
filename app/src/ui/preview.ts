@@ -55,7 +55,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     ...SIZES.map((px) => h("option", { value: px }, t("preview.px", { n: px }))));
 
   // Drawn by the page, a list's field is only as wide as its choice: it keeps the room of its longest, so nothing beside it moves.
-  const widest = () => { for (const s of [sampleSelect, sizeSelect]) { s.style.cssText = "appearance: none; width: auto"; const { width } = s.getBoundingClientRect(); s.style.cssText = width ? `--widest: ${Math.ceil(width)}px` : ""; } };
+  const widest = () => { for (const s of [sampleSelect, sizeSelect]) { s.style.cssText = "appearance: none; width: auto; max-width: none; flex: none"; const { width } = s.getBoundingClientRect(); s.style.cssText = width ? `--widest: ${Math.ceil(width)}px` : ""; } };
   void document.fonts?.ready.then(widest);
 
   const main = h("p", { class: "line is-main", contenteditable: "true", spellcheck: "false", "aria-label": t("preview.textLabel") });

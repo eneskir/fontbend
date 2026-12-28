@@ -142,6 +142,67 @@ describe("work kept in My fonts", () => {
     expect(spaces()).toEqual([10, 42]);
   });
 
+  it("keeps both where another tab changed a font just after it was left here", () => {
+    for (const leave of [(a: ReturnType<typeof tab>, second: string) => { a.mine.openId(second); }, (a: ReturnType<typeof tab>) => { a.store.update((s) => ({ ...startEditing(inter), sample: s.sample })); }]) {
+      disk.clear();
+      const { a, first, second } = two(), b = tab();
+      b.mine.openId(first); rest();
+      a.space(11); vi.advanceTimersByTime(12); leave(a, second);
+      b.space(42); b.mine.save(); a.told(); rest();
+      expect(spaces()).toEqual([11, 20, 42]);
+    }
+  });
+
+  it("leaves another tab's change whole when that font is opened here and undone", () => {
+    const { a, first, second } = two(), b = tab();
+    b.mine.openId(first); rest();
+    a.mine.openId(second); rest();
+    b.space(42); rest(); a.told();
+    a.mine.openId(first); rest();
+    a.steps.undo.click(); rest(); a.steps.undo.click(); rest();
+    expect(spaces()).toContain(42);
+  });
+
+  it("leaves another tab's change whole when Undo goes back past it on the next visit", () => {
+    const { a, first, second } = two(), b = tab();
+    b.mine.openId(first); rest();
+    a.mine.openId(second); rest();
+    b.space(42); rest(); a.told();
+    a.space(21); rest(); a.say("pagehide");
+    const c = tab();
+    c.mine.openLatest(); c.steps.begin(); c.steps.bring(catalog.fonts);
+    c.steps.undo.click(); rest(); c.steps.undo.click(); rest();
+    expect(spaces()).toContain(42);
+  });
+
+  it("keeps both where another tab changed the font while a language change loaded the page", async () => {
+    const { a, first } = two(), b = tab();
+    b.mine.openId(first); rest();
+    vi.resetModules();
+    (await import("./page")).carryPage(a.store, a.mine, {});
+    vi.advanceTimersByTime(5);
+    b.space(42); rest();
+    vi.resetModules();
+    const again = await import("./page"), c = tab();
+    again.comeBack(c.store, catalog, c.mine); rest();
+    expect(spaces()).toEqual([10, 20, 42]);
+    expect(c.at).toBe(10);
+  });
+
+  it("comes back as the tab that changed it last left it", async () => {
+    const { first, second } = two();
+    vi.resetModules();
+    const page = await import("./page"), idle = tab();
+    idle.mine.openId(second); idle.steps.begin(); page.leavePage(idle.store, idle.mine); idle.say("pagehide");
+    const active = tab();
+    active.mine.openId(first); active.steps.begin(); page.leavePage(active.store, active.mine);
+    active.space(44); rest(); active.say("pagehide"); idle.say("pagehide");
+    vi.resetModules();
+    const again = await import("./page"), c = tab();
+    again.comeBack(c.store, catalog, c.mine); c.steps.begin(); c.steps.bring(catalog.fonts);
+    expect([c.at, c.steps.undo.disabled]).toEqual([44, false]);
+  });
+
   it("is written as soon as the page is hidden", () => {
     const a = tab();
     a.space(55); a.say("visibilitychange");

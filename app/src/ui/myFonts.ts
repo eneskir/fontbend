@@ -65,6 +65,8 @@ export type MyFonts = {
   /** The entry being edited, if any, and opening one by id; for the page to come back as it was after a reload. */
   currentId(): string | null;
   openId(id: string): boolean;
+  /** When an entry last changed, in any tab. */
+  changedAt(id: string): number;
   /** How many entries the list shows. */
   count(): number;
   /** Whether an entry was made from the font file with this SHA-256. */
@@ -97,23 +99,28 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   let current: string | null = null, asking: string | null = null, opening = false, saving = 0, full = false;
   // The list marks the entry being edited, so it is redrawn whenever that entry changes.
   const setCurrent = (id: string | null) => { if (id !== current) { current = id; read = entry()?.at ?? 0; render(); } };
-  const owners = new WeakMap<object, string>();
+  // Which entry a state belongs to. Once another tab changed an entry, the states this tab had of it are no longer its own.
+  const rounds = new Map<string, number>(), belongs = new WeakMap<object, { readonly id: string; readonly round: number }>();
+  const roundOf = (id: string) => rounds.get(id) ?? 0, part = (id: string) => rounds.set(id, roundOf(id) + 1);
+  const owners = {
+    set: (s: object, id: string) => void belongs.set(s, { id, round: roundOf(id) }),
+    get: (s: object) => { const of = belongs.get(s); return of && of.round === roundOf(of.id) ? of.id : undefined; },
+  };
   // `read`: when the entry being edited had last changed, as this tab knows it. Where another tab changed it since, that one
   // keeps the entry and what is changed here goes on in one of its own.
   let read = 0;
-  const parted = new Set<string>();
-  const partFrom = (theirs: RecentList) => {
+  const partFrom = (theirs: RecentList, on = store.get().settings) => {
     // Another font changed there too: Undo back to it here goes on in one of its own.
     const known = new Map(list.entries.map((e) => [e.id, e.at]));
-    for (const e of theirs.entries) if (e.id !== current && e.at > (known.get(e.id) ?? Infinity)) parted.add(e.id);
+    for (const e of theirs.entries) if (e.id !== current && e.at > (known.get(e.id) ?? Infinity)) part(e.id);
     const other = theirs.entries.find((e) => e.id === current), own = entry();
     if (!other || !own || other.at <= read) return;
     list = { ...list, entries: list.entries.filter((e) => e !== own) };
     current = null;
-    parted.add(own.id);
+    part(own.id);
     if (own.at <= read) return;
     current = crypto.randomUUID();
-    owners.set(store.get().settings, current);
+    owners.set(on, current);
     list = mergeRecent(list, { entries: [{ ...own, id: current }], deleted: [] });
   };
 
@@ -123,12 +130,13 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const listed = () => list.entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
 
   const open = (e: RecentEntry) => {
+    // A change still to be saved belongs to the entry on screen; another tab may have changed that one, or this one, meanwhile.
+    if (saving) { save(); e = list.entries.find((x) => x.id === e.id) ?? e; }
     const s = stateOf(e);
     if (!s) return;
     opening = true;
     current = e.id;
     read = e.at;
-    parted.delete(e.id);
     owners.set(s.settings, e.id);
     // The sample text and size stay as the user left them.
     store.update((now) => ({ ...now, font: s.font, settings: s.settings, name: s.name, work: s.work }));
@@ -137,14 +145,16 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     render();
   };
 
-  const save = () => {
+  /** `on`: the state the entry being edited was last in, where the page has gone on to another. */
+  const save = (on?: EditorState["settings"]) => {
     clearTimeout(saving);
+    saving = 0;
     if (!storage) return;
     full = true;
     try {
       const theirs = parseRecent(storage.read());
       if (theirs === null) { storage = null; render(); return; }
-      partFrom(theirs);
+      partFrom(theirs, on);
       // Two changes in one millisecond: this tab's is the later one.
       list = mergeRecent(theirs, list);
       storage.write(serializeRecent(list));
@@ -157,9 +167,9 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   store.subscribe((now, before) => {
     if (opening) return;
     // A letter drawn, taken or changed makes a font of its own (core/mixing) but stays in the same entry.
-    const owner = owners.get(now.settings);
-    if (owner && !parted.has(owner) && list.entries.some((e) => e.id === owner)) setCurrent(owner);
-    else if (!sameWork(now, before)) setCurrent(null);
+    const goesOn = () => { const owner = owners.get(now.settings); return owner && list.entries.some((e) => e.id === owner) ? owner : sameWork(now, before) ? current : null; };
+    if (saving && goesOn() !== current) save(before.settings);
+    setCurrent(goesOn());
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
     if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.name !== null) add(now);
@@ -175,9 +185,9 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     const file = now.font.local?.fileName, shapes = written.text, versions = entry()?.versions;
     list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(versions && { versions }) }], deleted: [] });
     clearTimeout(saving);
-    saving = window.setTimeout(save, SAVE_AFTER);
+    saving = window.setTimeout(() => save(), SAVE_AFTER);
   };
-  window.addEventListener("pagehide", save);
+  window.addEventListener("pagehide", () => save());
   // A phone may close a page it hid without saying so.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
   // Another tab wrote its list.
@@ -323,8 +333,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     render,
     openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
     openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
-    save,
-    detach() { setCurrent(null); },
+    save: () => save(),
+    detach() { if (saving) save(); setCurrent(null); },
     keep() { if (!current) { add(store.get()); render(); } },
     full: () => full,
     whole,
@@ -341,6 +351,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     files: () => list.entries.flatMap((e) => ownFile(e.link) ?? []),
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,
+    changedAt: (id) => list.entries.find((e) => e.id === id)?.at ?? 0,
     openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
     count: () => (storage ? listed().length : 0),
   };

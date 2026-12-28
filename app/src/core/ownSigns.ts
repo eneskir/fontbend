@@ -153,7 +153,7 @@ export function sheetSigns(hand: Hand, tall: { readonly small: number; readonly 
     put("′", () => lean(0.3).shapes);
     put("″", () => { const one = lean(0.3); return [...one.shapes, ...shifted(one.shapes, tick.w + Math.max(50, tick.w * 0.7), 0)]; });
     // Clear of the small letters: it stands over the ones no sheet asks for.
-    put("`", () => lean(-0.75, Math.min(0.8, Math.max(0.35, (tick.head - X * 1.12) / (tick.head - tick.foot)))).shapes);
+    put("`", () => { const least = Math.ceil(X * 1.12), one = lean(-0.75, Math.min(0.8, Math.max(0.35, (tick.head - least) / (tick.head - tick.foot)))); return shifted(one.shapes, 0, Math.max(0, least - one.foot)); });
   }
 
   const less = hand("<", true), own = hand("<");

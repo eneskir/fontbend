@@ -263,7 +263,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     // The first line stops before the field beside it, the one below runs under it.
     const beside = typed.offsetLeft ? typed.offsetLeft - 16 : width;
     for (const [row, size, y, cls] of rows) {
-      const k = size / 1000, end = cls ? width : beside;
+      const k = size / 1000, end = cls ? width - 16 : beside;
       let x = 32, last = "", whole = out.length;
       const start = whole;
       for (let i = 0; i < row.length;) {

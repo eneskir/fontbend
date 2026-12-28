@@ -16,7 +16,9 @@ export function menuButton(id: string, label: string, buttonContent: readonly (N
     const up = above >= below;
     // 0 for a menu as wide as its words, which are known once it shows; such a one is narrow.
     const width = parseFloat(getComputedStyle(menu).width) || 0;
-    menu.style.left = `${Math.max(edge, Math.min(r.left, document.documentElement.clientWidth - width - edge))}px`;
+    // The lines' names are right under their button, so that menu opens beside it.
+    const left = id === "lines-menu" && r.left >= width + edge + gap ? r.left - width - gap : r.left;
+    menu.style.left = `${Math.max(edge, Math.min(left, document.documentElement.clientWidth - width - edge))}px`;
     menu.style.top = up ? "auto" : `${r.bottom + gap}px`;
     menu.style.bottom = up ? `${window.innerHeight - r.top + gap}px` : "auto";
     menu.style.maxHeight = `${Math.max(0, up ? above : below)}px`;

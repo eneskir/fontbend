@@ -24,6 +24,7 @@ import { subsetCodePoints, type Subset } from "./subsets";
 import { readTables, view, writeFont } from "./sfnt";
 import { mergeStacked } from "./stacked";
 import { slant, transformFont, type Shear } from "./transform";
+import { ownWidths, tellAverage, tellCaret, tellOwnHeights } from "./tell";
 import { fixTurkish } from "./turkish";
 
 export type BuildErrorCode = "FONT_DAMAGED" | "STRETCH_FAILED" | "INSTANCE_FAILED" | "SYNTHETIC_RANGE" | "EFFECT_RANGE" | "TOO_LARGE";
@@ -215,11 +216,17 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
     const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);
     if (names.weight) view(os2).setUint16(4, names.weight);
-    if (HEIGHT_AXES.some((a) => drawn.includes(a.tag))) {
-      const tops = HEIGHT_AXES.flatMap(({ tag }) => (drawn.includes(tag) && ranges[tag] ? [[tag, ranges[tag][1]] as const] : []));
-      const tallest = tops.length ? readTables(attempt(() => hb.instance(instance, Object.fromEntries(tops)))).get("head") : undefined;
+    // The weight chosen, not the one the strokes were balanced to (core/balance).
+    else if (typeof settings.wght === "number" && settings.wght !== balanced.wght) view(os2).setUint16(4, Math.min(1000, Math.max(1, Math.round(settings.wght))));
+    // The font's own height axes that left their place; Fontbend's are among the drawn.
+    const shifted = source.axes.filter((a) => !a.synthetic && HEIGHT_AXES.some((h) => h.tag === a.tag) && settings[a.tag] !== undefined && settings[a.tag] !== a.default).map((a) => a.tag);
+    if (shifted.length || HEIGHT_AXES.some((a) => drawn.includes(a.tag))) {
       tellHeights(os2, head, drawn, balanced);
-      if (tallest) tellRoom(os2, tallest);
+      tellOwnHeights(tables, os2, shifted.filter((tag) => pins[tag] !== undefined));
+      const tops = Object.fromEntries(HEIGHT_AXES.flatMap(({ tag }) => (ranges[tag] ? [[tag, ranges[tag][1]] as const] : [])));
+      // Letters may stand tallest at either end of a Weight kept as a slider.
+      const ends = (ranges.wght ?? [null]).map((wght) => (wght === null ? tops : { ...tops, wght })).filter((at) => Object.keys(at).length);
+      for (const at of ends) tellRoom(os2, readTables(attempt(() => hb.instance(instance, at))).get("head")!);
     }
     tables.set("OS/2", os2);
     tables.set("head", names.info?.version ? writeRevision(head, names.info.version) : head);
@@ -237,6 +244,11 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const place = settings[ONE_WIDTH] ?? source.axes.find((a) => a.tag === ONE_WIDTH)?.default ?? 0;
     const words = !look.wordSpacing || (columns ??= inColumns(readTables(source.original))) ? 0 : look.wordSpacing * (typeof place === "number" ? wordShare(place) : 1);
     applySpacing(tables, look.tracking ?? 0, look.leading ?? null, look.level, words);
+    tellAverage(tables);
+    if (!tables.has("fvar")) {
+      ownWidths(tables);
+      if (pins.slnt) tellCaret(tables);
+    }
     const turkish = turkishFix(tables);
     if (turkish) tables.set("GSUB", turkish);
     // An effect's edges are no strokes to keep whole.

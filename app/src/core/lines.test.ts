@@ -45,6 +45,13 @@ describe("a font of single lines", () => {
     expect(sample.d).toMatch(/^M/);
   });
 
+  it("brings a pair as close in the SVG and in the picture as in the font", () => {
+    const wide = advances(tables), [a, v] = [0x41, 0x56].map((c) => wide[map.get(c)!]!) as [number, number];
+    const k = Number(/<hkern u1="U[+]41" u2="[^"]*U[+]56[^"]*" k="(-?[0-9]+)"/.exec(lineSvg(font))![1]);
+    expect(k).toBeGreaterThan(0);
+    expect(toLines(still, "Test", "AV").sample.box[2]).toBe(a + v - k);
+  });
+
   it("refuses a font that still has sliders", () => {
     expect(() => lineFont(inter)).toThrow("sliders");
   });

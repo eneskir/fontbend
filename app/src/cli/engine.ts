@@ -28,7 +28,7 @@ import { seedVariable } from "../core/seed";
 import { readTables } from "../core/sfnt";
 import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "../core/shapes";
 import { decodeSettings, lookOf } from "../core/settings";
-import { inColumns, WORD_SPACING } from "../core/spacing";
+import { inColumns, ONE_WIDTH, WORD_SPACING, wordShare } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
 import type { Outline } from "../core/svg";
 import { infoOf, type About } from "./about";
@@ -127,16 +127,20 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
       state = withShapes(whole, shapesText(state.settings.drawings));
     }
     if (source.space !== undefined) {
-      const own = await spaceOf(state), asked = Math.round(sizeOf(source.space, sizesIn(source.sizes))), most = own + WORD_SPACING.max, least = Math.max(0, own + WORD_SPACING.min);
+      const own = await spaceOf(state), asked = Math.round(sizeOf(source.space, sizesIn(source.sizes))), share = shareOf(state), most = own + Math.floor(WORD_SPACING.max * share), least = Math.max(0, own + Math.ceil(WORD_SPACING.min * share));
       if (asked !== own && inColumns(readTables(await assembled(state)))) throw new Error(`space: every letter of this font is ${own} wide, and so is its space; write ${own}, or take "space" away`);
       if (asked < least || asked > most) throw new Error(`space: it is ${asked}; in this font it goes from ${least} to ${most}`);
-      state = setWordSpacing(state, asked - own);
+      state = setWordSpacing(state, share && Math.round((asked - own) / share));
     }
     return { ...state, name: source.name };
   }
 
-  /** How wide the font's own space is, in thousandths of an em. */
-  const spaceOf = async (state: EditorState): Promise<number> => Math.round(lettersOf(await assembled(state))(" ", numbersOf(state))?.advance ?? 0);
+  /** How wide the made font's space is with no word spacing, in thousandths of an em. */
+  const spaceOf = async (state: EditorState): Promise<number> => Math.round(lettersOf((await make(setWordSpacing(state, 0))).bytes)(" ", {})?.advance ?? 0);
+  /** How much of the word spacing holds (core/spacing). */
+  const shareOf = (state: EditorState) => wordShare(numbersOf(state)[ONE_WIDTH] ?? 0);
+  /** How much the state's word spacing adds to its space. */
+  const addedTo = (state: EditorState) => Math.round(state.settings.wordSpacing * shareOf(state));
 
   /** The font, letters of its own and all, before its axes are set. */
   const assembled = async (state: EditorState): Promise<Uint8Array<ArrayBuffer>> =>
@@ -188,8 +192,8 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
   }
 
   async function into(source: Source, theirs: EditorState): Promise<Taken> {
-    const mine = await stateOf(source), { wordSpacing: was } = mine.settings, { wordSpacing: is } = theirs.settings;
-    const spaces = source.space === undefined && !is ? null : [(await spaceOf(mine)) + was, (await spaceOf(theirs)) + is] as const;
+    const mine = await stateOf(source), { wordSpacing: is } = theirs.settings;
+    const spaces = source.space === undefined && !is ? null : [(await spaceOf(mine)) + addedTo(mine), (await spaceOf(theirs)) + addedTo(theirs)] as const;
     const { source: made, changes: said } = taken(source, mine, theirs, spaces), before = homesOf(mine), homes = homesOf(theirs), changes = [...said];
     for (const [c, now] of Object.entries(homes)) if (c in before && before[c] !== now) changes.push(`${c}: ${now === null ? "stays as it is at every weight" : `follows the weight from ${now}`}`);
     return { changes, source: await homed(made, homes) };

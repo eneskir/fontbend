@@ -19,6 +19,7 @@ import { readEffect } from "./effects";
 import { readTables, tagAt, view } from "./sfnt";
 import { sharpen } from "./sharpen";
 import { stretchFont } from "./stretch";
+import { ownWidths } from "./tell";
 import { slant, transformFont } from "./transform";
 import data from "../catalog.json";
 
@@ -158,8 +159,10 @@ describe("fontMaker", () => {
     const t = { ...slant(original, 10), a: 0.8 };
     const want = hb.instance(transformFont(original, t), { wght });
     expect(readTables(made).has("fvar")).toBe(false);
-    expect(readTables(made).get("glyf")).toEqual(sharpen(readTables(want)).get("glyf"));
-    expect(readTables(made).get("hmtx")).toEqual(readTables(want).get("hmtx"));
+    const plain = readTables(want);
+    ownWidths(plain);
+    expect(readTables(made).get("glyf")).toEqual(sharpen(plain).get("glyf"));
+    expect(readTables(made).get("hmtx")).toEqual(plain.get("hmtx"));
     expect(() => fontMaker(hb, { original, category: null, axes: withAdded })({ wdth: [80, 120] }, names)).toThrow(/only be set to one value/);
   });
 

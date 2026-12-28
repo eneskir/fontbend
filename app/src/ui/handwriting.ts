@@ -49,7 +49,8 @@ const KEY = "fontbend.handSheet";
 function lastPick(): { lang: string; times: HandTimes } {
   let kept: { lang?: unknown; times?: unknown } = {};
   try { kept = (JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}) as typeof kept; } catch { /* the first ones */ }
-  return { lang: HAND_LANGS.find((l) => l === kept.lang) ?? currentLang(), times: HAND_TIMES.find((n) => n === kept.times) ?? 1 };
+  // A language without sheets of its own gets the English ones, and the list says so.
+  return { lang: [kept.lang, currentLang()].flatMap((lang) => HAND_LANGS.find((l) => l === lang) ?? [])[0] ?? "en", times: HAND_TIMES.find((n) => n === kept.times) ?? 1 };
 }
 /** The languages by their names in the interface's language. */
 function languageOptions(): HTMLElement[] {
@@ -62,12 +63,13 @@ function languageOptions(): HTMLElement[] {
 export function handwritingRow(store: Store, capOf: () => Promise<number>, say: (text: string) => void): HTMLElement {
   const file = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true }) as HTMLInputElement;
   const take = async (files: readonly File[]) => {
-    const before = store.get(), cap = await capOf(), drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], touching: string[] = [];
+    const before = store.get(), cap = await capOf(), drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], touching: string[] = [], twice = new Set<string>();
     for (const f of files) {
       say(t("hand.reading", { file: f.name }));
       try {
         const read = await readPhoto(f, cap);
         if (!read.ok) { notes.push(t(`hand.${read.problem}`, { file: f.name })); continue; }
+        for (const c of Object.keys(read.outlines)) if (c in drawn) twice.add(c);
         Object.assign(drawn, read.outlines);
         touching.push(...read.touching);
       } catch {
@@ -79,6 +81,7 @@ export function handwritingRow(store: Store, capOf: () => Promise<number>, say: 
     const n = Object.keys(drawn).length;
     if (n || !notes.length) notes.unshift(t("hand.done", { n: num(n) }));
     if (touching.length) notes.push(t("hand.touching", { chars: touching.map(charName).join(" ") }));
+    if (twice.size) notes.push(t("draw.twice", { chars: [...twice].map(charName).join(" ") }));
     say(notes.join(" "));
     if (n) store.update((st) => setHandwriting(st, drawn));
   };

@@ -214,7 +214,7 @@ for (const q of [phone, small]) q.addEventListener("change", place);
 place();
 // Where the list covers the sample (a phone, a window under 900 px), picking a font folds it and the sample shows.
 for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
-  if (narrow.matches && (e.target as Element).closest(".font-item, .mine-item")) tabs.fold();
+  if (narrow.matches && (e.target as Element).closest(".font-item, .mine-item, .match-font")) tabs.fold();
 });
 // One bar over the canvas and the panel: the document's tab, which the canvas grows out of, the sample's
 // controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.

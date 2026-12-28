@@ -184,7 +184,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     const name = h("span", { class: "option-name" }, label ? t(label) : "");
     return { box, name, el: h("label", { class: "option-row" }, box, name) };
   };
-  const wordHelp = h("li", {});
+  const wordHelp = h("li", {}), webHelp = h("li", {}, t("download.use.web")), ttfHelp = [wordHelp, ...(["mac", "figma", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}`)))];
+  const useHelp = h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")), h("ul", { class: "meta" }, ...ttfHelp, webHelp));
   const weightsRow = familyRow("weights"), italicsRow = familyRow("italics", "download.familyItalics");
   const familyCount = h("p", { class: "meta" }), familyLinked = h("p", { class: "meta", hidden: true }), familyDrawn = h("p", { class: "meta", hidden: true }, t("download.familyDrawn"));
   const familyField = h("div", { class: "download-field" }, h("p", { class: "meta" }, t("download.family")), h("div", { class: "option-list" }, weightsRow.el, italicsRow.el), familyCount, familyLinked, familyDrawn);
@@ -348,8 +349,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
         licenseRow),
       moreFormats,
       // Where the files go next, per program, for a first-time user (persona round 20.12).
-      h("details", { class: "use-help" }, h("summary", {}, t("download.useTitle")),
-        h("ul", { class: "meta" }, wordHelp, ...(["mac", "figma", "web", "phone"] as const).map((k) => h("li", {}, t(`download.use.${k}` as Key))))),
+      useHelp,
       copyCss, cssView, saveProject),
     variableField,
     familyField,
@@ -572,6 +572,10 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     familyLinked.hidden = !linkedNow;
     if (linkedNow) familyLinked.textContent = [family.weights && !weightsRow.el.hidden && ownRegular(source().axes, downloadAxes()) !== null ? t("download.ownRegular") : "", t(linkedNow.bold && linkedNow.lean ? "download.familyLinked" : linkedNow.bold ? "download.linkedBold" : "download.linkedItalic", { name: linkedNow.name })].filter(Boolean).join(" ");
     wordHelp.textContent = t("download.use.word", { name: menuName(names) });
+    // Only of the files that come along.
+    for (const line of ttfHelp) line.hidden = !formats().includes("ttf");
+    webHelp.hidden = !formats().includes("woff2");
+    useHelp.hidden = ttfHelp[0]!.hidden && webHelp.hidden;
     familyDrawn.hidden = fonts === 1 || !Object.keys(s.settings.drawings).some((c) => followsWeight(s, c) === false);
   };
 

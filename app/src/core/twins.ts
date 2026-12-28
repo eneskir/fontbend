@@ -18,8 +18,8 @@ function twinOf(font: CatalogFont, fonts: readonly CatalogFont[]): CatalogFont |
 /** The lean of an italic, for a font without one. */
 const LEAN = -10;
 
-/** What `sellable` gives: the new state, the font it changes to, whether only taken letters change, and whether drawn letters are left behind. */
-export type Sellable = { readonly state: EditorState; readonly font: CatalogFont; readonly letters: boolean; readonly loses: boolean };
+/** What `sellable` gives: the new state, the font it changes to, whether only taken letters change, and whether drawn letters or some settings are left behind. */
+export type Sellable = { readonly state: EditorState; readonly font: CatalogFont; readonly letters: boolean; readonly loses: boolean; readonly partly: boolean };
 
 /**
  * `state` over a font anyone may sell, with its settings; null when it may be sold already or no such font is known.
@@ -48,5 +48,7 @@ export function sellable(state: EditorState, fonts: readonly CatalogFont[]): Sel
     for (const [tag, value] of Object.entries(old.axes)) if (typeof value === "number") next = setAxis(next, tag, value);
     if (old.italic && !next.settings.axes.slnt) next = setAxis(next, "slnt", LEAN);
   }
-  return { state: next, font: to, letters: !open, loses: Object.keys(drawings).length < Object.keys(old.drawings).length };
+  // A setting the new font has no slider for, or not as far, and letters of other alphabets.
+  const partly = open && (Object.keys(old.scripts).length > 0 || Object.entries(old.axes).some(([tag, v]) => typeof v === "number" && (next.settings.axes[tag] ?? to.axes.find((a) => a.tag === tag)?.default) !== v));
+  return { state: next, font: to, partly, letters: !open, loses: Object.keys(drawings).length < Object.keys(old.drawings).length };
 }

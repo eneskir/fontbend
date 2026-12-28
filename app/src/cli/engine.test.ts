@@ -127,6 +127,14 @@ describe("what a person changed on the page", () => {
     expect(more.source.letters.b!.shapes.length).toBe(3);
   });
 
+  it("has the space as wide as the file says in a font made narrower or half one width too", async () => {
+    for (const [font, axes] of [["inter", { wght: 650, wdth: 85, slnt: -6 }], ["recursive", { MONO: 0.5 }]] as const) {
+      const { bytes } = await app.make(await app.stateOf(source({ font, axes, space: 380 })));
+      const wide = lettersOf(bytes)(" ", {})!.advance;
+      expect(Math.abs(wide - 380)).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("has the space between words as wide as the file says, and theirs once they changed it", async () => {
     const s = source({ alphabet: KITS.narrow, sizes: { x: 480 }, space: "x*.5" }), state = await app.stateOf(s), width = async (of: EditorState) => lettersOf((await app.make(of)).bytes)(" ", {})!.advance;
     expect(await width(state)).toBe(240);

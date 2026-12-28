@@ -122,7 +122,7 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   const stillBold = !!font.local?.bold && at === 0 && typeof wght === "number" && (wght >= 600 || !axes.some((a) => a.tag === "wght"));
   const named = WEIGHT_NAMES[at], bold = (!!linked && at === 700) || stillBold;
   const said = linked ? ["slnt", "ital", ...(named ? ["wght"] : [])] : [], rest = Object.fromEntries(Object.entries(settings).filter(([tag, v]) => !said.includes(tag) && !(alphabet && typeof v === "number" && DESIGN.includes(tag))));
-  const code = [named && at !== 400 && !bold ? named : "", settingsCode(axes, rest), own, ...(look.options ?? []), ...spacing, ...effect].filter(Boolean).join(" ");
+  const code = [named && at !== 400 && !bold ? named : "", settingsCode(axes, rest), own, ...(look.options ?? []), ...spacing, look.level ? "lvl1" : "", ...effect].filter(Boolean).join(" ");
   return { family, style: bold ? (lean ? "Bold Italic" : "Bold") : lean ? "Italic" : "Regular", code, ...((linked || stillBold || font.local?.italic) && { linked: true }), signed: licensed(font) || licenseKind(font) === "free", ...(info ? { info } : {}), ...(weight ? { weight } : {}) };
 }
 

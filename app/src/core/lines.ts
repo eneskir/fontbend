@@ -9,6 +9,7 @@ import type { ZipEntry } from "./zip";
 import { glyphData, outline, segments, type Point } from "./glyf";
 import { lsbOffset, writeGlyphs } from "./newaxes";
 import { advances, nameText } from "./otf";
+import { kernRows } from "./ufo";
 import { readTables, view, writeFont } from "./sfnt";
 import { cubicToQuads, type Contour } from "./svg";
 import { encodeSimple } from "./transform";
@@ -70,6 +71,13 @@ export function lineSvg(ttf: Uint8Array): string {
   const heights = os2 && view(os2).getUint16(0) >= 2 ? ` cap-height="${view(os2).getInt16(88)}" x-height="${view(os2).getInt16(86)}"` : "";
   const glyphs = [...glyphMap(tables.get("cmap")!)].filter(([code]) => code >= 0x20 && !(code >= 0x7f && code < 0xa0)).sort((a, b) => a[0] - b[0])
     .map(([code, g]) => `<glyph unicode="&#x${code.toString(16)};" horiz-adv-x="${widths[g]}" d="${openLines(tables, g)}"/>`);
+  const pairs = kernRows(tables.get("GPOS"), widths.length), codes = [...glyphMap(tables.get("cmap")!)].filter(([code]) => code > 0x20 && !(code >= 0x7f && code < 0xa0)).sort((a, b) => a[0] - b[0]);
+  const kerns = codes.flatMap(([code, g]) => {
+    const row = pairs.get(g), by = new Map<number, string[]>();
+    if (row) for (const [next, r] of codes) if (row[r]) by.set(row[r], [...(by.get(row[r]) ?? []), `U+${next.toString(16)}`]);
+    // SVG takes the room away where OpenType adds it.
+    return [...by].map(([add, list]) => `<hkern u1="U+${code.toString(16)}" u2="${list.join(",")}" k="${-add}"/>`);
+  });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg">
 <metadata>${escaped(nameText(tables, 0))}</metadata>
@@ -77,7 +85,7 @@ export function lineSvg(ttf: Uint8Array): string {
 <font id="${escaped(nameText(tables, 6))}" horiz-adv-x="${widths[0]}">
 <font-face font-family="${escaped(nameText(tables, 16) || nameText(tables, 1))}" units-per-em="${em}" ascent="${hhea.getInt16(4)}" descent="${hhea.getInt16(6)}"${heights}/>
 <missing-glyph horiz-adv-x="${widths[0]}" d="${openLines(tables, 0)}"/>
-${glyphs.join("\n")}
+${[...glyphs, ...kerns].join("\n")}
 </font>
 </defs>
 </svg>
@@ -91,10 +99,13 @@ export type LineFiles = { readonly files: readonly ZipEntry[]; readonly sample: 
 
 export function toLines(ttf: Uint8Array, stem: string, word: string): LineFiles {
   const font = lineFont(ttf), tables = readTables(font), map = glyphMap(tables.get("cmap")!), widths = advances(tables), hhea = view(tables.get("hhea")!), up = hhea.getInt16(4), down = hhea.getInt16(6);
-  let x = 0, d = "";
+  const pairs = kernRows(tables.get("GPOS"), widths.length);
+  let x = 0, d = "", before = -1;
   for (const c of word) {
     const g = map.get(c.codePointAt(0)!);
     if (g === undefined) continue;
+    x += pairs.get(before)?.[g] ?? 0;
+    before = g;
     d += openLines(tables, g, x, true);
     x += widths[g]!;
   }

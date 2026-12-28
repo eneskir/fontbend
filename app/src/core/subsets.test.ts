@@ -63,6 +63,10 @@ describe("Characters", () => {
     expect(logo.length).toBeLessThan(make("basic").length);
   });
 
+  it("keeps a letter and its mark typed apart, for a font that has no sign for the two", () => {
+    expect(has(make("text", "B" + String.fromCharCode(0x307)), "B")).toEqual([true]);
+  });
+
   it("makes smaller, valid files", () => {
     expect(glyphCount(basic)).toBeLessThan(glyphCount(western));
     expect(glyphCount(western)).toBeLessThan(glyphCount(all));

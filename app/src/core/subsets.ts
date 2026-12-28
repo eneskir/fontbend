@@ -33,8 +33,8 @@ const KEPT: Readonly<Record<Exclude<Subset, "text">, readonly number[] | null>> 
 /** The most characters a text set holds: a logo or a headline, not a page. */
 export const SUBSET_TEXT_MAX = 200;
 
-/** The characters of a text set: each once, and the space, which a line of the text needs. */
-const textCodePoints = (text: string) => [...new Set([0x20, ...[...text.normalize("NFC")].map((ch) => ch.codePointAt(0)!).filter((c) => !isControl(c))])];
+/** The characters of a text set, as typed and joined to one sign (a font may have only one of the two), and the space, which a line needs. */
+const textCodePoints = (text: string) => [...new Set([0x20, ...[...text, ...text.normalize("NFC")].map((ch) => ch.codePointAt(0)!).filter((c) => !isControl(c))])];
 
 /**
  * The code points to keep; null keeps every glyph of the font. `text` is the text set's text; `drawn`, the characters

@@ -54,6 +54,10 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const sizeSelect = h("select", { class: "select", "aria-label": t("preview.size"), onchange: () => store.update((s) => ({ ...s, size: Number(sizeSelect.value) })) },
     ...SIZES.map((px) => h("option", { value: px }, t("preview.px", { n: px }))));
 
+  // Drawn by the page, a list's field is only as wide as its choice: it keeps the room of its longest, so nothing beside it moves.
+  const widest = () => { for (const s of [sampleSelect, sizeSelect]) { s.style.cssText = "appearance: none; width: auto"; const { width } = s.getBoundingClientRect(); s.style.cssText = width ? `--widest: ${Math.ceil(width)}px` : ""; } };
+  void document.fonts?.ready.then(widest);
+
   const main = h("p", { class: "line is-main", contenteditable: "true", spellcheck: "false", "aria-label": t("preview.textLabel") });
   // Plain text alone: Enter puts in a line break, and what is pasted leaves its look behind. A browser without it edits as before.
   try { main.contentEditable = "plaintext-only"; } catch { /* "true" stays */ }

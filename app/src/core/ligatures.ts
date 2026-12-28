@@ -6,8 +6,7 @@
 import { addLookup, EMPTY, readGsub, readLigatures, swapped, writeGsub, writeLigatures, type Gsub } from "./gsub";
 import { view } from "./sfnt";
 
-/** The most letters one drawing may join. */
-export const JOINED_MAX = 4;
+/** The letters one drawing may join: two to four. */
 const PART = /^[^\p{Z}\p{C}\u{FE00}-\u{FE0F}]{2,4}$/u;
 
 /** Whether a drawing's key stands for letters that join, two to four of them. */

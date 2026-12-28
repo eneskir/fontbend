@@ -85,7 +85,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const shapeBox = h("div", {}, h("div", { class: "panel-head is-sub" }, shapeTitle), inks.el, h("div", { class: "shape-fields" }, ...Object.values(fields).map((f) => f.el)),
     h("div", { class: "shape-acts" }, up, down,
       act("desk.flipAcross", "flip-across", () => change((s) => flipped([s], "across")[0]!)), act("desk.flipDown", "flip-down", () => change((s) => flipped([s], "down")[0]!)),
-      act("desk.copy", "copy", () => { const { shape } = desk.selection, { shapes } = desk.drawn, s = shapes[shape ?? -1]; if (s) desk.editShapes([...shapes, ...moveNodes([s], s.nodes.map((_, node) => ({ shape: 0, node })), 20, 0)], { shape: shapes.length, spots: [] }); }),
+      act("desk.duplicate", "copy", () => { const { shape } = desk.selection, { shapes } = desk.drawn, s = shapes[shape ?? -1]; if (s) desk.editShapes([...shapes, ...moveNodes([s], s.nodes.map((_, node) => ({ shape: 0, node })), 20, 0)], { shape: shapes.length, spots: [] }); }),
       act("desk.delete", "bin", () => { const { shape } = desk.selection; desk.editShapes(desk.drawn.shapes.filter((_, i) => i !== shape), { shape: null, spots: [] }); })));
   const pointTitle = h("h3", { class: "label" });
   const turns = choice("desk.points", [["sharp", "desk.sharp"], ["smooth", "desk.smooth"], ["free", "desk.free"]], (id) => desk.editShapes(desk.selection.spots.reduce((shapes, spot) => setTurn(shapes, spot, id as Turn), [...desk.drawn.shapes])));

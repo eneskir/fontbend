@@ -45,15 +45,20 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     if (sampleSelect.value !== OWN) return store.update((s) => ({ ...s, sample: sampleSelect.value as SampleId, text: null }));
     // What the user typed last, else the line as it is, picked whole so the first key replaces it.
     store.update((s) => ({ ...s, text: ownText ?? lineText() }));
-    // Only the sample's line can be typed in.
+    // Beside a drawing there is a field for it; elsewhere only the sample's line can be typed in.
+    const field = view === "draw" ? desk.el.querySelector<HTMLInputElement>(".draw-typed") : null;
+    if (field) { field.value = store.get().text ?? ""; field.focus(); return field.select(); }
     if (view !== "sample") setView("sample");
     main.focus();
     getSelection()?.selectAllChildren(main);
   } },
     h("option", { value: OWN }, t("sample.own")),
     ...SAMPLE_IDS.map((id) => h("option", { value: id }, t(`sample.${id}`))));
-  const sizeSelect = h("select", { class: "select", "aria-label": t("preview.size"), onchange: () => store.update((s) => ({ ...s, size: Number(sizeSelect.value) })) },
+  const sizeSelect = h("select", { class: "select", "aria-label": t("preview.size"), onchange: () => store.update((s) => ({ ...s, size: Number(sizeSelect.value) || null })) },
     ...SIZES.map((px) => h("option", { value: px }, t("preview.px", { n: px }))));
+  // On a phone, Auto draws the line as large as its words fit.
+  const fitted = h("option", { value: "" }, t("closeUp.auto")), narrowScreen = window.matchMedia("(max-width: 760px)");
+  sizeSelect.prepend(fitted);
 
   // Drawn by the page, a list's field is only as wide as its choice: it keeps the room of its longest, so nothing beside it moves.
   const widest = () => { for (const s of [sampleSelect, sizeSelect]) { s.style.cssText = "appearance: none; width: auto; max-width: none; flex: none"; const { width } = s.getBoundingClientRect(); s.style.cssText = width ? `--widest: ${Math.ceil(width)}px` : ""; } };
@@ -463,11 +468,14 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const fillSize = () => {
     const size = sizeFor(store.get().size, shortWindow.matches);
     main.style.setProperty("--size", `${size}px`);
-    sizeSelect.value = String(size);
+    const auto = store.get().size === null && narrowScreen.matches;
+    main.classList.toggle("is-fitted", auto);
+    fitted.hidden = fitted.disabled = !narrowScreen.matches;
+    sizeSelect.value = auto ? "" : String(size);
     showSize();
     fitCompare();
   };
-  // A phone draws the line smaller than the size picked (styles.css); the number says what shows.
+  // On a phone Auto draws the line smaller (styles.css); the number says what shows.
   const showSize = () => { sizeNumber.textContent = String(Math.round(parseFloat(getComputedStyle(main).fontSize)) || sizeFor(store.get().size, shortWindow.matches)); };
   new ResizeObserver(showSize).observe(mainRow);
   // Each new axis value makes the browser lay out every line again, once per size: about 13 ms
@@ -637,7 +645,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   }
 
   fillText(); fillSize(); fillAxes(true); show(); fillEffect();
-  shortWindow.addEventListener("change", fillSize);
+  for (const q of [shortWindow, narrowScreen]) q.addEventListener("change", fillSize);
   store.subscribe((now, before) => {
     if (now.font !== before.font) show();
     if (now.sample !== before.sample || now.text !== before.text) {

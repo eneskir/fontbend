@@ -6,7 +6,7 @@ import { axisValue, drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes
 import { afterPause } from "./pause";
 import { withAccented } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
-import { breakNotice, breakText, hasChanges } from "../core/summary";
+import { breakNotice, breakText } from "../core/summary";
 import { heightsOf, withDrawn, type Heights } from "../core/metrics";
 import { firstLookDraws, missingLetters, oneLine, SAMPLES, SAMPLE_IDS, SIZES, WATERFALL, type SampleId } from "../core/samples";
 import { shownValue } from "../core/sliders";
@@ -41,6 +41,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     fellBack = null;
     // The line fills only while nobody types in it, and Safari leaves the cursor there when the list is pressed.
     main.blur();
+    if (view === "glyphs") setView("sample");
     if (sampleSelect.value !== OWN) return store.update((s) => ({ ...s, sample: sampleSelect.value as SampleId, text: null }));
     // What the user typed last, else the line as it is, picked whole so the first key replaces it.
     store.update((s) => ({ ...s, text: ownText ?? lineText() }));
@@ -74,9 +75,9 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     range.setEnd(sel.anchorNode, sel.anchorOffset);
     const before = [...range.toString()], after = [...(main.textContent ?? "").slice(range.toString().length)];
     const pair = (before.at(-1) ?? "") + (after[0] ?? "");
-    if (!pairChars(pair)) return;
-    // Alt with an arrow is also the browser's Back and Forward.
+    // Alt with an arrow is also the browser's Back and Forward, which nobody typing here asks for.
     e.preventDefault();
+    if (!pairChars(pair)) return;
     const step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 50 : 10);
     if (kernDraft?.pair !== pair || !kerning.waiting) { kerning.now(); kernDraft = null; }
     const room = (kernDraft?.pair === pair ? kernDraft.room : kernRoom(store.get().settings.kerns, store.get().settings.pairing.accents, ...pairChars(pair)!)) + step;
@@ -120,7 +121,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     if (compare === "ghost") { status.textContent = t("closeUp.note"); return; }
     const broken = breakNotice(s);
     // Only the sample's own line can be typed into.
-    result.textContent = !hasChanges(s) && view === "sample" ? t("preview.typeHint") : "";
+    result.textContent = s.text === null && view === "sample" ? t("preview.typeHint") : "";
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     const lost = lostLetters(s), blank = undrawn(s);
     lostNote.textContent = lost.length ? ` ${t(blank ? "preview.notDrawn" : "preview.notInFont", { letters: lost.slice(0, 12).join(" ") + (lost.length > 12 ? " …" : "") })}` : "";
@@ -176,13 +177,16 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
       }
     }, () => { /* unread: the grid stays unmarked */ });
   };
+  let copied: HTMLElement | null = null;
   glyphGrid.addEventListener("click", (e) => {
     const cell = (e.target as Element).closest<HTMLElement>(".glyph");
     if (!cell) return;
     pick(cell.textContent ?? "");
+    copied = cell;
     void navigator.clipboard.writeText(cell.textContent ?? "").then(() => {
-      glyphNote.textContent = t("preview.glyphCopied", { char: cell.textContent ?? "", code: cell.title });
-    }, () => { /* the browser refused the clipboard: nothing was copied */ });
+      if (copied === cell) glyphNote.textContent = t("preview.glyphCopied", { char: cell.textContent ?? "", code: cell.title });
+    // The browser refused the clipboard: no word that the last one was copied stays.
+    }, () => { if (copied === cell) glyphNote.textContent = t("preview.glyphsHint"); });
   });
   // In use: the sample's line and paragraph set as a poster, an article and an interface, at sizes such work uses.
   const posterWord = h("p", { class: "use-poster-word" });

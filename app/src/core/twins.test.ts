@@ -29,6 +29,11 @@ describe("a font like it that may be sold", () => {
     expect(sellable(state, catalog.fonts)).toBeNull();
   });
 
+  it("says when a setting has no place in the new font", () => {
+    const flex = startEditing(font("roboto-flex")), partly = (s: Parameters<typeof sellable>[0]) => sellable(s, catalog.fonts)!.partly;
+    expect([flex, setAxis(flex, "wght", 600), setAxis(flex, "wdth", 151), setAxis(flex, "opsz", 144)].map(partly)).toEqual([false, false, true, true]);
+  });
+
   it("leans where the font was italic", () => {
     const { state } = sellable(setItalic(startEditing(font("inter")), true), catalog.fonts)!;
     expect([state.settings.italic, state.settings.axes.slnt]).toEqual([false, -10]);

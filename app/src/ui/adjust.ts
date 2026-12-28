@@ -426,18 +426,20 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const takeSvgs = async (files: readonly File[]) => {
     const typed = files.length === 1 ? drawTarget() : "", before = store.get();
     const cap = await capOf();
-    const drawn: Record<string, Drawings[string]> = {}, notes: string[] = [];
+    const drawn: Record<string, Drawings[string]> = {}, notes: string[] = [], twice = new Set<string>();
     let unnamed = 0, skipped = 0;
     for (const file of files) {
       const c = typed || charOfFile(file.name);
       if (!c) { unnamed++; continue; }
       const fit = fitOutline(await file.text(), cap);
       if (!fit) { notes.push(t("draw.nothing", { file: file.name })); continue; }
+      if (c in drawn) twice.add(c);
       drawn[c] = fit.outline;
       skipped += fit.skipped;
     }
     if (unnamed) notes.push(t(files.length === 1 ? "draw.needChar" : "draw.unnamed", { n: unnamed }));
     if (skipped) notes.push(t("draw.skipped", { n: skipped }));
+    if (twice.size) notes.push(t("draw.twice", { chars: [...twice].map(charName).join(" ") }));
     say(notes.join(" "));
     // Another font opened while they were read has no place for them.
     if (Object.keys(drawn).length && sameWork(store.get(), before)) store.update((st) => Object.entries(drawn).reduce((acc, [c, o]) => setDrawing(acc, c, o), st));

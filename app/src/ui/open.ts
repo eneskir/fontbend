@@ -29,11 +29,12 @@ function explain(problem: OpenProblem, name: string): { title: string; body: str
  * `status` sits, forward for a file dropped on the canvas while the font list is showing.
  */
 export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void, show: () => void, project: (p: Project, font: CatalogFont | null) => void, faults: { readonly left: () => Promise<number>; readonly show: () => void }) {
-  const input = h("input", { type: "file", accept: `.ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,.pfb,.pfa,.afm,.pfm,${PROJECT_EXTENSION}`, multiple: true, hidden: true });
+  const FONTS = ".ttf,.otf,.woff,.woff2,.zip,.ufoz,.glyphs,.pfb,.pfa,.afm,.pfm";
+  const input = h("input", { type: "file", accept: `${FONTS},${PROJECT_EXTENSION}`, multiple: true, hidden: true });
   const status = h("div", { class: "open-status", hidden: true });
   /** Takes the chosen file's font instead of `opened`; forgotten if another file is opened another way. */
   let after: ((font: CatalogFont) => void) | null = null;
-  const choose = (then?: (font: CatalogFont) => void) => { after = then ?? null; input.value = ""; input.click(); };
+  const choose = (then?: (font: CatalogFont) => void) => { after = then ?? null; input.accept = then ? FONTS : `${FONTS},${PROJECT_EXTENSION}`; input.value = ""; input.click(); };
   const chooseButton = (label: string, primary: boolean) =>
     h("button", { class: primary ? "primary-button is-wide" : "text-button", type: "button", onclick: () => choose(after ?? undefined) }, label);
 

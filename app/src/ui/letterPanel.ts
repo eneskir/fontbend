@@ -161,7 +161,8 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     if (whole.hidden) return;
     if (!pictured) KIT_IDS.forEach((id, i) => kitTiles[i]!.firstElementChild!.append(tileLetters(KITS[id])));
     pictured = true;
-    if (untouched !== desk.untouched) whole.open = untouched = desk.untouched;
+    // What was read from the photos is said in there, so it stays open to be read.
+    if (untouched !== desk.untouched) { untouched = desk.untouched; whole.open = untouched || !handNote.hidden; }
   };
   const go = (by: 1 | -1) => { const at = ORDER.indexOf(desk.char); if (at >= 0) desk.open(ORDER[(at + by + ORDER.length) % ORDER.length]!); };
   const steps = h("div", { class: "letter-steps" }, act("desk.previous", "back", () => go(-1)), act("desk.next", "next", () => go(1)));

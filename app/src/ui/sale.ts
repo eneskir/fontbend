@@ -33,7 +33,7 @@ export function saleRow(store: Store, catalog: Catalog, moved: () => void): HTML
     change.hidden = !other;
     if (!other) return;
     name.textContent = t(other.letters ? "sale.letters" : "sale.switch", { family: other.font.family });
-    note.textContent = t(other.loses ? "sale.similarDrawn" : "sale.similar");
+    note.textContent = t(other.partly ? (other.loses ? "sale.similarLess" : "sale.similarPartly") : other.loses ? "sale.similarDrawn" : "sale.similar");
     if (shown === other.font.id) return;
     const id = shown = other.font.id;
     sample.replaceChildren();

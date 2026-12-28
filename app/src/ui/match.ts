@@ -71,6 +71,9 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   const list = h("ul", { class: "match-list" }), results = h("div", { class: "match-results", hidden: true }, h("h4", { class: "meta" }, t("match.results")), list);
   const box = h("section", { class: "match", hidden: true, "aria-label": t("match.open") }, file, picture, form, bar, status, results);
   let searching = false;
+  // Fonts found for another word or other letters are no answer any more.
+  const outdated = () => { results.hidden = true; if (!searching) say(""); };
+  says.addEventListener("input", outdated);
 
   /** The picture with a frame around each letter found; one left out is crossed through. */
   const draw = () => {
@@ -84,7 +87,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
       name.textContent = t(out ? "match.putBack" : "match.leaveOut");
       g.append(rect, name);
       if (out) { const line = document.createElementNS(SVG, "path"); line.setAttribute("d", `M${b.l} ${b.t}L${b.r} ${b.b}`); g.append(line); }
-      const flip = () => { if (searching) return; if (!left.delete(i)) left.add(i); draw(); (picture.querySelectorAll<SVGElement>("g")[i])?.focus(); };
+      const flip = () => { if (searching) return; outdated(); if (!left.delete(i)) left.add(i); draw(); (picture.querySelectorAll<SVGElement>("g")[i])?.focus(); };
       g.addEventListener("click", flip);
       g.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } });
       svg.append(g);
@@ -122,7 +125,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   }));
   const pick = (near: Near) => {
     const font = fontOf(near);
-    store.update((s) => Object.entries(settingsOf(near)).reduce((state, [tag, v]) => setAxis(state, tag, v), startFont(s, font)));
+    store.update((s) => Object.entries(settingsOf(near)).reduce((state, [tag, v]) => setAxis(state, tag, v), startFont({ ...s, text: s.text ?? (says.value.trim() || null) }, font)));
     for (const b of list.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.id === near.id);
   };
   const row = (near: Near) => {
@@ -153,6 +156,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
       if (mine === turn) say(t("match.finding", { n }));
       const near = (await askAll({ says: text, out: [...left] })).flatMap((r) => ("near" in r ? r.near : [])).sort((a, b) => a.off - b.off).slice(0, SHOWN);
       if (mine !== turn) return;
+      if (says.value.trim() !== text) return say("");
       list.replaceChildren(...near.map(row));
       results.hidden = near.length === 0;
       say(near.length ? "" : t("match.none"));

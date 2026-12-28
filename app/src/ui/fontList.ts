@@ -126,7 +126,6 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   list.prepend(openedGroup);
   onOpened((font) => {
     openedList.append(item(font));
-    openedGroup.hidden = false;
     // Opened files of one family are told apart by their file names.
     const same = openedFonts().filter((f) => f.family === font.family);
     if (same.length > 1) for (const f of same) {
@@ -134,6 +133,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
       if (!button.querySelector(".font-file")) button.append(h("span", { class: "meta font-file" }, f.local!.fileName));
     }
     mark();
+    narrow();
   });
 
   const narrow = () => {
@@ -166,7 +166,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
       group.hidden = shut ? !group.querySelector("li") : inGroup === 0 && (more?.hidden ?? true);
       shown += inGroup;
     }
-    empty.hidden = shown > 0;
+    empty.hidden = shown > 0 || !looking;
     rove();
     emptyText.textContent = search.value.trim() ? t("fonts.noMatch", { query: search.value.trim() }) : t("fonts.noFilterMatch");
   };

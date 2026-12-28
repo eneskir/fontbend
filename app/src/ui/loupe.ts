@@ -125,7 +125,9 @@ export function loupe(store: Store): HTMLButtonElement {
 
   const toggle = h("button", { class: "chip loupe-toggle", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "L", title: `${t("closeUp.title")} (L)`, onclick: () => setOpen(!open) }, t("closeUp.title"));
   document.addEventListener("keydown", (e) => {
-    if (e.key.toLowerCase() !== "l" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(document.activeElement) || !toggle.offsetParent) return;
+    if (e.key.toLowerCase() !== "l" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(document.activeElement) || !toggle.offsetParent || toggle.closest("[inert]")) return;
+    // In a list the key picks the entry that starts with it.
+    if ((e.target as HTMLElement).closest?.("select")) return;
     e.preventDefault();
     setOpen(!open);
   });
@@ -159,13 +161,16 @@ export function loupe(store: Store): HTMLButtonElement {
 
   // Until dragged it stands in the canvas's corner, over the button that opened it, whatever opens or folds beside the canvas.
   let free = false;
-  const loose = (on: boolean) => { free = on; win.classList.toggle("is-free", on); };
+  const loose = (on: boolean) => { free = on; win.classList.toggle("is-free", on); if (on) win.style.maxWidth = win.style.maxHeight = ""; };
   const seat = () => {
     const box = toggle.closest(".canvas")?.getBoundingClientRect();
-    if (!open) return;
+    // Below the window's narrowest and beside the drawing screen it is not shown, and has no place to correct.
+    if (!open || !win.getClientRects().length) return;
     // Where it was left, as far as the page still reaches there.
     if (free) return place(Math.max(0, Math.min(innerWidth - win.offsetWidth, win.offsetLeft)), Math.max(0, Math.min(innerHeight - win.offsetHeight, win.offsetTop)));
     if (!box?.width) return;
+    win.style.maxWidth = `${box.right}px`;
+    win.style.maxHeight = `${box.bottom}px`;
     win.style.left = win.style.top = "auto";
     win.style.right = `${innerWidth - box.right}px`;
     win.style.bottom = `${innerHeight - box.bottom}px`;
@@ -176,10 +181,19 @@ export function loupe(store: Store): HTMLButtonElement {
     win.style.right = win.style.bottom = "auto";
   };
   const follow = (e: PointerEvent, move: (m: PointerEvent) => void, done?: () => void) => {
+    // A second finger neither moves it nor lets it go.
+    if (!e.isPrimary) return;
     const on = e.currentTarget as HTMLElement;
+    const go = (m: PointerEvent) => { if (m.pointerId === e.pointerId) move(m); };
+    const end = (m: PointerEvent) => {
+      if (m.pointerId !== e.pointerId) return;
+      on.removeEventListener("pointermove", go);
+      on.removeEventListener("lostpointercapture", end);
+      done?.();
+    };
     on.setPointerCapture(e.pointerId);
-    on.addEventListener("pointermove", move);
-    on.addEventListener("lostpointercapture", () => { on.removeEventListener("pointermove", move); done?.(); }, { once: true });
+    on.addEventListener("pointermove", go);
+    on.addEventListener("lostpointercapture", end);
   };
   /** Its size, and its place once it is off its corner, are there on the next visit too. */
   const keep = () => {
@@ -223,8 +237,9 @@ export function loupe(store: Store): HTMLButtonElement {
     look(lookFrom(at, room(), Math.exp(-Math.max(-200, Math.min(200, e.deltaY * lines)) / 400), e.clientX - box.left, e.clientY - box.top));
   }, { passive: false });
   view.addEventListener("pointerdown", (e) => {
-    const from = at, x = e.clientX, y = e.clientY;
-    if (e.button === 0 && from.zoom > 1) follow(e, (m) => look(lookFrom(from, room(), 1, 0, 0, m.clientX - x, m.clientY - y)));
+    let x = e.clientX, y = e.clientY;
+    // Step by step, so that the wheel can zoom meanwhile.
+    if (e.button === 0 && at.zoom > 1) follow(e, (m) => { look(lookFrom(at, room(), 1, 0, 0, m.clientX - x, m.clientY - y)); x = m.clientX; y = m.clientY; });
   });
 
   // Dragged by its head, kept inside the window. Seated, it holds on to its corner and gives a little, then breaks loose;
@@ -235,6 +250,7 @@ export function loupe(store: Store): HTMLButtonElement {
     const r = win.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     const pull = (x: number, y: number) => { win.style.translate = `${x}px ${y}px`; win.style.boxShadow = `${-x}px ${-y}px 0 var(--surface)`; };
     const rest = () => { win.style.translate = win.style.boxShadow = ""; };
+    let breaking: Animation | null = null;
     follow(e, (m) => {
       const x = m.clientX - e.clientX, y = m.clientY - e.clientY, far = Math.hypot(x, y);
       if (!free && far < HOLD) return pull(x * GIVE, y * GIVE);
@@ -243,10 +259,12 @@ export function loupe(store: Store): HTMLButtonElement {
         const from = win.getBoundingClientRect();
         rest();
         loose(true);
-        win.animate({ translate: [`${from.left - left}px ${from.top - top}px`, "0 0"], scale: [1, 1.015, 1] }, { duration: pace(200), easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" });
+        breaking = win.animate({ translate: [`${from.left - left}px ${from.top - top}px`, "0 0"], scale: [1, 1.015, 1] }, { duration: pace(200), easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" });
       }
       place(left, top);
     }, () => {
+      // Let go at once, it is measured where it will stand.
+      breaking?.finish();
       const box = toggle.closest(".canvas")?.getBoundingClientRect(), now = win.getBoundingClientRect();
       if (!free) {
         const from = win.style.translate;
@@ -293,7 +311,7 @@ export function loupe(store: Store): HTMLButtonElement {
     view.style.setProperty("--loupe-size", `${whole}px`);
     original.replaceChildren(...letters.map((c) => h("p", { class: "loupe-layer" }, c)));
     // Unchanged, the line would only trace the letter.
-    original.hidden = !hasChanges(s);
+    original.hidden = !hasChanges(s) && !s.settings.options.length;
     requestAnimationFrame(() => {
       if (now !== turn) return;
       const { scale, apart, made, original: lefts } = layOut(boxes(mine, letters), boxes(natural, letters), view.clientWidth), probe = h("span", { class: "loupe-baseline" });
@@ -344,7 +362,7 @@ export function loupe(store: Store): HTMLButtonElement {
   });
   learn();
   pick(null);
-  new ResizeObserver(() => fill()).observe(view);
+  new ResizeObserver(() => { seat(); fill(); }).observe(view);
   addEventListener("resize", seat);
   queueMicrotask(() => { const canvas = toggle.closest(".canvas"); if (canvas) new ResizeObserver(seat).observe(canvas); });
   let saved: string | null = null;

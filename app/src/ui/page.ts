@@ -21,6 +21,8 @@ type Page = {
   readonly start?: boolean; readonly tab?: string | undefined; readonly keys?: boolean;
   /** And the shapes of the drawn letters, which the link leaves out. */
   readonly shapes?: string;
+  /** And when: another tab may change the same entry while the page loads. */
+  readonly at?: number;
 };
 
 const read = (storage: () => Storage, key: string): Partial<Page> | null => {
@@ -47,18 +49,23 @@ const pageOf = (store: Store, mine: Pick<MyFonts, "currentId">): Page => {
 export function carryPage(store: Store, mine: Pick<MyFonts, "currentId" | "save">, more: Pick<Page, "start" | "tab" | "keys">): boolean {
   // First, so the entry the page names is this tab's own and not one another tab went on with.
   mine.save();
-  try { sessionStorage.setItem(CARRY, JSON.stringify({ ...pageOf(store, mine), ...more, shapes: shapesText(store.get().settings.drawings) } satisfies Page)); return true; } catch { return false; }
+  try { sessionStorage.setItem(CARRY, JSON.stringify({ ...pageOf(store, mine), ...more, shapes: shapesText(store.get().settings.drawings), at: Date.now() } satisfies Page)); return true; } catch { return false; }
 }
 
 /** Leaves the page for the next visit each time the user goes away; a phone may close it without saying so. */
 export function leavePage(store: Store, mine: Pick<MyFonts, "currentId">): void {
-  const leave = () => { try { localStorage.setItem(LEFT, JSON.stringify(pageOf(store, mine))); } catch { /* the latest of My fonts opens then */ } };
+  // A tab where nothing changed since doesn't write over what another left.
+  let last: ReturnType<Store["get"]> | null = null;
+  const leave = () => {
+    if (store.get() === last) return;
+    try { localStorage.setItem(LEFT, JSON.stringify(pageOf(store, mine))); last = store.get(); } catch { /* the latest of My fonts opens then */ }
+  };
   window.addEventListener("pagehide", leave);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leave(); });
 }
 
 /** Brings the page back; false where its font isn't here (an opened file the browser did not keep) or there is none. */
-export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "openId">): boolean {
+export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "openId" | "changedAt">): boolean {
   const page = carried ?? left;
   if (typeof page?.link !== "string") return false;
   let there = typeof page.entry === "string" && mine.openId(page.entry);
@@ -69,7 +76,9 @@ export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "op
     const good = opened.kind === "shared" ? !!carried || opened.changes === 0 : opened.kind === "older" && !!carried;
     const { font, settings } = carried && typeof page.shapes === "string" ? withShapes(state, page.shapes) : state;
     there ||= good;
-    if (good) store.update((s) => ({ ...s, font, settings, name: typeof page.name === "string" ? page.name : null }));
+    // Changed in another tab since, the entry keeps that and this goes on in one of its own.
+    const apart = typeof page.entry === "string" && typeof page.at === "number" && mine.changedAt(page.entry) > page.at;
+    if (good) store.update((s) => ({ ...s, ...(apart && { work: state.work }), font, settings, name: typeof page.name === "string" ? page.name : null }));
   }
   const sample = page.sample, size = page.size;
   store.update((s) => ({

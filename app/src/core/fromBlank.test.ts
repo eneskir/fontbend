@@ -58,8 +58,14 @@ describe("the signs a handwriting sheet leaves out", () => {
     expect(Object.keys(signs)).toEqual(expect.arrayContaining(["´", "˜", "`"]));
     expect(signs["ˆ"]).toBeUndefined();
     for (const c of ["´", "˜", "`"]) expect([ink(signs[c]!).r - ink(signs[c]!).l, ink(signs[c]!).b, ink(signs[c]!).t]).toEqual([60, 560, 640]);
+    // A letter written in one stroke has none to give; the next one is asked, and ķ wears a comma.
+    const joined = letter([stem(60, 80, 640)], 200), below = rectangle("add", { x: 70, y: -140 }, { x: 130, y: -10 });
+    for (const pair of [{ é: joined, á: letter([body, high], 200) }, { á: letter([body, high], 200), é: joined }]) expect(signsFrom(pair)["´"]).toBeDefined();
+    expect(signsFrom({ ķ: letter([body, below], 200), ç: letter([body, below], 200) })["¸"]).toBeDefined();
     // Without one, the grave is the apostrophe leaning, clear of the small letters.
     expect(ink(made["`"]!).b).toBeGreaterThan(500);
+    const low = signsFrom({ x: own.x!, H: own.H!, "'": letter([rectangle("add", { x: 60, y: 340 }, { x: 120, y: 560 })], 180) });
+    expect(ink(low["`"]!).b).toBeGreaterThan(ink(own.x!).t);
   });
 
   it("face the ones written and stand where their kind does", () => {

@@ -1177,7 +1177,7 @@ label.file:has(:disabled) { cursor: default; }
 .loupe.is-free { border: 1px solid var(--line-strong); border-radius: var(--radius-out); box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
 .loupe.is-free::before, .loupe.is-free::after { content: none; }
 .loupe:not(.is-free) > .loupe-edge:not(.is-n, .is-w, .is-nw) { display: none; }
-.loupe[hidden] { display: none; }
+.loupe[hidden], body:has(.welcome:not([hidden])) > .loupe { display: none; }
 .loupe-head { display: flex; align-items: center; gap: 4px; height: var(--bar); flex: none; cursor: move; touch-action: none; user-select: none; }
 .loupe-title { flex: 1; font-weight: 500; }
 .loupe-letter { width: 80px; margin-right: 4px; height: var(--control); padding: 0 8px; font: inherit; color: var(--ink); background: var(--paper); border: 0; border-radius: var(--radius); cursor: text; }

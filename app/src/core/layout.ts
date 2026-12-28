@@ -103,7 +103,7 @@ function place(root: Node, how: Order): Uint8Array | null {
 
 type Value = { xPla: number; yPla: number; xAdv: number; yAdv: number; xPlaDev: VarRef | null; yPlaDev: VarRef | null; xAdvDev: VarRef | null; yAdvDev: VarRef | null };
 
-/** How a map moves x in GPOS and GDEF; y never changes. A result's `xr` is the new x variation. */
+/** How a map moves x in GPOS and GDEF; y changes only where `base` makes an accent's place vary. A result's `xr` is the new x variation. */
 export type LayoutMap = {
   /** An anchor. */
   point(x: number, y: number, xr: VarRef | null, yr: VarRef | null): { x: number; xr: VarRef | null };
@@ -113,6 +113,8 @@ export type LayoutMap = {
   format(f: number): number;
   /** A ligature caret, a point on the baseline; null leaves carets as they are. */
   caret: ((x: number, r: VarRef | null) => { x: number; r: VarRef | null }) | null;
+  /** The new y variation of a letter's anchor for an accent. */
+  base?(gid: number, y: number, yr: VarRef | null): VarRef | null;
 };
 
 /** GPOS and GDEF mapped by `t`. */
@@ -239,19 +241,19 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
     off && u16(base + off + 4) === VARIATION_INDEX ? varRef(u16(base + off), u16(base + off + 2)) : null;
   const device = (r: VarRef | null) => (r ? intern(new Node().u16(r.outer, r.inner, VARIATION_INDEX)) : null);
 
-  const anchor = (at: number | null): Node | null => {
+  const anchor = (at: number | null, gid?: number): Node | null => {
     if (at === null) return null;
     const format = u16(at), ax = i16(at + 2), ay = i16(at + 4);
     if (format < 1 || format > 3) fail(`unknown anchor format ${format}`);
-    const xr = format === 3 ? deviceAt(at, u16(at + 6)) : null, yr = format === 3 ? deviceAt(at, u16(at + 8)) : null;
-    const p = m.point(ax, ay, xr, yr);
+    const xr = format === 3 ? deviceAt(at, u16(at + 6)) : null, had = format === 3 ? deviceAt(at, u16(at + 8)) : null;
+    const yr = gid === undefined || !m.base ? had : m.base(gid, ay, had), p = m.point(ax, ay, xr, yr);
     const n = new Node();
     if (p.xr || yr) n.u16(3).i16(p.x).i16(ay).off(device(p.xr)).off(device(yr));
     else if (format === 2) n.u16(2).i16(p.x).i16(ay).u16(u16(at + 6));
     else n.u16(1).i16(p.x).i16(ay);
     return intern(n);
   };
-  const anchorAt = (base: number, off: number) => (off ? anchor(base + off) : null);
+  const anchorAt = (base: number, off: number, gid?: number) => (off ? anchor(base + off, gid) : null);
 
   const format = (f: number) => m.format(f);
   const recordSize = (f: number) => popcount(f) * 2;
@@ -295,9 +297,9 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
     for (let i = 0; i < u16(at); i++) n.u16(u16(at + 2 + i * 4)).off(anchorAt(at, u16(at + 4 + i * 4)));
     return intern(n);
   };
-  const anchors = (at: number, classes: number, from = 0, to = u16(at)) => {
+  const anchors = (at: number, classes: number, from = 0, to = u16(at), bases?: readonly number[]) => {
     const n = new Node().u16(to - from);
-    for (let i = from * classes; i < to * classes; i++) n.off(anchorAt(at, u16(at + 2 + i * 2)));
+    for (let i = from * classes; i < to * classes; i++) n.off(anchorAt(at, u16(at + 2 + i * 2), bases?.[Math.floor(i / classes)]));
     return intern(n);
   };
 
@@ -354,7 +356,7 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
         const classes = u16(at + 6);
         n.off(coverage(at + u16(at + 2))).off(some(at + u16(at + 4))).u16(classes).off(marks(at + u16(at + 8)));
         const second = at + u16(at + 10);
-        if (type !== 5) n.off(anchors(second, classes, from, to));
+        if (type !== 5) n.off(anchors(second, classes, from, to, type === 4 && m.base ? glyphsOf(v, at + u16(at + 4)) : undefined));
         else {
           const ligs = new Node().u16(to - from);
           for (let i = from; i < to; i++) ligs.off(anchors(second + u16(second + 2 + i * 2), classes));

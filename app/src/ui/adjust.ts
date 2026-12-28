@@ -634,10 +634,13 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       const on = !panel.classList.contains("is-sheet");
       if (on) document.dispatchEvent(new Event("fontbend:sheet"));
       sheet(on);
-      if (on) scrollTo(0, 0);
+      // A very short screen has no room for a sheet: there the page itself goes to the settings (styles.css).
+      if (on && getComputedStyle(panel).position !== "fixed") { sheet(false); panel.scrollIntoView(); }
+      else if (on) scrollTo(0, 0);
     } }, t("adjust.more"));
   // It opens as a sheet between the slider strip and a line of the sample; a drawer that opens takes its place.
   const sheet = (on: boolean) => { panel.classList.toggle("is-sheet", on); more.setAttribute("aria-expanded", String(on)); };
+  matchMedia("(max-width: 760px)").addEventListener("change", () => sheet(false));
   document.addEventListener("click", (e) => { if ((e.target as Element).closest(".drawer-tab")) sheet(false); });
   const tabRow = h("div", { class: "slider-tab-row" }, names, more);
   // `picked`: the user chose it, so the arrow keys move it from then on.
@@ -801,7 +804,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
 
 /** Whether the arrow keys are free for a slider: nothing has the focus, or a part of the panel that does not use them. */
 function freeForArrows(el: Element | null, panel: HTMLElement): boolean {
-  if (panel.hidden) return false;
+  if (panel.hidden || !panel.checkVisibility({ visibilityProperty: true })) return false;
   if (!el || el === document.body || el === document.documentElement) return true;
   return panel.contains(el) && !el.matches("input:not([type=range]), select, textarea, [contenteditable]");
 }

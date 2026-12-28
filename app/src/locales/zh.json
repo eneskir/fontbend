@@ -548,7 +548,7 @@
   "download.subsetTextHint": "其他字符都会去掉。",
   "sale.yesShort": "可以出售",
   "sale.noShort": "不能出售",
-  "sale.askShort": "请查看许可证",
+  "sale.askShort": "出售前请确认",
   "sale.yes": "这款字体可以出售",
   "sale.no": "这款字体不能出售",
   "sale.ask": "出售前请先确认",

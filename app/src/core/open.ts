@@ -86,7 +86,7 @@ const regular = (paths: readonly string[]): string => {
   const order = [...paths].sort((a, b) => a.split("/").length - b.split("/").length || (a < b ? -1 : 1));
   const file = (p: string) => p.replace(/\/$/, "").split("/").at(-1)!.replace(/\.[^.]+$/, "");
   // «Roman» or «Book» may also start another style's name, as in BookItalic, or be the family's.
-  return order.find((p) => /(^|[^a-z])regular([^a-z]|$)/i.test(file(p))) ?? order.find((p) => /(^|[^a-z])(roman|book)[^a-z]*$/i.test(file(p))) ?? order[0]!;
+  return order.find((p) => /(^|[^a-z])regular$/i.test(file(p))) ?? order.find((p) => /(^|[^a-z])regular([^a-z]|$)/i.test(file(p))) ?? order.find((p) => /(^|[^a-z])(roman|book)[^a-z]*$/i.test(file(p))) ?? order[0]!;
 };
 
 /** The font a zip or a font source holds, as a font file; null for a file that is neither. */

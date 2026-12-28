@@ -48,7 +48,7 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
     onkeydown: (e) => {
       const key = (e as KeyboardEvent).key;
       if (key === "Enter") { apply(); typed.select(); }
-      if (key === "Escape") { show(); typed.select(); }
+      if (key === "Escape") { e.preventDefault(); show(); typed.select(); }
       if (key === "ArrowUp" || key === "ArrowDown") { apply(); nudge(e as KeyboardEvent); show(); typed.select(); }
     },
   });

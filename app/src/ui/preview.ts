@@ -1,6 +1,7 @@
 import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
+import { UNSEEN } from "../core/cellWord";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { axisValue, drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
 import { afterPause } from "./pause";
@@ -112,11 +113,12 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   /** The letters of the user's own text the font has no shape for, which the sample shows as boxes or in another font. */
   const lostLetters = (s: EditorState): string[] => {
     const has = chars, own = undrawn(s) ? withAccented(s.settings.drawings) : null;
-    return s.text === null || !has ? [] : [...new Set(s.text)].filter((c) => /\S/u.test(c) && !(own ? c in own : has.has(c.codePointAt(0)!)));
+    return s.text === null || !has ? [] : [...new Set(s.text)].filter((c) => /\S/u.test(c) && !UNSEEN.test(c) && !(own ? c in own : has.has(c.codePointAt(0)!)));
   };
   const lostNote = h("span", { class: "status-lost" });
   const setStatus = (message = loadMessage) => {
     loadMessage = message;
+    status.classList.remove("is-warning");
     if (view === "draw") return status.replaceChildren(desk.line);
     const s = store.get();
     const note = drawingNote(drawing, movesDrawn(s));
@@ -131,6 +133,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     const lost = lostLetters(s), blank = undrawn(s);
     lostNote.textContent = lost.length ? ` ${t(blank ? "preview.notDrawn" : "preview.notInFont", { letters: lost.slice(0, 12).join(" ") + (lost.length > 12 ? " …" : "") })}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
+    status.classList.toggle("is-warning", !!broken || !!fellBack || lost.length > 0);
     status.replaceChildren(result, breaks, fallbackNote, lostNote);
   };
   // A sample in letters the font lacks would show in another font: the English one takes its place, and the status line says why.

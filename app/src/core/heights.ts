@@ -75,7 +75,7 @@ export function heights(font: Uint8Array, tags: readonly string[], added: readon
   const out = withNewAxes(tables, axes, axes.map(() => STRAIGHT));
   out.set("gvar", writeGvar(total, sharedPeaks(gvar).map((p) => grown(p, total)), glyphs));
   const ends = endsOf(out, old, new Set(roles.keys()));
-  for (const [tag, data] of rewriteLayout(out, (store) => ({
+  for (const [tag, data] of rewriteLayout(tables, (store) => ({
     point: (x, _y, xr) => ({ x, xr }),
     move: (x, _y, xr) => ({ x, xr }),
     format: (f) => f,

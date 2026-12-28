@@ -204,7 +204,7 @@ def main() -> None:
     if notices.count(START) != 1 or notices.count(END) != 1:
         sys.exit("THIRD-PARTY-NOTICES.md: library font markers missing")
     ofl, named = os.path.join(checkout, "ofl"), catalog.named_letters(ROOT)
-    text = catalog.first_look_text(ROOT)
+    text = catalog.first_look_text(ROOT) + "X"  # no sample has one, but the font list shows words of the user's
     jobs = [(d, os.path.join(ofl, d), named, known.get(d), text) for d in sorted(os.listdir(ofl)) if d not in inside]
     entries, left, drawn = [], collections.defaultdict(list), {}
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 4) // 2)) as pool:

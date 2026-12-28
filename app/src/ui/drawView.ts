@@ -625,8 +625,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const middle = () => ({ x: Math.round((width / 2 - view.x) / view.k), y: Math.round((view.y - height / 2) / view.k) });
     const does = (): boolean => {
       if (command && !e.altKey) {
-        // Beside the drawing and its panel these keys are the page's own.
-        if (!here && !el.contains(focus) && !focus?.closest(".letter-panel, .letter-cells")) return false;
+        // Beside the drawing, its panel and its own letter in the list these keys are the page's own.
+        if (!here && !el.contains(focus) && !focus?.closest('.letter-panel, .letter-cell[aria-current="true"]')) return false;
         if (key === "a") { desk.select({ shape: shapes.length === 1 ? 0 : null, spots: shapes.flatMap((_, i) => whole(i)) }); return true; }
         const at = new Set(shape !== null ? [shape] : spots.map((s) => s.shape)), of = shapes.filter((_, i) => at.has(i));
         if ((key === "c" || key === "x") && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((_, i) => !at.has(i)), { shape: null, spots: [] }); return true; }

@@ -554,7 +554,7 @@
   "download.subsetTextHint": "All other characters are left out.",
   "sale.yesShort": "Can be sold",
   "sale.noShort": "Can't be sold",
-  "sale.askShort": "Check the license",
+  "sale.askShort": "Check before selling",
   "sale.yes": "This font can be sold",
   "sale.no": "This font can't be sold",
   "sale.ask": "Check before you sell this font",

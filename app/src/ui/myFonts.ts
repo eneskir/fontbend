@@ -6,7 +6,7 @@
  */
 import type { Catalog } from "../core/catalog";
 import { axisValue, drawnNow, featureSettings, movesDrawn, pictured, sameWork, variationSettings, type EditorState } from "../core/editor";
-import { defaultFamily, FAMILY_MAX } from "../core/download";
+import { projectName, FAMILY_MAX } from "../core/download";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
 import { byDay, copyName, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
@@ -222,7 +222,11 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     else if (s.settings.effect) effectThumb(s, letters, e.link).then((family) => { sample.style.fontFamily = `"${family}"`; sample.style.transform = ""; }, () => {});
     // Hidden until its font arrives, so a fallback is never shown as the user's font.
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
-    return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
+    return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => {
+      open(e);
+      // The row pressed is drawn again, so it takes the focus back.
+      rowsBox.querySelector<HTMLElement>('.mine-item[aria-current="true"]')?.focus({ preventScroll: true });
+    } },
       sample,
       h("span", { class: "mine-name" }, nameOf(e, s)),
       h("span", { class: "mine-summary" }, settingsSummary(s) || (s.settings.options.length ? t("adjust.options") : t("preview.asDesigned", { family: s.font.family }))),
@@ -231,7 +235,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   };
 
   const fileName = (e: RecentEntry) => e.file ?? t("mine.theFile");
-  const nameOf = (e: RecentEntry, s: EditorState | null) => e.name ?? (s ? defaultFamily(s.font) : null) ?? fileName(e).replace(/\.[^.]+$/, "");
+  const nameOf = (e: RecentEntry, s: EditorState | null) => (s ? projectName(s.font, e.name ?? "") : e.name) ?? fileName(e).replace(/\.[^.]+$/, "");
 
   const missing = (e: RecentEntry) => {
     const file = fileName(e);

@@ -212,12 +212,14 @@ export const loadFirstLook = (font: CatalogFont & { firstLook: { path: string } 
 
 /** A library font's letters alone, out of the file that holds every font's (core/library), for its cell in the font list. */
 export const lettersFamily = (font: CatalogFont) => `fb-l-${font.id}`;
+const packs = new Map<string, Promise<ArrayBuffer>>();
 export const loadLetters = (font: CatalogFont, path: string, from: number, to: number): Promise<void> => load(lettersFamily(font), async () => {
+  if (packs.has(path)) return (await packs.get(path)!).slice(from, to);
   const r = await fetch(url(path), { headers: { Range: `bytes=${from}-${to - 1}` } });
   if (!r.ok) throw new Error(`${r.status} ${path}`);
-  const bytes = await r.arrayBuffer();
-  // Kept whole on the computer, or from a server that gives no parts, it comes whole.
-  return r.status === 206 ? bytes : bytes.slice(from, to);
+  if (r.status === 206) return r.arrayBuffer();
+  // Kept whole on the computer, or from a server that gives no parts, it comes whole: read once for every font.
+  return (await once(packs, path, () => r.arrayBuffer())).slice(from, to);
 }, false, weights(font));
 
 /** The whole variable font as it ships, for the preview while the stretched one is made. */

@@ -359,7 +359,9 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
         if (type !== 5) n.off(anchors(second, classes, from, to, type === 4 && m.base ? glyphsOf(v, at + u16(at + 4)) : undefined));
         else {
           const ligs = new Node().u16(to - from);
-          for (let i = from; i < to; i++) ligs.off(anchors(second + u16(second + 2 + i * 2), classes));
+          const glyphs = m.base ? glyphsOf(v, at + u16(at + 4)) : null;
+          // Every part of a joined letter moves with the whole of it.
+          for (let i = from; i < to; i++) { const lig = second + u16(second + 2 + i * 2); ligs.off(anchors(lig, classes, 0, u16(lig), glyphs ? Array<number>(u16(lig)).fill(glyphs[i]!) : undefined)); }
           n.off(intern(ligs));
         }
         break;

@@ -92,6 +92,10 @@ describe("a font file the user opened", () => {
     expect(saleOf(font)).toEqual({ may: false, why: "ofl", families: [font.family] });
     expect([drawn, ours].map((f) => saleOf(withInter(f)))).toEqual([{ may: false, why: "ofl", families: ["Inter"] }, { may: false, why: "ofl", families: ["Inter"] }]);
     expect([opened("unknown"), { ...drawn, local: { ...drawn.local!, sha256: "ab".repeat(32) } }].map(saleOf)).toEqual([{ may: false, why: "unknown" }, { may: false, why: "maker" }]);
+    // An open font's letters count even where both carry the same copyright line, or the base's own license is not known.
+    const line = "Copyright 2016 The Inter Project Authors", same = { ...withInter(ours), copyright: line } as CatalogFont;
+    expect([saleOf(same), isOfl(same)]).toEqual([{ may: false, why: "ofl", families: ["Inter"] }, true]);
+    expect(saleOf(withInter(opened("unknown")))).toEqual({ may: false, why: "ofl", families: ["Inter"] });
     expect([ours, withInter(ours)].map(licenseTitle)).toEqual(["Free to sell", "Free for commercial work (SIL OFL 1.1)"]);
   });
   it("says when the made font needs a name of its own; a trademark is said at the name field instead", () => {

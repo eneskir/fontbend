@@ -7,7 +7,7 @@ import type { Axis } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont, Category } from "./catalog";
 import { isItalic } from "./italic";
-import { baseFont, creditsOf } from "./mixing";
+import { baseFont } from "./mixing";
 import type { License } from "./open";
 import { SIGNATURE, menuFamily, stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
@@ -62,8 +62,8 @@ const takenFrom = (font: CatalogFont) => Object.entries(font.mixed?.families ?? 
 export type Sale = { readonly may: true } | { readonly may: false; readonly why: "ofl"; readonly families: readonly string[] } | { readonly may: false; readonly why: "maker" | "unknown" };
 export function saleOf(font: CatalogFont): Sale {
   const license = licenseKind(font), base = baseFont(font);
+  if (isOfl(font)) return { may: false, why: "ofl", families: [...new Set([...(licensed(font) ? [base.family] : []), ...takenFrom(font)])] };
   if (license === "unknown") return { may: false, why: "unknown" };
-  if (isOfl(font)) return { may: false, why: "ofl", families: [...(licensed(font) ? [base.family] : []), ...takenFrom(font).filter((f) => f !== base.family)] };
   return license === "own" && base.local?.sha256 !== BLANK_SHA256 ? { may: false, why: "maker" } : { may: true };
 }
 
@@ -86,7 +86,7 @@ export function licenseTitle(font: CatalogFont): string {
 }
 
 /** Whether OFL.txt goes with the font: its own license is the OFL, or letters in it come from a font that has it. */
-export const isOfl = (font: CatalogFont): boolean => licensed(font) || creditsOf(font).length > 0;
+export const isOfl = (font: CatalogFont): boolean => licensed(font) || takenFrom(font).length > 0;
 const licensed = (font: CatalogFont) => ["ofl", "reserved"].includes(licenseKind(font));
 
 /** The line under the name field: the font's name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
@@ -94,6 +94,9 @@ export const nameHint = (font: CatalogFont): string | null => (coversTrademark(f
 
 /** The longest family name; Windows shows at most 31 characters in font menus. */
 export const FAMILY_MAX = 31;
+
+/** The name a project goes by everywhere: the one typed, else the suggestion. */
+export const projectName = (font: CatalogFont, typed: string): string => (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
 
 /**
  * `code` is the settings the font was made at ("wght1100 opsz72"), empty when none moved.
@@ -114,7 +117,7 @@ export function madeNames(font: CatalogFont, typed: string, axes: readonly Axis[
   const alphabet = baseFont(font).local?.sha256 === BLANK_SHA256;
   const spacing = alphabet ? [] : [look.tracking ? `trk${look.tracking}` : "", look.wordSpacing ? `wsp${look.wordSpacing}` : "", look.leading === null || look.leading === undefined ? "" : `lh${look.leading}`];
   const effect = look.effect ? [`${look.effect.id}${[...look.effect.values, ...(look.effect.colours ?? [])].join("-")}`] : [];
-  const family = (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
+  const family = projectName(font, typed);
   // A font's own italic says so in its code too, so its file never takes the upright's name.
   const own = font.italicOf && !linked ? "ital" : "", lean = isSloped(axes, settings) || isItalic(font);
   const wght = settings.wght ?? axes.find((a) => a.tag === "wght")?.default ?? 400, at = weight ?? (linked?.weights && typeof wght === "number" ? wght : 0);

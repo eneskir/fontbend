@@ -158,6 +158,7 @@ const gripLabel = () => {
   const label = t(tabs.bar.dataset.open === "false" ? "drawer.show" : "drawer.hide");
   grip.title = label;
   grip.setAttribute("aria-label", label);
+  grip.setAttribute("aria-expanded", String(tabs.bar.dataset.open !== "false"));
 };
 gripLabel();
 new MutationObserver(gripLabel).observe(tabs.bar, { attributes: true, attributeFilter: ["data-open"] });
@@ -179,7 +180,7 @@ const welcome = startScreen({
   }),
   draw: () => startBlank().then(welcome.hide),
   // The sheet to print and the photos of it are in the letter panel of an empty alphabet.
-  write: () => startBlank().then(() => { welcome.hide(); const row = panel.querySelector(".draw-hand")!; row.closest("details")!.open = true; row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".draw-hand-buttons button")!.focus({ preventScroll: true }); }),
+  write: () => startBlank().then(() => { welcome.hide(); unfoldPanel(); const row = panel.querySelector(".draw-hand")!; row.closest("details")!.open = true; row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".draw-hand-buttons button")!.focus({ preventScroll: true }); }),
   find: () => { welcome.hide(); closeDraw(); tabs.unfold(); tabs.select("fonts"); list.byPicture(); },
   open: () => opener.choose(),
 }, (tool) => opener.choose((font) => {
@@ -190,7 +191,7 @@ const welcome = startScreen({
   opened.mark();
   closeDraw();
   if (tool === "check") dl.openFaults();
-  else if (tool === "scripts") void adjust.openScripts().then((why) => { if (why) opener.tell(font.local!.fileName, t(`scripts.${why}`)); });
+  else if (tool === "scripts") unfoldPanel(), void adjust.openScripts().then((why) => { if (why) opener.tell(font.local!.fileName, t(`scripts.${why}`)); });
   else dl.openAt(tool);
   // The toolbar is in another place on a phone, and the window may change its size meanwhile.
 }), (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .toolbar, .workspace > :not(.strip, .welcome)")) el.inert = on; });
@@ -229,6 +230,8 @@ const panelGrip = h("button", { class: "drawer-grip panel-grip", type: "button",
   panelGrip.setAttribute("aria-label", label);
   panelGrip.setAttribute("aria-expanded", String(!on));
 } });
+/** Brings the settings back for whatever leads into them. */
+function unfoldPanel(): void { if (panelGrip.getAttribute("aria-expanded") === "false") panelGrip.click(); }
 panelGrip.title = t("adjust.hide");
 panelGrip.setAttribute("aria-label", t("adjust.hide"));
 document.addEventListener("fontbend:sheet", () => tabs.fold());
@@ -243,11 +246,11 @@ const tabsEnd = () => document.documentElement.style.setProperty("--tabs-end", `
 if (typeof ResizeObserver !== "undefined") { const sizes = new ResizeObserver(tabsEnd); for (const row of [bar, toolbar]) sizes.observe(row); }
 column.append(h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts, letters, steps.view, shelf.el);
 document.getElementById("app")!.replaceChildren(
-  skipLink(adjust.focusSliders),
+  skipLink(() => { unfoldPanel(); adjust.focusSliders(); }),
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
     column,
-    bar, h("footer", { class: "status-bar" }, status, saleSign(store, () => dl.button.click())), canvas, adjust.el, panel, welcome.el),
+    bar, h("footer", { class: "status-bar" }, status, saleSign(store, dl.openFont)), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );
 fields();

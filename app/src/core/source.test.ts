@@ -80,6 +80,8 @@ describe("a font source opened as a font", () => {
     const font = blankFont(), first = async (...names: string[]) => (await open(await makeZip(names.map((n) => ({ name: `${n}.ttf`, bytes: font }))))).picked!.name;
     expect(await first("Tree-Bold", "Tree-BookItalic", "Tree-Regular")).toBe("Tree-Regular.ttf");
     expect(await first("Roman-Bold", "Roman-Regular[wght]")).toBe("Roman-Regular[wght].ttf");
+    expect(await first("Tree-Regular-Italic", "Tree-Regular")).toBe("Tree-Regular.ttf");
+    expect(await first("Tree-RegularItalic[wght]", "Tree-Regular[wght]")).toBe("Tree-Regular[wght].ttf");
     expect(await first("Tree-Black", "Tree-BookItalic", "Tree-Book")).toBe("Tree-Book.ttf");
   });
 

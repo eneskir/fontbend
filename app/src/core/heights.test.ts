@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { drawnTags, HEIGHT_AXES, withSynthetic } from "./axis";
-import { crossings, inter, shaper } from "./fixtures";
+import { catalogFile, crossings, inter, shaper } from "./fixtures";
 import { glyphMap } from "./cmap";
 import { flatten } from "./flatten";
 import type { Glyph } from "./glyf";
 import { drawAxes } from "./previewFont";
-import { readTables, writeFont } from "./sfnt";
+import { heights } from "./heights";
+import { readTables, view, writeFont } from "./sfnt";
 import { normalizer, outlineAt } from "./variation";
 
 const tables = readTables(drawAxes(inter, HEIGHT_AXES.map((a) => a.tag), null)), gvar = tables.get("gvar")!, map = glyphMap(tables.get("cmap")!), norm = normalizer(tables);
@@ -63,6 +64,14 @@ describe("heights", () => {
       }
       expect(await y("x" + acute, { wght, YTUC: 130 })).toBe(await y("x" + acute, { wght }));
     }
+  });
+
+  it("lets an accent ride on a joined letter, and counts its axes once", async () => {
+    const font = heights(catalogFile("catalog/big-shoulders/big-shoulders.4b4b24aa.ttf"), ["YTUC", "YTAS", "YTLC"], []), made = readTables(font);
+    const gdef = view(made.get("GDEF")!), store = gdef.getUint32(14);
+    expect(gdef.getUint16(store + gdef.getUint32(store + 2))).toBe(view(made.get("fvar")!).getUint16(8));
+    const y = async (YTAS: number) => Number((await shaper(font, { YTAS }))("fl" + String.fromCodePoint(0x302), "en").split(",").at(-1));
+    expect(await y(130) - await y(100)).toBeGreaterThan(100);
   });
 
   it("is drawn apart from Serifs and Softness", () => {

@@ -66,12 +66,15 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   const match = matchBox(store, catalog);
 
   const buttons = new Map<string, HTMLButtonElement>();
+  /** The cells whose "Ag" is still to come; the user's word may stand in for it meanwhile. */
+  const coming = new Map<string, Element>();
   const item = (font: CatalogFont) => {
     // A cell: "Ag" in the font, or the user's word (ui/cellWord), its name under it in the interface's (design 19.12, Kasa).
     const sample = font.cell ? cellLetters(font.cell.width, font.cell.path) : font.own ? cellLetters(1, "") : h("span", { class: "font-cell-sample", "aria-hidden": "true" }, "Ag");
     const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) },
       sample, h("span", { class: "font-cell-name" }, font.family));
     buttons.set(font.id, button);
+    if (font.own && !font.cell) coming.set(font.id, sample);
     // "Ag" shows in the interface font until the font's own kilobyte arrives; the blank alphabet would draw empty boxes.
     const { nameFile } = font;
     if (nameFile && font.local?.sha256 !== BLANK_SHA256) loadName({ ...font, nameFile }).then(() => { sample.style.fontFamily = `"${nameFamily(font)}", "Recursive Text", sans-serif`; }, () => {});
@@ -205,7 +208,12 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   // The library comes after the page's own work, and a search typed meanwhile is made again over it.
   const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
   idle(() => import("../ownCells.json").then(({ default: cells }) => {
-    for (const [id, [width, path]] of Object.entries(cells as unknown as Record<string, [number, string]>)) buttons.get(id)?.firstElementChild?.replaceWith(cellLetters(width, path));
+    for (const [id, [width, path]] of Object.entries(cells as unknown as Record<string, [number, string]>)) {
+      const cell = coming.get(id), letters = cellLetters(width, path);
+      cell?.setAttribute("viewBox", letters.getAttribute("viewBox")!);
+      cell?.replaceChildren(...letters.childNodes);
+    }
+    coming.clear();
   }, (e: unknown) => console.warn("Fontbend couldn't load the letters of its fonts' cells:", e)));
   idle(() => loadLibrary(catalog).then((fonts) => { addLibrary(fonts); showWord(); }, (e: unknown) => console.warn("Fontbend couldn't load its library of fonts:", e)));
 

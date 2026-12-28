@@ -117,7 +117,7 @@ const fontInfo = (t: InfoText): FontInfo => ({
 const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
 
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
-export function download(store: Store, catalog: Catalog, saved: () => void, versions: () => readonly Version[]): { button: HTMLElement; panel: HTMLElement; openFaults: () => void; openAt: (at: "convert" | "specimen" | "css") => void } {
+export function download(store: Store, catalog: Catalog, saved: () => void, versions: () => readonly Version[]): { button: HTMLElement; panel: HTMLElement; openFont: () => void; openFaults: () => void; openAt: (at: "convert" | "specimen" | "css") => void } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
@@ -433,6 +433,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     if (now) now.show(); else { show(); void make(); }
   };
   markTabs();
+  /** The window at the part that says whether the font may be sold. */
+  const openFont = () => { openTab("font"); button.click(); };
   // The window's first Tab stop, out of sight until it has the focus: over the fields to the button that saves. While
   // the file is being made, the focus waits here and goes on once the button can be pressed.
   const skip = h("a", { class: "skip-link", href: "#download", onclick: (e) => {
@@ -833,5 +835,5 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     stopLooking = () => seen.disconnect();
     seen.observe(part);
   };
-  return { button, panel, openFaults, openAt };
+  return { button, panel, openFont, openFaults, openAt };
 }

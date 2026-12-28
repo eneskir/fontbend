@@ -554,7 +554,7 @@
   "download.subsetTextHint": "Alle anderen Zeichen fallen weg.",
   "sale.yesShort": "Verkauf erlaubt",
   "sale.noShort": "Verkauf nicht erlaubt",
-  "sale.askShort": "Lizenz prüfen",
+  "sale.askShort": "Vor Verkauf prüfen",
   "sale.yes": "Diese Schrift darf verkauft werden",
   "sale.no": "Diese Schrift darf nicht verkauft werden",
   "sale.ask": "Vor dem Verkauf prüfen",

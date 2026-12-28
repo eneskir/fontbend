@@ -9,8 +9,9 @@ import type { Store } from "../store";
 import { h, listStep } from "./dom";
 import { matchBox } from "./match";
 import { menuButton } from "./menu";
+import { cellWord } from "./cellWord";
 import { loadName, nameFamily } from "./faces";
-import { loadLibrary } from "./library";
+import { libraryFonts, loadLibrary } from "./library";
 import { onOpened, openedFonts } from "./opened";
 
 /** How many fonts the list holds in all (vite.config.ts). */
@@ -66,7 +67,7 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
 
   const buttons = new Map<string, HTMLButtonElement>();
   const item = (font: CatalogFont) => {
-    // A cell: "Ag" in the font, its name under it in the interface's (design 19.12, Kasa).
+    // A cell: "Ag" in the font, or the user's word (ui/cellWord), its name under it in the interface's (design 19.12, Kasa).
     const sample = font.cell ? cellLetters(font.cell.width, font.cell.path) : font.own ? cellLetters(1, "") : h("span", { class: "font-cell-sample", "aria-hidden": "true" }, "Ag");
     const button = h("button", { class: "font-item", type: "button", "data-family": fold(font.family), "data-filters": fontFilters(font).join(" "), onclick: () => store.update((s) => selectFont(s, font)) },
       sample, h("span", { class: "font-cell-name" }, font.family));
@@ -199,12 +200,14 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
   mark();
   narrow();
   store.subscribe((now, before) => { if (now.font !== before.font) { mark(); narrow(); } });
+  const showWord = cellWord(store, list, () => [...openedFonts(), ...catalog.fonts, ...libraryFonts()].flatMap((font) => { const button = buttons.get(font.id); return button ? [[font, button] as const] : []; }));
+  onOpened(showWord);
   // The library comes after the page's own work, and a search typed meanwhile is made again over it.
   const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
   idle(() => import("../ownCells.json").then(({ default: cells }) => {
     for (const [id, [width, path]] of Object.entries(cells as unknown as Record<string, [number, string]>)) buttons.get(id)?.firstElementChild?.replaceWith(cellLetters(width, path));
   }, (e: unknown) => console.warn("Fontbend couldn't load the letters of its fonts' cells:", e)));
-  idle(() => loadLibrary(catalog).then(addLibrary, (e: unknown) => console.warn("Fontbend couldn't load its library of fonts:", e)));
+  idle(() => loadLibrary(catalog).then((fonts) => { addLibrary(fonts); showWord(); }, (e: unknown) => console.warn("Fontbend couldn't load its library of fonts:", e)));
 
   // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.
   const openOwn = h("button", { class: "secondary-button open-own", type: "button", onclick: open }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("fonts.openFile"));

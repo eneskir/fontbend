@@ -24,7 +24,9 @@ export const variantKey = (char: string, set: number): string => char + String.f
 /** GSUB with each letter's other shape in the sets, `rules`: the set, the letter's glyph and the other one. A font's own sets stay: the new ones take the numbers it leaves. */
 export function withVariants(gsub: Uint8Array | undefined, rules: readonly (readonly [set: number, from: number, to: number])[]): Uint8Array {
   let g = gsub ? readGsub(gsub) : EMPTY;
-  const others = swapped(g), taken = new Set(g.features.map((f) => f.tag)), free = Array.from({ length: 20 }, (_, i) => `ss${String(i + 1).padStart(2, "0")}`).filter((tag) => !taken.has(tag));
+  // Past its twenty sets, the character variants go on.
+  const numbered = (kind: string, length: number) => Array.from({ length }, (_, i) => `${kind}${String(i + 1).padStart(2, "0")}`);
+  const others = swapped(g), taken = new Set(g.features.map((f) => f.tag)), free = [...numbered("ss", 20), ...numbered("cv", 99)].filter((tag) => !taken.has(tag));
   // Before the letters that join, so a letter in its other shape is left out of them; after the small capitals, which have shapes of their own.
   const first = Math.max(-1, ...g.features.filter((f) => f.tag === "smcp" || f.tag === "c2sc").flatMap((f) => f.lookups)) + 1;
   for (const set of [...new Set(rules.map(([s]) => s))].sort((a, b) => b - a)) {

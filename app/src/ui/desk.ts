@@ -39,6 +39,10 @@ const REST_MS = 700;
 
 export type Desk = ReturnType<typeof createDesk>;
 
+/** Whether a font file can hold the letter: past this its numbers run over. */
+const FAR = 8000;
+const fits = ({ shapes, advance }: Drawn) => advance <= 2 * FAR && shapes.every((s) => s.nodes.every((p) => [p, p.in, p.out].every((q) => !q || (Math.abs(q.x) <= FAR && Math.abs(q.y) <= FAR))));
+
 const alike = (a: { d: string; advance: number }, b: { d: string; advance: number }) => a === b || (a.d === b.d && a.advance === b.advance);
 
 export function createDesk(store: Store, opened: Opened = asOpened(store)) {
@@ -62,8 +66,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   let bare: { of: EditorState; state: EditorState } | null = null;
   const values = (s = store.get()) => { if (bare?.of !== s) bare = { of: s, state: { ...s, font: plain(s) } }; return drawnValues(bare.state); };
   const drawingOf = (c: string) => store.get().settings.drawings[c];
-  /** Drawings that took the open letter's change, each with the drawing it came from: a part moved whole looks the same after it, and would be moved again. */
-  const given = new WeakMap<object, object>();
+  /** Drawings that took the open letter's change, each with the drawing it came from: a part moved whole looks the same after it, and would be moved again. A later change counts from there. */
+  const given = new WeakMap<object, { readonly char: string; readonly source: object; readonly shapes: Drawn["shapes"] }>();
   // In the blank alphabet: the letters with the accented ones that come by themselves, and the ready ones to draw over.
   let accented: { from: object; all: ReturnType<typeof withAccented> } | null = null, guides: { from: object; key: string; letters: ReturnType<typeof guideLetters> } | null = null;
   const withThem = () => { const { drawings } = store.get().settings; if (accented?.from !== drawings) accented = { from: drawings, all: withAccented(drawings) }; return accented.all; };
@@ -109,7 +113,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     const letter = blank(s) ? null : own?.letters(char, values());
     return letter ? shapesFrom(letter) : began.shapes.length ? began : null;
   };
-  const aside = new Map<string, { readonly drawing: NonNullable<ReturnType<typeof drawingOf>>; readonly font: ReturnType<typeof baseFont>; readonly home: number | undefined }>();
+  const aside = new Map<string, { readonly drawing: NonNullable<ReturnType<typeof drawingOf>>; readonly font: ReturnType<typeof baseFont>; readonly home: number | undefined; readonly work: object }>();
   const reopen = (keep: boolean) => {
     kept = drawingOf(char) ?? null;
     const before = drawn.shapes;
@@ -194,7 +198,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     if (changed) tell("letters");
   });
 
-  let emptied: Drawn | null = null;
+  let emptied: Drawn | null = null, unfinished: (() => void) | null = null;
   const commit = () => {
     const outline = drawnOutline(drawn), c = char, had = drawingOf(c);
     settled = drawn;
@@ -209,8 +213,11 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   };
 
   return {
-    /** The font's own letter was cleared and nothing drawn yet: no step of the font's, so Undo brings it back here. */
-    get cleared() { return awake && !drawn.shapes.length && !drawingOf(char) && !kept && emptied === drawn; },
+    /** Undo has something to take back that is no step of the font's: a shape still being drawn, or the font's own letter left without ink. */
+    get cleared() { return !!unfinished || (awake && !drawingOf(char) && !kept && emptied === drawn); },
+    stepBack() { if (unfinished) unfinished(); else this.reset(); },
+    /** A shape still being drawn point by point: how its last point is taken back; null once there is none. */
+    drawing(back: (() => void) | null) { unfinished = back; tell("selection"); },
     get char() { return char; },
     get drawn() { return drawn; },
     get selection() { return selection; },
@@ -244,8 +251,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     /** The key for one more shape of the open letter; null for letters that join, and past the last set. */
     get another() {
       const { char: c } = variantOf(char) ?? { char };
-      const set = joins(c) || (blank() && !drawingOf(c)) ? undefined : Array.from({ length: SHAPES_MAX }, (_, i) => variantKey(c, i + 1)).find((k) => !drawingOf(k));
-      return set && set !== char ? set : null;
+      const set = joins(c) || (!drawingOf(c) && (blank() || !read(c).shapes.length)) ? undefined : Array.from({ length: SHAPES_MAX }, (_, i) => variantKey(c, i + 1)).find((k) => !drawingOf(k));
+      return set && set !== char && variantOf(set) ? set : null;
     },
     get drawnKeys() { return Object.keys(store.get().settings.drawings); },
     /** The letters the user joined into one drawing, the longest first. */
@@ -262,6 +269,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     open(c: string) {
       // A step still under way, such as a slider just let go, is kept with its own letter.
       if (drawn !== settled) commit();
+      // Left without ink, the font's own letter is back.
+      if (!drawingOf(char)) looks.delete(char);
       char = c;
       reopen(false);
       began = drawn;
@@ -277,8 +286,11 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       return chars.flatMap((c) => {
         // An accented letter follows its own by itself.
         if (c !== char && !drawingOf(c) && accentOf(c) && !"ij".includes(c)) return [];
-        if (given.has(drawingOf(c)!) && given.get(drawingOf(c)!) === drawingOf(char)) return [];
-        const from = c === char ? drawn : read(c), shapes = from.shapes.length ? spread(changes, from.shapes, c === char ? changes.kept : null) : null;
+        const last = c === char ? undefined : given.get(drawingOf(c)!);
+        if (last?.source === drawingOf(char)) return [];
+        const since = last?.char === char ? changesOf(last.shapes, drawn.shapes) : changes;
+        if (!since.list.length) return [];
+        const from = c === char ? drawn : read(c), shapes = from.shapes.length ? spread(since, from.shapes, c === char ? changes.kept : null) : null;
         const next = shapes && { ...from, shapes };
         // A change can leave another letter without ink.
         return next && drawnOutline(next) ? [{ char: c, drawn: next }] : [];
@@ -288,16 +300,18 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     spreadTo(letters: readonly { readonly char: string; readonly drawn: Drawn }[]) {
       const change = Object.fromEntries(letters.flatMap(({ char, drawn }) => { const o = drawnOutline(drawn); return o ? [[char, { ...o, shapes: drawn.shapes }]] : []; }));
       store.update((s) => Object.keys(change).reduce((all, c) => setTweak(all, c, null), setDrawings(s, change)));
-      for (const c of Object.keys(change)) given.set(drawingOf(c)!, drawingOf(char)!);
+      for (const c of Object.keys(change)) given.set(drawingOf(c)!, { char, source: drawingOf(char)!, shapes: drawn.shapes });
     },
     /** The letter as it is while something is dragged. */
     show(next: Drawn) {
+      if (!fits(next) && fits(drawn)) return;
       drawn = next;
       looks.delete(char);
       tell("shapes");
     },
     /** A finished step, kept in the font. */
     edit(next: Drawn, select?: Selection) {
+      if (!fits(next) && fits(drawn)) return;
       drawn = next;
       if (select) selection = select;
       commit();
@@ -317,9 +331,9 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       tell("selection");
     },
     /** Whether the open letter differs from the drawing it was opened with, which Reset brings back first. */
-    get changedSinceOpened() { const was = opened.get().settings.drawings[char], now = drawingOf(char); return !!was && (!now || !alike(was, now)); },
+    get changedSinceOpened() { const was = opened.get().settings.drawings[char], now = drawingOf(char); return !!was && was !== now && (!now || !alike(was, now) || JSON.stringify(was.shapes) !== JSON.stringify(now.shapes)); },
     /** The drawing Reset last gave up for the font's own letter, which it brings back next. */
-    get laidAside() { const a = aside.get(char); return a && !drawingOf(char) && a.font === baseFont(store.get().font) ? a.drawing : null; },
+    get laidAside() { const a = aside.get(char); return a && !drawingOf(char) && a.font === baseFont(store.get().font) && a.work === store.get().work ? a.drawing : null; },
     /** The letter back as it was when the font was opened, or, as it was then, as the font draws it, and from there as it was drawn. */
     reset() {
       const c = char, { drawings, homes } = opened.get().settings, was = drawings[c];
@@ -327,7 +341,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
       selection = NOTHING;
       const back = this.laidAside, drawing = drawingOf(c);
       if (back) return store.update((s) => bringBack(s, c, back, aside.get(c)!.home));
-      if (drawing) { aside.set(c, { drawing, font: baseFont(store.get().font), home: store.get().settings.homes[c] }); store.update((s) => setDrawing(s, c, null)); }
+      if (drawing) { aside.set(c, { drawing, font: baseFont(store.get().font), home: store.get().settings.homes[c], work: store.get().work }); store.update((s) => setDrawing(s, c, null)); }
       else { reopen(false); tell("letter"); }
     },
     /** The room the font's own pair spacing adds between two characters. */

@@ -97,4 +97,17 @@ describe("the user's drawings as letters", () => {
     expect(was.mac).toEqual([800, -200, 200]);
     expect(view(readTables(withXHeight(blank, 560)).get("OS/2")!).getInt16(86)).toBe(560);
   });
+
+  // Letters at the end of a font may share one width in the file.
+  it("leave the width of every other letter as it was", () => {
+    for (const [id, one, others] of [["fraunces", "ź", "żž"], ["evenly-mono", "a", "bc"]] as const) {
+      const font = file(id), made = drawLetters(font, { [one]: { ...star, advance: 900 } }), em = view(readTables(font).get("head")!).getUint16(18);
+      expect(advance(made, one.codePointAt(0)!)).toBe(Math.round(0.9 * em));
+      for (const c of others) expect(advance(made, c.codePointAt(0)!), c).toBe(advance(font, c.codePointAt(0)!));
+    }
+  });
+
+  it("are refused where the file has no room for the numbers, not written wrong", () => {
+    expect(() => drawLetters(file("inter"), { a: { advance: 600, d: "M0 0L0 500L17000 500L17000 0Z" } })).toThrow(RangeError);
+  });
 });

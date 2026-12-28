@@ -26,6 +26,27 @@ async function opened(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   return image;
 }
 
+/**
+ * A picture with see-through parts, laid on paper in place. Letters on no ground at all are read by where they are
+ * opaque, whatever their colour; dark ones on a light card of their own, its corners cut or not, as they look.
+ */
+export function onPaper(data: Uint8ClampedArray, width: number, height: number): void {
+  const solid = (i: number) => data[i * 4 + 3]! >= 128, light = (i: number) => (data[i * 4]! * 3 + data[i * 4 + 1]! * 6 + data[i * 4 + 2]!) / 10;
+  let clear = 0, dark = 0, rim = 0, bright = 0;
+  for (let i = 0; i < width * height; i++) {
+    if (!solid(i)) { clear++; continue; }
+    const l = light(i), x = i % width;
+    if (l < 96) dark++;
+    if ((x > 0 && !solid(i - 1)) || (x < width - 1 && !solid(i + 1)) || (i >= width && !solid(i - width)) || (i < width * (height - 1) && !solid(i + width))) { rim++; if (l > 192) bright++; }
+  }
+  if (clear <= 0.02 * width * height) return;
+  const card = bright > 0.9 * rim && dark > 0.002 * (width * height - clear);
+  for (let i = 0; i < width * height; i++) {
+    const a = data[i * 4 + 3]! / 255, v = 255 * (1 - a) + (card ? light(i) * a : 0);
+    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v;
+  }
+}
+
 /** The picture drawn on a canvas, and its pixels as brightness; what is see-through counts as paper. */
 export async function pixelsOf(file: Blob) {
   const image = await opened(file), natural = image instanceof HTMLImageElement ? { w: image.naturalWidth, h: image.naturalHeight } : { w: image.width, h: image.height };
@@ -37,10 +58,7 @@ export async function pixelsOf(file: Blob) {
   context.drawImage(image, 0, 0, width, height);
   if (image instanceof ImageBitmap) image.close();
   const { data } = context.getImageData(0, 0, width, height);
-  let clear = 0;
-  for (let i = 3; i < data.length; i += 4) if (data[i]! < 128) clear++;
-  // Letters on no ground at all are read by where they are opaque, whatever their colour.
-  if (clear > 0.02 * width * height) for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = 255 - data[i + 3]!;
+  onPaper(data, width, height);
   return { canvas, gray: grayOf(data, width, height) };
 }
 

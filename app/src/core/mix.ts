@@ -95,7 +95,7 @@ export function mixLetters(target: Uint8Array, donors: readonly Donor[]): Uint8A
   const fvar = need("fvar"), gvar = need("gvar"), hhea = need("hhea"), hmtx = need("hmtx");
   const axes = axesOf(fvar), em = view(need("head")).getUint16(18), map = glyphMap(need("cmap"));
   const fixed = tables.has("post") && view(tables.get("post")!).getUint32(12) !== 0;
-  const metrics = view(hhea).getUint16(34), own = heights(tables), place = normalizer(tables);
+  const metrics = view(hhea).getUint16(34), sharing = metrics < view(need("maxp")).getUint16(4), own = heights(tables), place = normalizer(tables);
   /** A glyph's own advance at some axis values. */
   const advanceOf = (g: number) => {
     const plain = view(hmtx).getUint16(advanceOffset(hhea, g)), f = flatten(tables, gvar, g), n = f?.glyph.points.length ?? 0;
@@ -137,7 +137,8 @@ export function mixLetters(target: Uint8Array, donors: readonly Donor[]): Uint8A
         return { xs: xs.map((x) => (x - left) * scale), ys: ys.map((y) => y * scale), advance: (right - left) * scale };
       };
       const defaults = Object.fromEntries(axes.map((a) => [a.tag, a.def]));
-      const keep = fixed || g >= metrics, old = advanceOf(g);
+      // The last width written out is that of every glyph after it too.
+      const keep = fixed || g >= metrics - Number(sharing), old = advanceOf(g);
       /** The letter where it stands: in the old advance, or on the way to it as the slider that brings letters to one width moves. */
       const standing = (values: Readonly<Record<string, number>>): Drawn => {
         const s = at(values), share = keep ? 1 : Math.min(1, Math.max(0, values[ONE_WIDTH] ?? 0)), by = share && share * (old(values) - s.advance);

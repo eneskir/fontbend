@@ -40,7 +40,8 @@ export function moveNodes(shapes: readonly Shape[], spots: readonly Spot[], x: n
 /** One handle moved to `to`; a smooth point's other handle turns with it and keeps its length. */
 export function moveHandle(shapes: readonly Shape[], spot: Spot, side: "in" | "out", to: Pt): Shape[] {
   return withNode(shapes, spot, (at, all) => {
-    if (!at.smooth) return { ...at, [side]: whole(to) };
+    // Drawn back into its point, a handle has no direction to turn the other one to.
+    if (!at.smooth || !far(at, whole(to))) return { ...at, [side]: whole(to) };
     const other = side === "in" ? "out" : "in", opposite = at[other];
     if (opposite) {
       const reach = far(at, opposite), length = far(at, to) || 1;
@@ -97,7 +98,9 @@ export function nearestEdge(shapes: readonly Shape[], p: Pt): (Spot & { readonly
   shapes.forEach((s, shape) => s.nodes.forEach((_, node) => {
     if (s.nodes.length < 2) return;
     const [p0, p1, p2, p3] = cubic(s, node);
-    const at = (t: number) => { const a = between(p0, p1, t), b = between(p1, p2, t), c = between(p2, p3, t); return between(between(a, b, t), between(b, c, t), t); };
+    // Along a straight edge as addNode divides it.
+    const straight = !s.nodes[node]!.out && !s.nodes[(node + 1) % s.nodes.length]!.in;
+    const at = (t: number) => { if (straight) return between(p0, p3, t); const a = between(p0, p1, t), b = between(p1, p2, t), c = between(p2, p3, t); return between(between(a, b, t), between(b, c, t), t); };
     let near = 0;
     for (let i = 1; i <= 24; i++) if (far(at(i / 24), p) < far(at(near), p)) near = i / 24;
     for (let step = 1 / 48; step > 1e-4; step /= 2) for (const t of [near - step, near + step]) if (t >= 0 && t <= 1 && far(at(t), p) < far(at(near), p)) near = t;
@@ -211,8 +214,8 @@ export function tweaked({ shapes, advance }: Drawn, t: Tweak): Drawn {
 
 /** The room on both sides of the letter's ink; null for a letter without ink. */
 export function roomOf({ shapes, advance }: Drawn): { readonly left: number; readonly right: number } | null {
-  const xs = (inkOf(shapes) ?? []).flat().flatMap((s) => [s.x0, s.x1]);
-  return xs.length ? { left: n(Math.min(...xs)), right: n(advance - Math.max(...xs)) } : null;
+  const box = inkBoxOf(shapes);
+  return box && { left: n(box.l), right: n(advance - box.r) };
 }
 
 /** The letter with `value` as the room on one side; the ink keeps its form, and the other side its room. */

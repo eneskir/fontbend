@@ -181,6 +181,12 @@ export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font
       out.set("OS/2", o);
     }
   }
+  // Glyphs at the end of a font may share one width: a letter drawn to another one takes it for itself alone.
+  const hhea = need("hhea"), widths = view(hhea).getUint16(34);
+  if (!added.length && widths < count && chars.some((c) => gids.get(c)! >= widths - 1 && Math.round((drawings[c]!.advance * em) / 1000) !== view(need("hmtx")).getUint16(advanceOffset(hhea, gids.get(c)!)))) {
+    const { grown: full } = moreGlyphs(tables, []);
+    for (const tag of ["hhea", "hmtx"]) grown.set(tag, full.get(tag)!);
+  }
   const replaced = new Map<number, { data: Uint8Array; lsb: number }>(), advances = new Map<number, number>();
   let top = 0, foot = 0;
   for (const c of chars) {
@@ -192,7 +198,7 @@ export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font
     advances.set(g, Math.round((drawings[c]!.advance * em) / 1000));
   }
   writeGlyphs(grown, out, replaced);
-  const hmtxOut = out.get("hmtx")!, hheaOut = added.length ? grown.get("hhea")! : need("hhea").slice();
+  const hmtxOut = out.get("hmtx")!, hheaOut = grown.get("hhea")!.slice();
   let widest = view(hheaOut).getUint16(10);
   for (const [g, adv] of advances) { view(hmtxOut).setUint16(advanceOffset(hheaOut, g), adv); widest = Math.max(widest, adv); }
   view(hheaOut).setUint16(10, widest);

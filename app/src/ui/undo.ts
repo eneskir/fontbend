@@ -19,7 +19,7 @@ const KEY = "fontbend.history";
 export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
 /** `first`: the letter board, whose own cleared letter Undo brings back before any step. Starts keeping steps from now: what the page opened with is the first state, not a step. `stepped` hears of each step back or forward. `kept`: the versions of the font being edited. */
-export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; reset(): void }, kept?: VersionsOf): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void; readonly apart: (change: (s: EditorState) => EditorState) => void; readonly links: string[]; readonly bring: (fonts: readonly CatalogFont[]) => void } {
+export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; stepBack(): void }, kept?: VersionsOf): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void; readonly apart: (change: (s: EditorState) => EditorState) => void; readonly links: string[]; readonly bring: (fonts: readonly CatalogFont[]) => void } {
   let history = createHistory(Date.now());
   // `fresh`: something was done since the steps were last kept.
   let stepping = false, fresh = false;
@@ -32,7 +32,7 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
     show();
     render();
   };
-  const back = () => { if (first?.cleared) first.reset(); else go((s) => history.undo(s)); };
+  const back = () => { if (first?.cleared) first.stepBack(); else go((s) => history.undo(s)); };
   const undo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Z", title: t("adjust.undo"), onclick: back }, h("span", { class: "icon icon-undo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.undo")));
   const redo = h("button", { class: "text-button", type: "button", "aria-keyshortcuts": "Control+Shift+Z", title: t("adjust.redo"), onclick: () => go((s) => history.redo(s)) }, h("span", { class: "icon icon-redo", "aria-hidden": "true" }), h("span", { class: "bar-word" }, t("adjust.redo")));
   const list = h("ol", { class: "history-list" });

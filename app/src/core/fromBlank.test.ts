@@ -52,6 +52,16 @@ describe("the signs a handwriting sheet leaves out", () => {
     expect(pieces(made["″"]!)).toHaveLength(2);
   });
 
+  it("take a loose accent off a letter that wears it, small letters first", () => {
+    const body = stem(60, 80, 480), high = rectangle("add", { x: 70, y: 560 }, { x: 130, y: 640 }), top = rectangle("add", { x: 40, y: 760 }, { x: 160, y: 840 });
+    const signs = signsFrom({ x: own.x!, H: own.H!, "'": own["'"]!, É: letter([stem(60, 80, 700), top], 200), é: letter([body, high], 200), ã: letter([body, high], 200), à: letter([body, high], 200) });
+    expect(Object.keys(signs)).toEqual(expect.arrayContaining(["´", "˜", "`"]));
+    expect(signs["ˆ"]).toBeUndefined();
+    for (const c of ["´", "˜", "`"]) expect([ink(signs[c]!).r - ink(signs[c]!).l, ink(signs[c]!).b, ink(signs[c]!).t]).toEqual([60, 560, 640]);
+    // Without one, the grave is the apostrophe leaning, clear of the small letters.
+    expect(ink(made["`"]!).b).toBeGreaterThan(500);
+  });
+
   it("face the ones written and stand where their kind does", () => {
     expect(ink(made[")"]!).r - ink(made[")"]!).l).toBe(100);
     expect(Object.keys(made)).toEqual(expect.arrayContaining([..."›«»>:;…‚„’”‘“ʼ‟^⟨⟩‐‑⁒"]));

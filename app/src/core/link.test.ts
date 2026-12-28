@@ -110,6 +110,13 @@ describe("share link", () => {
     expect(opened).toEqual({ kind: "older", skipped: ["wdth"] });
   });
 
+  it("keeps a range on an axis drawn at each of the font's masters, and takes one of no width for a value", () => {
+    const at = (axes: string) => { const { state, opened } = openLink(fonts, `v=1&f=inter&${axes}&sub=all&out=ttf`); return [state.settings.axes, opened]; };
+    expect(at("SOFT=10..80")).toEqual([{ SOFT: [10, 80] }, { kind: "shared", changes: 1 }]);
+    expect(at("wght=400..400")).toEqual([{}, { kind: "shared", changes: 0 }]);
+    expect(at("wght=3000..4000")[0]).toEqual({ wght: reach(font("inter").axes.find((a) => a.tag === "wght")!).max });
+  });
+
   it("brings a value past the reach back to its end, and drops one at the default", () => {
     const inter = font("inter"), wght = inter.axes.find((a) => a.tag === "wght")!;
     const { state, opened } = openLink(fonts, `v=1&f=inter&wght=99999&slnt=0&sub=all&out=ttf`);

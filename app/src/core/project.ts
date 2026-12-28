@@ -48,7 +48,8 @@ const isSize = (v: unknown): v is number => typeof v === "number" && Number.isIn
 /** The project in `text`, or null when it is not a project file Fontbend wrote. The link itself is read by core/link. */
 export function readProject(text: string): Project | null {
   let data: unknown;
-  try { data = JSON.parse(text); } catch { return null; }
+  // Some editors on Windows put a mark before the text.
+  try { data = JSON.parse(text.replace(/^\ufeff/, "")); } catch { return null; }
   if (!isObject(data) || data.fontbend !== 1 || !isString(data.link)) return null;
   const shapes = isString(data.shapes) ? { shapes: data.shapes } : {};
   const name = orNull(data.name, isString), typed = orNull(data.text, isString), size = orNull(data.size, isSize);

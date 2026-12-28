@@ -48,6 +48,12 @@ describe("project files", () => {
     expect(readProject(writeProject(state, linkText(state), null))!.versions).toEqual([]);
   });
 
+  it("open after an editor put its mark before the text", () => {
+    const state = startEditing(fonts[0]!), text = writeProject(state, linkText(state), null);
+    expect(readProject(text)).not.toBeNull();
+    expect(readProject(`\ufeff${text}`)).toEqual(readProject(text));
+  });
+
   it("refuse anything else", () => {
     for (const bad of ["", "{}", "[1]", '{"fontbend":2,"link":"v=1"}', '{"fontbend":1,"link":"v=1","name":null,"sample":"nope","text":null,"size":null,"font":null}',
       '{"fontbend":1,"link":"v=1","name":null,"sample":"pangram","text":null,"size":3,"font":null}', '{"fontbend":1,"link":"v=1","name":null,"sample":"pangram","text":null,"size":null,"font":{"file":"a.ttf","base64":"%%"}}']) {

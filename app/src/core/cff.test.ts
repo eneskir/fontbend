@@ -62,6 +62,14 @@ describe("PostScript outlines as TrueType ones", () => {
     }
   });
 
+  it("follow a font that leans or narrows its letters by its matrix", () => {
+    const real = (text: string) => [30, ...(text + (text.length % 2 ? "f" : "ff")).match(/../g)!.map((h) => parseInt(h.replaceAll(".", "a"), 16))];
+    const by = (...m: string[]) => corners(drawn({ glyphs: [SQUARE], matrix: [...m.flatMap(real), 12, 7] }));
+    expect(by(".001", "0", ".0002", ".001", "0", "0")).toEqual(["100,0 200,0 220,100 120,100"]);
+    expect(by(".0005", "0", "0", ".001", "0", "0")).toEqual(["50,0 100,0 100,100 50,100"]);
+    expect(by(".001", "0", "0", ".001", "0", "0")).toEqual(["100,0 200,0 200,100 100,100"]);
+  });
+
   it("draw lines, with a width before the first command or without one", () => {
     expect(corners(drawn({ glyphs: [SQUARE] }))).toEqual(["100,0 200,0 200,100 100,100"]);
     expect(corners(drawn({ glyphs: [[...nums(-20), ...SQUARE]] }))).toEqual(["100,0 200,0 200,100 100,100"]);

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { compress, decompress } from "woff2-encoder";
+import { glyphMap } from "./cmap";
 import { inter } from "./fixtures";
 import { licenseOf, oflText, OPEN_MAX, openedFont, readFontFile } from "./open";
 import { readTables, view, writeFont } from "./sfnt";
@@ -103,6 +104,19 @@ describe("opening a font file", () => {
     w.setUint16(12, 12); w.setUint32(16, 28); w.setUint32(24, 1); w.setUint32(32, 0xffffffff); w.setUint32(36, 1);
     const r = await read(writeFont(inter, readTables(inter).set("cmap", cmap)));
     expect(r.ok).toBe(false);
+  });
+
+  it("reads the character map of an old font, a short list", async () => {
+    const cmap = new Uint8Array(12 + 12), w = view(cmap);
+    w.setUint16(2, 1); w.setUint16(4, 3); w.setUint16(6, 1); w.setUint32(8, 12);
+    w.setUint16(12, 6); w.setUint16(14, 12); w.setUint16(18, 0x41); w.setUint16(20, 1); w.setUint16(22, 5);
+    expect([...glyphMap(cmap)]).toEqual([[0x41, 5]]);
+    expect((await read(writeFont(inter, readTables(inter).set("cmap", cmap)))).ok).toBe(true);
+  });
+
+  it("gives a WOFF back as a font file any program reads", async () => {
+    const r = await read(await woff(inter));
+    expect(r.ok && r.file.bytes).toEqual(writeFont(inter, readTables(inter)));
   });
 
   it("names what it can't open", async () => {

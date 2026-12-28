@@ -76,6 +76,8 @@ describe("an old Type 1 font", () => {
     pfm.set([65, 86], 149); v.setInt16(151, -80, true); pfm.set([86, 0xe1], 153); v.setInt16(155, -40, true);
     expect(readType1(type1(), readMetrics(pfm)).kerning.pairs).toEqual(pairs);
     expect(readMetrics(bytes("something else")).pairs).toEqual([]);
+    // Some programs write both ways a letter moves, and set the lines in.
+    expect(readMetrics(bytes("StartFontMetrics 4.1\n  KP A V -80 0\n\tKPX V A -40\n")).pairs).toEqual([["A", "V", -80], ["V", "A", -40]]);
   });
 
   it("opens as a font that has a Weight slider, alone or with its pairs", async () => {

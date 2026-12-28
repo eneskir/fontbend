@@ -104,7 +104,7 @@ export async function readZip(zip: Uint8Array): Promise<Map<string, Uint8Array>>
   for (let i = 0; i < count; i++) {
     if (v.getUint32(at, true) !== 0x02014b50) throw new Error("a zip with a damaged directory");
     const flags = v.getUint16(at + 8, true), method = v.getUint16(at + 10, true), packed = v.getUint32(at + 20, true), size = v.getUint32(at + 24, true), named = v.getUint16(at + 28, true);
-    const name = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + named)).replaceAll(String.fromCharCode(92), "/"), local = v.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + named)).replaceAll(String.fromCharCode(92), "/"), local = v.getUint32(at + 42, true), sum = v.getUint32(at + 16, true);
     at += 46 + named + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
     if (name.endsWith("/")) continue;
     if (flags & 1) throw new Error("a zip with a password");
@@ -114,6 +114,7 @@ export async function readZip(zip: Uint8Array): Promise<Map<string, Uint8Array>>
     const from = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true), data = zip.subarray(from, from + packed);
     const bytes = method === 0 ? data : await inflated(data, size);
     if (bytes.length !== size) throw new Error(`a zip with ${name} cut short`);
+    if (crc32(bytes) !== sum) throw new Error(`a zip with ${name} damaged`);
     out.set(name, bytes);
   }
   return out;

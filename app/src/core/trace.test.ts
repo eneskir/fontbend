@@ -65,6 +65,12 @@ describe("tracing a letter from a picture", () => {
     for (const shapes of [shadow, light]) expect(shapes.map((s) => s.nodes.length)).toEqual([6]);
   });
 
+  it("takes the ground of a picture in two flat tones for paper, light or dark", () => {
+    const bar = (paper: number, ink: number) => inkIn({ width: 100, height: 100, data: Uint8Array.from({ length: 10000 }, (_, i) => (i % 100 >= 40 && i % 100 < 60 && i >= 2000 && i < 8000 ? ink : paper)) });
+    expect(bar(0, 255)).toEqual(bar(255, 0));
+    expect(bar(0, 255)).not.toBeNull();
+  });
+
   it("finds nothing beside the letters, and none in an even picture", () => {
     expect(traced({ x: 440, y: 20 })).toEqual([]);
     expect(inkIn(picture(60, 60, []))).toBeNull();

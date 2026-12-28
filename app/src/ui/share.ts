@@ -35,6 +35,9 @@ export function copyLinkButton(store: Store): HTMLButtonElement {
   } }, link, check, label);
 }
 
+/** What a font no longer has of the settings a link or a project asks for. */
+export const goneText = (skipped: readonly string[], family: string): string => tn("share.gone", skipped.length, { axes: listText(skipped.map(axisLabel)), family });
+
 /**
  * Opens the link in the address bar, if there is one, and takes it out of the address so a reload
  * doesn't open it again. Returns the band, empty until a link opens; a link pasted into this tab
@@ -58,12 +61,10 @@ export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, 
         title.textContent = t("share.opened");
         body.textContent = opened.changes ? tn("share.changes", opened.changes, { family }) : t("share.asDesigned", { family });
         break;
-      case "older": {
-        const names = opened.skipped.map(axisLabel);
+      case "older":
         title.textContent = t("share.older");
-        body.textContent = tn("share.gone", names.length, { axes: listText(names), family });
+        body.textContent = goneText(opened.skipped, family);
         break;
-      }
       case "newer":
         title.textContent = t("share.newer");
         body.textContent = t("share.newerBody", { family });

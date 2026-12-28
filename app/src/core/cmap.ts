@@ -6,7 +6,7 @@ export const codePoints = (cmap: Uint8Array): Set<number> => new Set(glyphMap(cm
 
 /**
  * Code point to glyph index, for every code point mapped to a glyph other than .notdef. Reads
- * the full Unicode subtable (format 12) when there is one, otherwise the BMP one (format 4).
+ * the full Unicode subtable (format 12) when there is one, otherwise the BMP one (format 4), or the short list of an old font (format 6).
  */
 export function glyphMap(cmap: Uint8Array): Map<number, number> {
   const v = view(cmap);
@@ -20,10 +20,20 @@ export function glyphMap(cmap: Uint8Array): Map<number, number> {
     const format = v.getUint16(at);
     if (format === 12) subtables.push({ format, at, rank: 0 });
     else if (format === 4) subtables.push({ format, at, rank: 1 });
+    else if (format === 6) subtables.push({ format, at, rank: 2 });
   }
   const best = subtables.sort((a, b) => a.rank - b.rank)[0];
   if (!best) throw new Error("the font has no Unicode character map");
-  return best.format === 12 ? format12(v, best.at) : format4(v, best.at);
+  return best.format === 12 ? format12(v, best.at) : best.format === 4 ? format4(v, best.at) : format6(v, best.at);
+}
+
+function format6(v: DataView, at: number): Map<number, number> {
+  const out = new Map<number, number>(), first = v.getUint16(at + 6), count = v.getUint16(at + 8);
+  for (let i = 0; i < count; i++) {
+    const glyph = v.getUint16(at + 10 + i * 2);
+    if (glyph) out.set(first + i, glyph);
+  }
+  return out;
 }
 
 /** The last code point there is. */

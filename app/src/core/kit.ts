@@ -306,7 +306,7 @@ export type KitParts = ReturnType<typeof tools>;
 
 let marked: { readonly kit: string; readonly accents: ReadonlyMap<string, Accent> } | null = null;
 /** The accents of the alphabet `kit` makes; the last ones are kept. */
-function accentsOf(kit: Kit): ReadonlyMap<string, Accent> {
+export function accentsOf(kit: Kit): ReadonlyMap<string, Accent> {
   const key = kitText(kit);
   if (marked?.kit !== key) marked = { kit: key, accents: kitAccents(tools(kit)) };
   return marked.accents;

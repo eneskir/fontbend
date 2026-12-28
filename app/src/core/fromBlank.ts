@@ -3,9 +3,9 @@
  * wide as the letters already there, the drawn letters one more can start from, and its accented letters.
  */
 import { BLANK_CHARS } from "./blank";
-import { CAP, KIT, KIT_CHARS, KIT_RANGE, kitLetters, rootOf, drawnOf, type Kit } from "./kit";
+import { accentsOf, CAP, KIT, KIT_CHARS, KIT_RANGE, kitLetters, rootOf, drawnOf, type Kit } from "./kit";
 import type { Drawing, Drawings } from "./draw";
-import { withDotless } from "./ownAccents";
+import { SIGN, withDotless, withOwnAccents } from "./ownAccents";
 import { handOf, mapped, SHEET_SIGNS, sheetSigns } from "./ownSigns";
 import { boxOf, flipped, inkBoxOf, moveNodes } from "./shapeEdit";
 import { drawnOutline, type Drawn, type Shape } from "./shapes";
@@ -66,6 +66,10 @@ const FOLLOW: Readonly<Record<string, string>> = {
   ":": ".", ";": ".,", "…": ".", "·": ".", ")": "(", "]": "[", "}": "{", ">": "<", "‹": "›", "›": "‹", "«": "‹", "»": "‹", "‚": ",", "„": ",", "’": ",", "”": ",", "‘": ",", "“": ",", "¡": "!", "¿": "?",
   "¹": "1", "²": "2", "³": "3", "ª": "a", "º": "o",
 };
+/** Loose accents, each taken off a letter that wears it. */
+const LOOSE = "`´¨¯¸ˆ˜", WEARS = (sign: string) => Object.entries(SIGN).find(([, s]) => s === sign)![0];
+const wearer = (own: Drawings, sign: string): string | undefined => Object.keys(own).sort((a, b) => Number(a !== a.toLowerCase()) - Number(b !== b.toLowerCase()))
+  .find((c) => { const parts = c.normalize("NFD"); return parts.length === 2 && String(parts.codePointAt(1)) === WEARS(sign); });
 /** The room beside a sign, as a sheet's reader leaves it (core/handwriting); lines that go on into the next have little. */
 const ROOM = 60, ON = 10;
 
@@ -78,15 +82,18 @@ export function signsFrom(own: Drawings): Drawings {
     return o ? [[c, o]] : [];
   };
   const first = Object.fromEntries([...made].flatMap(([c, shapes]) => outline(c, shapes))), all = { ...first, ...own };
+  const loose = new Map([...LOOSE].flatMap((c) => { const from = !own[c] && wearer(own, c); return from ? [[c, from] as const] : []; }));
   const rest = Object.keys(FOLLOW).filter((c) => !all[c] && [...FOLLOW[c]!].every((from) => all[from]));
+  const letters = Object.fromEntries(["x", "H", ...loose.values()].flatMap((c) => (own[c] ? [[c, own[c]!]] : []))), marks = loose.size ? withOwnAccents(accentsOf(kit), letters, kit.small) : null;
+  const accents = [...loose].flatMap(([c, from]) => { const mark = marks!.get(from); return mark?.own ? outline(c, mark.draw(0, kit.stem)) : []; });
   // Only what they are made of and what says how tall the letters are: reading every letter for its accent takes far longer.
   const near = Object.fromEntries(["x", "H", ...rest.flatMap((c) => [...FOLLOW[c]!])].flatMap((c) => (all[c] ? [[c, all[c]!]] : [])));
-  return { ...first, ...Object.fromEntries([...kitLetters(kit, near, rest)].flatMap(([c, { shapes }]) => outline(c, shapes))) };
+  return { ...first, ...Object.fromEntries([...kitLetters(kit, near, rest)].flatMap(([c, { shapes }]) => outline(c, shapes))), ...Object.fromEntries(accents) };
 }
 
 /** `own` with letters written on a sheet, and the signs that follow from them; one that followed from what was there before is made anew. */
 export function withWritten(own: Drawings, written: Drawings): Drawings {
-  const follows = new Set([...SHEET_SIGNS, ...Object.keys(FOLLOW)]), before = signsFrom(Object.fromEntries(Object.entries(own).filter(([c]) => !follows.has(c))));
+  const follows = new Set([...SHEET_SIGNS, ...LOOSE, ...Object.keys(FOLLOW)]), before = signsFrom(Object.fromEntries(Object.entries(own).filter(([c]) => !follows.has(c))));
   const drawn = { ...Object.fromEntries(Object.entries(own).filter(([c, o]) => before[c]?.d !== o.d)), ...written };
   return { ...drawn, ...signsFrom(drawn) };
 }

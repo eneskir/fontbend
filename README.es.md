@@ -9,7 +9,7 @@ Un creador de fuentes gratuito y de código abierto que funciona en el navegador
   <img src=".github/pictures/shape-en-light.png" alt="Las palabras Slow Sunday en Fraunces, con el control Peso más allá del límite de la fuente">
 </picture>
 
-O dibuja la tuya, punto a punto o con un pincel. Haz clic en la foto de un rótulo y Fontbend calca esa letra.
+O dibuja la tuya, punto a punto o con un pincel. Haz clic en una letra en la foto de un rótulo y Fontbend la calca.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/draw-en-dark.png">
@@ -31,7 +31,7 @@ O deja que lo haga una IA. Conecta Claude Code, Codex u otra app de IA de tu ord
 </picture>
 
 - Controles de peso, ancho, inclinación, serifas, suavidad y altura de las letras en todas las fuentes, más allá de sus propios límites
-- Efectos como contorno, plantilla y sombra, en uno o dos colores
+- Efectos como contorno, estarcido y sombra, en uno o dos colores
 - Letras que cambian al repetirse, como en la escritura a mano
 - Tu propia letra convertida en fuente: imprime una hoja, rellénala y hazle una foto
 - Cirílico o griego para una fuente que no los tiene, tomados de otra y ajustados a ella

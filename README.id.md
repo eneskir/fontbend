@@ -35,7 +35,7 @@ Melihat kata yang kamu suka di papan nama? Berikan gambarnya, Fontbend mencari f
 - Huruf yang berubah saat berulang, seperti tulisan tangan
 - Tulisan tanganmu menjadi font: cetak lembarnya, isi, lalu foto
 - Huruf Kiril atau Yunani untuk font yang tidak punya, diambil dari font lain dan disesuaikan
-- Membuka berkas TTF, OTF, WOFF, UFO, Glyphs, dan Type 1, yang tidak pernah keluar dari komputermu
+- Membuka file TTF, OTF, WOFF, UFO, Glyphs, dan Type 1, yang tidak pernah keluar dari komputermu
 - Pemeriksaan font yang menemukan huruf yang hilang dan jarak yang tidak rata, lalu memperbaikinya
 - Mengunduh TTF, WOFF2, OTF, UFO, dan font satu garis untuk plotter dan laser
 - Memberi tahu sebelum diunduh apakah font boleh dijual, dan menawarkan yang paling mirip yang boleh dijual

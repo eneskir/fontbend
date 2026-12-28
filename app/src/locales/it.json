@@ -514,7 +514,7 @@
   "download.use.phone": "Telefono: installalo con un’app per font.",
   "download.use.web": "Sito web: carica fonts.css e i file WOFF2.",
   "download.split": "Dividi per lingua per i siti web",
-  "download.splitLoads": "Una pagina in inglese carica {part} su {all}.",
+  "download.splitLoads": "Una pagina in italiano carica {part} su {all}.",
   "download.use.figma": "Figma: installa il TTF. Nel browser serve anche l’installer dei font di Figma.",
   "download.use.mac": "Mac: doppio clic sul TTF, poi Installa.",
   "download.use.word": "Windows: clic destro sul TTF, poi Installa. In Word è “{name}”.",

@@ -23,7 +23,7 @@ Oppure lascia fare a un’IA. Collega Claude Code, Codex o un’altra app di IA 
   <img src=".github/pictures/connect-en-light.png" alt="La finestra Collega un’IA con il messaggio da copiare">
 </picture>
 
-Hai visto su un’insegna una parola che ti piace? Dai l’immagine a Fontbend e trova i font più simili.
+Hai visto su un’insegna una parola che ti piace? Dai l’immagine a Fontbend: troverà i font più simili.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/find-en-dark.png">

@@ -9,7 +9,7 @@
   <img src=".github/pictures/shape-en-light.png" alt="Frauncesで組んだSlow Sunday。太さのスライダーがフォント本来の上限を超えている">
 </picture>
 
-点を打って、またはブラシで、自分で描くこともできます。文字の写真をクリックすると、その文字をなぞります。
+点を打って、またはブラシで、自分で描くこともできます。写真の中の文字をクリックすると、その輪郭をなぞります。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/draw-en-dark.png">

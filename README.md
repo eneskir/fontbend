@@ -9,7 +9,7 @@ A free, open-source font maker in your browser. Change one of more than 500 open
   <img src=".github/pictures/shape-en-light.png" alt="The words Slow Sunday set in Fraunces, its Weight slider past the font's own limit">
 </picture>
 
-Or draw your own, point by point or with a brush. A click on a photo of lettering traces a letter.
+Or draw your own, point by point or with a brush. Click a letter in a photo and Fontbend traces it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/draw-en-dark.png">
@@ -34,12 +34,12 @@ Saw a word you like on a sign? Give Fontbend the picture and it finds the neares
 - Effects such as outline, stencil and shadow, in one or two colors
 - Letters that change as they repeat, like handwriting
 - Your handwriting as a font, from a sheet you print, fill in and photograph
-- Cyrillic or Greek for a font without it, from another font set to match
+- Cyrillic or Greek for a font without it, taken from another font and matched to it
 - Opens TTF, OTF, WOFF, UFO, Glyphs and Type 1 files, which never leave your computer
-- A font check that finds missing letters and uneven spacing and mends them
+- A font check that finds missing letters and uneven spacing and fixes them
 - Downloads TTF, WOFF2, OTF, UFO and single-line fonts for plotters and lasers
 - Says before the download whether you can sell the font, and offers the closest one you can
-- CSS for websites, split by language: an English page loads 33 KB of Inter in place of 116 KB
+- CSS for websites, split by language: an English page loads 33 KB of Inter instead of 116 KB
 - A picture or a PDF that shows the font
 
 The site is in all the languages listed above. Apart from English and Turkish, they are machine translations no one has checked yet, and so are their READMEs. Fixes through the [translation form](../../issues/new?template=2-translation.yml) are welcome.

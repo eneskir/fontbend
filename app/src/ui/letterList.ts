@@ -124,7 +124,9 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
       }
       GROUPS.forEach(([, chars], i) => { const drawn = [...chars].filter((c) => (desk.blank ? desk.look(c)?.empty === false : desk.isDrawn(c))).length; counts[i]!.textContent = desk.blank || drawn ? t("desk.count", { n: num(drawn), of: num([...chars].length) }) : ""; });
       joinCount.textContent = desk.blank || joined.length ? t("desk.count", { n: num(joined.length), of: num(joinCells.children.length) }) : "";
-      if (![...cells.keys()].includes(desk.char)) cells.values().next().value!.cell.tabIndex = 0;
+      // The one stop for Tab must be where Tab can reach it, so not in a group that is folded.
+      const now = cells.get(desk.char);
+      if (!now || now.fold?.open === false) cells.values().next().value!.cell.tabIndex = 0;
     });
   };
   desk.subscribe((news) => { if (news !== "selection") fill(); });

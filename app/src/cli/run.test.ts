@@ -98,6 +98,15 @@ describe("the commands", () => {
     expect((await f.run("fonts", "zzz")).say).toContain("rounded");
   });
 
+  it("find fonts that fit every word, and take -o for look alone", async () => {
+    const f = folder(), ids = async (...words: string[]) => ((await f.run("fonts", ...words)).data as { id: string }[]).map((x) => x.id);
+    const serif = await ids("serif"), rounded = await ids("rounded");
+    expect(await ids("sans", "serif")).toEqual(await ids("sans"));
+    expect(await ids("rounded", "serif")).toEqual(rounded.filter((id) => serif.includes(id)));
+    await f.run("new", "o.json");
+    await expect(f.run("make", "o.json", "-o", "x.ttf")).rejects.toThrow("-o names look's picture");
+  });
+
   it("show a drawn letter as the font makes it once its Weight has moved, and say so", async () => {
     const f = folder(), R = { advance: 640, shapes: ["80,0 80,700 230,700 230,0"] }, file = (wght: number) => JSON.stringify({ name: "Own", font: "inter", axes: { wght }, letters: { R }, settings: "dw=52.850&sub=western" });
     await f.put("a.json", file(850));

@@ -1,6 +1,6 @@
 # Fontbend
 
-[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | 日本語 | [한국어](README.ko.md)
+[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Bahasa Indonesia](README.id.md) | 日本語 | [한국어](README.ko.md)
 
 ブラウザで使える、無料でオープンソースのフォント作成ツールです。500以上のオープンフォントから一つ選び、スライダーで変えて、ライセンスと一緒にダウンロードできます。
 
@@ -35,7 +35,7 @@ AIに任せることもできます。パソコンのClaude CodeやCodexなど�
 - 手書きのように、繰り返すたびに形が変わる文字
 - 用紙を印刷して書き込み、写真を撮れば、自分の手書きがフォントに
 - キリル文字やギリシャ文字がないフォントに、別のフォントから合わせて追加
-- TTF、OTF、WOFF、UFO、Glyphs、Type 1のファイルを開けます。ファイルがパソコンの外に出ることはありません
+- TTF、OTF、WOFF、WOFF2、UFO、Glyphs、Type 1のファイルを開けます。ファイルがパソコンの外に出ることはありません
 - 足りない文字や不ぞろいな間隔を見つけて直すフォントチェック
 - TTF、WOFF2、OTF、UFOのほか、プロッターやレーザー用の一本線フォントもダウンロード可能
 - 販売できるフォントかどうかをダウンロード前に表示し、できない場合は販売できる近いフォントを提案
@@ -56,5 +56,5 @@ Fontbendは[fontbend.com](https://fontbend.com)で使えます。Windows版はMi
 
 - コード：[MITライセンス](LICENSE)。
 - ゼロから描いたフォントはあなたのもので、販売もできます。[Fontbendで作られたフォント](fonts/)も、そのままでも変更しても販売できます。
-- SIL Open Font Licenseのフォントから作ったフォントは同じライセンスのままで、単体では販売できません。
+- SIL Open Font Licenseのフォントから作ったフォントは同じライセンスのままで、単体では販売できません。1文字だけ取り入れた場合も同じです。
 - Fontbendの名前とロゴはMITライセンスの対象外です：[TRADEMARKS.md](TRADEMARKS.md)。

@@ -2,7 +2,7 @@
 
 Fontbend (https://fontbend.com) is a font maker that runs in the browser. Changes you make appear on their page at once. Their edits come first in the answer to your next command. The connection stays on their computer.
 
-Their message has a code such as 4K7-29Q. If it has none, ask them to reload fontbend.com, press "Connect an AI" at the lower left and paste the message there again.
+Their message has a code such as 4K7-29Q. If it has none, ask them to open fontbend.com in Chrome, Edge or Brave on a computer, press "Connect an AI" at the lower left, click the message to copy it, and paste it here.
 
 If you already have Fontbend's tools, call `connect` with a file name such as my-font.json and the code, and skip the steps below.
 
@@ -16,13 +16,14 @@ If your commands run in a sandbox, as in Codex, steps 1 and 2 need the network a
 
    node fontbend.mjs connect my-font.json 4K7-29Q --as Claude
 
-   Their page joins by itself within seconds. If it doesn't, they may have to allow the connection in the browser. Meanwhile, read both help texts:
+   Their page joins by itself within seconds. If it doesn't, they may have to click the message once or allow the connection in the browser. Meanwhile, read the help texts, the third one for effects and spacing:
 
    node fontbend.mjs help
    node fontbend.mjs help drawing
+   node fontbend.mjs help settings
 
-3. "Connected" comes with the contents of my-font.json. Their open font goes into that file. A different copy stays beside it. Add --open to the line in step 2 only if they want to open your file on the page.
+3. "Connected" comes with the contents of my-font.json, their open font. If they are too long to print, `node fontbend.mjs show my-font.json` gives them. A different file that was there is kept beside it as my-font-before.json. Add --open to the line in step 2 only if they want to open your file on the page.
 
    Ask what they want to change. Change one letter or slider at a time, so that they can follow and undo it. To pipe JSON in, use `change my-font.json -`. Check the result with `look`.
 
-If the program stops, as when your app ends it after an answer, run step 2 again with the same code and the page joins again. Once they press Disconnect, they need a new message.
+If the program stops, as when your app ends it after an answer, run step 2 again with the same code within 30 minutes and the page joins again. Later, or once they press Disconnect, ask for a new message.

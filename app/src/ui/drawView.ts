@@ -621,8 +621,12 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (!shown || e.defaultPrevented || typing(focus) || focus instanceof HTMLSelectElement) return;
     const { shapes } = desk.drawn, { shape, spots } = desk.selection, key = e.key.toLowerCase(), command = e.ctrlKey || e.metaKey;
     const whole = (i: number) => shapes[i]!.nodes.map((_, node) => ({ shape: i, node })), chosen = spots.length ? spots : shape !== null && shapes[shape] ? whole(shape) : [];
+    // The middle of what is seen, where a tool works from the keyboard.
+    const middle = () => ({ x: Math.round((width / 2 - view.x) / view.k), y: Math.round((view.y - height / 2) / view.k) });
     const does = (): boolean => {
       if (command && !e.altKey) {
+        // Beside the drawing and its panel these keys are the page's own.
+        if (!here && !el.contains(focus) && !focus?.closest(".letter-panel, .letter-cells")) return false;
         if (key === "a") { desk.select({ shape: shapes.length === 1 ? 0 : null, spots: shapes.flatMap((_, i) => whole(i)) }); return true; }
         const at = new Set(shape !== null ? [shape] : spots.map((s) => s.shape)), of = shapes.filter((_, i) => at.has(i));
         if ((key === "c" || key === "x") && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((_, i) => !at.has(i)), { shape: null, spots: [] }); return true; }
@@ -641,6 +645,23 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (!here && !((key === "delete" || key === "backspace") && focus?.closest(".shape-rows"))) return false;
       if (key === " ") { setPanning(true); return true; }
       if (key === "enter" && pen.length) { endPen(true); return true; }
+      if (key === "enter" && desk.ready && focus === svg) {
+        const { x, y } = middle();
+        if (tool === "picture" && backdrop.there) { void traceAt({ x, y }, e.shiftKey); return true; }
+        if (tool === "rectangle" || tool === "oval") {
+          desk.editShapes([...shapes, (tool === "oval" ? oval : rectangle)(ink(), { x: x - 100, y: y - 100 }, { x: x + 100, y: y + 100 })], { shape: shapes.length, spots: [] });
+          pick("move");
+          return true;
+        }
+      }
+      // One point after another of the shape that is picked.
+      if ((key === "." || key === ",") && tool === "move") {
+        const of = shape ?? spots[0]?.shape, n = of === undefined ? 0 : shapes[of]?.nodes.length ?? 0;
+        if (of === undefined || !n) return false;
+        const by = key === "." ? 1 : -1, from = spots.length === 1 ? spots[0]!.node : by > 0 ? -1 : 0;
+        desk.select({ shape: of, spots: [{ shape: of, node: (from + by + n) % n }] });
+        return true;
+      }
       if (key === "escape") {
         if (pen.length) endPen(false);
         else if (stroked) { stroked = null; draw(); }

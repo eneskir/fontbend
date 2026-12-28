@@ -56,6 +56,15 @@ describe("the tools", () => {
     expect(c.text("a.json")).toBe(before);
   });
 
+  it("give the help on settings, and read no font as if it were text", async () => {
+    const c = client();
+    expect((await c.call("help", { topic: "settings" })).content[0]!.text).toContain("fx=");
+    expect((await c.call("help")).content[0]!.text).not.toBe((await c.call("help", { topic: "settings" })).content[0]!.text);
+    const read = await c.call("read", { file: "a.ttf" });
+    expect(read.isError).toBe(true);
+    expect(read.content[0]!.text).toContain("ends in .json");
+  });
+
   it("stay in the folder they were started for", async () => {
     const c = client();
     for (const file of ["../a.json", "/etc/a.json", "C:/a.json", "x/../../a.json"]) expect((await c.call("new", { file })).content[0]!.text, file).toContain("must be in the folder");

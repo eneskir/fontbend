@@ -1,5 +1,5 @@
 name: Translation
-description: A wrong or missing text in the interface, or a new language.
+description: A wrong or missing text in the interface or a README, or a new language.
 labels: ["translation"]
 body:
   - type: input
@@ -13,7 +13,7 @@ body:
     id: where
     attributes:
       label: Where is the text?
-      description: The screen or panel, and the current text if there is one.
+      description: The screen, panel or README. Copy the current text if there is one.
     validations:
       required: true
   - type: textarea

@@ -1,6 +1,6 @@
 # Fontbend
 
-[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | 简体中文 | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | 简体中文 | [Русский](README.ru.md) | [Bahasa Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 在浏览器中运行的免费开源字体制作工具。用滑块修改 500 多款开源字体中的任意一款，并连同许可证一起下载。
 
@@ -35,7 +35,7 @@
 - 重复出现时会变化的字母，就像手写一样
 - 把你的手写变成字体：打印表格、填写、拍照
 - 为没有西里尔字母或希腊字母的字体补上，取自另一款字体并调整匹配
-- 可打开 TTF、OTF、WOFF、UFO、Glyphs 和 Type 1 文件，文件不会离开你的电脑
+- 可打开 TTF、OTF、WOFF、WOFF2、UFO、Glyphs 和 Type 1 文件，文件不会离开你的电脑
 - 字体检查会找出缺少的字母和不均匀的间距并修正
 - 可下载 TTF、WOFF2、OTF、UFO，以及供绘图仪和激光机使用的单线字体
 - 下载前会说明这款字体能不能出售，不能时会推荐最接近的可售字体
@@ -56,5 +56,5 @@ Fontbend 的网址是 [fontbend.com](https://fontbend.com)，Windows 用户也�
 
 - 代码：[MIT 许可证](LICENSE)。
 - 你从零画出的字体归你所有，可以出售。[用 Fontbend 制作的字体](fonts/)也可以出售，原样或修改后都行。
-- 由 SIL Open Font License 字体修改而来的字体仍沿用该许可证，不能单独出售。
+- 由 SIL Open Font License 字体修改而来的字体仍沿用该许可证，不能单独出售。只取用其中一个字形也是如此。
 - Fontbend 的名称和标志不在 MIT 许可证范围内：[TRADEMARKS.md](TRADEMARKS.md)。

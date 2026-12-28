@@ -1,6 +1,6 @@
 # Fontbend
 
-[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | Deutsch | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | Deutsch | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Bahasa Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 Ein kostenloser Schrifteditor im Browser, Open Source. Verändere eine von mehr als 500 freien Schriften mit Reglern und lade sie mit ihrer Lizenz herunter.
 
@@ -35,7 +35,7 @@ Ein Wort auf einem Schild gefällt dir? Gib Fontbend das Bild und es findet die 
 - Buchstaben, die sich beim Wiederholen ändern, wie in einer Handschrift
 - Deine Handschrift als Schrift: Blatt drucken, ausfüllen, fotografieren
 - Kyrillisch oder Griechisch für eine Schrift ohne diese Zeichen, aus einer anderen übernommen und angepasst
-- Öffnet TTF-, OTF-, WOFF-, UFO-, Glyphs- und Type-1-Dateien, die deinen Computer nie verlassen
+- Öffnet TTF-, OTF-, WOFF-, WOFF2-, UFO-, Glyphs- und Type-1-Dateien, die deinen Computer nie verlassen
 - Eine Prüfung, die fehlende Buchstaben und ungleiche Abstände findet und behebt
 - Lädt TTF, WOFF2, OTF, UFO und einlinige Schriften für Plotter und Laser herunter
 - Sagt vor dem Herunterladen, ob du die Schrift verkaufen darfst, und bietet sonst die ähnlichste an, bei der du es darfst
@@ -56,5 +56,5 @@ Das [englische README](README.md#for-ai-agents-and-other-tools) erklärt, wie ei
 
 - Code: [MIT-Lizenz](LICENSE).
 - Eine Schrift, die du von Grund auf zeichnest, gehört dir und du darfst sie verkaufen. Auch die [mit Fontbend gemachten Schriften](fonts/) darfst du verkaufen, unverändert oder verändert.
-- Eine Schrift, die du aus einer mit SIL Open Font License machst, behält diese Lizenz und darf nicht einzeln verkauft werden.
+- Eine Schrift, die du aus einer mit SIL Open Font License machst, behält diese Lizenz und darf nicht einzeln verkauft werden. Das gilt auch, wenn du nur einen Buchstaben aus einer solchen Schrift übernimmst.
 - Name und Logo von Fontbend fallen nicht unter die MIT-Lizenz: [TRADEMARKS.md](TRADEMARKS.md).

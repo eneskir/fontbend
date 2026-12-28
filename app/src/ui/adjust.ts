@@ -612,6 +612,12 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     // Surprise and Explore stay at the panel's foot while it scrolls (design 19.12): they act on every slider above.
     h("div", { class: "panel-tools" }, surpriseButton, surpriseMenu, explore, legendMenu));
 
+  panel.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !panel.classList.contains("is-sheet")) return;
+    sheet(false);
+    more.focus();
+  });
+
   // The slider last clicked or changed, by tag, so it outlives a font change: the arrow keys move it
   // while nothing else takes them, and give it the focus so its ruler shows where they go.
   let last: string | null = null;
@@ -624,7 +630,15 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     onkeydown: tabArrows(() => [...names.children] as HTMLElement[], (tab) => choose(tab.dataset.tag!, true)) });
   // On a phone the other settings sit far below in the page; the strip ends in a way to them (persona round 20.12).
   const more = h("button", { class: "foot-button slider-more", type: "button",
-    onclick: () => panel.querySelector(".section:not([hidden])")?.scrollIntoView({ block: "start", behavior: "smooth" }) }, t("adjust.more"));
+    "aria-expanded": "false", onclick: () => {
+      const on = !panel.classList.contains("is-sheet");
+      if (on) document.dispatchEvent(new Event("fontbend:sheet"));
+      sheet(on);
+      if (on) scrollTo(0, 0);
+    } }, t("adjust.more"));
+  // It opens as a sheet between the slider strip and a line of the sample; a drawer that opens takes its place.
+  const sheet = (on: boolean) => { panel.classList.toggle("is-sheet", on); more.setAttribute("aria-expanded", String(on)); };
+  document.addEventListener("click", (e) => { if ((e.target as Element).closest(".drawer-tab")) sheet(false); });
   const tabRow = h("div", { class: "slider-tab-row" }, names, more);
   // `picked`: the user chose it, so the arrow keys move it from then on.
   const choose = (tag: string, picked = false) => {
@@ -777,6 +791,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     if (store.get().font !== font) return null;
     const fold = panel.querySelector<HTMLElement>('[aria-controls="section-scripts"]')!;
     if (fold.getAttribute("aria-expanded") === "false") fold.click();
+    if (more.getAttribute("aria-expanded") === "false" && more.checkVisibility()) more.click();
     fold.scrollIntoView({ block: "start" });
     fold.focus({ preventScroll: true });
     return null;

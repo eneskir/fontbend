@@ -6,7 +6,7 @@
  */
 import type { Catalog } from "../core/catalog";
 import { axisValue, drawnNow, featureSettings, movesDrawn, pictured, sameWork, variationSettings, type EditorState } from "../core/editor";
-import { FAMILY_MAX } from "../core/download";
+import { defaultFamily, FAMILY_MAX } from "../core/download";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
 import { byDay, copyName, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
@@ -224,13 +224,14 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     loadPreview(s.font).then(() => sample.classList.add("is-ready"), () => {});
     return h("button", { class: "mine-item", type: "button", "aria-current": e.id === current ? "true" : undefined, onclick: () => open(e) },
       sample,
+      h("span", { class: "mine-name" }, nameOf(e, s)),
       h("span", { class: "mine-summary" }, settingsSummary(s) || (s.settings.options.length ? t("adjust.options") : t("preview.asDesigned", { family: s.font.family }))),
       ...(breakNotice(s) ? [h("span", { class: "mine-breaks" }, t("mine.breaks"))] : []),
-      h("span", { class: "mine-meta" }, h("span", {}, nameOf(e, s)), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
+      h("span", { class: "mine-meta" }, h("span", {}, s.font.family), h("span", { class: "mine-time" }, e.id === current ? t("mine.now") : time.format(e.at))));
   };
 
   const fileName = (e: RecentEntry) => e.file ?? t("mine.theFile");
-  const nameOf = (e: RecentEntry, s: EditorState | null) => e.name ?? s?.font.family ?? fileName(e).replace(/\.[^.]+$/, "");
+  const nameOf = (e: RecentEntry, s: EditorState | null) => e.name ?? (s ? defaultFamily(s.font) : null) ?? fileName(e).replace(/\.[^.]+$/, "");
 
   const missing = (e: RecentEntry) => {
     const file = fileName(e);

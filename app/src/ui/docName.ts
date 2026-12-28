@@ -1,7 +1,6 @@
 /**
  * The font's name in the top bar, the one the Download window writes into the font. Pressed, it becomes a field in
  * the same place: Enter or leaving it keeps what was typed, Escape the name it had, and an empty one the suggestion.
- * A phone shows only the font's (or the given) name, as «My Roboto Flex» did not fit (design S8 V5).
  */
 import { defaultFamily, FAMILY_MAX, madeNames } from "../core/download";
 import { t } from "../i18n";
@@ -16,7 +15,7 @@ export function docName(store: Store): HTMLElement {
   const show = () => {
     const s = store.get(), family = madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes).family;
     full.textContent = family;
-    short.textContent = s.name?.trim() ? family : s.font.family;
+    short.textContent = family;
     button.title = t("name.rename", { name: family });
   };
   let was = "";

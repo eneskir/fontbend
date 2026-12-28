@@ -137,7 +137,7 @@ ul { list-style: none; }
 .is-short-5 :is(.view-group, .field-menu) .icon { display: block; }
 .is-short-5 .view-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .is-short-5 .view-group .text-button { padding: 0 8px; }
-.is-short-5 .field-group .select { max-width: 80px; text-overflow: ellipsis; }
+.is-short-5 .field-group .select { max-width: 80px; overflow: clip; overflow-clip-margin: content-box; white-space: nowrap; }
 .is-short-2 .field-group > .meta { display: none; }
 .is-short-2, .is-short-2 .toolbar, .is-short-2 .bar-end { gap: 4px; }
 .is-short-2 > .toolbar { margin-left: 4px; }
@@ -170,7 +170,7 @@ ul { list-style: none; }
 .drawer-tools { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
 .drawer-tools:empty { display: none; }
 
-.workspace { --drawer: 240px; --panel: 400px; display: grid; grid-template-columns: 48px auto minmax(0, 1fr) var(--panel); grid-template-rows: var(--bar) minmax(0, 1fr) auto; flex: 1; min-height: 0; background: var(--surface); }
+.workspace { --drawer: 240px; --panel: 376px; display: grid; grid-template-columns: 48px auto minmax(0, 1fr) var(--panel); grid-template-rows: var(--bar) minmax(0, 1fr) auto; flex: 1; min-height: 0; background: var(--surface); }
 /* The strip: the drawer's views as icons at the top, Help, Theme and Language at the foot, a line along its edge. */
 .strip { grid-column: 1; grid-row: 1 / 4; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: 4px 0; border-right: 1px solid var(--line); }
 .strip .drawer-head, .strip .drawer-tabs, .strip .drawer-foot { flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 0; }
@@ -192,18 +192,34 @@ ul { list-style: none; }
   /* Its picture leaves the choices under it their whole row. */
   .picture-canvas:not(.sheet-canvas) { max-height: min(384px, 40vh); }
 }
+/* The settings fold like the drawer, from the arrow at the bar's far end. */
+.panel-grip { display: none; }
+@media (width > 900px) {
+  .panel-grip { display: grid; margin: 0 -4px; }
+  #app .bar-end > .panel-grip.drawer-grip::before { transform: none; }
+  #app.is-panel-shut .bar-end > .panel-grip.drawer-grip::before { transform: scaleX(-1); }
+  .workspace { overflow: clip; transition: grid-template-columns var(--slide); }
+  .workspace { --panel-open: 376px; }
+  .panel { width: var(--panel-open); transition: visibility var(--slide); }
+  #app.is-panel-shut .workspace { --panel: 0px; }
+  #app.is-panel-shut .panel { visibility: hidden; }
+}
+@media (900px < width <= 1100px) {
+  .workspace { --panel: 320px; --panel-open: 320px; }
+}
 @media (width > 900px) { .canvas > .stage { align-self: flex-start; width: calc(100vw - 48px - var(--drawer) - var(--panel)); } }
 /* The line between the strip and the drawer comes and goes with the drawer. */
 #app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
 /* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
 /* The drawer's handle stands in the bar, just before the document's tab. */
-.drawer-grip { position: relative; display: grid; place-items: center; flex: none; align-self: center; width: 16px; height: var(--control); margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
+.drawer-grip { position: relative; display: grid; place-items: center; flex: none; align-self: center; width: 20px; height: var(--control); margin-left: 4px; padding: 0; border-radius: var(--radius); color: var(--ink-muted); }
 .drawer-grip::before, .foot-grip::before { content: ""; display: block; width: 10px; height: 10px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
-/* The pointer reaches 24 px across, the arrow's own box stays narrow. */
+.drawer-grip::before { width: 16px; height: 16px; }
+/* The pointer reaches 28 px across, the arrow's own box stays narrow. */
 .drawer-grip::after { content: ""; position: absolute; inset: 0 -4px; }
 .foot-grip::after { content: ""; position: absolute; inset: -4px 0; }
 .drawer-grip:hover, .drawer-grip:focus-visible, .foot-grip:hover, .foot-grip:focus-visible { color: var(--ink); }
-#app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip::before { transform: scaleX(-1); }
+#app:has(.drawer-tabs:not([data-open="false"])) .drawer-grip:not(.panel-grip)::before { transform: scaleX(-1); }
 .drawer, .stage, .panel { overflow: auto; }
 /* Scrollbars in the interface's colours: a thin bar with the controls' slight corner (1 px on the 4 px bar), no arrows. */
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -400,6 +416,7 @@ hr.menu-rule { margin: 4px 0; }
 .secondary-button:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) { background: var(--hover); }
 .open-own { flex: none; margin-top: 8px; }
 .font-cell-sample { font-size: 28px; line-height: 32px; font-weight: 400; }
+.font-cell-sample.is-word { max-width: 100%; overflow: hidden; font-size: var(--word, 28px); white-space: nowrap; }
 /* A library font's letters come as an outline, so the list needs no font file for each. */
 .font-cell-letters { height: 32px; max-width: 100%; align-self: flex-start; overflow: visible; fill: currentColor; }
 .show-all { margin-top: 4px; }
@@ -666,6 +683,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .mine-item[aria-current="true"] .mine-breaks { background: var(--paper); }
 .mine-sample { display: block; font-size: 28px; line-height: 32px; white-space: nowrap; transform-origin: 0 75%; visibility: hidden; }
 .mine-sample.is-ready { visibility: visible; }
+.mine-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .mine-summary { font-family: var(--mono); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
 .mine-breaks { align-self: flex-start; padding: 0 6px; border: 1px solid var(--red); border-radius: var(--radius-in); font-family: var(--mono); font-size: 11px; line-height: 18px; color: var(--red); }
 .mine-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
@@ -1155,6 +1173,10 @@ label.file:has(:disabled) { cursor: default; }
 .progress-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--ink); animation: progress 1.6s ease-in-out infinite alternate; }
 @keyframes progress { to { transform: translateX(150%); } }
 /* Whether the font may be sold (ui/sale): a banknote in green or red over the Download button, and a font like it that may. */
+.sale-sign { display: inline-flex; flex: none; align-items: center; gap: 8px; height: var(--small); margin-right: -8px; padding: 0 8px; border-radius: var(--radius); color: var(--ink-muted); font-size: 12px; line-height: 18px; }
+.sale-sign:is(:hover, :focus-visible) { background: var(--hover); color: var(--ink); }
+.sale-sign[data-sale="yes"] > .icon { background: var(--green); }
+.sale-sign[data-sale="no"] > .icon { background: var(--red); }
 .sale { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
 .sale > .icon { margin-top: 2px; background: var(--ink-muted); }
 .sale[data-sale="yes"] > .icon { background: var(--green); }
@@ -1216,9 +1238,6 @@ label.file:has(:disabled) { cursor: default; }
 .loupe-edge:is(.is-e, .is-ne, .is-se) { right: -4px; }
 .loupe-baseline { display: inline-block; width: 0; height: 0; }
 .loupe-defs { position: absolute; width: 0; height: 0; }
-@media (max-width: 1100px) {
-  .workspace { --panel: 320px; }
-}
 /* Below 900 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
 @media (max-width: 900px) {
   .workspace { position: relative; grid-template-columns: 48px 0 minmax(0, 1fr) var(--panel); }
@@ -1226,7 +1245,14 @@ label.file:has(:disabled) { cursor: default; }
 }
 @media (max-width: 760px) {
   .status-row { min-height: 32px; }
-  :root { --control: 44px; --small: 32px; }
+  :root { --control: 44px; --small: 32px; --peek: clamp(112px, 18.5svh, 156px); /* the sample's line that stays over or under what is open */ }
+  .panel.is-sheet { position: fixed; z-index: 3; inset: calc(var(--tabs-end, 90px) + var(--peek)) 0 var(--strip, 0px); overflow-y: auto; overscroll-behavior: contain; }
+  /* The letters need the room that is left, so the shared link's note waits until the list or the settings close. */
+  #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .banner:not(.is-damaged) { display: none; }
+  .status-bar { flex-wrap: nowrap; }
+  .status-bar .status-row { flex-basis: 0; }
+  .status-bar .status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slider-more[aria-expanded="true"] { color: var(--ink); background: var(--paper); }
   .foot-button { min-width: var(--control); justify-content: center; }
   /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */
   .guide-control { display: none; }
@@ -1241,7 +1267,7 @@ label.file:has(:disabled) { cursor: default; }
   /* Two rows: the sample, its size and Compare, then the four views side by side. */
   .workspace > .toolbar .field-group > .meta { display: none; }
   .workspace > .toolbar > .field-group:first-child { flex: 1 1 0; min-width: 0; }
-  .workspace > .toolbar > .field-group:first-child .select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .workspace > .toolbar > .field-group:first-child .select { width: 100%; min-width: 0; overflow: clip; overflow-clip-margin: content-box; white-space: nowrap; }
   .workspace > .toolbar > .view-group { flex: 1 0 100%; }
   .workspace > .toolbar > .view-group .text-button { flex: 1 1 auto; padding: 0 4px; }
   .history .text-button, .copy-link, .sheet-turn { min-width: var(--control); justify-content: center; }
@@ -1304,7 +1330,7 @@ label.file:has(:disabled) { cursor: default; }
   .drawer-tabs[data-open="false"] .drawer-tab[aria-selected="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
   /* The open list fills the screen between the tab row (--tabs-end, main.ts) and the slider strip; picking a font folds it. */
   .drawer { padding: 8px 16px; }
-  .drawer { order: 0; flex: none; max-height: calc(100dvh - var(--tabs-end, 90px) - var(--strip, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); }
+  .drawer { order: 0; flex: none; max-height: calc(100dvh - var(--tabs-end, 90px) - var(--strip, 0px) - var(--peek)); background: var(--surface); border-bottom: 1px solid var(--line); }
   .drawer-foot { order: 3; background: var(--surface); border-top: 1px solid var(--line); }
   .canvas { order: 1; }
   .stage { padding: 16px 16px 32px; }

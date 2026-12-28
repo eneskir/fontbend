@@ -15,6 +15,7 @@ import { docName } from "./ui/docName";
 import { download } from "./ui/download";
 import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
+import { saleSign } from "./ui/sale";
 import { myFonts, storedLinks } from "./ui/myFonts";
 import { dropFiles, fileOpener } from "./ui/open";
 import { allFonts, fileOf, restoreFonts } from "./ui/opened";
@@ -216,12 +217,22 @@ for (const q of [phone, small]) q.addEventListener("change", place);
 place();
 // Where the list covers the sample (a phone, a window under 900 px), picking a font folds it and the sample shows.
 for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
-  if (narrow.matches && (e.target as Element).closest(".font-item, .mine-item, .match-font")) tabs.fold();
+  if (narrow.matches && !phone.matches && (e.target as Element).closest(".font-item, .mine-item, .match-font")) tabs.fold();
 });
 // One bar over the canvas and the panel: the document's tab, which the canvas grows out of, the sample's
 // controls, Undo and Redo, then sharing and Download (design 19.12). Words give way to icons where it is short.
 // Undo and Redo sit over the panel, beside sharing and Download, leaving the canvas's part of the bar to the sample's controls.
-const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, steps.undo, steps.redo), copyLinkButton(store), dl.button);
+// The drawer handle's mate at the bar's other end folds the settings.
+const panelGrip = h("button", { class: "drawer-grip panel-grip", type: "button", "aria-expanded": "true", onclick: () => {
+  const on = document.getElementById("app")!.classList.toggle("is-panel-shut"), label = t(on ? "adjust.show" : "adjust.hide");
+  panelGrip.title = label;
+  panelGrip.setAttribute("aria-label", label);
+  panelGrip.setAttribute("aria-expanded", String(!on));
+} });
+panelGrip.title = t("adjust.hide");
+panelGrip.setAttribute("aria-label", t("adjust.hide"));
+document.addEventListener("fontbend:sheet", () => tabs.fold());
+const barEnd = h("span", { class: "bar-end" }, h("span", { class: "history" }, steps.undo, steps.redo), copyLinkButton(store), dl.button, panelGrip);
 const bar = h("header", { class: "app-bar" }, grip, docName(store), toolbar, barEnd);
 compactBar(bar);
 // A phone's bar stays at the top of the screen with the name, Undo, Redo and Download; its row of fields scrolls away under it.
@@ -236,7 +247,7 @@ document.getElementById("app")!.replaceChildren(
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
     column,
-    bar, h("footer", { class: "status-bar" }, status), canvas, adjust.el, panel, welcome.el),
+    bar, h("footer", { class: "status-bar" }, status, saleSign(store, () => dl.button.click())), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );
 fields();

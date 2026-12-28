@@ -13,6 +13,17 @@ const cellOf = async (font: CatalogFont): Promise<SVGElement> => {
   return cellLetters(width, path);
 };
 
+const kindOf = (font: CatalogFont) => { const sale = saleOf(font); return sale.may ? "yes" : sale.why === "ofl" ? "no" : "ask"; };
+
+/** The same in a few words beside the status line, from the moment a font is chosen; it opens Download, which says why. */
+export function saleSign(store: Store, open: () => void): HTMLElement {
+  const word = h("span", {}), el = h("button", { class: "sale-sign", type: "button", onclick: open }, h("span", { class: "icon icon-money", "aria-hidden": "true" }), word);
+  const show = () => { const kind = kindOf(store.get().font); el.dataset.sale = kind; word.textContent = t(`sale.${kind}Short`); };
+  show();
+  store.subscribe((now, before) => { if (now.font !== before.font) show(); });
+  return el;
+}
+
 /** Whether the made font may be sold, said over the Download button; if not, why, and a font like it that may. */
 export function saleRow(store: Store, catalog: Catalog, moved: () => void): HTMLElement {
   const icon = h("span", { class: "icon icon-money", "aria-hidden": "true" }), title = h("p", { class: "label" }), why = h("p", { class: "meta" });
@@ -25,7 +36,7 @@ export function saleRow(store: Store, catalog: Catalog, moved: () => void): HTML
   let shown = "";
   const show = () => {
     const s = store.get(), sale = saleOf(s.font), other = sellable(s, catalog.fonts);
-    const kind = sale.may ? "yes" : sale.why === "ofl" ? "no" : "ask";
+    const kind = kindOf(s.font);
     el.dataset.sale = kind;
     title.textContent = t(`sale.${kind}`);
     why.textContent = sale.may ? "" : sale.why === "ofl" ? t("sale.ofl", { families: sale.families.join(", ") }) : t(`sale.${sale.why}`);

@@ -80,4 +80,8 @@ describe("tracing a letter from a picture", () => {
     const flat = boxOf(traced({ x: 55, y: 100 }))!, twice = boxOf(traced({ x: 55, y: 100 }, undefined, { ...EVEN, k: 2 }))!;
     expect(Math.abs(twice.t - twice.b - 2 * (flat.t - flat.b))).toBeLessThanOrEqual(4);
   });
+
+  it("finds nothing to draw where a letter is too small to have a shape", () => {
+    for (const s of traced({ x: -175, y: 0 }, undefined, { x: 0, y: 0, k: 0.02, a: 0 })) expect(s.nodes.length).toBeGreaterThan(1);
+  });
 });

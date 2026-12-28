@@ -112,4 +112,22 @@ describe("a letter with a change from Adjust", () => {
     expect(boxOf(shapes)).toEqual({ l: 70, r: 190, b: -10, t: 340 });
     expect(advance).toBe(245);
   });
+
+  it("measures the room to where a curve reaches, not to its ends", () => {
+    const bowed: Shape = { ink: "add", nodes: [{ x: 0, y: 0, out: { x: -500, y: 0 } }, { x: 0, y: 600, in: { x: -500, y: 600 } }, { x: 500, y: 600 }, { x: 500, y: 0 }] };
+    const drawn = { shapes: [bowed], advance: 600 };
+    expect(roomOf(drawn)!.left).toBe(-375);
+    expect(boxOf(setRoom(drawn, "left", 0).shapes)!.l).toBeCloseTo(0, 0);
+  });
+
+  it("puts a new point where a straight edge was clicked", () => {
+    const line: Shape = { ink: "add", nodes: [{ x: 0, y: 0 }, { x: 500, y: 0 }, { x: 250, y: 400 }] }, at = nearestEdge([line], { x: 100, y: 0 })!;
+    expect(at.far).toBeLessThan(0.1);
+    expect(addNode([line], at, at.t)[0]!.nodes[1]).toMatchObject({ x: 100, y: 0 });
+  });
+
+  it("leaves a smooth point's other handle alone when one is drawn back into the point", () => {
+    const node = { x: 500, y: 250, in: { x: 500, y: 112 }, out: { x: 500, y: 388 }, smooth: true };
+    expect(moveHandle([{ ink: "add", nodes: [node, { x: 0, y: 0 }] }], { shape: 0, node: 0 }, "out", { x: 500, y: 250 })[0]!.nodes[0]!.in).toEqual({ x: 500, y: 112 });
+  });
 });

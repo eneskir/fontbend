@@ -44,6 +44,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   let pen: Node[] = [], at: Pt | null = null;
   let snaps: { x: number | null; y: number | null } = { x: null, y: null }, marquee: { a: Pt; b: Pt } | null = null;
   let drag: ((p: Pt, e: PointerEvent) => void) | null = null, dropped: (() => void) | null = null;
+  /** The letter and its drawing when the drag began. */
+  let held: { char: string; drawing: unknown } | null = null, penning = false;
   let copied: readonly Shape[] = [], seen = "";
 
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -102,8 +104,9 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const ys = levels().map((l) => l.y), box = boxOf(desk.drawn.shapes);
     // Room over the highest line for two names, and under the lowest for the sides' numbers.
     const top = Math.max(...ys, box?.t ?? 0), foot = Math.min(...ys, box?.b ?? 0), side = strip.offsetWidth + 24, over = 40, under = 36;
-    const k = Math.max(0.08, Math.min((height - over - under) / (top - foot), (width - side) / Math.max(desk.drawn.advance * 1.25, 300)));
-    view = { k, x: (width + side / 2) / 2 - (desk.drawn.advance * k) / 2, y: over + top * k + (height - over - under - (top - foot) * k) / 2 };
+    const l = Math.min(0, box?.l ?? 0), r = Math.max(desk.drawn.advance, box?.r ?? 0);
+    const k = Math.max(0.08, Math.min((height - over - under) / (top - foot), (width - side) / Math.max((r - l) * 1.25, 300)));
+    view = { k, x: (width + side / 2) / 2 - ((l + r) * k) / 2, y: over + top * k + (height - over - under - (top - foot) * k) / 2 };
     draw();
   };
   const zoom = (by: number, x = width / 2, y = height / 2) => {
@@ -145,8 +148,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   /** The letter in the picture at `p` becomes the open one, or with `more` a part of it. */
   let replaces: Drawn | null = null;
   const traceAt = async (p: Pt, more: boolean) => {
-    const char = desk.char, before = desk.drawn, found = await backdrop.letter(p, (FINGER + 6) / view.k);
-    if (desk.char !== char || desk.drawn !== before) return;
+    const { canvas, place: laid } = backdrop, char = desk.char, before = desk.drawn, found = await backdrop.letter(p, (FINGER + 6) / view.k);
+    if (desk.char !== char || desk.drawn !== before || backdrop.canvas !== canvas || backdrop.place !== laid) return;
     nothing = !found?.shapes.length;
     // A letter the user has drawn goes only on a second press.
     const sure = more || !before.shapes.length || !desk.isDrawn(char) || replaces === before;
@@ -164,7 +167,10 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
 
   const glyph = (d: string, x: number, y: number, k: number, cls: string) => `<path class="${cls}" transform="matrix(${k} 0 0 ${-k} ${n1(x)} ${n1(y)})" d="${d}"/>`;
 
+  /** Undo and its button take back the pen's last point while there is one. */
+  const unpoint = () => { pen = pen.slice(0, -1); draw(); };
   function draw() {
+    if (penning !== pen.length > 0) { penning = !penning; desk.drawing(penning ? unpoint : null); }
     if (queued || !shown) return;
     queued = true;
     requestAnimationFrame(() => {
@@ -174,6 +180,9 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       paintWords();
     });
   }
+
+  /** Too many points to show them all: only the chosen shape's are, and only those are taken hold of. */
+  const crowded = () => desk.drawn.shapes.reduce((sum, s) => sum + s.nodes.length, 0) > 60;
 
   function paint() {
     image.hidden = !backdrop.there;
@@ -203,7 +212,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     shapes.forEach((s, i) => { if (s.nodes.length) out.push(`<path class="draw-shape${s.ink === "cut" ? " is-cut" : ""}${i === selection.shape || s === stroked?.shape ? " is-on" : ""}" data-shape="${i}" d="${edge(s)}"/>`); });
     // The chosen shape's points over the others', its handles too; another shape's points only while they are few.
     const chosen = (i: number, k: number) => selection.spots.some((p) => p.shape === i && p.node === k);
-    const many = shapes.reduce((sum, s) => sum + s.nodes.length, 0) > 60;
+    const many = crowded();
     const order = shapes.map((_, i) => i).filter((i) => i !== selection.shape && !many).concat(selection.shape !== null && shapes[selection.shape] ? [selection.shape] : []);
     for (const i of order) {
       const s = shapes[i]!, on = i === selection.shape;
@@ -246,7 +255,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const { kit, drawings, kerns, pairing } = s.settings, room = wordsAdded(s, standsInColumns(s.font)), { joined, char: open } = desk, other = variantOf(open);
     // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
     const text = oneLine(s), more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
-    const rows: [string, number, number, string][] = height > 420 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
+    const rows: [string, number, number, string][] = height > 420 && words.clientHeight >= 104 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
     // The letters that show are enough to know how the pairs reach and how even they are.
     const drawn = (c: string) => { const o = desk.look(c); return o?.d && !o.empty ? o : null; };
     const chars = [...new Set([STEMS.find(drawn) ?? "", ...rows.flatMap(([row]) => [...row])])], letters = Object.fromEntries(chars.flatMap((c) => { const o = c && drawn(c); return o ? [[c, o]] : []; })), kin = accentKin(chars);
@@ -258,7 +267,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       let x = 32, last = "", whole = out.length;
       const start = whole;
       for (let i = 0; i < row.length;) {
-        const c = joined.find((j) => row.startsWith(j, i)) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c === other?.char ? open : c);
+        const c = joined.find((j) => row.startsWith(j, i) && !(other && j.includes(other.char))) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c === other?.char ? open : c);
         i += c.length;
         x += (pairs ? pairRoom(pairs, own, last, c) : desk.pairRoom(last, c) + (own[last + c] ?? 0)) * k;
         // The line that stops before the field ends with a whole word.
@@ -300,9 +309,10 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
 
   /** The handle or point under the pointer: the chosen shape's first, handles before the point they may lie on only when it is not nearer. */
   const hit = (p: Pt, reach: number): { spot: Spot; side: "in" | "out" | null } | null => {
-    const { shapes } = desk.drawn, { shape, spots } = desk.selection;
+    const { shapes } = desk.drawn, { shape, spots } = desk.selection, many = crowded();
     let best: { spot: Spot; side: "in" | "out" | null; far: number } | null = null;
     shapes.forEach((s, i) => s.nodes.forEach((q, k) => {
+      if (many && i !== shape) return;
       const spot = { shape: i, node: k }, on = i === shape, near = (at: Pt, side: "in" | "out" | null, more: number) => {
         const far = Math.hypot(at.x - p.x, at.y - p.y) * view.k;
         if (far <= reach && (!best || far + more < best.far)) best = { spot, side, far: far + more };
@@ -317,6 +327,17 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     svg.setPointerCapture(e.pointerId);
     drag = move;
     dropped = done;
+    held = { char: desk.char, drawing: store.get().settings.drawings[desk.char] };
+  };
+  const letGo = () => { drag = dropped = marquee = begun = null; touches = []; snaps = { x: null, y: null }; };
+  /** What the press had begun is put back. */
+  const putBack = () => {
+    if (begun) {
+      pen = begun.pen;
+      if (desk.drawn !== begun.drawn) { view = begun.view; desk.show(begun.drawn); }
+      if (tool === "picture" && backdrop.there && backdrop.place !== begun.place) backdrop.put(begun.place);
+    }
+    letGo();
   };
   // Where the page is longer than the screen and the whole letter shows, an upright swipe scrolls the page.
   const scrolling = (e: PointerEvent) => {
@@ -337,7 +358,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   };
   // Two fingers move and zoom the canvas; what the first one had begun to change is put back.
   const fingers = new Map<number, Pt>();
-  let begun: { drawn: Drawn; pen: Node[] } | null = null, pinch: { view: typeof view; mid: Pt; gap: number } | null = null;
+  let begun: { drawn: Drawn; pen: Node[]; view: typeof view; place: Place } | null = null, pinch: { view: typeof view; mid: Pt; gap: number } | null = null;
   const spread = () => { const [a, b] = [...fingers.values()] as [Pt, Pt]; return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, gap: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }; };
   const pinched = () => {
     const now = spread(), from = pinch!, r = svg.getBoundingClientRect(), k = Math.min(12, Math.max(0.08, (from.view.k * now.gap) / from.gap)), f = k / from.view.k;
@@ -396,7 +417,9 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (on) {
       const { spot } = on, { spots } = desk.selection, had = spots.some((b) => same(b, spot));
       const next = e.shiftKey ? (had ? spots.filter((b) => !same(b, spot)) : [...spots, spot]) : had ? spots : [spot];
-      desk.select({ shape: spot.shape, spots: next });
+      // Points of more than one shape: no one shape is chosen, as with a box around them.
+      const of = new Set(next.map((b) => b.shape));
+      desk.select({ shape: of.size > 1 ? null : next[0]?.shape ?? spot.shape, spots: next });
       if (!next.some((b) => same(b, spot))) return;
       const grabbed = before.shapes[spot.shape]!.nodes[spot.node]!, others = lines(next);
       return begin(e, (q, m) => {
@@ -459,12 +482,16 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   // The pen: a click is a sharp point, a press and drag a smooth one; the first point again, or Enter, closes the shape.
   function penDown(e: PointerEvent, p: Pt) {
     const first = pen[0];
-    if (first && pen.length > 1 && Math.hypot(first.x - p.x, first.y - p.y) * view.k < REACH + 2) return endPen(true);
+    if (first && pen.length > 1 && Math.hypot(first.x - p.x, first.y - p.y) * view.k < REACH + 2) {
+      // Two straight points close to nothing yet. The rest waits for the release: a second finger may come to zoom.
+      if (pen.length > 2 || pen.some((n) => n.out)) begin(e, () => {}, () => endPen(true));
+      return;
+    }
     const a = place(p, e), i = pen.length;
     pen = [...pen, a];
     draw();
     begin(e, (q) => {
-      if (Math.hypot(q.x - a.x, q.y - a.y) * view.k < 4) return;
+      if (Math.hypot(q.x - p.x, q.y - p.y) * view.k < 4) return;
       const out = { x: Math.round(q.x), y: Math.round(q.y) };
       pen = pen.map((n, k) => (k === i ? { ...a, out, in: { x: 2 * a.x - out.x, y: 2 * a.y - out.y }, smooth: true } : n));
       at = null;
@@ -529,15 +556,12 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (fingers.size === 2) {
         e.preventDefault();
         svg.setPointerCapture(e.pointerId);
-        if (begun) { pen = begun.pen; desk.show(begun.drawn); }
-        drag = dropped = marquee = null;
-        touches = [];
-        snaps = { x: null, y: null };
+        putBack();
         pinch = { view, ...spread() };
       }
       if (fingers.size > 1) return;
-      begun = { drawn: desk.drawn, pen };
     }
+    if (!drag) begun = { drawn: desk.drawn, pen, view, place: backdrop.place };
     press = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
     start(e);
   });
@@ -567,11 +591,11 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     tapped = still && !again ? { x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
     if (again) twice(e);
   });
-  svg.addEventListener("pointercancel", (e) => { touches = []; end(e); });
+  svg.addEventListener("pointercancel", (e) => { if (!pinch) putBack(); press = tapped = null; end(e); });
   // On an edge a double click adds a point; on a point it turns it from sharp to smooth and back.
   const twice = (e: PointerEvent) => {
     if (tool !== "move" || !desk.ready) return;
-    const p = point(e), on = hit(p, REACH), { shapes } = desk.drawn;
+    const p = point(e), on = hit(p, e.pointerType === "touch" ? FINGER : REACH), { shapes } = desk.drawn;
     if (on && !on.side) {
       const node = shapes[on.spot.shape]!.nodes[on.spot.node]!;
       return desk.editShapes(setTurn(shapes, on.spot, turnOf(node) === "sharp" ? "smooth" : "sharp"), { shape: on.spot.shape, spots: [on.spot] });
@@ -600,8 +624,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const does = (): boolean => {
       if (command && !e.altKey) {
         if (key === "a") { desk.select({ shape: shapes.length === 1 ? 0 : null, spots: shapes.flatMap((_, i) => whole(i)) }); return true; }
-        const of = [...new Set(shape !== null ? [shape] : spots.map((s) => s.shape))].flatMap((i) => (shapes[i] ? [shapes[i]!] : []));
-        if ((key === "c" || key === "x") && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((s) => !of.includes(s)), { shape: null, spots: [] }); return true; }
+        const at = new Set(shape !== null ? [shape] : spots.map((s) => s.shape)), of = shapes.filter((_, i) => at.has(i));
+        if ((key === "c" || key === "x") && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((_, i) => !at.has(i)), { shape: null, spots: [] }); return true; }
         if (key === "v" && copied.length) { desk.editShapes([...shapes, ...copied], { shape: shapes.length, spots: [] }); return true; }
         if (key === "d" && of.length) { desk.editShapes([...shapes, ...moveNodes(of, of.flatMap((s, i) => s.nodes.map((_, node) => ({ shape: i, node }))), 20, 0)], { shape: shapes.length, spots: [] }); return true; }
         return false;
@@ -625,7 +649,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
         return true;
       }
       if (key === "delete" || key === "backspace") {
-        if (pen.length) { pen = pen.slice(0, -1); draw(); return true; }
+        if (pen.length) { unpoint(); return true; }
         if (!chosen.length) return false;
         desk.editShapes(removeNodes(shapes, chosen), { shape: null, spots: [] });
         return true;
@@ -660,6 +684,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (news === "tool") { if (desk.tool !== tool) pick(desk.tool); restroke(); }
     if (news === "letter") {
       clearTimeout(resting);
+      // An undo under a press changed the letter: what the press goes on with is gone.
+      if (drag && held && (held.char !== desk.char || held.drawing !== store.get().settings.drawings[desk.char])) letGo();
       // The same letter comes again once its font is made, the stroke still in it.
       if (desk.drawn.shapes.at(-1) !== stroked?.shape) stroked = null;
       // Another letter is fitted anew; an undo leaves the view where the user took it.

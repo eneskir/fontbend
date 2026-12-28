@@ -330,6 +330,8 @@ function encodeGlyph(m: Moved): Uint8Array {
 
 /** A simple glyph with short coordinates where they fit and repeated flags; no instructions. */
 export function encodeSimple(glyph: Glyph, overlap: boolean): Uint8Array {
+  // More would wrap around and break the glyph unseen.
+  if (glyph.points.length > 0xffff || glyph.ends.length > 0x7fff) throw new RangeError("a glyph has too many points");
   const flags: number[] = [], xs: number[] = [], ys: number[] = [];
   let px = 0, py = 0;
   glyph.points.forEach((p, i) => {
@@ -338,6 +340,7 @@ export function encodeSimple(glyph: Glyph, overlap: boolean): Uint8Array {
     const coord = (d: number, short: number, same: number, out: number[]) => {
       if (d === 0) return same;
       if (d > -256 && d < 256) { out.push(Math.abs(d)); return short | (d > 0 ? same : 0); }
+      if (d < -0x8000 || d > 0x7fff) throw new RangeError("a glyph reaches too far");
       out.push((d >> 8) & 0xff, d & 0xff);
       return 0;
     };

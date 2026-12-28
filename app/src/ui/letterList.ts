@@ -63,9 +63,11 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
   const joinCell = (c: string) => { if (!cells.has(c)) joinCells.append(cell(c)); };
   const joinText = h("input", { class: "input", type: "text", maxlength: 8, autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: t("desk.joinHint"), "aria-label": t("desk.joinText") }) as HTMLInputElement;
   const typed = () => joinText.value.trim().normalize("NFC");
-  const join = () => { const c = typed(); if (!joins(c)) return; joinText.value = ""; joinButton.disabled = true; joinCell(c); open(c); };
+  // A letter the font lacks has nothing to join.
+  const able = (c: string) => joins(c) && [...c].every((p) => desk.look(p));
+  const join = () => { const c = typed(); if (!able(c)) return; joinText.value = ""; joinButton.disabled = true; joinCell(c); open(c); };
   const joinButton = h("button", { class: "text-button", type: "button", disabled: true, onclick: join }, t("desk.joinDraw")) as HTMLButtonElement;
-  joinText.addEventListener("input", () => { joinButton.disabled = !joins(typed()); });
+  joinText.addEventListener("input", () => { joinButton.disabled = !able(typed()); });
   joinText.addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
   const el = h("div", { class: "drawer letter-list", id: "drawer-letters", role: "tabpanel", "aria-label": t("drawer.letters"), hidden: true },
     ...GROUPS.map(([label, chars], i) => h("section", {}, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t(label)), counts[i]!), h("div", { class: "letter-cells" }, ...[...chars].map((c) => cell(c))))),

@@ -68,7 +68,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const field = (key: Key, set: (v: number) => void) => {
     const input = h("input", { class: "input", type: "text", inputmode: "numeric", autocomplete: "off", onfocus: () => input.select(), onmousedown: keepChosen, ondblclick: () => input.select(), onchange: () => { put(); fill(); } }) as HTMLInputElement;
     /** Sets the number typed, `by` more; anything else is left alone. */
-    const put = (by = 0) => { const v = Math.round(Number(input.value.replace(",", ".").replace("−", "-"))) + by; if (input.value.trim() && Number.isFinite(v) && Math.abs(v) < 10000) set(v); };
+    const put = (by = 0) => { const v = Math.round(Number(input.value.replace(",", ".").replace("−", "-"))) + by; if (input.value.trim() && Number.isFinite(v) && Math.abs(v) < 10000) { set(v); if (by) input.value = String(v); } };
     input.addEventListener("keydown", (e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); put((e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1)); } });
     return { el: h("label", { class: "shape-field meta" }, t(key), input), input };
   };
@@ -76,7 +76,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const boxed = (to: (b: Box) => Box) => change((s) => { const b = boxOf([s])!; return resized(s, b, to(b)); });
   const fields = {
     x: field("desk.x", (v) => boxed((b) => ({ ...b, l: v, r: v + b.r - b.l }))), y: field("desk.y", (v) => boxed((b) => ({ ...b, b: v, t: v + b.t - b.b }))),
-    w: field("desk.width", (v) => boxed((b) => ({ ...b, r: b.l + Math.max(1, v) }))), h: field("desk.height", (v) => boxed((b) => ({ ...b, t: b.b + Math.max(1, v) }))),
+    w: field("desk.width", (v) => boxed((b) => ({ ...b, r: b.l + Math.max(2, v) }))), h: field("desk.height", (v) => boxed((b) => ({ ...b, t: b.b + Math.max(2, v) }))),
   };
   const act = (key: Key, icon: string, run: () => void) => h("button", { class: "icon-button", type: "button", title: t(key), "aria-label": t(key), onclick: run }, h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }));
   const move = (by: 1 | -1) => { const { shape } = desk.selection, { shapes } = desk.drawn; if (shape !== null && shapes[shape + by]) desk.editShapes(reordered(shapes, shape, shape + by), { shape: shape + by, spots: [] }); };

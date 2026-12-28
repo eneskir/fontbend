@@ -271,6 +271,82 @@ describe("the letter on the desk", () => {
 });
 
 describe("a part of the page out of sight", () => {
+  it("moves another letter's part only by what was new since it last followed", async () => {
+    const { store, desk } = await setUp();
+    desk.open("i");
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBe(2));
+    const dot = desk.drawn.shapes.findIndex((s) => boxOf([s])!.b > 500), left = (c: string) => Math.max(...store.get().settings.drawings[c]!.shapes!.filter((s) => boxOf([s])!.b > 500).map((s) => boxOf([s])!.l));
+    const push = () => { desk.editShapes(moveNodes(desk.drawn.shapes, desk.drawn.shapes[dot]!.nodes.map((_, node) => ({ shape: dot, node })), 40, 0)); desk.spreadTo(desk.spreads(["j"])); };
+    push();
+    const first = left("j");
+    push();
+    expect(left("j") - first).toBe(40);
+  });
+
+  it("brings back shapes changed inside the same outline with Reset", async () => {
+    const box = rectangle("add", { x: 50, y: 0 }, { x: 450, y: 500 }), inner = rectangle("add", { x: 100, y: 100 }, { x: 200, y: 200 }), one = { d: "M50 0L50 500L450 500L450 0Z", advance: 500, shapes: [box] };
+    const { store, desk } = await setUp(setDrawing(startEditing(font), "a", one));
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBe(1));
+    desk.editShapes([box, inner]);
+    expect(desk.changedSinceOpened).toBe(true);
+    desk.reset();
+    expect(store.get().settings.drawings.a!.shapes).toEqual([box]);
+  });
+
+  it("offers no drawing of an earlier piece of work", async () => {
+    const { store, desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    desk.editShapes(moveNodes(desk.drawn.shapes, all(desk.drawn.shapes), 0, 40));
+    desk.reset();
+    expect(desk.laidAside).not.toBeNull();
+    store.update(() => startEditing(font));
+    expect(desk.laidAside).toBeNull();
+  });
+
+  it("takes back a cut that left the font's own letter without ink", async () => {
+    const { desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    const before = desk.drawn.shapes;
+    desk.editShapes([...before, rectangle("cut", { x: -500, y: -500 }, { x: 2000, y: 2000 })]);
+    expect(desk.cleared).toBe(true);
+    desk.stepBack();
+    expect([desk.drawn.shapes.length, desk.cleared]).toEqual([before.length, false]);
+  });
+
+  it("shows the font's own letter again in the list once a letter without ink is left", async () => {
+    const { desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    desk.editShapes([...desk.drawn.shapes, rectangle("cut", { x: -500, y: -500 }, { x: 2000, y: 2000 })]);
+    expect(desk.look("a")!.d).toBe("");
+    desk.open("b");
+    expect(desk.look("a")!.d.length).toBeGreaterThan(100);
+  });
+
+  it("offers another shape only of a letter that is there", async () => {
+    const { desk } = await setUp();
+    const offers = (c: string) => { desk.open(c); return desk.another !== null; };
+    expect(["a", "漢", String.fromCodePoint(0xe000)].map(offers)).toEqual([true, false, false]);
+  });
+
+  it("stops where a font file can hold no more", async () => {
+    const { desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    const before = desk.drawn;
+    desk.show({ ...before, shapes: moveNodes(before.shapes, all(before.shapes), 9000, 0) });
+    desk.edit({ ...before, advance: 33000 });
+    expect(desk.drawn).toBe(before);
+  });
+
+  it("takes back the last point of a shape still being drawn before any step", async () => {
+    const { desk } = await setUp(), back = vi.fn();
+    desk.drawing(back);
+    expect(desk.cleared).toBe(true);
+    desk.stepBack();
+    expect(back).toHaveBeenCalledOnce();
+    desk.drawing(null);
+    expect(desk.cleared).toBe(false);
+  });
+
   it("hears once of all it missed", () => {
     const store = createStore(startEditing(font)), part = pausable(store), heard: string[] = [];
     part.subscribe((now, before) => heard.push(`${before.name ?? ""}>${now.name ?? ""}`));

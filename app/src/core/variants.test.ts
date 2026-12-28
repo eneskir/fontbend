@@ -32,4 +32,10 @@ describe("a letter's other shapes", () => {
     const on = await shaper(writeFont(made, tables));
     expect([width(on("a", "en")), width(on("g", "en"))]).toEqual([[unit(777)], [unit(666)]]);
   });
+
+  it("all have a switch in a font with many sets of its own", () => {
+    const font = catalogFiles.find(([n]) => n.startsWith("recursive."))![1], has = letterOptions(font).length;
+    const made = drawLetters(font, Object.fromEntries(Array.from({ length: SHAPES_MAX }, (_, i) => [variantKey("a", i + 1), bar(400 + i * 10)])));
+    expect(letterOptions(made).length - has).toBe(SHAPES_MAX);
+  });
 });

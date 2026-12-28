@@ -272,7 +272,7 @@
   "draw.unnamed": "{n} files left out. Name them like A.svg.",
   "hand.print": "Print handwriting sheet",
   "hand.photo": "Add photos of the sheet",
-  "hand.times": "Samples per lowercase letter",
+  "hand.times": "Lowercase samples",
   "hand.sheetTitle": "Fontbend handwriting, page",
   "hand.sheetHint": "Dark pen, on the solid line, inside the box. Keep all four corner squares in the photo.",
   "hand.reading": "Reading {file}…",

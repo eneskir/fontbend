@@ -6,12 +6,13 @@
 import { accentOf } from "../core/accents";
 import { BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
 import type { CatalogFont } from "../core/catalog";
-import { bringBack, drawnNow, followsWeight, ownWeight, setDrawing, setDrawings, setFollows, setTweak, type EditorState } from "../core/editor";
+import { bringBack, drawnNow, followsWeight, ownWeight, setDrawing, setDrawings, setFollows, setTweak, marksOf, withMarks, type EditorState } from "../core/editor";
 import { guideKit, guideLetters, nearLetters, withAccented } from "../core/fromBlank";
 import { kitLetters, kitText, rootOf } from "../core/kit";
 import { withDotless } from "../core/ownAccents";
 import { lettersOf, pairsOf, type Letters, type Pairs } from "../core/letters";
 import { joins } from "../core/ligatures";
+import { isMarked, withLock, withNotes, type Note } from "../core/marks";
 import { heightsOf, type Heights } from "../core/metrics";
 import { baseFont, withOwn } from "../core/mixing";
 import { moveNodes, tweaked, type Spot } from "../core/shapeEdit";
@@ -27,9 +28,9 @@ import { fontForLetters, forgetFont } from "./faces";
 export type Look = { readonly d: string; readonly advance: number; readonly empty: boolean };
 /** The shape the panel shows, and the points chosen, which may be of several shapes. */
 export type Selection = { readonly shape: number | null; readonly spots: readonly Spot[] };
-/** `letter`: another letter is open. `shapes`: it changed. `selection`. `letters`: the others may have. `tool`: another is in hand, or the brush is another. */
-export type News = "letter" | "shapes" | "selection" | "letters" | "tool";
-export type Tool = "move" | "pen" | "brush" | "rectangle" | "oval" | "picture";
+/** `letter`: another letter is open. `shapes`: it changed. `selection`. `letters`: the others may have. `tool`: another is in hand, or the brush is another. `marks`: a note or a lock. `note`: one is asked for. */
+export type News = "letter" | "shapes" | "selection" | "letters" | "tool" | "marks" | "note";
+export type Tool = "move" | "pen" | "brush" | "rectangle" | "oval" | "picture" | "note";
 
 const NOTHING: Selection = { shape: null, spots: [] };
 /** The room a new letter of the blank alphabet starts with. */
@@ -177,6 +178,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   store.subscribe((now, before) => {
     if (!awake) return;
     if (now.font === before.font && now.settings === before.settings) return;
+    if (now.settings.marks !== before.settings.marks) tell("marks");
     const changed = now.settings.drawings !== before.settings.drawings;
     if (changed) {
       const redrawn = [...new Set([...Object.keys(now.settings.drawings), ...Object.keys(before.settings.drawings)])].filter((c) => now.settings.drawings[c] !== before.settings.drawings[c]);
@@ -198,6 +200,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     if (changed) tell("letters");
   });
 
+  const marks = () => marksOf(store.get());
+  let wanted: Note | null = null;
   let emptied: Drawn | null = null, unfinished: (() => void) | null = null;
   const commit = () => {
     const outline = drawnOutline(drawn), c = char, had = drawingOf(c);
@@ -219,6 +223,20 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     /** A shape still being drawn point by point: how its last point is taken back; null once there is none. */
     drawing(back: (() => void) | null) { unfinished = back; tell("selection"); },
     get char() { return char; },
+    /** The notes for an AI on the open letter, and what the letters list shows of the others. */
+    get notes(): readonly Note[] { return marks().notes[char] ?? []; },
+    get marked() { return isMarked(marks()); },
+    hasNote: (c: string) => c in marks().notes,
+    isLocked: (c: string) => marks().locked.includes(c),
+    setLocked(on: boolean) { store.update((s) => withMarks(s, withLock(marksOf(s), char, on))); },
+    /** `old` becomes `next`: null for a new one, and for one taken away. */
+    writeNote(c: string, old: Note | null, next: Note | null) {
+      const all = marks().notes[c] ?? [], at = old ? all.findIndex((n) => n.x === old.x && n.y === old.y && n.text === old.text) : -1;
+      store.update((s) => withMarks(s, withNotes(marksOf(s), c, at < 0 ? [...all, ...(next ? [next] : [])] : all.flatMap((n, i) => (i !== at ? [n] : next ? [next] : [])))));
+    },
+    /** Opens one of the letter's notes on the canvas. */
+    openNote(note: Note) { wanted = note; tell("note"); },
+    get wanted() { return wanted; },
     get drawn() { return drawn; },
     get selection() { return selection; },
     get tool() { return tool; },

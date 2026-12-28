@@ -9,7 +9,7 @@ import { readCode } from "../core/liveCode";
 import { readProject } from "../core/project";
 import { AnotherFont, homesOf, ownOf, type Own } from "./engine";
 import { engineOf, type Around } from "./run";
-import { readSource, writeSource } from "./source";
+import { keepLocked, marksSaid, readSource, writeSource, type Source } from "./source";
 
 export class Busy extends Error {}
 
@@ -59,6 +59,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     const source = await (await engineOf(around)).sourceOf(from);
     unnamed = readProject(from)?.name === null ? source.name : "";
     await around.write(file, writeSource(source));
+    const marks = marksSaid(source);
+    if (marks) news.push(marks);
     return source.name;
   };
   /** A letter drawn before the AI's step belongs to the weight it was drawn at, as on the page, whatever the step did to the weight. */
@@ -67,6 +69,18 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     if (!was || !source.axes) return;
     const kept = await app.homed(source, homesOf(was));
     if (kept.settings !== source.settings) await around.write(file, writeSource(kept));
+  };
+
+  /** Letters they locked that were drawn again in the file itself, as an editor does it, drawn as they were. */
+  const relocked = async (): Promise<readonly string[]> => {
+    const now = await text(), was = both && now !== both ? readSource(both) : null;
+    if (!was) return [];
+    let edited: Source;
+    // One that can't be read is mended by the step itself.
+    try { edited = readSource(now); } catch { return []; }
+    const { source, kept } = keepLocked(was, edited);
+    if (source !== edited) await around.write(file, writeSource(source));
+    return kept.length ? [`${kept.join(" ")}: locked, so drawn as before in ${file}`] : [];
   };
 
   const away = () => `their page was closed or reloaded; ${file} keeps what you change, and they see it once the page is back`;
@@ -229,6 +243,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     if (!page && code && both === null) throw new Error(NO_PAGE);
     const said = news.splice(0), told = () => said.join("\n");
     try {
+      if (page) said.push(...await relocked());
       said.push(...await theirs(false, base));
       if (!writes || !page) return { made: await go(), said: told() };
       for (let i = 0; i < 3; i++) {

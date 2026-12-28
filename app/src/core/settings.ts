@@ -14,6 +14,7 @@ import { codingText, readCoding, type Coding } from "./coding";
 import { readScripts, scriptsText, type Scripts } from "./scripts";
 import { livingText, readLiving, type Living } from "./living";
 import { OPTION } from "./options";
+import type { Marks } from "./marks";
 import { LEADING, TRACKING, WORD_SPACING } from "./spacing";
 import { SUBSETS, SUBSET_TEXT_MAX, type Subset } from "./subsets";
 
@@ -69,6 +70,8 @@ export type FontSettings = {
   /** The text whose characters the "text" set keeps; empty for any other set. */
   readonly subsetText: string;
   readonly formats: readonly (typeof FORMATS)[number][];
+  /** Notes and locks for an AI (core/marks), which no link and no made font holds. */
+  readonly marks?: Marks;
 };
 
 /** How the letters look beside the axes: options, spacing, line height and the effect, which the download writes in. */

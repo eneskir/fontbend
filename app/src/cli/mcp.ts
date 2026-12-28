@@ -4,6 +4,7 @@
  */
 import { live, NO_PAGE, WRITES, type Listen } from "./live";
 import { FORMAT, run, type Around } from "./run";
+import { marksSaid, readSource } from "./source";
 
 const NOW = "2026-07-28", EARLIER = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const VERSION_KEY = "io.modelcontextprotocol/protocolVersion", SERVER_KEY = "io.modelcontextprotocol/serverInfo", CLIENT_KEY = "io.modelcontextprotocol/clientInfo";
@@ -67,10 +68,15 @@ function checked(tool: Tool, a: Args): void {
   }
 }
 
+const marksIn = (text: string): string => { try { return marksSaid(readSource(text)); } catch { return ""; } };
+
 async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
   checked(tool, a);
   if (tool.name === "read" && !/[.]json$/i.test(a.file as string)) throw new Error(`${a.file as string} is not the font's file, which ends in .json; take brings in a project someone saved`);
-  if (tool.name === "read") return [{ type: "text", text: `${new TextDecoder().decode(await around.read(a.file as string))}\n${FORMAT}` }];
+  if (tool.name === "read") {
+    const text = new TextDecoder().decode(await around.read(a.file as string)), marks = marksIn(text);
+    return [{ type: "text", text: `${text}\n${marks && `${marks}\n\n`}${FORMAT}` }];
+  }
   const { say, data } = await run([tool.name, ...tool.args!(a)], around);
   if (tool.name === "new") return [{ type: "text", text: `${say}\n\n${FORMAT}` }];
   if (tool.name !== "look") return [{ type: "text", text: say }];

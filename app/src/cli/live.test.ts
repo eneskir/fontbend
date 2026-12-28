@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { setAxis, setDrawing, setFollows, setKern, type EditorState } from "../core/editor";
 import { KITS } from "../core/kit";
 import { newCode, readCode, shownCode } from "../core/liveCode";
+import { withMarks } from "../core/editor";
 import { drawnOutline, type Shape } from "../core/shapes";
 import { ownOf } from "./engine";
 import { folder } from "./folder.fixture";
@@ -409,5 +410,34 @@ describe("frames", () => {
     await s.call("change", { file: "./harbor.json", set: { pairs: { AV: -20 } } });
     expect((await app.openProject(page.heard.at(-1)!.set!)).settings.kerns).toEqual({ AV: -20 });
     expect([...s.files.keys()]).not.toContain("./harbor.json");
+  }, 60000);
+
+  it("brings notes and locks to the AI, which takes a done note away and leaves a locked letter alone", async () => {
+    const s = setting(), app = await engineOf(s.around);
+    const drawn = draw(draw(await app.stateOf({ name: "Harbor", font: "inter", letters: {} }), "R"), "a");
+    const theirs = withMarks(drawn, { notes: { R: [{ x: 120, y: 80, text: "shorter leg" }] }, locked: ["a"] });
+    const code = await s.connect("harbor.json"), page = s.page(await app.projectOf(theirs, false));
+    page.join(code);
+    await s.settled(() => page.heard.length > 0);
+    const read = (await s.call("read", { file: "harbor.json" })).text;
+    expect(read).toContain("120,80 shorter leg");
+    expect(read).toContain("locked: a.");
+    const letter = { advance: 420, shapes: ["50,0 50,700 370,700 370,0"] }, was = JSON.parse(s.text("harbor.json")).letters.a;
+
+    expect(await s.call("change", { file: "harbor.json", set: { letters: { a: letter } } })).toMatchObject({ isError: true, text: expect.stringContaining("a: locked") });
+    expect(await s.call("change", { file: "harbor.json", set: { locked: null } })).toMatchObject({ isError: true });
+    expect(JSON.parse(s.text("harbor.json"))).toMatchObject({ locked: ["a"], letters: { a: was } });
+
+    expect((await s.call("change", { file: "harbor.json", set: { letters: { R: letter } } })).text).toContain("R: a note of theirs is still there");
+    expect(await s.call("change", { file: "harbor.json", set: { notes: { R: null } } })).toMatchObject({ isError: false });
+    const sent = await app.openProject(page.heard.at(-1)!.set!);
+    expect(sent.settings.marks).toEqual({ notes: {}, locked: ["a"] });
+    expect(sent.settings.drawings.R!.advance).toBe(420);
+
+    page.change(await app.projectOf(withMarks(sent, { notes: { a: [{ x: 5, y: 6, text: "rounder" }] }, locked: [] }), false));
+    const next = (await s.call("read", { file: "harbor.json" })).text;
+    expect(next).toContain("note on a at 5,6 rounder");
+    expect(next).toContain("locked: none now");
+    expect(JSON.parse(s.text("harbor.json")).locked).toBeUndefined();
   }, 60000);
 });

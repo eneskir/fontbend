@@ -24,7 +24,7 @@ import { check, measures } from "./check";
 import { charsOf, engine, savedByHand, type Engine, type Own, homesOf } from "./engine";
 import { look } from "./look";
 import type { Less } from "./shapeText";
-import { changed, drawnLetter, readSource, writeSource, type Source } from "./source";
+import { changed, drawnLetter, keepLocked, readSource, writeSource, type Source } from "./source";
 
 /** What the commands need of the program around them. */
 export type Around = {
@@ -161,6 +161,16 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   }
 }
 
+/** The file before a change, for its locks; one that can't be read as it stands is mended first. */
+const locksIn = (text: string): Source => {
+  try { return readSource(text); } catch {
+    let locked: unknown;
+    try { ({ locked } = JSON.parse(text) as { locked?: unknown }); } catch { /* nothing can be read of it */ }
+    return { name: "", letters: {}, ...(Array.isArray(locked) && { locked: locked as string[] }) };
+  }
+};
+const stays = (letters: readonly string[]) => `${letters.join(" ")}: locked, so drawn as before`;
+
 const pictureOf = (path: string, options: Options) => options.o ?? `${stemOf(path)}.png`;
 
 async function answer({ words, options }: ReturnType<typeof parted>, around: Around): Promise<Answer> {
@@ -194,11 +204,15 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
 
   if (command === "change") {
     if (!rest[0]) throw new Error(`what changes? fontbend change ${path} '{"alphabet": {"stem": 120}}'`);
-    const { source: next, touched } = changed(new TextDecoder().decode(await around.read(path)), rest[0]);
+    const text = new TextDecoder().decode(await around.read(path)), { source: asked, touched } = changed(text, rest[0]), was = locksIn(text);
+    if (String(asked.locked ?? []) !== String(was.locked ?? [])) throw new Error("locked: only the person locks and unlocks letters, on the page");
+    const { source: next, kept } = keepLocked(was, asked), drew = Object.keys((JSON.parse(rest[0]) as Partial<Source>).letters ?? {}), barred = kept.filter((c) => drew.includes(c));
+    if (barred.length) throw new Error(`${barred.join(" ")}: locked. The person wants the drawing left as it is, and only they unlock it, on the page`);
+    const open = Object.keys(next.notes ?? {}).filter((c) => drew.includes(c));
     // What can't be made is not kept: the file stays as good as it was.
     await (await engineOf(around, next.font === undefined && next.settings === undefined)).stateOf(next);
     await around.write(path, writeSource(next));
-    return { say: `${touched.join(", ")} changed in ${path}`, data: { file: path, touched } };
+    return { say: [`${touched.join(", ")} changed in ${path}`, ...(kept.length ? [stays(kept)] : []), ...(open.length ? [`${open.join(" ")}: a note of theirs is still there; take it away once it is done`] : [])].join("\n"), data: { file: path, touched } };
   }
 
   if (command === "hand") {
@@ -222,7 +236,9 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     }
     const letters = Object.keys(written);
     if (!letters.length) throw new Error(notes.join("\n"));
-    await around.write(path, writeSource((await app.write(source, written)).source));
+    const { source: next, kept } = keepLocked(source, (await app.write(source, written)).source);
+    if (kept.length) notes.push(stays(kept));
+    await around.write(path, writeSource(next));
     return { say: [`${letters.length} letters from ${pages} page${pages > 1 ? "s" : ""} are in ${path}`, ...notes].join("\n"), data: { file: path, letters, notes } };
   }
 

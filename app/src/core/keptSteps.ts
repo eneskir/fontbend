@@ -7,13 +7,14 @@ import type { CatalogFont } from "./catalog";
 import { linkText } from "./link";
 import { entryState } from "./recent";
 import { shapesText } from "./shapes";
+import { readMarks, type Marks } from "./marks";
 import type { Entry, Step } from "./undo";
 import type { EditorState } from "./editor";
 
 /** The most text kept; the oldest steps go first. */
 export const TEXT_KEPT = 400_000;
 
-type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number; readonly work: number; readonly entry: string | null };
+type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number; readonly work: number; readonly entry: string | null; readonly marks?: Marks };
 /** How much of the next text's start and end this one shares, and what stands between. */
 export type Part = readonly [number, string, number];
 
@@ -39,7 +40,7 @@ export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT
   const steps: string[] = [], works = [...new Set(list.map((e) => e.step.work))];
   let next = { link: "", shapes: "" }, size = 0, from = list.length;
   while (from > 0) {
-    const { step, at } = list[from - 1]!, text = textOf(step), line = JSON.stringify([part(text.link, next.link), part(text.shapes, next.shapes), step.name, at, works.indexOf(step.work), ownerOf(step.settings)]);
+    const { step, at } = list[from - 1]!, text = textOf(step), line = JSON.stringify([part(text.link, next.link), part(text.shapes, next.shapes), step.name, at, works.indexOf(step.work), ownerOf(step.settings), ...(step.settings.marks ? [step.settings.marks] : [])]);
     if ((size += line.length + 1) > most) break;
     steps.push(line);
     next = text;
@@ -59,9 +60,9 @@ export function readSteps(text: string | null): { readonly list: readonly Kept[]
   const list: Kept[] = [];
   for (const step of steps as unknown[]) {
     if (!Array.isArray(step)) return null;
-    const [link, shapes, name, at, work, entry] = step as unknown[], next = list[0] ?? { link: "", shapes: "" };
+    const [link, shapes, name, at, work, entry, marks] = step as unknown[], next = list[0] ?? { link: "", shapes: "" };
     if (!isPart(link) || !isPart(shapes) || !(name === null || typeof name === "string") || typeof at !== "number") return null;
-    list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at, work: typeof work === "number" ? work : 0, entry: typeof entry === "string" ? entry : null });
+    list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at, work: typeof work === "number" ? work : 0, entry: typeof entry === "string" ? entry : null, ...(marks !== undefined && { marks: readMarks(marks) }) });
   }
   return list[here as number] ? { list, here: here as number } : null;
 }

@@ -5,7 +5,8 @@
  */
 import { BLANK_SHA256 } from "./blank";
 import type { Drawing } from "./draw";
-import { bringBack, sameWork, setDrawing, setTweak, type EditorState } from "./editor";
+import { withNotes } from "./marks";
+import { bringBack, marksOf, sameWork, withMarks, setDrawing, setTweak, type EditorState } from "./editor";
 import { baseFont } from "./mixing";
 import type { FontSettings } from "./settings";
 import type { Tweak } from "./tweak";
@@ -28,6 +29,10 @@ export function redrawn(before: EditorState, now: EditorState): string[] {
   const a = before.settings.drawings, b = now.settings.drawings;
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((c) => !same(a[c], b[c]));
 }
+
+/** The AI's font with the letters the user locked drawn as they were. */
+export const keepLocked = (before: EditorState, now: EditorState): EditorState =>
+  redrawn(before, now).filter((c) => marksOf(before).locked.includes(c)).reduce((s, c) => { const { drawing, home } = moment(before, c); return drawing ? bringBack(s, c, drawing, home) : setDrawing(s, c, null); }, now);
 
 /** With one more change by the AI; null when no letter has two versions. A letter new to an empty font has none to go back to. */
 export function afterAi(known: AiLetters | null, before: EditorState, now: EditorState): AiLetters | null {
@@ -61,10 +66,15 @@ export function pick(state: EditorState, known: AiLetters, c: string, side: Side
   return setTweak(l.drawing ? bringBack(state, c, l.drawing, l.home) : setDrawing(state, c, null), c, l.tweak);
 }
 
-/** Every letter as it was, and with them what else the AI changed and the user has left alone since. */
+/** Every letter as it was, the notes the AI took off them too, and with them what else it changed and the user has left alone since. Locks stay. */
 export function undoAll(state: EditorState, known: AiLetters): EditorState {
+  const { notes } = marksOf(known.first), now = marksOf(state);
+  return withMarks(lettersBack(state, known), [...known.letters.keys()].reduce((m, c) => (notes[c] && !m.notes[c] ? withNotes(m, c, notes[c]) : m), now));
+}
+
+function lettersBack(state: EditorState, known: AiLetters): EditorState {
   const { first, last } = known, back = [...known.letters.keys()].reduce((s, c) => pick(s, known, c, "before"), state);
-  const untouched = (Object.keys(last.settings) as (keyof FontSettings)[]).every((k) => ["drawings", "homes", "tweaks"].includes(k) || same(state.settings[k], last.settings[k]));
+  const untouched = (Object.keys(last.settings) as (keyof FontSettings)[]).every((k) => ["drawings", "homes", "tweaks", "marks"].includes(k) || same(state.settings[k], last.settings[k]));
   if (!untouched || state.name !== last.name) return back;
   const { drawings, homes, tweaks } = back.settings, alone = [...new Set([...Object.keys(drawings), ...Object.keys(first.settings.drawings)])].every((c) => same(drawings[c], first.settings.drawings[c]));
   return alone && same(homes, first.settings.homes) && same(tweaks, first.settings.tweaks) ? { ...state, font: first.font, settings: first.settings, name: first.name } : back;

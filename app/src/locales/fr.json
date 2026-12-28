@@ -552,8 +552,6 @@
   "download.characters": "Caractères",
   "download.subsetText": "Texte",
   "download.subsetTextHint": "Tous les autres caractères sont retirés.",
-  "sale.yesShort": "Vente autorisée",
-  "sale.noShort": "Vente interdite",
   "sale.askShort": "Vérifie avant de vendre",
   "sale.yes": "Cette police peut être vendue",
   "sale.no": "Cette police ne peut pas être vendue",

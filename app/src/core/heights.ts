@@ -13,13 +13,14 @@ import { flatten } from "./flatten";
 import { glyphData, outline, rings, type Glyph } from "./glyf";
 import { coverage, readGsub, readLigatures, singleTarget, type Gsub } from "./gsub";
 import { sharedPeaks, writeGvar, type Written } from "./gvar";
-import { widenGdef } from "./layout";
+import { rewriteLayout } from "./layout";
 import { endTuples, type Drawing } from "./masters";
 import { STRAIGHT, advanceOffset, fvarTags, grown, lsbOffset, withNewAxes, writeGlyphs } from "./newaxes";
 import { inkRuns, polygons } from "./polygons";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple, fullDeltas, pointCount, readSource, XY_VALUES, type Source } from "./transform";
-import { outlineAt, readTuples, type Tuple } from "./variation";
+import { deltasFor, outlineAt, readTuples, type Tuple } from "./variation";
+import type { Span } from "./varstore";
 
 /** Where a master's letters reach: the tops of x, H and d, and the foot of p. */
 type Reach = { readonly small: number; readonly capital: number; readonly tall: number; readonly deep: number };
@@ -39,6 +40,7 @@ const COLUMNS = 14; // where a letter is cut from top to foot to find its level 
 const LEVEL = 0.4; // how much a level stroke's edges may rise for each unit to the side
 const THICK = 0.42; // of the letter's height at most, a level stroke's thickness
 const WHITE = 0.4; // of itself at least, what is left of the white in a letter made lower, before its strokes give way
+const NEAR = 0.1; // of a letter's height, how far from its top or foot an accent still goes with that end
 const ASCENDS = 0.9, REACHES = 0.6; // of the way from x to d, how far up a letter with an ascender goes, and one that only reaches over the others, as t
 
 /** The font with the height axes it lacks. `tags`: the axes wanted; `added`: those Fontbend drew before that make no masters. */
@@ -72,9 +74,46 @@ export function heights(font: Uint8Array, tags: readonly string[], added: readon
 
   const out = withNewAxes(tables, axes, axes.map(() => STRAIGHT));
   out.set("gvar", writeGvar(total, sharedPeaks(gvar).map((p) => grown(p, total)), glyphs));
-  const gdef = tables.get("GDEF");
-  if (gdef) out.set("GDEF", widenGdef(gdef, axes.length));
+  const ends = endsOf(out, old, new Set(roles.keys()));
+  for (const [tag, data] of rewriteLayout(out, (store) => ({
+    point: (x, _y, xr) => ({ x, xr }),
+    move: (x, _y, xr) => ({ x, xr }),
+    format: (f) => f,
+    caret: null,
+    base(gid, y, yr) {
+      const letter = ends(gid);
+      if (!store || !letter) return yr;
+      // An accent at or near an end of a letter goes with that end, one on its body with the part it sits on.
+      const { foot, top, moves } = letter, up = top > foot ? Math.min(1, Math.max(0, ((y - foot) / (top - foot) - NEAR) / (1 - 2 * NEAR))) : 1, row = store.row(yr);
+      for (const m of moves) {
+        const region = store.region(m.spans);
+        row.set(region, (row.get(region) ?? 0) + m.foot + (m.top - m.foot) * up);
+      }
+      return store.item(row);
+    },
+  }), axes.length)) out.set(tag, data);
   return writeFont(font, out);
+}
+
+type Ends = { readonly foot: number; readonly top: number; readonly moves: readonly { readonly spans: readonly Span[]; readonly foot: number; readonly top: number }[] };
+
+/** A letter's foot and top, and how far each goes on the axes from `old` on; null for a glyph that is no letter or stays. */
+function endsOf(tables: Map<string, Uint8Array>, old: number, letters: ReadonlySet<number>): (gid: number) => Ends | null {
+  const gvar = tables.get("gvar")!, known = new Map<number, Ends | null>();
+  const read = (gid: number): Ends | null => {
+    const f = letters.has(gid) ? flatten(tables, gvar, gid) : null;
+    if (!f?.glyph.points.length) return null;
+    const ys = f.glyph.points.map((p) => p.y), foot = Math.min(...ys), top = Math.max(...ys), at = [ys.indexOf(foot), ys.indexOf(top)] as const;
+    const moves = f.tuples.filter((t) => t.peak.some((p, k) => k >= old && p !== 0)).flatMap((t) => {
+      const [, dy] = deltasFor(t, f.glyph), by = { foot: dy[at[0]]!, top: dy[at[1]]! };
+      return by.foot || by.top ? [{ ...by, spans: t.peak.map((p, k): Span => [t.start?.[k] ?? Math.min(p, 0), p, t.end?.[k] ?? Math.max(p, 0)]) }] : [];
+    });
+    return moves.length ? { foot, top, moves } : null;
+  };
+  return (gid) => {
+    if (!known.has(gid)) known.set(gid, read(gid));
+    return known.get(gid)!;
+  };
 }
 
 /** The tables with an outline of its own for each letter that borrows a figure's, as Cyrillic З may from 3, so that the letter moves and the figure stays. */

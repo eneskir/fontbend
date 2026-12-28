@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { drawnTags, HEIGHT_AXES, withSynthetic } from "./axis";
-import { crossings, inter } from "./fixtures";
+import { crossings, inter, shaper } from "./fixtures";
 import { glyphMap } from "./cmap";
 import { flatten } from "./flatten";
 import type { Glyph } from "./glyf";
 import { drawAxes } from "./previewFont";
-import { readTables } from "./sfnt";
+import { readTables, writeFont } from "./sfnt";
 import { normalizer, outlineAt } from "./variation";
 
 const tables = readTables(drawAxes(inter, HEIGHT_AXES.map((a) => a.tag), null)), gvar = tables.get("gvar")!, map = glyphMap(tables.get("cmap")!), norm = normalizer(tables);
@@ -51,6 +51,18 @@ describe("heights", () => {
       near(top(c, { [axis]: end }) - top(c), top(base, { [axis]: end }) - top(base));
     // Another axis never takes an accent off its letter.
     for (const c of "iéğ") expect(at(c, { YTUC: 130 })).toEqual(at(c));
+  });
+
+  it("lets separate accents ride too, at every weight", async () => {
+    const font = writeFont(inter, tables), acute = String.fromCodePoint(0x301), dot = String.fromCodePoint(0x323);
+    const y = async (text: string, at: Record<string, number>) => Number((await shaper(font, at))(text, "en").split(",").at(-1));
+    for (const wght of [100, 400, 900]) for (const end of ["min", "max"] as const) {
+      for (const [c, mark, axis] of [["H", acute, "YTUC"], ["x", acute, "YTLC"], ["q", acute, "YTLC"], ["p", dot, "YTDE"], ["H", dot, "YTUC"]] as const) {
+        const to = { [axis]: HEIGHT_AXES.find((a) => a.tag === axis)![end] }, edge = mark === dot ? foot : top;
+        near(await y(c + mark, { wght, ...to }) - await y(c + mark, { wght }), edge(c, { wght, ...to }) - edge(c, { wght }));
+      }
+      expect(await y("x" + acute, { wght, YTUC: 130 })).toBe(await y("x" + acute, { wght }));
+    }
   });
 
   it("is drawn apart from Serifs and Softness", () => {

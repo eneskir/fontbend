@@ -552,8 +552,6 @@
   "download.characters": "Caracteres",
   "download.subsetText": "Texto",
   "download.subsetTextHint": "Los demás caracteres se quitan.",
-  "sale.yesShort": "Se puede vender",
-  "sale.noShort": "No se puede vender",
   "sale.askShort": "Compruébalo antes de vender",
   "sale.yes": "Esta fuente se puede vender",
   "sale.no": "Esta fuente no se puede vender",

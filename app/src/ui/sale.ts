@@ -18,7 +18,7 @@ const kindOf = (font: CatalogFont) => { const sale = saleOf(font); return sale.m
 /** The same in a few words beside the status line, from the moment a font is chosen; it opens Download, which says why. */
 export function saleSign(store: Store, open: () => void): HTMLElement {
   const word = h("span", {}), el = h("button", { class: "sale-sign", type: "button", onclick: open }, h("span", { class: "icon icon-money", "aria-hidden": "true" }), word);
-  const show = () => { const kind = kindOf(store.get().font); el.dataset.sale = kind; word.textContent = t(`sale.${kind}Short`); };
+  const show = () => { const kind = kindOf(store.get().font); el.dataset.sale = kind; word.textContent = t(kind === "ask" ? "sale.askShort" : `sale.${kind}`); };
   show();
   store.subscribe((now, before) => { if (now.font !== before.font) show(); });
   return el;

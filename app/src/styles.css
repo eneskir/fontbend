@@ -1250,8 +1250,12 @@ label.file:has(:disabled) { cursor: default; }
   .panel.is-sheet { position: fixed; z-index: 3; inset: calc(var(--tabs-end, 90px) + var(--peek)) 0 var(--strip, 0px); overflow-y: auto; overscroll-behavior: contain; }
   /* The letters need the room that is left, so the shared link's note waits until the list or the settings close. */
   #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .banner:not(.is-damaged) { display: none; }
-  .status-bar { flex-wrap: nowrap; }
-  .status-bar .status-row { flex-basis: 0; }
+  /* The sign first, at the right; where it leaves the hint no room, the hint drops out of sight. A warning takes a line of its own. */
+  .status-bar { flex-flow: row-reverse wrap; height: var(--control); overflow: hidden; }
+  .status-bar > .sale-sign { order: -1; }
+  .status-bar:has(.is-warning), #app:has(.canvas.is-failed) .status-bar { height: auto; }
+  .status-bar .status-row { flex-basis: 96px; }
+  .status-bar .status-row:has(.is-warning) { flex-basis: 180px; }
   .status-bar .status:not(.is-warning) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* What is wrong is read whole; the hint gives way to it. */
   .status.is-warning > .status-result { display: none; }
@@ -1398,7 +1402,14 @@ label.file:has(:disabled) { cursor: default; }
   .bar-end > .primary-button { gap: 4px; }
   .strip .foot-code { display: none; }
 }
-/* A phone on its side: no room for two at once, so the page scrolls to them. */
+/* A short phone: the first fonts show without a scroll, with the picture search beside the filters. */
+@media (max-width: 760px) and (max-height: 680px) {
+  #drawer-fonts { position: relative; gap: 4px; }
+  #drawer-fonts:has(> .match-open:not([hidden])) .font-search { padding-right: calc(var(--control) + 4px); }
+  #drawer-fonts > .match-open { position: absolute; top: 8px; right: 16px; width: var(--control); margin: 0; gap: 0; font-size: 0; }
+  .font-groups { padding-top: 0; }
+}
+/* Shorter still, as a phone on its side: no room for two at once, so the page scrolls to them. */
 @media (max-width: 760px) and (max-height: 529px) {
   .drawer { max-height: none; }
   .panel.is-sheet { position: static; }

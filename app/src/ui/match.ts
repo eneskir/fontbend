@@ -169,7 +169,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   box.addEventListener("drop", (e) => { const f = pictureOf(e.dataTransfer?.files); if (f) { e.preventDefault(); e.stopPropagation(); void open(f); } });
   document.addEventListener("paste", (e) => { const f = box.checkVisibility() ? pictureOf(e.clipboardData?.files) : undefined; if (f && !e.defaultPrevented) { e.preventDefault(); void open(f); } });
 
-  const button = h("button", { class: "secondary-button match-open", type: "button", onclick: () => file.click() }, h("span", { class: "icon icon-picture", "aria-hidden": "true" }), t("match.open"));
+  const button = h("button", { class: "secondary-button match-open", type: "button", title: t("match.open"), onclick: () => file.click() }, h("span", { class: "icon icon-picture", "aria-hidden": "true" }), t("match.open"));
   /** Searches by a picture, or asks for one. */
   const start = (picture?: File) => {
     if (picture) void open(picture); else file.click();

@@ -639,7 +639,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       else if (on) scrollTo(0, 0);
     } }, t("adjust.more"));
   // It opens as a sheet between the slider strip and a line of the sample; a drawer that opens takes its place.
-  const sheet = (on: boolean) => { panel.classList.toggle("is-sheet", on); more.setAttribute("aria-expanded", String(on)); };
+  const sheet = (on: boolean) => { panel.classList.toggle("is-sheet", on); more.setAttribute("aria-expanded", String(on)); more.classList.toggle("is-open", on); more.textContent = on ? t("adjust.more").replace("↑", "↓") : t("adjust.more"); };
   matchMedia("(max-width: 760px)").addEventListener("change", () => sheet(false));
   document.addEventListener("click", (e) => { if ((e.target as Element).closest(".drawer-tab")) sheet(false); });
   const tabRow = h("div", { class: "slider-tab-row" }, names, more);

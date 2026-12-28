@@ -187,6 +187,10 @@ ul { list-style: none; }
   .drawer-column > * { width: 240px; }
   #app:has(.drawer-tabs[data-open="false"]) .drawer-column { visibility: hidden; }
   .strip { transition: border-color var(--slide); }
+  /* The open Download would cut the button in the canvas's corner in half. */
+  body:has(.download:popover-open) .guide-control { visibility: hidden; }
+  /* Its picture leaves the choices under it their whole row. */
+  .picture-canvas:not(.sheet-canvas) { max-height: min(384px, 40vh); }
 }
 @media (width > 900px) { .canvas > .stage { align-self: flex-start; width: calc(100vw - 48px - var(--drawer) - var(--panel)); } }
 /* The line between the strip and the drawer comes and goes with the drawer. */
@@ -313,9 +317,9 @@ hr.menu-rule { margin: 4px 0; }
 .icon-plug { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 2v3M10.5 2v3M3.75 5.25h8.5v2.5a4.25 4.25 0 0 1-8.5 0zM8 12v2.5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4cbb6c; }
 .icon-money { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M1.75 4h12.5v8H1.75z'/%3E%3Ccircle cx='8' cy='8' r='1.75'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
-#live-menu { width: max-content; max-width: 304px; padding: 16px; overflow-y: auto; }
+#live-menu { width: max-content; max-width: 336px; padding: 16px; overflow-y: auto; }
 .live-body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.live-steps { width: 270px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.live-steps { width: 302px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .live-phrase { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; background: var(--surface); border-radius: var(--radius); font: 13px/20px var(--mono); text-align: left; overflow-wrap: anywhere; }
 .live-phrase:is(:hover, :focus-visible) { background: linear-gradient(var(--hover), var(--hover)) var(--surface); }
 .live-say:empty { display: none; }
@@ -342,7 +346,7 @@ hr.menu-rule { margin: 4px 0; }
 .visually-hidden, .drawer-tools .foot-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* flex: none: in the drawer's column a long font list would otherwise squeeze the field. */
 .field { flex: none; height: var(--control); width: 100%; padding: 0 8px; background: var(--paper); border: 0; border-radius: var(--radius); } /* told apart from the drawer by tone, no border (design) */
-.field::placeholder { color: var(--ink-muted); }
+:is(.field, .input, .loupe-letter)::placeholder { color: var(--ink-muted); opacity: 1; }
 /* The font list's search and the button of its filters (ui/fontList.ts). */
 .font-search { display: flex; gap: 4px; }
 .font-search .field { flex: 1; min-width: 0; }
@@ -510,7 +514,8 @@ hr.menu-rule { margin: 4px 0; }
 .draw-hand { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .draw-hand-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; width: 100%; }
 .draw-hand-fields .input { background: var(--paper); }
-.draw-hand-buttons { display: flex; flex-wrap: wrap; margin-left: -8px; }
+.draw-hand-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.draw-hand-buttons > .text-button { padding: 0 12px; background: var(--field); }
 .print-sheet { display: none; }
 @media print {
   @page { margin: 0; }
@@ -605,7 +610,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .welcome-row:is(:hover, :focus-visible) .welcome-off { fill: var(--ink); }
 .welcome-frames { fill: none; stroke: currentColor; stroke-width: 5; stroke-dasharray: 18 12; opacity: 0.7; }
 .welcome-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 8px 48px; border-top: 1px solid var(--line); }
-.welcome-tools > .label { margin: 0 8px 0 0; }
+.welcome-tools > .label { margin: 0 8px 0 0; color: var(--ink-muted); font-weight: 400; }
 .welcome-foot { flex: none; display: flex; align-items: center; min-height: var(--control); margin: 0; padding: 0 16px; font: 12px/16px var(--mono); color: var(--ink-muted); }
 .icon-start { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.75 7.25 8 2.75l5.25 4.5v6h-10.5zM6.5 13v-3.75h3V13' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .workspace:has(> .welcome:not([hidden], .is-leaving)) .strip .drawer-tab[aria-expanded="true"]:not(:hover, :focus-visible) { background: transparent; color: var(--ink-muted); }
@@ -694,6 +699,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 }
 .field-menu { padding-right: 24px; border: 0; color: var(--ink); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .field-menu .icon { display: none; }
+/* Turned while its menu is open, as every list's arrow. */
+.field-menu[aria-expanded="true"]::after { transform: rotate(180deg); }
 .field-menu:disabled { color: var(--ink-muted); cursor: default; }
 .field-menu:disabled::after { background: var(--ink-muted); }
 .field-menu.is-on { background: var(--ink); color: var(--paper); }
@@ -800,7 +807,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .has-picture .draw-ink { fill-opacity: .55; }
 .has-picture .draw-beside { fill-opacity: .4; }
 .draw-board { overflow: hidden; }
-.draw-canvas:focus-visible { box-shadow: none; outline-color: transparent; }
+.draw-canvas:focus-visible { box-shadow: none; outline: 2px solid var(--ink); outline-offset: -2px; }
 .draw-canvas:not([data-tool="move"]) { cursor: crosshair; }
 .draw-canvas.is-panning { cursor: grab; }
 .draw-foot { flex: none; position: relative; border-top: 1px solid var(--line); }
@@ -848,7 +855,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
   .draw-board > .draw-note { left: 184px; max-width: calc(100% - 280px); }
   .draw-tools > .icon-button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; padding: 0 8px; }
   .tool-name { display: block; font-size: 13px; }
-  .tool-key { display: block; margin-left: auto; font: 12px var(--mono); opacity: .6; }
+  .tool-key { display: block; margin-left: auto; font: 12px var(--mono); opacity: .8; }
   .draw-zoom { flex-direction: row; justify-content: space-between; }
 }
 .draw-note { position: absolute; top: 18px; left: 68px; max-width: calc(100% - 164px); padding: 2px 4px; background: var(--paper); /* over the letter's side line */ pointer-events: none; }
@@ -873,9 +880,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .shape-row { display: flex; align-items: center; gap: 8px; min-height: var(--control); padding: 0 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .shape-row:hover { background: var(--hover); }
 .shape-row[aria-selected="true"] { background: var(--ink); color: var(--paper); }
-.shape-sign { width: 14px; font-family: var(--mono); text-align: center; }
 .shape-points { margin-left: auto; font-size: 12px; color: var(--ink-muted); }
-.shape-row[aria-selected="true"] .shape-points { color: inherit; }
+.shape-row[aria-selected="true"] :is(.meta, .shape-points) { color: inherit; }
 .choice { display: flex; gap: 4px; margin: 4px 0 12px; }
 .choice-button { flex: 1; min-width: 0; min-height: var(--control); padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius); font-weight: 500; }
 .choice-button:hover { background: var(--hover); }
@@ -980,6 +986,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
    the pointer or the cursor, where the control around it takes the shade. */
 .slider-number { width: calc(max(var(--chars, 3), 3) * 1ch + 6px); padding: 0 3px; border: 0; border-radius: var(--radius-in); background: var(--field); text-align: right; }
 .slider-value:is(:hover, :has(:focus-visible)) .slider-number { background: var(--paper); }
+.slider-number:not(:focus-visible) { box-shadow: inset 0 -1px var(--line-strong); }
 .slider-number:focus-visible { box-shadow: none; }
 /* «400 →» before a moved number, where the change has no room beside the name (two columns, below). */
 .slider-from { display: none; margin-right: 6px; color: var(--ink-muted); white-space: nowrap; }
@@ -1180,6 +1187,8 @@ label.file:has(:disabled) { cursor: default; }
 .loupe[hidden], body:has(.welcome:not([hidden])) > .loupe { display: none; }
 .loupe-head { display: flex; align-items: center; gap: 4px; height: var(--bar); flex: none; cursor: move; touch-action: none; user-select: none; }
 .loupe-title { flex: 1; font-weight: 500; }
+/* A finger has no Alt key for the shortcut it names. */
+@media (pointer: coarse) { .kern-keys { display: none; } }
 .loupe-letter { width: 80px; margin-right: 4px; height: var(--control); padding: 0 8px; font: inherit; color: var(--ink); background: var(--paper); border: 0; border-radius: var(--radius); cursor: text; }
 .loupe-foot { display: flex; flex: none; align-items: center; justify-content: space-between; height: var(--bar); }
 .loupe-foot p { margin: 0; }
@@ -1246,15 +1255,18 @@ label.file:has(:disabled) { cursor: default; }
   .strip .is-compact .drawer-tab { min-width: 0; padding: 0 4px; }
   .strip .is-compact .drawer-tab > :not(.tab-label) { display: none; }
   .strip .is-icons .drawer-tab { flex: none; min-width: var(--control); padding: 0 8px; }
-  .strip .is-icons .drawer-tab[aria-expanded="true"] { flex: 0 1 auto; }
+  .strip .drawer-tabs.is-icons { padding-right: 4px; }
+  .strip .is-icons .drawer-tab[aria-expanded="true"] { flex: 0 1 auto; padding-inline: 4px; }
   .strip .is-icons .drawer-tab[aria-expanded="true"] > :not(.tab-label) { display: none; }
   .strip .is-icons .drawer-tab:not([aria-expanded="true"]) > .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .drawer-title, .drawer-grip { display: none !important; }
   .strip .drawer-tools { padding-right: 8px; }
   .canvas { border-radius: 0; overflow: visible; }
   .panel-tools { position: relative; bottom: auto; margin: 0 -16px; padding: 8px; }
-  .download { top: calc(var(--control) + 5px); --most: calc(100vh - var(--control) - 13px); }
-  .download-tab { min-width: var(--control); text-align: left; }
+  .download { top: calc(var(--control) + 5px); --most: calc(100dvh - var(--control) - 13px); }
+  .download-tab { min-width: var(--control); height: var(--control); text-align: left; }
+  .picture-shape { padding-inline: 4px; }
+  .mix-add > .text-button { min-width: var(--control); }
   .input.picture-text { height: auto; }
   .fold summary { min-height: var(--control); }
   .history-item { align-items: center; min-height: var(--control); }
@@ -1296,7 +1308,10 @@ label.file:has(:disabled) { cursor: default; }
   .draw-board { flex: none; height: 62dvh; min-height: 280px; }
   .draw-words { height: 72px; }
   .draw-foot .draw-typed { display: none; }
-  .draw-tools { top: 8px; left: 8px; }
+  /* A finger's size each; on a short phone they scroll inside the board. */
+  .draw-tools { --control: 44px; top: 8px; left: 8px; gap: 0; max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: none; }
+  .draw-tools > * { flex-shrink: 0; }
+  .draw-tools .draw-zoom { gap: 0; }
   /* As wide as the letter's room, so it covers a line's name whole and not half of it. */
   .draw-note { right: 8px; max-width: none; }
   .letter-cells { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
@@ -1314,7 +1329,10 @@ label.file:has(:disabled) { cursor: default; }
   /* One big slider at a time, under the row of their names (ui/adjust.ts), without its ends row: the ruler still
      shows where the font ends. */
   .slider-tab-row { display: flex; align-items: center; min-width: 0; margin: 0 -16px; padding-right: 10px; }
-  .foot-item > [popovertarget="lines-menu"] { display: none; }
+  /* Compare and Lines are their icons, so the row holds both. */
+  .toolbar .field-menu { min-width: var(--control); }
+  .toolbar .field-menu .icon { display: block; }
+  .toolbar .field-menu .view-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .slider-tabs { display: flex; flex: 1; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding: 0 24px 0 16px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
   .slider-tabs::-webkit-scrollbar { display: none; }
   /* No faded edge: a name cut at the strip's end shows there is more to scroll to (design S8 V5). */

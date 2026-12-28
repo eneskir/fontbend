@@ -400,7 +400,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   const kernBox = h("div", { class: "mixing kerning" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kern.title"))),
-    h("div", { class: "mix-add" }, kernPair), h("p", { class: "meta options-note" }, t("kern.note")), kernRuler, kernAccents.row, kernList, kernEven.row, uneven.el);
+    h("div", { class: "mix-add" }, kernPair), h("p", { class: "meta options-note kern-keys" }, t("kern.note")), kernRuler, kernAccents.row, kernList, kernEven.row, uneven.el);
   // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
   const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
   const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
@@ -534,7 +534,8 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     const letters = h("span", { class: "start-letters", "aria-hidden": "true" }, "Agra");
     const tile = h("button", { class: "start", type: "button", onclick: () => store.update((s) => setEffect(s, id && (lastValues.get(id) ?? startingEffect(id)))) }, letters, h("span", { class: "start-name" }, t(`effect.${id ?? "none"}`)));
     let family: string | null = null;
-    const plain = () => { letters.style.fontFamily = `${family ? `"${family}", ` : ""}${sampleFamilies(store.get())}`; };
+    // Not plain letters under the name of an effect while its own are being made.
+    const plain = () => { letters.style.visibility = id && !family ? "hidden" : ""; letters.style.fontFamily = `${family ? `"${family}", ` : ""}${sampleFamilies(store.get())}`; };
     const face = id && effectFace((f) => { family = f; plain(); });
     return { id, tile, plain, letters, draw: (s: EditorState) => face?.({ state: setEffect(s, TILE[id!]), text: pictured(s, "Agra") }) };
   });

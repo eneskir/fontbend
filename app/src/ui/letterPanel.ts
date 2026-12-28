@@ -203,7 +203,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
       rowsFor = key;
       const focused = rows.contains(document.activeElement);
       rows.replaceChildren(...shapes.map((s, i) => h("li", { class: "shape-row", role: "option", tabindex: "-1", onclick: () => desk.select({ shape: i, spots: [] }) },
-        h("span", { class: "shape-sign", "aria-label": t(s.ink === "add" ? "desk.adds" : "desk.cuts") }, s.ink === "add" ? "+" : "−"), h("span", { class: "shape-name" }, t(kind(s))), h("span", { class: "shape-points" }, t("desk.pointCount", { n: num(s.nodes.length) })))));
+        h("span", { class: "shape-name" }, t(kind(s))), h("span", { class: "meta" }, t(s.ink === "add" ? "desk.adds" : "desk.cuts")), h("span", { class: "shape-points" }, t("desk.pointCount", { n: num(s.nodes.length) })))));
       if (focused) (rows.children[shape ?? 0] as HTMLElement | undefined)?.focus();
     }
     [...rows.children].forEach((r, i) => { r.setAttribute("aria-selected", String(i === shape)); (r as HTMLElement).tabIndex = i === (shape ?? 0) ? 0 : -1; });

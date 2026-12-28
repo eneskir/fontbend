@@ -138,8 +138,8 @@ const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered
   covered.pause(on);
   adjust.el.hidden = on;
   panel.hidden = !on;
-  // There the drawer covers the canvas.
-  if (narrow.matches) return;
+  // There the drawer covers the canvas, and over the board it would leave the letter below the screen.
+  if (narrow.matches) { if (on) tabs.fold(); return; }
   const open = document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4) ?? "fonts";
   if (on && open !== "letters") listBefore = open;
   if (on || open === "letters") tabs.select(on ? "letters" : listBefore);

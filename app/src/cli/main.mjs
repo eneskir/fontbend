@@ -155,6 +155,8 @@ async function asked(args) {
 
 const args = process.argv.slice(2), json = args.includes("--json");
 if (args[0] === "mcp") {
+  // The folder its settings name may not be there yet.
+  if (args[1]) await mkdir(args[1], { recursive: true });
   const answer = server(around(args[1] ?? "."), VERSION, listen);
   // One after the other: two tools never write the same file at once.
   for await (const line of createInterface({ input: process.stdin })) {

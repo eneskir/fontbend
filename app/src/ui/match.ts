@@ -126,7 +126,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
   const pick = (near: Near) => {
     const font = fontOf(near);
     store.update((s) => Object.entries(settingsOf(near)).reduce((state, [tag, v]) => setAxis(state, tag, v), startFont({ ...s, text: s.text ?? (says.value.trim() || null) }, font)));
-    for (const b of list.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.id === near.id);
+    for (const b of list.querySelectorAll("button")) b.dataset.id === near.id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
   };
   const row = (near: Near) => {
     const font = fontOf(near), svg = document.createElementNS(SVG, "svg"), word = document.createElementNS(SVG, "path"), how: Key = near.off < NEAR[0] ? "match.veryClose" : near.off < NEAR[1] ? "match.close" : "match.alike";

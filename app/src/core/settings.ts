@@ -188,7 +188,7 @@ export function decodeSettings(text: string): Decoded {
   const live = p.get("live"), living = live === null ? null : readLiving(live);
   if (live !== null && !living) return err(`bad changing letters ${live}`);
 
-  const code = p.get("code"), coding = code === null ? null : readCoding(code);
+  const code = p.get("code")?.toLowerCase() ?? null, coding = code === null ? null : readCoding(code);
   if (code !== null && !coding) return err(`bad signs of code ${code}`);
 
   const fill = p.get("fill"), level = p.get("lvl"), figures = p.get("tf"), oneWidth = p.get("mono");
@@ -200,7 +200,7 @@ export function decodeSettings(text: string): Decoded {
   const add = p.get("add"), scripts = readScripts(add ?? "");
   if (!scripts || add === "") return err(`bad alphabets ${add}`);
 
-  const fx = p.get("fx"), effect = fx === null ? null : readEffect(fx);
+  const fx = p.get("fx")?.toLowerCase() ?? null, effect = fx === null ? null : readEffect(fx);
   if (fx !== null && !effect) return err(`bad effect ${fx}`);
 
   const subset = p.get("sub");

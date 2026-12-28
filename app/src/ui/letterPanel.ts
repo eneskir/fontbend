@@ -55,7 +55,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
 
   const rows = h("ul", { class: "shape-rows", role: "listbox", "aria-label": t("desk.shapes") });
   rows.addEventListener("keydown", (e) => {
-    const all = [...rows.children] as HTMLElement[], i = all.indexOf(document.activeElement as HTMLElement), next = i < 0 ? null : listStep(e.key, i, all.length);
+    const all = [...rows.children] as HTMLElement[], i = all.indexOf(document.activeElement as HTMLElement), next = i < 0 ? null : e.key === "Enter" || e.key === " " ? i : listStep(e.key, i, all.length);
     if (next === null) return;
     e.preventDefault();
     desk.select({ shape: next, spots: [] });

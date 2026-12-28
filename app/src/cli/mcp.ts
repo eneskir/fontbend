@@ -24,7 +24,7 @@ type Args = Readonly<Record<string, unknown>>;
 const FILE = ["text", "the font's file, such as harbor.json"] as const;
 const option = (a: Args, name: string): string[] => (a[name] === undefined ? [] : [`--${name}`, a[name] as string]);
 const TOOLS: readonly Tool[] = [
-  { name: "help", description: "How good letters are drawn, in numbers: strokes, widths, room, what to look at. Read it before you draw.", takes: {}, needs: [], reads: true, args: () => ["drawing"] },
+  { name: "help", description: "How good letters are drawn, in numbers: strokes, widths, room, what to look at. Read it before you draw.", takes: { topic: ["text", "settings: effects, spacing, characters kept, what the file has no place for"] }, needs: [], reads: true, args: (a) => [(a.topic ?? "drawing") as string] },
   { name: "new", description: "Starts a font: an alphabet of its own (like: plain, narrow, heavy, square, deco) or an open font (an id from fonts). Tells how the file is written.", takes: { file: FILE, like: ["text", "the alphabet to start from"], font: ["text", "or an open font's id"] }, needs: ["file"], args: (a) => [a.file as string, ...option(a, "like"), ...option(a, "font")] },
   { name: "read", description: "The font's file as it stands, and how it is written.", takes: { file: FILE }, needs: ["file"], reads: true },
   { name: "letter", description: "Letters as they are drawn now, as text to change and give to change.", takes: { file: FILE, letters: ["text", "such as Rae"] }, needs: ["file", "letters"], reads: true, args: (a) => [a.file as string, a.letters as string] },
@@ -69,6 +69,7 @@ function checked(tool: Tool, a: Args): void {
 
 async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
   checked(tool, a);
+  if (tool.name === "read" && !/[.]json$/i.test(a.file as string)) throw new Error(`${a.file as string} is not the font's file, which ends in .json; take brings in a project someone saved`);
   if (tool.name === "read") return [{ type: "text", text: `${new TextDecoder().decode(await around.read(a.file as string))}\n${FORMAT}` }];
   const { say, data } = await run([tool.name, ...tool.args!(a)], around);
   if (tool.name === "new") return [{ type: "text", text: `${say}\n\n${FORMAT}` }];

@@ -1,6 +1,6 @@
 # Fontbend
 
-[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | 한국어
+[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Bahasa Indonesia](README.id.md) | [日本語](README.ja.md) | 한국어
 
 브라우저에서 쓰는 무료 오픈 소스 글꼴 제작 도구입니다. 500개가 넘는 오픈 글꼴 중 하나를 슬라이더로 바꾸고 라이선스와 함께 내려받으세요.
 
@@ -35,7 +35,7 @@ AI에게 맡길 수도 있습니다. 컴퓨터의 Claude Code, Codex 같은 AI �
 - 손글씨처럼 반복될 때마다 달라지는 글자
 - 종이를 인쇄해 채우고 사진을 찍으면 내 손글씨가 글꼴로
 - 키릴 문자나 그리스 문자가 없는 글꼴에 다른 글꼴의 글자를 맞춰 추가
-- TTF, OTF, WOFF, UFO, Glyphs, Type 1 파일을 열며 파일은 컴퓨터 밖으로 나가지 않습니다
+- TTF, OTF, WOFF, WOFF2, UFO, Glyphs, Type 1 파일을 열며 파일은 컴퓨터 밖으로 나가지 않습니다
 - 빠진 글자와 고르지 않은 간격을 찾아 고치는 글꼴 검사
 - TTF, WOFF2, OTF, UFO와 플로터·레이저용 한 줄 글꼴 내려받기
 - 내려받기 전에 팔 수 있는 글꼴인지 알려 주고, 아니면 팔 수 있는 가장 비슷한 글꼴을 추천
@@ -56,5 +56,5 @@ Fontbend는 [fontbend.com](https://fontbend.com)에서 쓸 수 있고, Windows�
 
 - 코드: [MIT 라이선스](LICENSE).
 - 처음부터 직접 그린 글꼴은 내 것이며 팔 수 있습니다. [Fontbend로 만든 글꼴](fonts/)도 그대로 또는 바꿔서 팔 수 있습니다.
-- SIL Open Font License 글꼴로 만든 글꼴은 같은 라이선스를 따르며 단독으로 팔 수 없습니다.
+- SIL Open Font License 글꼴로 만든 글꼴은 같은 라이선스를 따르며 단독으로 팔 수 없습니다. 그런 글꼴에서 한 글자만 가져와도 마찬가지입니다.
 - Fontbend 이름과 로고는 MIT 라이선스에 포함되지 않습니다: [TRADEMARKS.md](TRADEMARKS.md).

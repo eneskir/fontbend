@@ -1,6 +1,6 @@
 # Fontbend
 
-[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | Português | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | Português | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Bahasa Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 Um criador de fontes gratuito e de código aberto que roda no navegador. Mude com controles deslizantes uma das mais de 500 fontes abertas e baixe-a com a licença.
 
@@ -35,7 +35,7 @@ Viu em uma placa uma palavra de que gostou? Dê a imagem ao Fontbend e ele encon
 - Letras que mudam ao se repetir, como na escrita à mão
 - Sua letra de mão vira uma fonte: imprima uma folha, preencha e tire uma foto
 - Cirílico ou grego para uma fonte que não os tem, tirados de outra e ajustados a ela
-- Abre arquivos TTF, OTF, WOFF, UFO, Glyphs e Type 1, que nunca saem do seu computador
+- Abre arquivos TTF, OTF, WOFF, WOFF2, UFO, Glyphs e Type 1, que nunca saem do seu computador
 - Uma verificação que encontra letras que faltam e espaços desiguais, e os corrige
 - Baixa TTF, WOFF2, OTF, UFO e fontes de linha única para plotters e lasers
 - Diz antes do download se você pode vender a fonte e oferece a mais parecida que você pode vender
@@ -56,5 +56,5 @@ O [README em inglês](README.md#for-ai-agents-and-other-tools) explica como uma 
 
 - Código: [licença MIT](LICENSE).
 - A fonte que você desenha do zero é sua e você pode vendê-la. Também pode vender as [fontes feitas com o Fontbend](fonts/), como estão ou modificadas.
-- A fonte que você faz a partir de uma com a SIL Open Font License mantém essa licença e não pode ser vendida sozinha.
+- A fonte que você faz a partir de uma com a SIL Open Font License mantém essa licença e não pode ser vendida sozinha. Isso também vale se você usar uma única letra de uma delas.
 - O nome e o logotipo do Fontbend não fazem parte da licença MIT: [TRADEMARKS.md](TRADEMARKS.md).

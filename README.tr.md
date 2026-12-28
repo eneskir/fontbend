@@ -1,6 +1,6 @@
 # Fontbend
 
-[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | Türkçe | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | Türkçe | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Bahasa Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 Tarayıcıda çalışan ücretsiz, açık kaynaklı bir font yapıcı. 500'den fazla açık fonttan birini sürgülerle değiştir, lisansıyla birlikte indir.
 
@@ -35,9 +35,9 @@ Bir tabelada beğendiğin bir yazı mı var? Resmini ver, Fontbend en yakın fon
 - El yazısındaki gibi, tekrar ettikçe değişen harfler
 - Yazdırıp doldurduğun ve fotoğrafını çektiğin bir sayfadan kendi el yazının fontu
 - Kiril ya da Yunan alfabesi olmayan fonta başka bir fonttan uyarlanmış harfler
-- TTF, OTF, WOFF, UFO, Glyphs ve Type 1 dosyalarını açar, dosyaların bilgisayarından çıkmaz
+- TTF, OTF, WOFF, WOFF2, UFO, Glyphs ve Type 1 dosyalarını açar, dosyaların bilgisayarından çıkmaz
 - Eksik harfleri ve düzensiz aralıkları bulup düzelten font kontrolü
-- TTF, WOFF2, OTF, UFO ve çiziciler, lazerler için tek çizgili font indirme
+- TTF, WOFF2, OTF ve UFO indirme, çiziciler ve lazerler için de tek çizgili font
 - İndirmeden önce fontun satılıp satılamayacağını söyler, satılamıyorsa satabileceğin en yakın fontu önerir
 - Web siteleri için dillere bölünebilen CSS: İngilizce bir sayfa Inter'in 116 KB'ı yerine 33 KB'ını yükler
 - Fontu gösteren bir resim ya da PDF
@@ -61,9 +61,9 @@ node fontbend.mjs make liman.json
 
 `liman.json` fontu yazı olarak tutar: başlanan alfabe ya da açık font ile üstüne çizilen harfler. `look` resmini çıkarır, `check` aksayan yerleri söyler, `make` fontu ve projesini kaydeder. Projeyi fontbend.com'da açıp değiştirebilirsin, `take` değişikliklerini `liman.json` dosyasına yazar. `hand`, yazdırdığın el yazısı sayfasının fotoğraflarını harflere çevirir.
 
-Bir yapay zekanın fontbend.com'da açık olan fontun üzerinde çalışması için Chrome, Edge ya da Brave'de sol alttaki **Yapay zeka bağla** düğmesine bas. Çıkan mesajı kopyalayıp bilgisayarındaki Claude Code, Codex ya da başka bir yapay zeka uygulamasına yapıştır. Yaptığı değişiklikler sayfanda hemen görünür, seninkiler de ona ulaşır.
+Bir yapay zekanın fontbend.com'da açık olan fontun üzerinde çalışması için Chrome, Edge ya da Brave'de sol alttaki **Yapay zeka bağla** düğmesine bas. Çıkan mesaja tıklayıp kopyala ve bilgisayarındaki Claude Code, Codex ya da başka bir yapay zeka uygulamasına yapıştır. Yaptığı değişiklikler sayfanda hemen görünür, seninkiler de ona ulaşır.
 
-`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` aynı komutları Model Context Protocol araçları olarak sunar. Bir yapay zeka uygulamasının MCP ayarlarına kendi klasörlerinle şöyle eklenir:
+`node fontbend.mjs help` bütün komutları ve harflerin nasıl yazıldığını anlatır. `node fontbend.mjs mcp <klasör>` komutları Model Context Protocol araçları olarak sunar. Bir yapay zeka uygulamasının MCP ayarlarına, dosyanın yolu ve fontların için bir klasörle şöyle eklenir:
 
 ```json
 {
@@ -76,12 +76,12 @@ Bir yapay zekanın fontbend.com'da açık olan fontun üzerinde çalışması i�
 }
 ```
 
-fontbend.com kökünde `/llms.txt` ve `/catalog.json` dosyalarını da sunar. İkisi de her derlemede depodaki `app/src/catalog.json` ile `app/src/library.json`'dan üretilir.
+fontbend.com kökünde `/llms.txt` ve `/catalog.json` dosyalarını da sunar. İkisi de her derlemede depodaki `app/src/catalog.json`, `app/src/own.json` ve `app/src/library.json` dosyalarından üretilir.
 
-- `llms.txt`: Fontbend'in ne olduğu, her fontun hangi işe yaradığı, eksenleri ve denemek için bir ayar bağlantısı.
+- `llms.txt`: Fontbend'in ne olduğu, bu depodaki fontların hangi işe yaradığı, eksenleri ve deneme bağlantıları, ardından diğer fontların kimlikleri.
 - `catalog.json`: her font ve eksenleri, `schemaVersion` 1. Alanları [README.md](README.md) dosyasında anlatılıyor (İngilizce).
 
-Ayar bağlantısı uygulamanın adresiyle başlar, ardından `#v=1&f=<font kimliği>` gelir. Varsayılandan oynatılan her eksen için `&<eksen etiketi>=<değer>` eklenir. İsteğe bağlı `&opt=` açılan harf seçeneklerini virgülle sayar (fontun kendi `ss01`-`ss20`, `cv01`-`cv99`, `zero`, `onum`, `tnum` özellikleri). İsteğe bağlı `&mix=` başka katalog fontlarından alınan harfleri söyler (`<kimlik>.<harfler>`, virgülle, örneğin `fraunces.ag,playfair.R`; katalogdan çıkmış bir fonttan alınan harf fontun kendi harfi olarak kalır). Sonda iki zorunlu parça vardır. `&sub=` kalan karakterleri söyler: `all` (bütün glifler), `western` (Windows-1252'nin çizdikleri) ya da `basic` (yazdırılabilir ASCII). `&out=` dosyaları söyler: `ttf`, `woff2`, `otf`, `ufo`, `line` (çizici ve lazer için tek çizgi); birden çoğu virgülle. Eksenin erişimi dışındaki değer ucuna çekilir, fontta olmayan eksen atlanır. Bağlantı fontu bu ayarlarla açar, bir şey indirmez. Örnek: `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`.
+Ayar bağlantısı uygulamanın adresiyle başlar, ardından `#v=1&f=<font kimliği>` gelir. Varsayılandan oynatılan her eksen için `&<eksen etiketi>=<değer>` eklenir. İsteğe bağlı `&opt=` açılan harf seçeneklerini virgülle sayar (fontun kendi `ss01`-`ss20`, `cv01`-`cv99`, `zero`, `onum`, `tnum`, `smcp` özellikleri). İsteğe bağlı `&mix=` başka katalog fontlarından alınan harfleri söyler (`<kimlik>.<harfler>`, virgülle, örneğin `fraunces.ag,playfair.R`; katalogdan çıkmış bir fonttan alınan harf fontun kendi harfi olarak kalır). Sonda iki zorunlu parça vardır. `&sub=` kalan karakterleri söyler: `all` (bütün glifler), `western-turkish` (Batı Avrupa ve Türkçe), `western` (Windows-1252'nin çizdikleri, ğ, ı ve ş yok), `basic` (yazdırılabilir ASCII) ya da `text` (yanında `&subt=` ile en çok 200 karakter). `&out=` dosyaları söyler: `ttf`, `woff2`, `otf`, `ufo`, `line` (çizici ve lazer için tek çizgi); birden çoğu virgülle. Eksenin erişimi dışındaki değer ucuna çekilir, fontta olmayan eksen atlanır. Bağlantı fontu bu ayarlarla açar, bir şey indirmez. Diğer ayarlar [README.md](README.md) dosyasında (İngilizce). Örnek: `/#v=1&f=fraunces&wdth=90&wght=820&sub=all&out=ttf,woff2`.
 
 ## Bilgisayarında çalıştır
 

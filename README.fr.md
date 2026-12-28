@@ -1,6 +1,6 @@
 # Fontbend
 
-[English](README.md) | [Español](README.es.md) | Français | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[English](README.md) | [Español](README.es.md) | Français | [Português](README.pt.md) | [Deutsch](README.de.md) | [Italiano](README.it.md) | [Türkçe](README.tr.md) | [简体中文](README.zh.md) | [Русский](README.ru.md) | [Bahasa Indonesia](README.id.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 Un créateur de polices gratuit et open source, dans ton navigateur. Modifie avec des curseurs l’une des plus de 500 polices libres et télécharge-la avec sa licence.
 
@@ -35,7 +35,7 @@ Un mot te plaît sur une enseigne ? Donne l’image à Fontbend et il trouve les
 - Des lettres qui changent en se répétant, comme dans l’écriture à la main
 - Ton écriture en police : imprime une feuille, remplis-la et prends-la en photo
 - Du cyrillique ou du grec pour une police qui n’en a pas, repris d’une autre et ajusté
-- Ouvre les fichiers TTF, OTF, WOFF, UFO, Glyphs et Type 1, qui ne quittent jamais ton ordinateur
+- Ouvre les fichiers TTF, OTF, WOFF, WOFF2, UFO, Glyphs et Type 1, qui ne quittent jamais ton ordinateur
 - Une vérification qui trouve les lettres manquantes et les espacements inégaux, et les corrige
 - Télécharge en TTF, WOFF2, OTF, UFO et en polices à trait unique pour traceurs et lasers
 - Dit avant le téléchargement si tu peux vendre la police, et propose sinon la plus proche que tu peux vendre
@@ -56,5 +56,5 @@ Le [README en anglais](README.md#for-ai-agents-and-other-tools) explique comment
 
 - Code : [licence MIT](LICENSE).
 - La police que tu dessines à partir de zéro est à toi et tu peux la vendre. Tu peux aussi vendre les [polices faites avec Fontbend](fonts/), telles quelles ou modifiées.
-- La police que tu fais à partir d’une police sous SIL Open Font License garde cette licence et ne peut pas être vendue seule.
+- La police que tu fais à partir d’une police sous SIL Open Font License garde cette licence et ne peut pas être vendue seule. C’est aussi le cas si tu n’y prends qu’une seule lettre.
 - Le nom et le logo de Fontbend ne sont pas couverts par la licence MIT : [TRADEMARKS.md](TRADEMARKS.md).

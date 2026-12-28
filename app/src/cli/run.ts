@@ -167,7 +167,8 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   const [command = "help", path, ...rest] = words;
   if (command === "help") { const say = path === "drawing" ? DRAWING : path === "settings" ? SETTINGS : linesOf(path) || HELP; return { say, data: { help: say } }; }
   const open = async (file: string) => readSource(new TextDecoder().decode(await around.read(file)));
-  if (command === "fonts") return listed((path ?? "").toLowerCase());
+  if (options.o !== undefined && command !== "look") throw new Error(`-o names look's picture; what ${command} writes stands beside the file, under its name`);
+  if (command === "fonts") return listed(words.slice(1).join(" ").toLowerCase());
   if (!COMMANDS.includes(command)) throw new Error(`there is no "${command}"; it knows ${COMMANDS.join(", ")}, fonts and help`);
   if (!path) throw new Error(`${command} needs the font's file: fontbend ${command} harbor.json`);
   // What the commands write stands beside the file, under its name.
@@ -188,7 +189,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     const source: Source = options.font === undefined ? { name, alphabet: KITS[like], letters: {} } : { name, font: options.font, letters: {} };
     if (source.font !== undefined && !(await fonts()).some((f) => f.id === source.font)) throw new Error(`there is no "${source.font}"; fontbend fonts lists them`);
     await around.write(path, writeSource(source));
-    return { say: `${path} written. Next: fontbend look ${path}`, data: { file: path } };
+    return { say: `${path} written. Next: look ${path}`, data: { file: path } };
   }
 
   if (command === "change") {
@@ -352,8 +353,11 @@ export const LOOKS: Readonly<Record<string, string>> = {
 };
 
 async function listed(word: string): Promise<Answer> {
-  const kind = word.length > 2 ? Object.keys(LOOKS).filter((words) => words.split(" ").some((w) => w.startsWith(word))) : [], like = new Set(kind.flatMap((k) => LOOKS[k]!.split(" ")));
-  const found = (await fonts()).filter((f) => like.has(f.id) || `${f.id} ${f.family} ${f.category ?? ""}`.toLowerCase().includes(word));
+  const tests = word.replace(/sans[ -]serif/g, "sans").split(/\s+/).map((part) => {
+    const like = new Set(part.length > 2 ? Object.keys(LOOKS).filter((words) => words.split(" ").some((w) => w.startsWith(part))).flatMap((k) => LOOKS[k]!.split(" ")) : []);
+    return (f: CatalogFont) => like.has(f.id) || `${f.id} ${f.family} ${f.category ?? ""}`.toLowerCase().includes(part);
+  });
+  const found = (await fonts()).filter((f) => tests.every((fits) => fits(f)));
   const row = (f: CatalogFont) => ({ id: f.id, family: f.family, category: f.category, axes: Object.fromEntries(f.axes.filter((a) => !a.synthetic).map((a) => [a.tag, [a.min, a.max]])) });
   const say = found.slice(0, LISTED).map((f) => { const r = row(f); return `${r.id}  ${r.category}  ${Object.entries(r.axes).map(([t, [a, b]]) => `${t} ${a}-${b}`).join(", ")}`; });
   if (found.length > LISTED) say.push(`and ${found.length - LISTED} more; add a word to narrow it down, such as serif`);

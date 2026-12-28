@@ -125,6 +125,8 @@ export function decodeSettings(text: string): Decoded {
   const err = (error: string): Decoded => ({ ok: false, error });
   if (p.get("v") !== "1") return err(`unsupported version ${p.get("v") ?? "(none)"}`);
 
+  for (const key of RESERVED) if (p.getAll(key).length > 1) return err(`${key} given twice`);
+
   const f = p.get("f") ?? "";
   const local = /^local:([0-9a-f]{64})$/.exec(f);
   const source = local ? { kind: "local" as const, sha256: local[1]! }
@@ -137,7 +139,9 @@ export function decodeSettings(text: string): Decoded {
     const m = VALUE.exec(raw);
     if (!TAG.test(key) || !m) return err(`bad axis ${key}=${raw}`);
     if (key in axes) return err(`axis ${key} given twice`);
-    const lo = Number(m[1]), hi = m[2] === undefined ? undefined : Number(m[2]);
+    // As text again, a number this long or this small would be written in a way the reader refuses.
+    const [lo, hi] = [m[1]!, m[2]].map((n) => (n === undefined ? undefined : Number(Number(n).toFixed(6)))) as [number, number | undefined];
+    if ([lo, hi ?? 0].some((n) => !(Math.abs(n) < 1e15))) return err(`bad axis ${key}`);
     if (hi !== undefined && hi < lo) return err(`axis ${key} range runs backwards`);
     axes[key] = hi === undefined ? lo : [lo, hi];
   }

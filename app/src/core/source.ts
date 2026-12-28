@@ -4,13 +4,12 @@
  * anchors are not read, and of several masters one is.
  */
 import { nameTable, sfnt, table } from "./blank";
-import { trueTypePoints, type Drawn } from "./curves";
+import { mapped, trueTypePoints, type Drawn } from "./curves";
 import { writeCmap } from "./draw";
 import type { Point } from "./glyf";
 import { plainOs2 } from "./os2";
 import { writePost } from "./glyphNames";
 import { pairTable, type PairGroups } from "./pairGroups";
-import type { Pt } from "./svg";
 import { encodeComposite, encodeSimple } from "./transform";
 
 /** Another glyph drawn in this one: x' = a·x + c·y + dx, y' = b·x + d·y + dy. */
@@ -27,6 +26,14 @@ export type SourceFont = {
   readonly capHeight: number | null;
   readonly weight: number;
   readonly italicAngle: number;
+  /** Where a source says so itself; an angle alone tells it otherwise. */
+  readonly italic?: boolean;
+  /** 1 to 9, narrowest to widest; 5 is the usual. */
+  readonly widthClass?: number;
+  /** What the maker lets others do with the file, as OS/2's fsType has it. */
+  readonly fsType?: number;
+  readonly fixedPitch?: boolean;
+  readonly underline?: { readonly at: number | null; readonly thick: number | null };
   readonly version: string;
   /** More names by name number: 0 copyright, 7 trademark, 8 to 12 makers and addresses, 13 and 14 license. */
   readonly names: ReadonlyMap<number, string>;
@@ -42,10 +49,6 @@ const MOST_STEPS = 10_000_000;
 
 type Made = { points: Point[]; ends: number[]; parts: { gid: number; dx: number; dy: number }[] | null };
 
-const mapped = (d: Drawn, [a, b, c, e, x, y]: SourcePart["m"]): Drawn => {
-  const at = (p: Pt) => ({ x: a * p.x + c * p.y + x, y: b * p.x + e * p.y + y });
-  return { start: at(d.start), segs: d.segs.map((s) => ("a" in s ? { a: at(s.a), b: at(s.b), to: at(s.to) } : "c" in s ? { c: s.c.map(at), to: at(s.to) } : { to: at(s.to) })) };
-};
 /** The same contour the other way round, starting where it did. */
 const turned = (d: Drawn): Drawn => {
   const from = [d.start, ...d.segs.map((s) => s.to)], last = from.at(-1)!;
@@ -69,6 +72,8 @@ export function sourceFont(source: SourceFont): Uint8Array {
   });
   const known = new Map<string, SourceGlyph>();
   for (const g of source.glyphs) if (!known.has(g.name)) known.set(g.name, g);
+  /** Whether a glyph can be drawn whole: a letter whose accent the source lacks would pass for the plain letter. */
+  const complete = (g: SourceGlyph, depth = 0): boolean => depth > DEEPEST || g.parts.every((p) => { const base = known.get(p.base); return base !== undefined && complete(base, depth + 1); });
   const cut = known.get(".notdef"), rest = [...known.values()].filter((g) => g.name !== ".notdef");
   if (!rest.length) throw new Error("a source without glyphs");
   if (rest.length >= 0xffff) throw new Error("more glyphs than a font can hold");
@@ -117,14 +122,15 @@ export function sourceFont(source: SourceFont): Uint8Array {
   const box = [0, 1, 2, 3].map((k) => (inked.length ? Math[k < 2 ? "min" : "max"](...inked.map((g) => g.b[k]!)) : 0)) as [number, number, number, number];
 
   const cmap = new Map<number, number>();
-  all.forEach((g, i) => { for (const c of g.chars) if (c > 0 && c <= 0x10ffff && !cmap.has(c)) cmap.set(c, i); });
+  all.forEach((g, i) => { if (complete(g)) for (const c of g.chars) if (c > 0 && c <= 0x10ffff && !cmap.has(c)) cmap.set(c, i); });
   if (!cmap.size) throw new Error("a source whose glyphs have no characters");
-  const codes = [...cmap.keys()], bold = source.weight >= 700, italic = source.italicAngle !== 0;
+  const codes = [...cmap.keys()], bold = source.weight >= 700, italic = source.italic ?? source.italicAngle !== 0;
   const ascent = Math.round(source.ascender), descent = Math.round(source.descender), gap = Math.round(source.lineGap);
   const simple = made.filter((m) => !m.parts), most = (of: readonly number[]) => of.reduce((a, b) => Math.max(a, b), 0);
   const tables = new Map<string, Uint8Array>([
     ["head", table(54, (w) => {
-      w.setUint32(0, 0x00010000); w.setUint32(4, 0x00010000); w.setUint32(12, 0x5f0f3cf5); w.setUint16(16, 0b1011); w.setUint16(18, em);
+      const version = Number(source.version);
+      w.setUint32(0, 0x00010000); w.setUint32(4, version >= 0 && version < 32768 ? Math.round(version * 65536) : 0x00010000); w.setUint32(12, 0x5f0f3cf5); w.setUint16(16, 0b1011); w.setUint16(18, em);
       box.forEach((v, k) => w.setInt16(36 + k * 2, v));
       w.setUint16(44, (bold ? 1 : 0) | (italic ? 2 : 0)); w.setUint16(46, 8); w.setInt16(48, 2); w.setInt16(50, 1);
     })],
@@ -139,15 +145,15 @@ export function sourceFont(source: SourceFont): Uint8Array {
       w.setUint16(28, most(composite.map((m) => m.parts!.length))); w.setUint16(30, composite.length ? 1 : 0);
     })],
     ["OS/2", plainOs2({
-      em, widths, weight: source.weight, bold, italic, ascent, descent, gap, box, codes,
-      xHeight: source.xHeight ?? boxes[cmap.get(0x78) ?? 0]?.[3] ?? 0, capHeight: source.capHeight ?? boxes[cmap.get(0x48) ?? 0]?.[3] ?? 0,
+      em, widths, weight: source.weight, width: source.widthClass, fsType: source.fsType, bold, italic, ascent, descent, gap, box, codes,
+      xHeight: source.xHeight ?? boxes[cmap.get(0x78) ?? -1]?.[3] ?? 0, capHeight: source.capHeight ?? boxes[cmap.get(0x48) ?? -1]?.[3] ?? 0,
     })],
     ["hmtx", table(n * 4, (w) => widths.forEach((x, i) => { w.setUint16(i * 4, x); w.setInt16(i * 4 + 2, boxes[i]?.[0] ?? 0); }))],
     ["loca", table((n + 1) * 4, (w) => starts.forEach((s, i) => w.setUint32(i * 4, s)))],
     ["glyf", glyf],
     ["cmap", writeCmap(null, cmap)],
   ]);
-  const post = table(32, (w) => { w.setInt32(4, Math.round(source.italicAngle * 65536)); w.setInt16(8, Math.round(-em / 10)); w.setInt16(10, Math.round(em / 20)); });
+  const post = table(32, (w) => { w.setInt32(4, Math.round(source.italicAngle * 65536)); w.setInt16(8, Math.round(source.underline?.at ?? -em / 10)); w.setInt16(10, Math.round(source.underline?.thick ?? em / 20)); w.setUint32(12, source.fixedPitch ? 1 : 0); });
   tables.set("post", writePost(post, all.map((g) => (/^[\x21-\x7e]{1,63}$/.test(g.name) ? g.name : `glyph${gids.get(g.name)!}`))));
 
   const plain = /^(regular|bold|italic|bold italic)$/i.test(source.style), family = source.family || "Untitled", style = source.style || "Regular", full = plain && /^regular$/i.test(style) ? family : `${family} ${style}`;

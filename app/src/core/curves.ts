@@ -31,3 +31,9 @@ export function trueTypePoints(contours: readonly Drawn[], scale: number, tolera
   // Quadratic curves come as their maker rounded them.
   return contours.some((c) => c.segs.some((s) => "a" in s)) ? smooth(out, ends) : { points: out, ends };
 }
+
+/** A contour through x' = a·x + c·y + dx, y' = b·x + d·y + dy. */
+export const mapped = (d: Drawn, [a, b, c, e, x, y]: readonly [a: number, b: number, c: number, d: number, dx: number, dy: number]): Drawn => {
+  const at = (p: Pt) => ({ x: a * p.x + c * p.y + x, y: b * p.x + e * p.y + y });
+  return { start: at(d.start), segs: d.segs.map((s) => ("a" in s ? { a: at(s.a), b: at(s.b), to: at(s.to) } : "c" in s ? { c: s.c.map(at), to: at(s.to) } : { to: at(s.to) })) };
+};

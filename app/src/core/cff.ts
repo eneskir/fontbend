@@ -3,7 +3,7 @@
  * each glyph's charstring is run, its cubic curves become quadratic ones close to them, and the tables that hold
  * or count outlines are written anew. Names, spacing and features go over unchanged.
  */
-import { trueTypePoints, type Drawn } from "./curves";
+import { mapped, trueTypePoints, type Drawn } from "./curves";
 import { CFF_STRINGS, writePost } from "./glyphNames";
 import { readTables, view, writeFont } from "./sfnt";
 import type { Pt } from "./svg";
@@ -237,7 +237,10 @@ export function cffToTrueType(font: Uint8Array): Uint8Array {
   /** The subroutines and scale of a dictionary that has a Private one. */
   const part = (d: Map<number, number[]>) => {
     const [size, at] = (d.get(18) ?? [0, 0]) as [number, number], subrs = size ? readDict(cff.subarray(at, at + size)).get(19)?.[0] : undefined;
-    return { local: subrs ? readIndex(cff, at + subrs).items : [], scale: d.get(1207)?.[0] };
+    const m = d.get(1207), [a, b, c, e, x, y] = m ?? [];
+    // A font drawn upright and leaned, or narrowed, by its matrix.
+    const bent = m?.length === 6 && (b || c || x || y || a !== e) ? (m as unknown as Parameters<typeof mapped>[1]) : null;
+    return { local: subrs ? readIndex(cff, at + subrs).items : [], scale: a, bent };
   };
   const cid = top.has(1230), whole = part(top);
   const parts = cid ? readIndex(cff, top.get(1236)![0]!).items.map((d) => part(readDict(d))) : [whole], select = cid ? readSelect(cff, top.get(1237)![0]!, count) : null;
@@ -254,7 +257,8 @@ export function cffToTrueType(font: Uint8Array): Uint8Array {
     const said = [whole.scale, cid ? p.scale : undefined].filter((s) => s !== undefined), k = said.length ? said.reduce((a, b) => a * b, em) : 1;
     const scale = k < 0.01 || Math.abs(k - 1) < 1e-3 ? 1 : k;
     // PostScript outlines run the other way round.
-    const glyph = trueTypePoints(run(code, global, p.local, accent), scale, em / 2000, true);
+    const bent = whole.bent ?? p.bent, by = em * ((whole.bent ? cid && p.scale : whole.scale) || 1), contours = run(code, global, p.local, accent);
+    const glyph = trueTypePoints(bent ? contours.map((d) => mapped(d, bent.map((n) => n * by) as unknown as typeof bent)) : contours, bent ? 1 : scale, em / 2000, true);
     if (glyph.points.some((q) => Math.abs(q.x) > 32767 || Math.abs(q.y) > 32767)) throw new Error("CFF: a point too far out");
     return { glyph, data: glyph.points.length ? encodeSimple(glyph, false) : new Uint8Array(0) };
   });

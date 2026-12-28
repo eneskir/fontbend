@@ -11,7 +11,7 @@ import { FREE, MADE_LINE, readNames, textOf, type NameRecord } from "./names";
 import { isStatic, seedVariable } from "./seed";
 import { glyphMap } from "./cmap";
 import { withOs2 } from "./os2";
-import { readTables, tagAt, view } from "./sfnt";
+import { readTables, tagAt, view, writeFont } from "./sfnt";
 import { sourceFont } from "./source";
 import { readUfo, ufoFolders } from "./ufoRead";
 import { weightAxis } from "./thicken";
@@ -20,6 +20,9 @@ import { readZip } from "./zip";
 
 /** The largest file Fontbend opens; most font sites also offer a smaller, Latin-only one. */
 export const OPEN_MAX = 20 * 1024 * 1024;
+
+/** Why a file with several whole fonts in one is not opened. */
+export const COLLECTION = "a font collection";
 
 /** The most a WOFF file may unpack to: the WOFF2 decoder's own limit, ten times the largest catalog font. */
 const UNPACKED_MAX = 30 * 1024 * 1024;
@@ -55,7 +58,7 @@ export type OpenedFile = {
 export type Picked = { readonly name: string; readonly of: number; readonly features: boolean; readonly unpaired?: boolean };
 
 export type OpenProblem =
-  | { readonly kind: "too-big"; readonly bytes: number }
+  | { readonly kind: "too-big"; readonly bytes: number; readonly max?: number }
   | { readonly kind: "broken"; readonly why: string }
   /** PostScript outlines that change with sliders (CFF2), which Fontbend does not read. */
   | { readonly kind: "outlines" };
@@ -81,7 +84,9 @@ export async function readFontFile(input: Uint8Array, woff2: (bytes: Uint8Array)
 /** The regular one of several fonts by path, else the one named first; folders deeper down count for less. */
 const regular = (paths: readonly string[]): string => {
   const order = [...paths].sort((a, b) => a.split("/").length - b.split("/").length || (a < b ? -1 : 1));
-  return order.find((p) => /(^|[^a-z])(regular|roman|book)[^/a-z]*\.?[^/]*\/?$/i.test(p)) ?? order[0]!;
+  const file = (p: string) => p.replace(/\/$/, "").split("/").at(-1)!.replace(/\.[^.]+$/, "");
+  // «Roman» or «Book» may also start another style's name, as in BookItalic, or be the family's.
+  return order.find((p) => /(^|[^a-z])regular([^a-z]|$)/i.test(file(p))) ?? order.find((p) => /(^|[^a-z])(roman|book)[^a-z]*$/i.test(file(p))) ?? order[0]!;
 };
 
 /** The font a zip or a font source holds, as a font file; null for a file that is neither. */
@@ -110,7 +115,7 @@ async function unpackSource(input: Uint8Array): Promise<{ bytes: Uint8Array; pic
     const metrics = beside.find((p) => stem(p) === stem(at)) ?? (old.length === 1 ? beside[0] : undefined);
     return type1(files.get(at)!, metrics === undefined ? undefined : files.get(metrics), named(at), old.length);
   }
-  if (!all.length) throw new Error("a zip without a font");
+  if (!all.length) throw new Error(of(/\.(ttc|otc)$/i).length ? COLLECTION : "a zip without a font");
   const at = regular(all);
   return { bytes: files.get(at)!, picked: { name: named(at), of: all.length, features: false } };
 }
@@ -127,7 +132,7 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
     return broken(`can't unpack ${magic}: ${err instanceof Error ? err.message : String(err)}`);
   }
   const flavor = tagAt(bytes, 0);
-  if (flavor === "ttcf") return broken("a font collection");
+  if (flavor === "ttcf") return broken(COLLECTION);
   if (flavor !== "\0\x01\0\0" && flavor !== "true" && flavor !== "OTTO") return broken("not a font file");
 
   let tables: Map<string, Uint8Array>;
@@ -205,7 +210,7 @@ function readAxes(fvar: Uint8Array): Axis[] {
 /** A WOFF 1.0 file back to the font it packs: each table is stored as is or zlib-compressed. */
 async function unpackWoff(woff: Uint8Array): Promise<Uint8Array> {
   const v = view(woff);
-  const flavor = v.getUint32(4), count = v.getUint16(12);
+  const count = v.getUint16(12);
   if (44 + count * 20 > woff.length) throw new Error("table directory runs past the end of the file");
   let declared = 0;
   for (let i = 0; i < count; i++) declared += v.getUint32(44 + i * 20 + 12);
@@ -220,21 +225,7 @@ async function unpackWoff(woff: Uint8Array): Promise<Uint8Array> {
     if (data.length !== origLength) throw new Error(`table ${tagAt(woff, at)} unpacks to the wrong length`);
     tables.push({ tag: tagAt(woff, at), data });
   }
-  // A plain table directory, each table 4-byte aligned; checksums aren't read by anything here.
-  let at = 12 + count * 16;
-  const out = new Uint8Array(at + tables.reduce((n, t) => n + ((t.data.length + 3) & ~3), 0));
-  const o = view(out);
-  o.setUint32(0, flavor);
-  o.setUint16(4, count);
-  tables.forEach((t, i) => {
-    const d = 12 + i * 16;
-    for (let k = 0; k < 4; k++) out[d + k] = t.tag.charCodeAt(k);
-    o.setUint32(d + 8, at);
-    o.setUint32(d + 12, t.data.length);
-    out.set(t.data, at);
-    at += (t.data.length + 3) & ~3;
-  });
-  return out;
+  return writeFont(woff.subarray(4, 8), new Map(tables.map((t) => [t.tag, t.data])));
 }
 
 /** zlib data unpacked, stopping as soon as it runs past the length its table declares. */

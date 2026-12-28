@@ -37,6 +37,13 @@ describe("settings text", () => {
     expect(encodeSettings({ ...fraunces, options: ["ss01", "zero"] })).toBe("v=1&f=fraunces&SOFT=50.5&opsz=9..72&wght=640&opt=ss01%2Czero&sub=western&out=ttf%2Cwoff2");
   });
 
+  it("reads back every number it writes, and refuses a setting given twice", () => {
+    const again = (text: string) => { const r = decodeSettings(text); return r.ok ? decodeSettings(encodeSettings(r.settings)) : r; };
+    expect(again("v=1&f=inter&slnt=0.0000001&sub=all&out=ttf").ok).toBe(true);
+    expect(again(`v=1&f=inter&wght=${"9".repeat(310)}&sub=all&out=ttf`)).toEqual({ ok: false, error: "bad axis wght" });
+    expect(again("v=1&f=inter&sub=all&out=ttf&f=lora")).toEqual({ ok: false, error: "f given twice" });
+  });
+
   it("refuses text it does not understand", () => {
     for (const bad of [
       "f=fraunces&sub=all&out=ttf", // no version

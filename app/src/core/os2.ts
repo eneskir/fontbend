@@ -4,7 +4,7 @@ import { advances } from "./otf";
 import { view, writeFont } from "./sfnt";
 
 export type Os2Facts = {
-  readonly em: number; readonly widths: readonly number[]; readonly weight: number; readonly bold: boolean; readonly italic: boolean;
+  readonly em: number; readonly widths: readonly number[]; readonly weight: number; readonly width?: number | undefined; readonly fsType?: number | undefined; readonly bold: boolean; readonly italic: boolean;
   readonly ascent: number; readonly descent: number; readonly gap: number;
   /** The box all ink lies in: left, foot, right, top. */
   readonly box: readonly [number, number, number, number];
@@ -12,9 +12,9 @@ export type Os2Facts = {
 };
 
 /** An OS/2 table with what Windows and design programs ask of a font, for one that brings none. */
-export function plainOs2({ em, widths, weight, bold, italic, ascent, descent, gap, box, codes, xHeight, capHeight }: Os2Facts): Uint8Array {
+export function plainOs2({ em, widths, weight, width = 5, fsType = 0, bold, italic, ascent, descent, gap, box, codes, xHeight, capHeight }: Os2Facts): Uint8Array {
   const out = new Uint8Array(96), w = view(out), wide = widths.filter((x) => x > 0), k = em / 1000, r = Math.round;
-  w.setUint16(0, 4); w.setInt16(2, r(wide.reduce((s, x) => s + x, 0) / Math.max(1, wide.length))); w.setUint16(4, Math.max(1, Math.min(1000, r(weight)))); w.setUint16(6, 5);
+  w.setUint16(0, 4); w.setInt16(2, r(wide.reduce((s, x) => s + x, 0) / Math.max(1, wide.length))); w.setUint16(4, Math.max(1, Math.min(1000, r(weight)))); w.setUint16(6, Number.isInteger(width) && width >= 1 && width <= 9 ? width : 5); w.setUint16(8, fsType);
   [650, 600, 0, 75, 650, 600, 0, 350, 50, 250].forEach((v, i) => w.setInt16(10 + i * 2, r(v * k)));
   w.setUint32(42, 1);
   for (let i = 0; i < 4; i++) w.setUint8(58 + i, "NONE".charCodeAt(i));

@@ -72,8 +72,8 @@ export function parseOpenStep(text: string): Value {
   return root;
 }
 
-/** Whether the text starts as a Glyphs file does. */
-export const isGlyphs = (text: string): boolean => /^\s*\{\s*("?\.(appVersion|formatVersion)"?\s*=|DisplayStrings\s*=|classes\s*=|copyright\s*=|customParameters\s*=|date\s*=|familyName\s*=)/.test(text.slice(0, 400));
+/** Whether the text may be a Glyphs file: a dictionary, whose keys may come in any order, after a comment or none. */
+export const isGlyphs = (text: string): boolean => /^(?:\s|\/\/.*\n|\/\*[^]*?\*\/)*\{(?:\s|\/\/.*\n|\/\*[^]*?\*\/)*(?:"[^"]*"|[\w.]+)\s*=/.test(text.slice(0, 400));
 
 const WEIGHTS: readonly (readonly [RegExp, number])[] = [[/thin|hairline/i, 100], [/(extra|ultra)\s*light/i, 200], [/light/i, 300], [/(semi|demi)\s*bold/i, 600], [/(extra|ultra)\s*bold/i, 800], [/bold/i, 700], [/black|heavy/i, 900], [/medium/i, 500]];
 
@@ -141,7 +141,7 @@ export function readGlyphs(text: string): { source: SourceFont; masters: number;
 
   const em = numOf(font.unitsPerEm) ?? 1000, code = (key: string) => dicts(font[key]).some((f) => textOf(f.code).trim() !== "" && textOf(f.disabled) !== "1");
   return {
-    masters: masters.length, features: code("features"),
+    masters: masters.length, features: code("features") || dicts(font.featurePrefixes).some((f) => textOf(f.disabled) !== "1" && /(^|[;}])\s*(feature|lookup|include)\b/m.test(textOf(f.code).replace(/#.*/g, ""))),
     source: {
       family: textOf(font.familyName), style, em, ascender: numOf(custom(master, "hheaAscender")) ?? metric("ascender", "ascender") ?? em * 0.8, descender: numOf(custom(master, "hheaDescender")) ?? metric("descender", "descender") ?? -em * 0.2,
       lineGap: numOf(custom(master, "hheaLineGap")) ?? 0, xHeight: metric("x-height", "xHeight"), capHeight: metric("cap height", "capHeight"), weight: WEIGHTS.find(([re]) => re.test(style))?.[1] ?? 400,

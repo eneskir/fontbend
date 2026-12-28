@@ -52,9 +52,10 @@ export function openLink(fonts: readonly CatalogFont[], text: string): { readonl
   const axes: Record<string, AxisSetting> = {}, skipped: string[] = [];
   for (const [tag, value] of Object.entries(s.axes)) {
     const axis = font.axes.find((a) => a.tag === tag);
-    // A synthetic axis is drawn by stretching the outlines, so it can't stay variable (core/build).
-    if (!axis || (typeof value !== "number" && axis.synthetic)) { skipped.push(tag); continue; }
-    const v = typeof value === "number" ? clampToReach(axis, value) : [clampToReach(axis, value[0]), clampToReach(axis, value[1])] as const;
+    // An axis the outlines are stretched along can't stay a slider; one drawn at each master can (core/family).
+    if (!axis || (typeof value !== "number" && axis.synthetic && axis.synthetic !== "drawn")) { skipped.push(tag); continue; }
+    const [lo, hi] = (typeof value === "number" ? [value, value] : value).map((n) => clampToReach(axis, n)) as [number, number];
+    const v = lo === hi ? lo : [lo, hi] as const;
     // As setAxis does: a value at the default is no change.
     if (v !== axis.default) axes[tag] = v;
   }

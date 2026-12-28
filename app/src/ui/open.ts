@@ -6,7 +6,7 @@
 import { BLANK_FAMILY, BLANK_SHA256, blankFont } from "../core/blank";
 import type { Catalog, CatalogFont } from "../core/catalog";
 import { PROJECT_EXTENSION, readProject, type Project } from "../core/project";
-import { OPEN_MAX, type OpenProblem } from "../core/open";
+import { COLLECTION, OPEN_MAX, type OpenProblem } from "../core/open";
 import { makeZip, type ZipEntry } from "../core/zip";
 import { t } from "../i18n";
 import { h } from "./dom";
@@ -17,8 +17,8 @@ export const MB = (n: number) => t("unit.mb", { n: Math.round(n / 1024 / 1024) }
 /** What the notice says for each file Fontbend can't open, and its code where it is an error. */
 function explain(problem: OpenProblem, name: string): { title: string; body: string; code: string | null } {
   switch (problem.kind) {
-    case "too-big": return { title: t("open.tooBig", { file: name, size: MB(problem.bytes) }), body: t("open.tooBigBody", { max: MB(OPEN_MAX) }), code: "FB-OPEN-03" };
-    case "broken": return { title: t("open.broken", { file: name }), body: t("open.brokenBody"), code: "FB-OPEN-02" };
+    case "too-big": return { title: t("open.tooBig", { file: name, size: MB(problem.bytes) }), body: t("open.tooBigBody", { max: MB(problem.max ?? OPEN_MAX) }), code: "FB-OPEN-03" };
+    case "broken": return { title: t("open.broken", { file: name }), body: t(problem.why === COLLECTION ? "open.collection" : "open.brokenBody"), code: "FB-OPEN-02" };
     case "outlines": return { title: t("open.outlines", { file: name }), body: t("open.outlinesBody"), code: "FB-OPEN-04" };
   }
 }
@@ -87,7 +87,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     const id = ++job;
     say(file.name, false, h("p", { class: "meta", role: "status" }, t("open.reading")));
     if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) {
-      if (file.size > PROJECT_MAX) return failed({ kind: "too-big", bytes: file.size }, file.name);
+      if (file.size > PROJECT_MAX) return failed({ kind: "too-big", bytes: file.size, max: PROJECT_MAX }, file.name);
       const p = readProject(await file.text());
       if (id !== job) return;
       if (!p) return failed({ kind: "broken", why: "not a Fontbend project file" }, file.name);
@@ -108,7 +108,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     const file = await zipFolder(folder).catch(() => null);
     if (id !== job) return;
     if (file instanceof File) return openFile(file);
-    failed(file === null ? { kind: "broken", why: "the folder couldn't be read" } : { kind: "too-big", bytes: file }, folder.name);
+    failed(file === null ? { kind: "broken", why: "the folder couldn't be read" } : { kind: "too-big", bytes: file, max: FOLDER_MAX }, folder.name);
   };
   input.addEventListener("change", () => {
     const id = ++job, next = after;

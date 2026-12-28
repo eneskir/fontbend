@@ -63,7 +63,7 @@ export function inkIn({ width, height, data }: Gray): Ink | null {
   const rim = new Uint32Array(256);
   for (let x = 0; x < width; x++) { rim[data[x]!]!++; rim[data[size - 1 - x]!]!++; }
   for (let y = 0; y < height; y++) { rim[data[y * width]!]!++; rim[data[y * width + width - 1]!]!++; }
-  const light = levelAt(rim, 2 * (width + height), 0.5) < parting(counts), gray = light ? data.map((v) => 255 - v) : data;
+  const light = levelAt(rim, 2 * (width + height), 0.5) <= parting(counts), gray = light ? data.map((v) => 255 - v) : data;
   const paper = levelAt(light ? [...counts].reverse() : counts, size, 0.9);
 
   // The paper's brightness from place to place, so that a shadow on it is no ink; a place full of ink takes its neighbours'.

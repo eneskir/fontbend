@@ -144,7 +144,7 @@ export function readMetrics(b: Uint8Array): Metrics {
   const text = latin(b);
   if (/^\s*StartFontMetrics/.test(text)) {
     const num = (key: string) => { const m = text.match(new RegExp(`^${key}\\s+(-?[\\d.]+)`, "m")); return m ? Number(m[1]) : null; };
-    return { pairs: [...text.matchAll(/^KPX\s+(\S+)\s+(\S+)\s+(-?[\d.]+)/gm)].map((m) => [m[1]!, m[2]!, Number(m[3])]), ascender: num("Ascender"), descender: num("Descender") };
+    return { pairs: [...text.matchAll(/^[ \t]*KPX?\s+(\S+)\s+(\S+)\s+(-?[\d.]+)/gm)].map((m) => [m[1]!, m[2]!, Number(m[3])]), ascender: num("Ascender"), descender: num("Descender") };
   }
   const none: Metrics = { pairs: [], ascender: null, descender: null }, v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (b.length < PFM_PAIRS + 4 || v.getUint16(0, true) !== 0x100) return none;

@@ -31,7 +31,7 @@ import { drawView } from "./ui/drawView";
 import { letterList } from "./ui/letterList";
 import { liveLink } from "./ui/live";
 import { letterPanel } from "./ui/letterPanel";
-import { copyLinkButton, sharedLinks } from "./ui/share";
+import { copyLinkButton, goneText, sharedLinks } from "./ui/share";
 import { languageMenu } from "./ui/language";
 import { carried, comeBack, leavePage, pageLink } from "./ui/page";
 import { donorFonts, knowFonts } from "./ui/library";
@@ -75,7 +75,9 @@ const opener = fileOpener(catalog, fileOpened, () => {
   store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   if (p.versions.length) mine.setVersions(p.versions.map((v) => ({ ...v, link: font?.local ? withLocalFont(v.link, font.local.sha256) : v.link })));
   opened.mark();
-  tabs.select("fonts");
+  // What it lost is said where its file was named.
+  if (how.kind === "older") opener.tell(p.name ?? state.font.family, goneText(how.skipped, state.font.family));
+  else tabs.select("fonts");
 }); }, { left: () => leftToFix(store.get()), show: () => dl.openFaults() });
 // A blank alphabet starts as a new entry of My fonts, on its first letter in the Draw view.
 const startBlank = () => opener.addBlank().then((font) => { mine.detach(); store.update((s) => startFont(s, font)); tabs.select("fonts"); desk.open("a"); openDraw(); if (!narrow.matches) tabs.select("letters"); scrollTo(0, 0); });

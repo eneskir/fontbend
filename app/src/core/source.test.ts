@@ -56,6 +56,40 @@ describe("a font source opened as a font", () => {
     for (const field of [4, 6, 8]) expect(view(now.get("hhea")!).getInt16(field)).toBe(view(was.get("hhea")!).getInt16(field));
   });
 
+  it("leaves out a letter whose accent the source lacks, and measures only letters it has", async () => {
+    const { tables } = await open(await makeZip(ufo([["A", "0041", 400, SQUARE], ["Aacute", "00C1", 400, `<component base="A"/><component base="acutecomb"/>`]])));
+    expect([...glyphMap(tables.get("cmap")!).keys()]).toEqual([0x41]);
+    const os2 = view(tables.get("OS/2")!);
+    expect([os2.getInt16(86), os2.getInt16(88)]).toEqual([0, 0]);
+  });
+
+  it("keeps the version, width, style, permissions, one width and underline a UFO states", async () => {
+    const info = plist("<key>familyName</key><string>Test</string><key>styleMapStyleName</key><string>italic</string><key>versionMajor</key><integer>2</integer><key>versionMinor</key><integer>345</integer><key>openTypeOS2WidthClass</key><integer>3</integer><key>openTypeOS2Type</key><array><integer>2</integer><integer>8</integer></array><key>postscriptIsFixedPitch</key><true/><key>postscriptUnderlinePosition</key><integer>-75</integer><key>postscriptUnderlineThickness</key><integer>40</integer>");
+    const { tables, italic } = await open(await makeZip(ufo([["A", "0041", 400, SQUARE]], { "fontinfo.plist": info }))), os2 = view(tables.get("OS/2")!), post = view(tables.get("post")!);
+    expect([italic, os2.getUint16(6), os2.getUint16(8), post.getInt16(8), post.getInt16(10), post.getUint32(12)]).toEqual([true, 3, 260, -75, 40, 1]);
+    expect(view(tables.get("head")!).getUint32(4) / 65536).toBeCloseTo(2.345, 4);
+  });
+
+  it("says that feature code was left out wherever it stands in the file, and not for a language list alone", async () => {
+    const said = async (fea: string) => (await open(await makeZip(ufo([["A", "0041", 400, SQUARE]], { "features.fea": fea })))).picked!.features;
+    expect(await said("languagesystem DFLT dflt; feature liga { sub A by A; } liga;")).toBe(true);
+    expect(await said("languagesystem DFLT dflt; # feature liga")).toBe(false);
+  });
+
+  it("opens the regular one of a family in a zip, not a style that starts with Roman or Book", async () => {
+    const font = blankFont(), first = async (...names: string[]) => (await open(await makeZip(names.map((n) => ({ name: `${n}.ttf`, bytes: font }))))).picked!.name;
+    expect(await first("Tree-Bold", "Tree-BookItalic", "Tree-Regular")).toBe("Tree-Regular.ttf");
+    expect(await first("Roman-Bold", "Roman-Regular[wght]")).toBe("Roman-Regular[wght].ttf");
+    expect(await first("Tree-Black", "Tree-BookItalic", "Tree-Book")).toBe("Tree-Book.ttf");
+  });
+
+  it("refuses a zip whose file changed on the way", async () => {
+    const zip = await makeZip([{ name: "a.txt", bytes: enc("ABC") }]), at = zip.findIndex((b, i) => b === 65 && zip[i + 1] === 66 && zip[i + 2] === 67);
+    expect(at).toBeGreaterThan(0);
+    zip[at] = 64;
+    await expect(readZip(zip)).rejects.toThrow("damaged");
+  });
+
   it("keeps the curves and points of a letter drawn by hand in the UFO", async () => {
     const o: Drawn = { advance: 600, shapes: [oval("add", { x: 50, y: 0 }, { x: 550, y: 500 }), oval("cut", { x: 150, y: 100 }, { x: 450, y: 400 })] };
     const hand = { o: { ...drawnOutline(o)!, shapes: o.shapes } }, ttf = drawLetters(blankFont(), hand);
@@ -164,10 +198,17 @@ glyphs = (
     expect([view(t.get("hhea")!).getInt16(4), view(t.get("OS/2")!).getInt16(86)]).toEqual([740, 470]);
   });
 
+  it("says that feature code kept before the features was left out, and not for a language list", async () => {
+    const said = async (code: string) => (await open(enc(two.replace("unitsPerEm", `featurePrefixes = ( { code = "${code}"; name = Languagesystems; } ); unitsPerEm`)))).picked!.features;
+    expect(await said("languagesystem DFLT dflt;")).toBe(false);
+    expect(await said("feature liga { sub f i by fi; } liga;")).toBe(true);
+  });
+
   it("says no to a file cut short, and takes no other text for a Glyphs file", async () => {
     await expect(open(enc(two.slice(0, 900)))).rejects.toThrow("breaks off");
     expect(isGlyphs('{ "name": "not a font" }')).toBe(false);
     expect(isGlyphs(three)).toBe(true);
+    for (const start of ["{ unitsPerEm = 1000;", "// made by hand\n{ glyphs = (", "{ /* a note */ \"fontMaster\" = ("]) expect(isGlyphs(start)).toBe(true);
     expect(parseOpenStep('{ a = "x\\U0041\\012y\\\\"; /* note */ "b c" = (1, <00ff>,); // end\n }')).toEqual({ a: "xA\ny\\", "b c": ["1", "<00ff>"] });
     expect(() => parseOpenStep("(".repeat(5000))).toThrow("breaks off");
   });

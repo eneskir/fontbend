@@ -127,13 +127,16 @@ export function readUfo(files: Files, at: string): { source: SourceFont; feature
       if (typeof room === "number" && (left || a in list) && (right || b in list)) pairs.push([a, b, room]);
     }
   }
-  const styleMap = str("styleMapStyleName");
+  const styleMap = str("styleMapStyleName"), allowed = info.openTypeOS2Type;
   return {
-    features: /^\s*(feature|lookup|include)\b/m.test(text("features.fea") ?? ""),
+    features: /(^|[;}])\s*(feature|lookup|include)\b/m.test((text("features.fea") ?? "").replace(/#.*/g, "")),
     source: {
       family: str("openTypeNamePreferredFamilyName", "familyName"), style: str("openTypeNamePreferredSubfamilyName", "styleName"), em,
       ascender: num("openTypeHheaAscender") ?? num("ascender") ?? em * 0.8, descender: num("openTypeHheaDescender") ?? num("descender") ?? -em * 0.2, lineGap: num("openTypeHheaLineGap") ?? 0,
       xHeight: num("xHeight"), capHeight: num("capHeight"), weight: num("openTypeOS2WeightClass") ?? (/bold/.test(styleMap) ? 700 : 400), italicAngle: num("italicAngle") ?? 0,
+      italic: /italic/.test(styleMap) || (num("italicAngle") ?? 0) !== 0, widthClass: num("openTypeOS2WidthClass") ?? 5,
+      fsType: Array.isArray(allowed) ? allowed.reduce<number>((all, bit) => (typeof bit === "number" && bit >= 0 && bit < 16 ? all | (1 << bit) : all), 0) : 0,
+      fixedPitch: info.postscriptIsFixedPitch === true, underline: { at: num("postscriptUnderlinePosition"), thick: num("postscriptUnderlineThickness") },
       version: `${num("versionMajor") ?? 1}.${String(num("versionMinor") ?? 0).padStart(3, "0")}`,
       names: new Map(NAMES.map(([id, ...keys]) => [id, str(...keys)])), glyphs, kerning: { first, second, pairs },
     },

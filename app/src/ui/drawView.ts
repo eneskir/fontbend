@@ -261,7 +261,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const chars = [...new Set([STEMS.find(drawn) ?? "", ...rows.flatMap(([row]) => [...row])])], letters = Object.fromEntries(chars.flatMap((c) => { const o = c && drawn(c); return o ? [[c, o]] : []; })), kin = accentKin(chars);
     const pairs = kit ? kitPairs(kit, drawings, undefined, pairing.even) : pairing.even ? { kin, pairs: evenPairs(letters, kin) } : null, own = pairing.accents ? followed(kerns, chars, (c) => letters[c] ?? null) : kerns;
     // The first line stops before the field beside it, the one below runs under it.
-    const beside = typed.offsetLeft ? typed.offsetLeft - 16 : width;
+    const beside = typed.offsetTop < words.clientHeight ? typed.offsetLeft - 16 : width - 16;
     for (const [row, size, y, cls] of rows) {
       const k = size / 1000, end = cls ? width - 16 : beside;
       let x = 32, last = "", whole = out.length;

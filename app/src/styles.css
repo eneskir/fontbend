@@ -348,6 +348,8 @@ hr.menu-rule { margin: 4px 0; }
 .live-letter:hover { background: var(--hover); }
 .live-letter svg { display: block; height: 72px; fill: currentColor; }
 .live-note[hidden], .live-rows[hidden] { display: none; }
+/* A note being written on the letter comes first. */
+:has(> .live-note):has(.note-box:not([hidden])) > .live-note { visibility: hidden; }
 /* Two rows that scroll sideways as one, under a name that stays. */
 .live-rows { display: grid; gap: 4px; padding: 8px 8px 0; overflow-x: auto; }
 .live-row { display: flex; gap: 4px; width: max-content; }
@@ -521,6 +523,14 @@ hr.menu-rule { margin: 4px 0; }
 .start-grid.is-few { border-top: 0; }
 .is-few > .start { border-top: 1px solid var(--line); }
 .letter-steps { display: flex; margin-left: auto; }
+.letter-lock { margin-left: auto; }
+.letter-lock:not([hidden]) + .letter-steps { margin-left: 0; }
+.letter-own { margin-left: -8px; }
+.note-rows { margin: 0 0 8px; padding: 0; list-style: none; }
+.note-row { display: flex; gap: 12px; width: 100%; padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; }
+.note-row:hover { background: var(--hover); }
+.note-row > b { flex: none; font-weight: 500; }
+.note-row > span { min-width: 0; overflow-wrap: anywhere; }
 .letter-panel .start .alphabet-letters { max-width: 88px; }
 .letter-whole { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
 .letter-ways { display: flex; flex-direction: column; align-items: flex-start; margin-top: 8px; }
@@ -811,6 +821,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .icon-oval { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cellipse cx='8' cy='8' rx='5.25' ry='4.75'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-brush { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M13.5 2.5 7.25 8.75'/%3E%3Cpath d='M7.6 8.4c1.5 1.4.9 4.6-1.9 5-1.3.2-2.6-.1-3.4-.6 1.1-.3 1.2-1.2 1.4-2.3.3-1.9 2.4-3.2 3.9-2.1z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-picture { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.25 3.25h11.5v9.5H2.25z'/%3E%3Cpath d='M2.5 11.25 6 7.5l2.75 3 1.75-1.75 3 3'/%3E%3Ccircle cx='10.6' cy='5.9' r='.6'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-note { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 2.75h10.5v8h-6l-3 2.75v-2.75h-1.5z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-lock { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3.25 7.25h9.5v6.5h-9.5z'/%3E%3Cpath d='M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-unlock { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3.25 7.25h9.5v6.5h-9.5z'/%3E%3Cpath d='M5.25 7V4.5a2.75 2.75 0 0 1 5.3-1'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-cut { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 2.75h7v7h-7z'/%3E%3Cpath d='M6.5 6.5h6.75v6.75H6.5z' stroke-dasharray='2 1.4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-minus { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3 8h10'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .icon-fit { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M2.75 5.5V2.75H5.5M10.5 2.75h2.75V5.5M13.25 10.5v2.75H10.5M5.5 13.25H2.75V10.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
@@ -888,6 +901,13 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
   .tool-key { display: block; margin-left: auto; font: 12px var(--mono); opacity: .8; }
   .draw-zoom { flex-direction: row; justify-content: space-between; }
 }
+/* Notes for an AI on the letter. */
+.note-pins { position: absolute; inset: 0; pointer-events: none; }
+.note-pin { position: absolute; left: 0; bottom: 100%; width: 24px; height: 24px; padding: 0; border-radius: 12px 12px 12px 0; background: var(--changed); color: #fff; font: 600 12px/24px var(--mono); text-align: center; }
+.note-pins:is([data-tool="move"], [data-tool="note"]) > .note-pin { pointer-events: auto; }
+.note-box { position: absolute; top: 0; left: 0; z-index: 1; display: flex; gap: 4px; align-items: flex-start; width: 264px; max-width: calc(100% - 16px); padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
+.note-box[hidden] { display: none; }
+.note-field { flex: 1; min-width: 0; height: auto; max-height: 160px; padding: 6px 8px; background: var(--paper); font: inherit; font-weight: 500; line-height: 20px; resize: none; field-sizing: content; }
 .draw-note { position: absolute; top: 18px; left: 68px; max-width: calc(100% - 164px); padding: 2px 4px; background: var(--paper); /* over the letter's side line */ pointer-events: none; }
 /* The drawer's letters (ui/letterList.ts). */
 .letter-list { gap: 16px; padding: 4px 8px 16px; }
@@ -897,6 +917,11 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .letter-join .input { background: var(--paper); }
 .letter-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-width: 1px 0 0 1px; }
 .letter-cell { display: grid; aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--line); border-width: 0 1px 1px 0; color: var(--ink); }
+/* What an AI is to do or to leave: a dot for a note, a lock for a letter it may not draw again. */
+.letter-cell:is(.has-note, .is-locked) { position: relative; }
+.letter-cell.has-note::before { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--changed); }
+.letter-cell.has-note.is-locked::before { right: auto; left: 4px; }
+.letter-cell.is-locked::after { content: ""; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M3.25 7.25h9.5v6.5h-9.5z'/%3E%3Cpath d='M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 .letter-cells.is-few { border-top: 0; }
 .is-few > .letter-cell { border-top-width: 1px; }
 .letter-cell svg { width: 100%; height: 100%; fill: currentColor; }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
-import { afterAi, afterUser, pick, sideOf, undoAll } from "./aiLetters";
+import { afterAi, afterUser, keepLocked, pick, sideOf, undoAll } from "./aiLetters";
 import { parseCatalog } from "./catalog";
-import { setAxis, setDrawing, startEditing, type EditorState } from "./editor";
+import { setAxis, setDrawing, startEditing, withMarks, type EditorState } from "./editor";
 import { drawnOutline, type Shape } from "./shapes";
 
 const inter = startEditing(parseCatalog(catalog).fonts.find((f) => f.id === "inter")!);
@@ -11,6 +11,16 @@ const draw = (s: EditorState, c: string, x: number) => setDrawing(s, c, { ...dra
 const mine = draw(inter, "R", 100), ai = ["R", "s", "a"].reduce((s, c) => draw(s, c, 200), mine);
 
 describe("the letters an AI changed", () => {
+  it("leave a locked one as it was, and get their notes back with the drawing", () => {
+    const marks = { notes: { R: [{ x: 1, y: 2, text: "shorter" }] }, locked: ["a"] }, before = withMarks(mine, marks);
+    const now = keepLocked(before, withMarks(ai, { notes: {}, locked: ["a"] }));
+    expect(now.settings.drawings.a).toBeUndefined();
+    expect(now.settings.drawings.s).toEqual(ai.settings.drawings.s);
+    const known = afterAi(null, before, now)!;
+    expect(undoAll(now, known).settings).toEqual(before.settings);
+    expect(undoAll(withMarks(now, { notes: {}, locked: ["R", "a"] }), known).settings.marks).toEqual({ ...marks, locked: ["R", "a"] });
+  });
+
   it("go back one by one, to the user's drawing or the font's own letter, and forward again", () => {
     const known = afterAi(null, mine, ai)!;
     expect([...known.letters.keys()].sort()).toEqual(["R", "a", "s"]);

@@ -5,6 +5,7 @@
  * page comes back into it and is not undone the next time the font is made.
  */
 import { drawable } from "../core/draw";
+import { readMarks, type Marks } from "../core/marks";
 import { KERN_RANGE, pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
 import { boxOf, inkBoxOf } from "../core/shapeEdit";
@@ -35,11 +36,14 @@ export type Source = {
   readonly evenPairs?: boolean;
   /** What else was set on the page, as in a share link: an effect, letter options, line height. */
   readonly settings?: string;
+  /** What the person wrote on a letter for whoever draws it, "x,y text" each, and the letters they want left as drawn (core/marks). */
+  readonly notes?: Readonly<Record<string, readonly string[]>>;
+  readonly locked?: readonly string[];
   /** Who made it and how it may be used. */
   readonly about?: About;
 };
 
-const KEYS = ["name", "alphabet", "font", "axes", "sizes", "parts", "letters", "space", "pairs", "evenPairs", "settings", "about"], LETTER_KEYS = ["advance", "sides", "shapes"];
+const KEYS = ["name", "alphabet", "font", "axes", "sizes", "parts", "letters", "space", "pairs", "evenPairs", "settings", "notes", "locked", "about"], LETTER_KEYS = ["advance", "sides", "shapes"];
 const isSize = (v: unknown): v is Size => isNumber(v) || (typeof v === "string" && !!v.trim());
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v), isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const list = (words: readonly string[]) => words.join(", ");
@@ -56,7 +60,7 @@ function dataOf(text: string): Record<string, unknown> {
 export function readSource(text: string): Source {
   const data = dataOf(text), odd = Object.keys(data).find((k) => !KEYS.includes(k));
   if (odd) throw new Error(`"${odd}" means nothing here; the file has ${list(KEYS)}`);
-  const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, space, pairs, evenPairs, settings, about } = data;
+  const { name = "My font", alphabet, font, axes, sizes, parts, letters = {}, space, pairs, evenPairs, settings, notes, locked, about } = data;
   if (typeof name !== "string" || !name.trim()) throw new Error("name: write the font's name");
   if (alphabet !== undefined && font !== undefined) throw new Error("start from an alphabet or from a font, not from both");
   if (font !== undefined && typeof font !== "string") throw new Error("font: write the id of a font, as fontbend fonts lists them");
@@ -75,6 +79,7 @@ export function readSource(text: string): Source {
     ...(pairs !== undefined && { pairs: numbers("pairs", pairs) }),
     ...(evenPairs !== undefined && { evenPairs }),
     ...(settings !== undefined && { settings }),
+    ...marksText(marksIn(notes, locked)),
     ...(about !== undefined && { about: readAbout(about, font !== undefined) }),
   };
   for (const [pair, room] of Object.entries(source.pairs ?? {})) {
@@ -99,7 +104,7 @@ export function changed(file: string, text: string): { readonly source: Source; 
     for (const [k, v] of Object.entries(value)) {
       if (v === null && !Object.hasOwn(inner, k)) throw new Error(`${key}: there is no "${k}" to take away`);
       if (v === null) delete inner[k]; else inner[k] = v;
-      touched.push(k);
+      touched.push(key === "notes" ? `notes on ${k}` : k);
     }
     next[key] = inner;
   }
@@ -110,6 +115,42 @@ export function changed(file: string, text: string): { readonly source: Source; 
     if (isObject(set.axes)) next.axes = Object.fromEntries(Object.entries(set.axes).filter(([, v]) => v !== null)); else delete next.axes;
   }
   return { source: readSource(JSON.stringify(next)), touched };
+}
+
+const NOTED = /^(-?[0-9]+),(-?[0-9]+) +(.+)$/s;
+function marksIn(notes: unknown = {}, locked: unknown = []): Marks {
+  if (!isObject(notes) || !Object.values(notes).every((all) => Array.isArray(all) && all.every((n) => typeof n === "string" && NOTED.test(n)))) throw new Error('notes: write { "R": ["520,80 shorter leg"] }');
+  if (!Array.isArray(locked) || !locked.every((c) => typeof c === "string" && drawable(c))) throw new Error('locked: write ["a", "n"]');
+  return readMarks({ locked, notes: Object.fromEntries(Object.entries(notes as Record<string, string[]>).map(([c, all]) => [c, all.map((n) => { const [, x, y, text] = NOTED.exec(n)!; return { x: Number(x), y: Number(y), text }; })])) });
+}
+export const marksOfSource = (s: Source): Marks => marksIn(s.notes, s.locked);
+/** The marks as the file writes them; a key only for what there is. */
+export const marksText = ({ notes, locked }: Marks): Pick<Source, "notes" | "locked"> => ({
+  ...(Object.keys(notes).length > 0 && { notes: Object.fromEntries(Object.entries(notes).map(([c, all]) => [c, all.map((n) => `${n.x},${n.y} ${n.text}`)])) }),
+  ...(locked.length > 0 && { locked }),
+});
+
+/** What whoever draws has to know of the marks; "" for none. */
+export function marksSaid({ notes, locked }: Pick<Source, "notes" | "locked">): string {
+  const first = Object.keys(notes ?? {})[0];
+  return [
+    first && `notes: what the person asks for on a letter, at x,y from its left side and the baseline. When they ask you to do the notes, take each away in the change that does it: "notes": { ${JSON.stringify(first)}: null }`,
+    locked && `locked: ${locked.join(" ")}. Leave their drawings as they are; only the person unlocks them, on the page`,
+  ].filter(Boolean).join("\n");
+}
+
+/** `next` with the letters locked in `was` drawn as they were there, and which of them had changed, through a part or a size too. */
+export function keepLocked(was: Source, next: Source): { readonly source: Source; readonly kept: readonly string[] } {
+  const letters: Record<string, LetterText> = { ...next.letters }, kept: string[] = [], { locked = [] } = was;
+  for (const c of locked) {
+    const before = drawnLetter(was, c);
+    if (JSON.stringify(before) === JSON.stringify(drawnLetter(next, c))) continue;
+    kept.push(c);
+    if (before) letters[c] = letterText(before); else delete letters[c];
+  }
+  if (!kept.length && String(locked) === String(next.locked ?? [])) return { source: next, kept };
+  const { locked: _, ...rest } = next;
+  return { source: { ...rest, letters, ...(locked.length > 0 && { locked }) }, kept };
 }
 
 function numbers(where: string, data: unknown): Record<string, number> {
@@ -254,6 +295,8 @@ export function writeSource(s: Source): string {
     s.pairs && `"pairs": ${block(wide)}`,
     s.evenPairs !== undefined && `"evenPairs": ${s.evenPairs}`,
     s.settings && `"settings": ${q(s.settings)}`,
+    s.notes && `"notes": ${block(Object.entries(s.notes).map(([c, all]) => `${q(c)}: ${shapes(all, "    ")}`))}`,
+    s.locked && `"locked": [${s.locked.map(q).join(", ")}]`,
     s.about && `"about": ${row(s.about)}`,
   ];
   return `{\n${rows.filter(Boolean).map((r) => `  ${r as string}`).join(",\n")}\n}\n`;

@@ -4,7 +4,7 @@ import ownFonts from "./own.json";
 import drawnBreaks from "./drawnBreaks.json";
 import { parseCatalog, type CatalogFont } from "./core/catalog";
 import { withOwnFonts } from "./core/library";
-import { sameWork, selectFont, setKit, startEditing, startFont, withShapes } from "./core/editor";
+import { marksOf, sameWork, selectFont, setKit, startEditing, startFont, withMarks, withShapes } from "./core/editor";
 import { KIT } from "./core/kit";
 import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
@@ -21,6 +21,7 @@ import { dropFiles, fileOpener } from "./ui/open";
 import { allFonts, fileOf, restoreFonts } from "./ui/opened";
 import { dropFiles as dropKept } from "./ui/keptFiles";
 import { linkFonts, openLink } from "./core/link";
+import { NO_MARKS } from "./core/marks";
 import { withLocalFont } from "./core/project";
 import { entryState } from "./core/recent";
 import { setDonors } from "./ui/faces";
@@ -73,7 +74,7 @@ const opener = fileOpener(catalog, fileOpened, () => {
   // Its font did not come: nothing opens in its place.
   if (how.kind !== "shared" && how.kind !== "older") { const name = p.name ?? linkFonts(p.link)[0] ?? "Fontbend"; return opener.tell(name, t("build.fontFailed", { family: name })); }
   mine.detach();
-  store.update(() => ({ ...withShapes(state, p.shapes), name: p.name, sample: p.sample, text: p.text, size: p.size }));
+  store.update(() => ({ ...withMarks(withShapes(state, p.shapes), p.marks ?? NO_MARKS), name: p.name, sample: p.sample, text: p.text, size: p.size }));
   if (p.versions.length) mine.setVersions(p.versions.map((v) => ({ ...v, link: font?.local ? withLocalFont(v.link, font.local.sha256) : v.link })));
   opened.mark();
   // What it lost is said where its file was named.
@@ -120,7 +121,7 @@ const desk = createDesk(store, opened), backdrop = createBackdrop(), covered = p
 // Undo starts after the page opened its font, so the opened state is where it stops.
 const steps = undoControls(store, (now, before) => desk.follow(now, before), desk, {
   ...mine, get on() { return mine.on; },
-  stateOf: async (v) => { await knowFonts(catalog, [v.link]); return entryState(allFonts(catalog), { id: "", ...v }); },
+  stateOf: async (v) => { await knowFonts(catalog, [v.link]); const s = entryState(allFonts(catalog), { id: "", ...v }); return s && withMarks(s, marksOf(store.get())); },
 });
 desk.subscribe(steps.show);
 // Heard before My fonts and the page are kept, so the step under way goes with them.

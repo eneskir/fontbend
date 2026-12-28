@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changed, drawnLetter, readSource, writeSource } from "./source";
+import { changed, drawnLetter, keepLocked, readSource, writeSource } from "./source";
 
 const file = (rest: object) => JSON.stringify({ name: "Trial", ...rest });
 const fails = (rest: object) => { try { readSource(file(rest)); } catch (e) { return (e as Error).message; } return ""; };
@@ -103,5 +103,21 @@ describe("a font file", () => {
     const said = fails({ letters: { a: { advance: 500, shapes: ["9;9 0,0 1,1"] }, b: { advance: 500, shapes: ["8;8 0,0 1,1"] } } });
     expect(said).toContain("9;9");
     expect(said).toContain("8;8");
+  });
+});
+
+describe("letters the person locked", () => {
+  const was = readSource(JSON.stringify({ name: "Harbor", sizes: { S: 90 }, letters: { l: { advance: 200, shapes: ["50,0 50,700 50+S,700 50+S,0"] }, i: { advance: 200, shapes: ["50,0 50,500 50+S,500 50+S,0"] } }, notes: { i: ["70,500 a dot"] }, locked: ["l"] }));
+
+  it("stay as they were when a size they use changes", () => {
+    const { source, kept } = keepLocked(was, { ...was, sizes: { S: 120 } });
+    expect(kept).toEqual(["l"]);
+    expect(drawnLetter(source, "l")).toEqual(drawnLetter(was, "l"));
+    expect(drawnLetter(source, "i")).not.toEqual(drawnLetter(was, "i"));
+  });
+
+  it("are written and read again with the notes", () => {
+    expect(readSource(writeSource(was))).toEqual(was);
+    expect(() => readSource(JSON.stringify({ name: "Harbor", letters: {}, notes: { i: ["a dot"] } }))).toThrow("notes: write");
   });
 });

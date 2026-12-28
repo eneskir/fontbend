@@ -11,6 +11,7 @@ import type { Backdrop } from "./backdrop";
 import type { Desk } from "./desk";
 import { choice } from "./choice";
 import { h, keepChosen, listStep } from "./dom";
+import { CAN } from "./live";
 import { ORDER, inCell } from "./letterList";
 import { slider, type Slider } from "./slider";
 
@@ -25,6 +26,8 @@ function kind({ nodes }: Shape): Key {
 /** `alphabet` puts a ready one under the letters; `fonts` shows the list, where another font is picked to draw on; `hand` is the handwriting's row, whose news come to its note. */
 export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit) => void, fonts: () => void, hand: (say: (text: string) => void) => HTMLElement): HTMLElement {
   const title = h("h2", { class: "title" });
+  const lockIcon = h("span", { "aria-hidden": "true" }), lock = h("button", { class: "icon-button letter-lock", type: "button", onclick: () => desk.setLocked(!desk.isLocked(desk.char)) }, lockIcon);
+  const noteRows = h("ol", { class: "note-rows" }), notesBox = h("div", { class: "letter-notes", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.notes"))), noteRows, h("p", { class: "meta" }, t("desk.notesHow")));
   const reset = h("button", { class: "text-button", type: "button", onclick: () => desk.reset() }, t("desk.reset"));
   const note = h("p", { class: "meta" });
   const followsBox = h("input", { type: "checkbox", class: "check", onchange: () => desk.setFollows(followsBox.checked) }) as HTMLInputElement;
@@ -168,7 +171,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   const steps = h("div", { class: "letter-steps" }, act("desk.previous", "back", () => go(-1)), act("desk.next", "next", () => go(1)));
 
   const el = h("section", { class: "panel letter-panel", "aria-label": t("desk.title"), hidden: true },
-    h("div", { class: "panel-head" }, title, reset, steps), note, follows, brushBox, pictureBox, startBox, rooms, past, shapesBox, pointBox, shapeBox, spreadBox, another, whole);
+    h("div", { class: "panel-head" }, title, lock, steps), h("div", { class: "letter-own" }, reset), note, follows, brushBox, pictureBox, startBox, rooms, past, shapesBox, pointBox, shapeBox, spreadBox, another, notesBox, whole);
   // A number typed and entered gives the keys back to the drawing: copy, paste and undo are for shapes again.
   el.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target as Element).matches(".slider-number")) document.querySelector<SVGElement>(".draw-canvas")?.focus({ preventScroll: true }); });
 
@@ -176,7 +179,14 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   function fill() {
     const { char, drawn: { shapes }, selection: { shape, spots } } = desk, chosen = shape !== null ? shapes[shape] : undefined;
     title.textContent = t(joins(char) ? "desk.letters" : "desk.letter", { char: charName(char) });
-    const drawn = desk.isDrawn(char);
+    const drawn = desk.isDrawn(char), locked = desk.isLocked(char), { notes } = desk;
+    lock.hidden = !CAN && !desk.marked;
+    lock.setAttribute("aria-pressed", String(locked));
+    lock.title = t(locked ? "desk.unlock" : "desk.lock");
+    lock.setAttribute("aria-label", t("desk.lock"));
+    lockIcon.className = `icon icon-${locked ? "lock" : "unlock"}`;
+    notesBox.hidden = !notes.length;
+    noteRows.replaceChildren(...notes.map((n, i) => h("li", {}, h("button", { class: "note-row", type: "button", onclick: () => desk.openNote(n) }, h("b", {}, String(i + 1)), h("span", {}, n.text)))));
     brushBox.hidden = desk.tool !== "brush";
     pictureBox.hidden = desk.tool !== "picture" || !backdrop.there;
     if (!brushBox.hidden && nib.usual !== desk.usualNib) { nib = nibFrom(desk.usualNib); brushBox.replaceChildren(nib.slider.el); }

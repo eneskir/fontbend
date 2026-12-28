@@ -141,7 +141,7 @@ export function stepChange(before: EditorState, now: EditorState): string {
   const back = [...was].filter(([key]) => !there.has(key)).map(([, r]) => t("history.reset", { label: r.name ?? r.label }));
   const name = (s: EditorState) => s.name ?? s.font.family, named = name(before) === name(now) ? [] : [`${t("download.fontName")} ${name(before)} → ${name(now)}`];
   const all = [...changed, ...back, ...named];
-  return all.length > 0 ? all.join(", ") : t("history.other");
+  return all.length > 0 ? all.join(", ") : t(same(before.settings.marks, now.settings.marks) ? "history.other" : "history.marks");
 }
 
 /** How many axes a My fonts card names before it counts the rest. */

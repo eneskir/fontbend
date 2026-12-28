@@ -113,6 +113,10 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
         if (item.fold && !item.fold.open) continue;
         const look = desk.look(c), on = c === desk.char, d = look ? `${look.d} ${look.advance} ${look.empty}` : "";
         item.cell.classList.toggle("is-drawn", desk.isDrawn(c));
+        const noted = desk.hasNote(c), locked = desk.isLocked(c), name = [charName(c), ...(noted ? [t("desk.hasNote")] : []), ...(locked ? [t("desk.isLocked")] : [])].join(", ");
+        item.cell.classList.toggle("has-note", noted);
+        item.cell.classList.toggle("is-locked", locked);
+        if (item.cell.title !== name) { item.cell.title = name; item.cell.setAttribute("aria-label", name); }
         item.cell.setAttribute("aria-current", String(on));
         item.cell.tabIndex = on ? 0 : -1;
         if (item.d === d) continue;

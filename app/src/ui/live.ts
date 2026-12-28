@@ -4,13 +4,14 @@
  * what the AI does shows on the canvas, each time as a step of History, with a note that says what it was and takes it
  * back. Letters it changed stay in the note, before and after, until the user has picked. A page that was reloaded, or an AI that was started again, is joined again without a word.
  */
-import { afterAi, afterUser, pick, redrawn, sideOf, undoAll, type AiLetters, type Side } from "../core/aiLetters";
+import { afterAi, afterUser, keepLocked, pick, redrawn, sideOf, undoAll, type AiLetters, type Side } from "../core/aiLetters";
 import { BLANK_SHA256 } from "../core/blank";
 import type { Catalog } from "../core/catalog";
-import { withShapes, type EditorState } from "../core/editor";
+import { marksOf, withMarks, withShapes, type EditorState } from "../core/editor";
 import { linkText, openLink } from "../core/link";
 import { newCode, readCode, shownCode } from "../core/liveCode";
 import { tryJoin, type Joined, type Now, type Socket } from "../core/livePage";
+import { NO_MARKS } from "../core/marks";
 import { baseFont } from "../core/mixing";
 import { readProject, writeProject } from "../core/project";
 import { SAMPLE_IDS } from "../core/samples";
@@ -28,7 +29,7 @@ import type { MyFonts } from "./myFonts";
 import { allFonts } from "./opened";
 
 /** Shown where a browser lets a page reach a program on its own computer, after asking: Chrome, Edge and their kin, not on a phone. */
-const CAN = "userAgentData" in navigator && !(navigator.userAgentData as { mobile?: boolean }).mobile;
+export const CAN = "userAgentData" in navigator && !(navigator.userAgentData as { mobile?: boolean }).mobile;
 const COPIED_FOR = 2000;
 /** The code in use, kept over a reload of this tab. */
 const KEPT = "fontbend.live";
@@ -151,9 +152,9 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   const now = (): Now => {
     const s = store.get(), told = { ...s, sample: SAMPLE_IDS[0]!, text: null, size: null }, link = linkText(s), local = baseFont(s.font).local;
     return {
-      project: writeProject(told, link, null),
+      project: writeProject(told, link, null, [], true),
       file: local && local.sha256 !== BLANK_SHA256 ? local.sha256 : null,
-      whole: async () => writeProject(told, link, { fileName: local!.fileName, bytes: await fontBytes(baseFont(s.font).files.upright) }),
+      whole: async () => writeProject(told, link, { fileName: local!.fileName, bytes: await fontBytes(baseFont(s.font).files.upright) }, [], true),
     };
   };
   const ready = async (project: string, open: boolean) => {
@@ -163,9 +164,11 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     await knowFonts(catalog, [p.link]);
     const { state, opened: how } = openLink(allFonts(catalog), p.link);
     if (["damaged", "newer", "noFile"].includes(how.kind)) throw new Error(how.kind);
-    const next = { ...withShapes(state, p.shapes), name: p.name };
+    const made = { ...withShapes(state, p.shapes), name: p.name };
     return () => {
       const before = store.get();
+      // An older program knows of no notes and no locks.
+      const next = open ? withMarks(made, p.marks ?? NO_MARKS) : keepLocked(before, withMarks(made, p.marks ?? marksOf(before)));
       if (!open) keepBefore(before);
       ours = true;
       try {

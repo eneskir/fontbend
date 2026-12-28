@@ -7,6 +7,7 @@ import { strokeShape, type Touch } from "../core/brush";
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
 import { wordsAdded } from "../core/editor";
 import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../core/evenPairs";
+import { NOTE_MAX, type Note } from "../core/marks";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
 import { oneLine, SAMPLES } from "../core/samples";
@@ -16,12 +17,13 @@ import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import type { Backdrop } from "./backdrop";
 import type { Desk, Tool } from "./desk";
-import { h } from "./dom";
+import { h, keepChosen } from "./dom";
+import { CAN } from "./live";
 import { standsInColumns } from "./faces";
 import { typing } from "./undo";
 
-const TOOLS: readonly (readonly [Tool, string])[] = [["move", "V"], ["pen", "P"], ["brush", "B"], ["rectangle", "R"], ["oval", "O"], ["picture", "I"]];
-const HELP = { move: "desk.help.move", pen: "desk.help.pen", brush: "desk.help.brush", rectangle: "desk.help.box", oval: "desk.help.box", picture: "desk.help.picture" } as const satisfies Record<Tool, Key>;
+const TOOLS: readonly (readonly [Tool, string])[] = [["move", "V"], ["pen", "P"], ["brush", "B"], ["rectangle", "R"], ["oval", "O"], ["picture", "I"], ["note", "N"]];
+const HELP = { move: "desk.help.move", pen: "desk.help.pen", brush: "desk.help.brush", rectangle: "desk.help.box", oval: "desk.help.box", picture: "desk.help.picture", note: "desk.help.note" } as const satisfies Record<Tool, Key>;
 /** The room beside a traced letter where the font has none to go by. */
 const ROOM = 50;
 /** How near the pointer has to come, in pixels; a finger needs more. */
@@ -64,18 +66,61 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     h("span", { class: `icon icon-${id}`, "aria-hidden": "true" }), ...named(id === "picture" ? "desk.pictureShort" : `desk.${id}`, key)));
   const cutButton = h("button", { class: "icon-button", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "X", title: `${t("desk.cut")} (X)`, "aria-label": t("desk.cut"), onclick: () => setCut(!cut) }, h("span", { class: "icon icon-cut", "aria-hidden": "true" }), ...named("desk.cutShort", "X"));
   const zoomButton = (key: Key, icon: string, by: () => void) => h("button", { class: "icon-button", type: "button", title: t(key), "aria-label": t(key), onclick: by }, h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }));
-  const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons.slice(0, -1), cutButton, h("span", { class: "draw-gap" }), toolButtons.at(-1)!, h("span", { class: "draw-gap" }),
+  const strip = h("div", { class: "draw-tools", role: "toolbar", "aria-label": t("desk.tools"), "aria-orientation": "vertical" }, ...toolButtons.slice(0, -2), cutButton, h("span", { class: "draw-gap" }), ...toolButtons.slice(-2), h("span", { class: "draw-gap" }),
     h("div", { class: "draw-zoom" }, zoomButton("desk.zoomIn", "plus", () => zoom(1.25)), zoomButton("desk.zoomOut", "minus", () => zoom(0.8)), zoomButton("desk.fit", "fit", () => { own = false; fit(); })));
   const typed = h("input", { class: "input draw-typed", type: "text", autocomplete: "off", spellcheck: "false", placeholder: t("sample.own"), "aria-label": t("sample.own"), oninput: () => store.update((s) => ({ ...s, text: typed.value.trim() ? typed.value : null })) });
   const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span", { class: "status-result" });
-  const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, strip, note, file), h("div", { class: "draw-foot" }, words, typed));
+  // Notes for an AI: each a numbered pin whose tip stands on the spot, and the box one is written in.
+  const pins = h("div", { class: "note-pins" }), words4ai = h("textarea", { class: "input note-field", rows: 2, maxlength: NOTE_MAX, placeholder: t("desk.noteHint"), "aria-label": t("desk.note") }) as HTMLTextAreaElement;
+  const drop = h("button", { class: "icon-button", type: "button", title: t("desk.delete"), "aria-label": t("desk.delete"), onmousedown: keepChosen, onclick: () => { if (writing) desk.writeNote(writing.char, writing.old, null); closeNote(false); } }, h("span", { class: "icon icon-bin", "aria-hidden": "true" }));
+  const noteBox = h("div", { class: "note-box", hidden: true }, words4ai, drop);
+  let writing: { readonly char: string; readonly old: Note | null; readonly at: Pt } | null = null, pinned = "";
+  const openNote = (old: Note | null, at: Pt) => {
+    closeNote(true);
+    writing = { char: desk.char, old, at };
+    words4ai.value = old?.text ?? "";
+    drop.hidden = !old;
+    noteBox.hidden = false;
+    placeNotes();
+    words4ai.focus({ preventScroll: true });
+    words4ai.select();
+  };
+  const closeNote = (keep: boolean) => {
+    if (!writing) return;
+    const { char, old, at } = writing, text = words4ai.value.trim();
+    writing = null;
+    noteBox.hidden = true;
+    if (keep && text !== (old?.text ?? "")) desk.writeNote(char, old, text ? { x: at.x, y: at.y, text } : null);
+    placeNotes();
+  };
+  words4ai.addEventListener("blur", () => closeNote(true));
+  words4ai.addEventListener("keydown", (e) => {
+    if (e.isComposing || (e.key !== "Escape" && (e.key !== "Enter" || e.shiftKey))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeNote(e.key === "Enter");
+    svg.focus({ preventScroll: true });
+  });
+  const placeNotes = () => {
+    const { notes } = desk, draft = writing && !writing.old ? [{ ...writing.at, text: "" }] : [], all = [...notes, ...draft], key = JSON.stringify([desk.char, all]);
+    toolButtons.at(-1)!.hidden = !CAN && !desk.marked;
+    if (pinned !== key) {
+      pinned = key;
+      pins.replaceChildren(...all.map((n, i) => h("button", { class: "note-pin", type: "button", title: n.text, "aria-label": `${t("desk.note")} ${i + 1}: ${n.text}`, onclick: () => { if (n.text) openNote(n, n); } }, String(i + 1))));
+    }
+    all.forEach((n, i) => { (pins.children[i] as HTMLElement).style.transform = `translate(${n1(X(n.x))}px, ${n1(Y(n.y))}px)`; });
+    if (!writing) return;
+    const x = X(writing.at.x), y = Y(writing.at.y), w = noteBox.offsetWidth, tall = noteBox.offsetHeight, from = width > 640 ? strip.offsetWidth + 24 : 8;
+    noteBox.style.transform = `translate(${n1(Math.max(from, Math.min(width - w - 8, x - w / 2)))}px, ${n1(y + 12 + tall > height - 8 ? Math.max(8, y - tall - 36) : y + 12)}px)`;
+  };
+  const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, pins, strip, noteBox, note, file), h("div", { class: "draw-foot" }, words, typed));
 
   const pick = (next: Tool) => {
     if (next !== tool) endPen(false);
     stroked = null;
     tool = next;
     toolButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(TOOLS[i]![0] === tool)));
-    svg.dataset.tool = tool;
+    svg.dataset.tool = pins.dataset.tool = tool;
     at = null;
     nothing = false;
     desk.take(tool);
@@ -177,6 +222,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       queued = false;
       if (!shown) return;
       paint();
+      placeNotes();
       paintWords();
     });
   }
@@ -237,6 +283,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       const corners = rim();
       out.push(`<path class="draw-frame" d="M${corners.map((p) => `${n1(X(p.x))} ${n1(Y(p.y))}`).join("L")}Z"/>`, ...corners.map((p) => `<rect class="draw-point is-on" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`), `<path class="draw-target" d="M${n1(width / 2 - 8)} ${n1(height / 2)}h16M${n1(width / 2)} ${n1(height / 2 - 8)}v16"/>`);
     }
+    if (tool === "note") out.push(`<path class="draw-target" d="M${n1(width / 2 - 8)} ${n1(height / 2)}h16M${n1(width / 2)} ${n1(height / 2 - 8)}v16"/>`);
     const stroke = touches.length ? strokeShape(touches, desk.nib, ink()) : null;
     if (stroke) out.push(`<path class="draw-stroke${cut ? " is-cut" : ""}" d="${edge(stroke)}"/>`);
     if (tool === "brush" && at && !touches.length) out.push(`<circle class="draw-nib" cx="${n1(X(at.x))}" cy="${n1(Y(at.y))}" r="${n1((desk.nib / 2) * view.k)}"/>`);
@@ -368,6 +415,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   };
   const start = (e: PointerEvent) => {
     if (drag || !desk.ready) return;
+    const wrote = !!writing;
     svg.focus({ preventScroll: true });
     const p = point(e), first = { x: e.clientX, y: e.clientY };
     if (e.button === 1 || (e.button === 0 && panning)) {
@@ -380,6 +428,11 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (tool === "pen") return penDown(e, p);
     if (tool === "brush") return brushDown(e, p);
     if (tool === "picture") return pictureDown(e, p);
+    if (tool === "note") {
+      // A press beside an open note only closes it.
+      const write = () => { if (!wrote) openNote(null, { x: Math.round(p.x), y: Math.round(p.y) }); };
+      return e.pointerType === "touch" ? swipe(e, write) : begin(e, () => {}, write);
+    }
     const before = desk.drawn;
     if (tool !== "move") {
       const make = tool === "rectangle" ? rectangle : oval, a = place(p, e);
@@ -636,7 +689,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       }
       if (e.altKey) return false;
       const byKey = TOOLS.find(([, k]) => k.toLowerCase() === key);
-      if (byKey) { choose(byKey[0]); return true; }
+      if (byKey && (byKey[0] !== "note" || !toolButtons.at(-1)!.hidden)) { choose(byKey[0]); return true; }
       if (key === "x") { setCut(!cut); return true; }
       if (key === "+" || key === "=") { zoom(1.25); return true; }
       if (key === "-") { zoom(0.8); return true; }
@@ -647,6 +700,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (key === "enter" && pen.length) { endPen(true); return true; }
       if (key === "enter" && desk.ready && focus === svg) {
         const { x, y } = middle();
+        if (tool === "note") { openNote(null, { x, y }); return true; }
         if (tool === "picture" && backdrop.there) { void traceAt({ x, y }, e.shiftKey); return true; }
         if (tool === "rectangle" || tool === "oval") {
           desk.editShapes([...shapes, (tool === "oval" ? oval : rectangle)(ink(), { x: x - 100, y: y - 100 }, { x: x + 100, y: y + 100 })], { shape: shapes.length, spots: [] });
@@ -702,6 +756,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     cutButton.disabled = !desk.drawn.shapes.length;
     if (cut && cutButton.disabled) setCut(false);
     if (!shown) return;
+    if (news === "note" && desk.wanted) return openNote(desk.wanted, desk.wanted);
     if (news === "tool") { if (desk.tool !== tool) pick(desk.tool); restroke(); }
     if (news === "letter") {
       clearTimeout(resting);
@@ -728,7 +783,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     fit();
     draw();
   }).observe(svg);
-  svg.dataset.tool = tool;
+  svg.dataset.tool = pins.dataset.tool = tool;
 
   return {
     el,
@@ -738,7 +793,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (on === shown) return;
       shown = on;
       el.hidden = !on;
-      if (on) { desk.wake(); takeUp(); draw(); } else endPen(false);
+      if (on) { desk.wake(); takeUp(); draw(); } else { closeNote(true); endPen(false); }
     },
   };
 }

@@ -172,7 +172,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     setCurrent(goesOn());
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
-    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.name !== null) add(now);
+    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || before.settings.marks || now.name !== null) add(now);
   });
   const entry = () => list.entries.find((e) => e.id === current);
   // The drawings as they are stored, written out again only once one changes.
@@ -182,8 +182,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     owners.set(now.settings, current);
     const { drawings } = now.settings;
     if (written?.of !== drawings) written = { of: drawings, text: shapesText(drawings) };
-    const file = now.font.local?.fileName, shapes = written.text, versions = entry()?.versions;
-    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(versions && { versions }) }], deleted: [] });
+    const file = now.font.local?.fileName, { marks } = now.settings, shapes = written.text, versions = entry()?.versions;
+    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(marks && { marks }), ...(versions && { versions }) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(() => save(), SAVE_AFTER);
   };

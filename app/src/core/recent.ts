@@ -4,7 +4,8 @@
  * font files are kept beside the list (ui/keptFiles).
  */
 import type { CatalogFont } from "./catalog";
-import { withShapes, type EditorState } from "./editor";
+import { readMarks, type Marks } from "./marks";
+import { withMarks, withShapes, type EditorState } from "./editor";
 import { openLink } from "./link";
 import { t } from "../i18n";
 
@@ -19,6 +20,8 @@ export type RecentEntry = {
   readonly link: string;
   /** The shapes of the letters drawn here (core/shapes), which the link leaves out. */
   readonly shapes?: string;
+  /** Notes and locks for an AI (core/marks). */
+  readonly marks?: Marks;
   /** The name the user gave the font; null keeps the suggestion. */
   readonly name: string | null;
   /** For a font file the user opened, its file name, to ask for it again where the browser no longer has it. */
@@ -52,7 +55,7 @@ const isEntry = (x: unknown): x is RecentEntry => {
  */
 export function entryState(fonts: readonly CatalogFont[], e: RecentEntry): EditorState | null {
   const { state, opened } = openLink(fonts, e.link);
-  return opened.kind === "shared" || opened.kind === "older" ? { ...withShapes(state, e.shapes), name: e.name } : null;
+  return opened.kind === "shared" || opened.kind === "older" ? { ...withMarks(withShapes(state, e.shapes), readMarks(e.marks)), name: e.name } : null;
 }
 
 /**

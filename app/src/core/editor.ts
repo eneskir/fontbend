@@ -14,6 +14,7 @@ import { KERN_RANGE, kernRoom, pairChars, PAIRING, type Pairing } from "./kern";
 import { isPlain, TWEAKABLE, type Tweak } from "./tweak";
 import { italicFont, uprightFont } from "./italic";
 import { FORMATS, type FontSettings } from "./settings";
+import { isMarked, NO_MARKS, type Marks } from "./marks";
 import { readShapes } from "./shapes";
 import { LEADING, ONE_WIDTH, TRACKING, WORD_SPACING, wordShare } from "./spacing";
 import { SUBSET_TEXT_MAX, type Subset } from "./subsets";
@@ -181,6 +182,13 @@ const withDrawings = (state: EditorState, drawings: FontSettings["drawings"], ho
 export function withShapes(state: EditorState, text: string | undefined): EditorState {
   const kept = [...readShapes(text ?? "")].filter(([c]) => c in state.settings.drawings);
   return kept.length ? withDrawings(state, { ...state.settings.drawings, ...Object.fromEntries(kept.map(([c, shapes]) => [c, { ...state.settings.drawings[c]!, shapes }])) }) : state;
+}
+
+/** The notes and locks the user left for an AI. */
+export const marksOf = (state: EditorState): Marks => state.settings.marks ?? NO_MARKS;
+export function withMarks(state: EditorState, marks: Marks): EditorState {
+  const { marks: old, ...settings } = state.settings;
+  return JSON.stringify(old ?? NO_MARKS) === JSON.stringify(marks) ? state : { ...state, settings: isMarked(marks) ? { ...settings, marks } : settings };
 }
 
 /** The room between the two characters of `pair` (core/kern), held inside its range; null gives the font's own back, and so does 0 unless the pair would follow another. */

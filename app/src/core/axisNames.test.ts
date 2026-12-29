@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nameAxes } from "./axisNames";
+import { nameAxes, ownInstances } from "./axisNames";
 import { blankFont } from "./blank";
 import { inter } from "./fixtures";
 import { readNames } from "./names";
@@ -52,4 +52,11 @@ it("leaves a font alone when no added axis is left in it", () => {
   const tables = new Map(readTables(inter)), was = [...tables.values()];
   nameAxes(tables, ["SERF", "wght"].slice(0, 1));
   expect([...tables.values()]).toEqual(was);
+});
+
+it("gives named weights no PostScript name of the font they came from", () => {
+  const fvar = readTables(inter).get("fvar")!, own = ownInstances(fvar), v = view(own), axes = v.getUint16(8), size = v.getUint16(14), start = v.getUint16(4) + axes * v.getUint16(10);
+  expect(own).toHaveLength(fvar.length);
+  if (size === 6 + 4 * axes) for (let i = 1; i <= v.getUint16(12); i++) expect(v.getUint16(start + i * size - 2)).toBe(0xffff);
+  else expect(own).toEqual(fvar);
 });

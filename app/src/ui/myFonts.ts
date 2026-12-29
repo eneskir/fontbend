@@ -175,6 +175,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || (sameWork(now, before) && before.settings.marks) || now.name !== null) add(now);
   });
   const entry = () => list.entries.find((e) => e.id === current);
+  /** Now, and past `e` also where the computer's clock was set back since. */
+  const after = (e: RecentEntry | undefined) => Math.max(Date.now(), (e?.at ?? 0) + 1);
   // The drawings as they are stored, written out again only once one changes.
   let written: { of: object; text: string } | null = null;
   const add = (now: EditorState) => {
@@ -183,7 +185,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     const { drawings } = now.settings;
     if (written?.of !== drawings) written = { of: drawings, text: shapesText(drawings) };
     const file = now.font.local?.fileName, { marks } = now.settings, shapes = written.text, versions = entry()?.versions;
-    list = mergeRecent(list, { entries: [{ id: current, at: Date.now(), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(marks && { marks }), ...(versions && { versions }) }], deleted: [] });
+    list = mergeRecent(list, { entries: [{ id: current, at: after(entry()), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(marks && { marks }), ...(versions && { versions }) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(() => save(), SAVE_AFTER);
   };
@@ -284,7 +286,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const remove = (e: RecentEntry, i: number) => {
     asking = null;
     if (e.id === current) current = null;
-    list = deleteRecent(list, e.id, Date.now());
+    list = deleteRecent(list, e.id, after(e));
     save();
     focusRow(i);
   };
@@ -348,7 +350,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     setVersions(next) {
       if (!entry()) add(store.get());
       // The entry's own settings stay: a font set back to how it was designed keeps those it had.
-      list = mergeRecent(list, { entries: [{ ...entry()!, at: Date.now(), versions: packVersions(next) }], deleted: [] });
+      list = mergeRecent(list, { entries: [{ ...entry()!, at: after(entry()), versions: packVersions(next) }], deleted: [] });
       save();
     },
     ownerOf: (settings) => owners.get(settings) ?? null,

@@ -84,4 +84,19 @@ describe("What an SVG shows", () => {
     expect(of('<g opacity="0"><rect width="5" height="5" opacity="1"/></g>')).toBe(0);
     expect(of('<g fill-opacity="0"><rect width="5" height="5" fill-opacity=".5"/></g>')).toBe(1);
   });
+
+  it("fills a solid shape that comes out of a slanted one, and keeps a hole that touches its edge", () => {
+    const turns = (svg: string) => { const { points, ends } = readOutline(fitOutline(svg, 700)!.outline.d, 1000)!; return areas(points, ends).map(Math.sign); };
+    expect(turns('<path d="M0 0H100L0 100Z"/><rect x="20" y="20" width="60" height="60"/>')).toEqual([-1, -1]);
+    expect(turns('<path d="M0 0H100V100H0ZM0 20H60V80H0Z"/>')).toEqual([-1, 1]);
+    expect(turns('<path d="M50 0A50 50 0 1 0 50 100A50 50 0 1 0 50 0ZM50 2A48 48 0 1 0 50 98A48 48 0 1 0 50 2Z"/>')).toEqual([-1, 1]);
+  });
+
+  it("leaves out what can't be seen, however that is written, and refuses a letter no font holds", () => {
+    const seen = '<rect width="10" height="10"/>', wide = (how: string) => fitOutline(`${seen}<rect x="20" width="50" height="10" ${how}/>`, 700)!.outline.advance;
+    for (const how of ['opacity=" 0 "', 'opacity="0e0"', 'fill="#0000"', 'fill="#00000000"', 'style="opacity:1;opacity:0"', 'style="Opacity : 0"']) expect(wide(how), how).toBe(800);
+    for (const how of ['opacity="0.5"', 'fill="#000"', 'style="opacity:0;opacity:1"']) expect(wide(how), how).toBeGreaterThan(800);
+    expect(() => fitOutline('<rect width="12" height="1"/>', 700)).toThrow("too wide");
+    expect(() => fitOutline(`<path d="M0 0${"L10 10L20 0".repeat(75000)}Z"/>`, 700)).toThrow("too many points");
+  });
 });

@@ -141,7 +141,9 @@ export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
   const forms = (c: string): readonly number[] => {
     const known = seen.get(c), gid = map.get(c.codePointAt(0)!);
     if (known) return known;
-    const all = !gid ? [] : gsub ? [...substitutes(gsub, [gid])] : [gid];
+    // Not the letter's own capital, which an option may put in its place: that one has pairs of its own.
+    const other = [c.toUpperCase(), c.toLowerCase()].filter((o) => o !== c && [...o].length === 1).map((o) => map.get(o.codePointAt(0)!));
+    const all = !gid ? [] : gsub ? [...substitutes(gsub, [gid])].filter((g) => g === gid || !other.includes(g)) : [gid];
     seen.set(c, all);
     return all;
   };

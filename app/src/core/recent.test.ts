@@ -89,4 +89,10 @@ describe("recent fonts", () => {
     expect(entryState(fonts, at("v=9&f=fraunces"))).toBeNull();
     expect(entryState(fonts, at("not a link"))).toBeNull();
   });
+
+  it("keeps a font whose time no calendar has", () => {
+    const back = parseRecent(serializeRecent(list([entry("a", 1e16)])))!;
+    expect(back.entries.map((e) => [e.id, e.at])).toEqual([["a", 0]]);
+    expect(byDay(back.entries, new Date(), String)).toHaveLength(1);
+  });
 });

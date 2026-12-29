@@ -16,8 +16,10 @@ export function caretPair(line: HTMLElement): { readonly pair: string; readonly 
   const range = document.createRange();
   range.setStart(line, 0);
   range.setEnd(sel.anchorNode, sel.anchorOffset);
-  const before = range.toString(), pair = ([...before].at(-1) ?? "") + ([...(line.textContent ?? "").slice(before.length)][0] ?? "");
-  return pairChars(pair) && { pair, node: sel.anchorNode, offset: sel.anchorOffset };
+  // A letter and an accent typed apart are one letter in the font.
+  const before = range.toString(), letters = new Intl.Segmenter(), left = [...letters.segment(before)].at(-1)?.segment ?? "", right = letters.segment((line.textContent ?? "").slice(before.length)).containing(0)?.segment ?? "";
+  const pair = (left + "\n" + right).normalize("NFC").replace("\n", "");
+  return /^\p{M}/u.test(right) || !pairChars(pair) ? null : { pair, node: sel.anchorNode, offset: sel.anchorOffset };
 }
 
 /** The button's and the box's own room: from the letters, and from the edge of the row. */
@@ -96,6 +98,7 @@ export function gapNote(row: HTMLElement, line: HTMLElement, store: Store, desk:
   });
   desk.subscribe((news) => {
     if (news !== "marks") return;
+    if (!desk.asker) sent = false;
     // Taken, so the words are done with; an AI that went away before it did leaves them here.
     if (sent && desk.asker?.say) { sent = false; words.value = ""; }
     if (open) show(); else look();

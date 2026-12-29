@@ -233,6 +233,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     if (offered && !around.offer) throw new Error(`${offered.letter}: several drawings are for them to pick from, while their page is connected; give one`);
     if (JSON.stringify(asked.locked ?? []) !== JSON.stringify(was.locked ?? [])) throw new Error("locked: only the person locks and unlocks letters, on the page");
     const { source: held, kept: drawn } = keepLocked(was, asked), drew = Object.keys((JSON.parse(rest[0]) as Partial<Source>).letters ?? {}), barred = drawn.filter((c) => drew.includes(c));
+    if (offered && was.locked?.includes(offered.letter)) barred.splice(0, barred.length, offered.letter);
     if (barred.length) throw new Error(`${barred.join(" ")}: locked. The person wants the drawing left as it is, and only they unlock it, on the page`);
     const open = Object.keys(held.notes ?? {}).filter((c) => drew.includes(c)), app = await engineOf(around, [was, held].every((s) => s.font === undefined && s.settings === undefined));
     const { source: next, kept: still } = whole ? await app.lockedStill(was, held) : { source: held, kept: [] };
@@ -359,7 +360,8 @@ const UNREAD = { notFound: "no sheet found; all four corner squares must show", 
 type Options = { readonly like?: string; readonly font?: string; readonly letters?: string; readonly text?: readonly string[]; readonly before?: string; readonly o?: string; readonly only?: boolean; readonly weights?: boolean };
 const ONE = ["like", "font", "letters", "before", "o"];
 
-function parted(args: readonly string[]): { readonly words: string[]; readonly options: Options } {
+/** The words of a command and its options, whichever come first. */
+export function parted(args: readonly string[]): { readonly words: string[]; readonly options: Options } {
   const words: string[] = [], text: string[] = [], one: Record<string, string> = {};
   let only = false, weights = false;
   // Every sign is a letter to ask for, - too.

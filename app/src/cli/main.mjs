@@ -114,7 +114,7 @@ async function connect([path, code = "", ...rest]) {
       return console.log(`Their page was closed or reloaded. Go on with ${path}; they see it once the page is back.`);
     }
     // A font drawn from scratch is long, so its file is left to `show` and `letter`.
-    void page.command(["show", path], around(".", root)).then(({ say }) => (say.length > 4000 ? "" : `\n${say}`), () => "")
+    void page.command(["show", path], around(".", root), 4000).then(({ say }) => say && `\n${say}`, () => "")
       .then((shown) => console.log(`Connected. ${path} holds the font they have open. After each answer to them, run wait ${path}: it ends with what they ask on the page.${shown}`));
   });
   const said = await page.connect(code, rest.includes("--open"));

@@ -120,10 +120,12 @@ export function changed(file: string, text: string): { readonly source: Source; 
 
 /** Its place, the lines drawn with it, each in brackets, and its words. */
 const NOTED = new RegExp(String.raw`^(-?[0-9]+),(-?[0-9]+)((?: +\[${LINE}\])*)(?: +(.+))?$`, "s");
+/** Words that begin like a line; the file keeps them apart with one backslash more. */
+const LIKE_LINE = new RegExp(String.raw`^\\*\[${LINE}\]`);
 function marksIn(notes: unknown = {}, locked: unknown = []): Marks {
   if (!isObject(notes) || !Object.values(notes).every((all) => Array.isArray(all) && all.every((n) => typeof n === "string" && NOTED.test(n)))) throw new Error('notes: write { "R": ["520,80 shorter leg"] }');
   if (!Array.isArray(locked) || !locked.every((c) => typeof c === "string" && drawable(c))) throw new Error('locked: write ["a", "n"]');
-  const read = readMarks({ locked, notes: Object.fromEntries(Object.entries(notes as Record<string, string[]>).map(([c, all]) => [c, all.map((n) => { const [, x, y, lines = "", text = ""] = NOTED.exec(n)!; return { x: Number(x), y: Number(y), text, lines: lines.split(/[[\]]/).filter((l) => l.trim()) }; })])) });
+  const read = readMarks({ locked, notes: Object.fromEntries(Object.entries(notes as Record<string, string[]>).map(([c, all]) => [c, all.map((n) => { const [, x, y, lines = "", text = ""] = NOTED.exec(n)!; return { x: Number(x), y: Number(y), text: text.startsWith("\\") && LIKE_LINE.test(text) ? text.slice(1) : text, lines: lines.split(/[[\]]/).filter((l) => l.trim()) }; })])) });
   // One that would be left out must not take the place of what they wrote.
   const lost = Object.entries(notes as Record<string, string[]>).find(([c, all]) => (read.notes[c]?.length ?? 0) !== all.length);
   if (lost) throw new Error(`notes: ${lost[0]}: at most ${NOTES} on a letter, each with words or a line and no farther than ${BEYOND} from it`);
@@ -133,7 +135,7 @@ const DRAWN = new RegExp(String.raw`^[^ ]+ +\[${LINE}\]`);
 export const marksOfSource = (s: Source): Marks => marksIn(s.notes, s.locked);
 /** The marks as the file writes them; a key only for what there is. */
 export const marksText = ({ notes, locked }: Marks): Pick<Source, "notes" | "locked"> => ({
-  ...(Object.keys(notes).length > 0 && { notes: Object.fromEntries(Object.entries(notes).map(([c, all]) => [c, all.map((n) => [`${n.x},${n.y}`, ...(n.lines ?? []).map((l) => `[${l}]`), ...(n.text ? [n.text] : [])].join(" "))])) }),
+  ...(Object.keys(notes).length > 0 && { notes: Object.fromEntries(Object.entries(notes).map(([c, all]) => [c, all.map((n) => [`${n.x},${n.y}`, ...(n.lines ?? []).map((l) => `[${l}]`), ...(n.text ? [LIKE_LINE.test(n.text) ? `\\${n.text}` : n.text] : [])].join(" "))])) }),
   ...(locked.length > 0 && { locked }),
 });
 

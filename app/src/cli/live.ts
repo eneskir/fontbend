@@ -40,6 +40,23 @@ type Answer = { readonly v: number; readonly done: boolean; readonly failed: boo
 /** `theirs`: the font as the page has it now, `held`: as the file has it, by its number. `fonts`: projects that brought a font file. */
 type Page = { readonly line: Line; theirs: Told; held: number; readonly fonts: string[]; readonly waits: Map<number, (a: Answer | null) => void> };
 
+/** What both `a` and `b` changed in the file as it was at `from`, by letter, pair, slider or part. */
+export function clashes(from: string, a: string, b: string): string[] {
+  const was = readSource(from), [mine, theirs] = [a, b].map((text) => {
+    const now = readSource(text), parts = ["letters", "pairs", "axes"] as const, off = (x: unknown, y: unknown) => JSON.stringify(x) !== JSON.stringify(y);
+    return new Set([
+      ...parts.flatMap((p) => Object.keys({ ...was[p], ...now[p] }).filter((k) => off((was[p] as Record<string, unknown> | undefined)?.[k], (now[p] as Record<string, unknown> | undefined)?.[k]))),
+      ...(["name", "settings", "alphabet", "space"] as const).filter((p) => off(was[p], now[p])),
+    ]);
+  }) as [Set<string>, Set<string>];
+  return [...mine].filter((k) => theirs.has(k));
+}
+
+/** Said of a change made for the font they had before. */
+export const ELSEWHERE = "nothing was changed, as this was for the font before; if you mean this one, do it again";
+/** How what is told of another font begins. */
+export const OPENED = "they opened another font";
+
 export function live(given: Around, listen: Listen, heard: (now: Heard, why?: string) => void = () => {}, asked: (text: string, letter: string | null) => void = () => {}) {
   let file = "", who = "AI", code: ReturnType<typeof readCode> = null, until = 0, misses = 0, door: Awaited<ReturnType<Listen>> | null = null;
   /** The file as page and program both had it last, by which a page that comes back is told from another. */
@@ -65,6 +82,15 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     const told = (s: EditorState) => app.projectOf(s.name === unnamed ? { ...s, name: null } : s, false), others: string[] = [];
     for (const v of offered?.versions.slice(1) ?? []) others.push(await told(await app.stateOf(withLetter(readSource(from), offered!.letter, v))));
     return { from, set: await told(state), ...(offered && { char: offered.letter, others }) };
+  };
+  /** The file as a font of theirs came into it. */
+  let fresh: string | null = null;
+  /** Whether the file is an open font as it came, with nothing drawn or spaced. */
+  const untouched = async () => {
+    const now = await text();
+    if (now !== fresh) return false;
+    const { alphabet, letters, pairs, notes, locked } = readSource(now);
+    return !alphabet && !locked?.length && [letters, pairs, notes].every((part) => !Object.keys(part ?? {}).length);
   };
   /** The font as the page has it, made into the file. */
   const begun = async (from: string) => {
@@ -182,9 +208,10 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       said = kept ? [`previous file saved as ${kept}`, ...changes] : changes;
     } catch (e) {
       if (!(e instanceof AnotherFont)) throw e;
-      const kept = await backup();
-      said = [`they opened another font, "${await begun(now)}"; ${file} holds it now, and what was in it is in ${kept}`];
-      both = await text();
+      // Of a font they only looked at, nothing is worth a file.
+      const kept = await untouched() ? "" : `, and what was in it is in ${await backup()}`;
+      said = [`${OPENED}, "${await begun(now)}"; ${file} holds it now${kept}`];
+      both = fresh = await text();
     }
     from.held = v;
     return said;
@@ -206,7 +233,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
         await brought(to);
         to.held = to.theirs.v;
         await begun(to.theirs.project);
-        both = await text();
+        both = fresh = await text();
       }
       if (page !== to) return;
       to.line.send(JSON.stringify({ ok: true, who }));
@@ -260,8 +287,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     };
   };
 
-  /** One step of the AI on that file, and what the person did before it. `writes`: it changes the file, so the page shows it. */
-  const step = <T>(writes: boolean, go: () => Promise<T>, base?: string): Promise<{ readonly said: string; readonly made: T }> => next(async () => {
+  /** One step of the AI on that file, and what the person did before it. `writes`: it changes the file, so the page shows it. `unheard`: the AI is told of it later, by `told`. `at`: the file as the page has it. */
+  const step = <T>(writes: boolean, go: () => Promise<T>, base?: string, unheard = false): Promise<{ readonly said: string; readonly made: T; readonly at: string }> => next(async () => {
     if (page && !page.theirs.project) throw new Error("waiting for their font");
     // Their font goes into the file as soon as they join, over whatever was done there before.
     if (!page && code && both === null) throw new Error(NO_PAGE);
@@ -269,23 +296,34 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     try {
       if (page) said.push(...await relocked());
       said.push(...await theirs(false, base));
-      if (!writes || !page) { const made = await go(); if (page) seen = await text(); return { made, said: told() }; }
+      const elsewhere = () => { if (writes && !base && page && said.some((l) => l.includes(OPENED))) throw new Busy(`${told()}\n${ELSEWHERE}`); };
+      elsewhere();
+      if (!writes || !page) {
+        const known = await text(), made = await go();
+        if (page && !unheard) seen = known;
+        return { made, said: told(), at: writes ? await text() : known };
+      }
       for (let i = 0; i < 3; i++) {
         offered = null;
         const before = await text(), made = await go();
         let set: Awaited<ReturnType<typeof project>>;
         try { await unread(known, before); await settled(before); set = await project(); } catch (e) { await around.write(file, before); throw e; }
-        const came = await show(set);
+        const sent = await text(), came = await show(set), edited = await text() !== sent;
+        // What was saved in the file meanwhile is newer than this step.
+        if (edited && (came === "failed" || came === "late")) throw new Busy(`${told()}\n${file} was saved again while their page took this change, so it stays as it is; look at it, and do this again if it is still wanted`.trim());
         if (came === "failed") { await around.write(file, before); throw new Error("their page could not open the font after this change; the file is as it was before it"); }
         if (came !== "late") {
           said.push(...news.splice(0), ...(came === "silent" ? ["it has not shown this yet"] : []));
           if (offered) picks = offered;
           // What a page that came back told is not read until the next answer.
           if (!base) seen = set.from;
-          return { made, said: told() };
+          return { made, said: told(), at: set.from };
         }
         await around.write(file, before);
         said.push(...await theirs(false, base));
+        elsewhere();
+        const both = base ? [] : clashes(before, sent, await text());
+        if (both.length) throw new Busy(`${told()}\nthey changed ${both.join(" ")} at the same moment, so yours was left out; look at theirs, and do it again only if it is still wanted`);
       }
       if (base) news.push(...new Set(said));
       throw new Busy(`they are changing the font right now; try again in a moment\n${told()}`);
@@ -298,6 +336,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
 
   return {
     around, step,
+    /** The AI has heard of the file as it is. */
+    told: async () => { if (page) seen = await text(); },
     /** Tells the page whether the AI waits for their words, now and when it comes back. */
     asks: (now: Asks) => { if (asks !== now) { asks = now; if (page?.held) page.line.send(JSON.stringify({ asks })); } },
     finish: () => next(async () => { shut(); code = null; leave("stopped"); }),
@@ -312,7 +352,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       if (open && !await around.exists(name)) throw new Error(`${name} does not exist`);
       shut();
       code = read;
-      both = seen = picks = offered = null;
+      both = seen = fresh = picks = offered = null;
       openFile = open;
       unnamed = "";
       file = name;

@@ -84,7 +84,8 @@ export function gapNote(row: HTMLElement, line: HTMLElement, store: Store, desk:
     open = false;
     mark.hidden = button.hidden = box.hidden = true;
   });
-  button.addEventListener("click", () => { open = true; show(); words.focus({ preventScroll: true }); box.scrollIntoView({ block: "nearest" }); });
+  // The words take the focus before the button goes, or the row would seem left.
+  button.addEventListener("click", () => { open = true; box.hidden = false; words.focus({ preventScroll: true }); show(); box.scrollIntoView({ block: "nearest" }); });
   go.addEventListener("click", send);
   words.addEventListener("input", show);
   box.addEventListener("keydown", (e) => {

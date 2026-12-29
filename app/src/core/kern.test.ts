@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogFiles, checksumOk, shaper } from "./fixtures";
-import { kernLetters, kernText, pairSubtables, readKerns, SUBTABLE_MAX } from "./kern";
+import { kernLetters, kernText, pairAsk, pairSubtables, readKerns, SUBTABLE_MAX } from "./kern";
 import { drawnTags, withSynthetic } from "./axis";
 import { blankFont } from "./blank";
 import { readFontFile } from "./open";
@@ -51,5 +51,12 @@ describe("Pair spacing in a font that had no GPOS", () => {
     const kerned = kernLetters(opened.file.bytes, { bA: -40 });
     expect(checksumOk(kerned)).toBe(true);
     expect(() => previewFont(kerned, withSynthetic(opened.file.axes, false), null, drawnTags(withSynthetic(opened.file.axes, false)))).not.toThrow();
+  });
+});
+
+describe("What someone says of a pair, for an AI", () => {
+  it("names both letters, the key in the file and the room now", () => {
+    expect(pairAsk("To", 70, " Too loose ").split("\n")).toEqual(["The space between T and o: Too loose", 'Change only this pair, "pairs": { "To": ... }. It is 70 now; less brings them closer.']);
+    expect(pairAsk('"A', 0, "x")).toContain(JSON.stringify('"A'));
   });
 });

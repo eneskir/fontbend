@@ -32,8 +32,8 @@ export type Selection = { readonly shape: number | null; readonly spots: readonl
 export type News = "letter" | "shapes" | "selection" | "letters" | "tool" | "marks" | "note";
 export type Tool = "move" | "pen" | "brush" | "rectangle" | "oval" | "picture" | "note";
 
-/** A connected AI that takes words from the page: what the button to it says for so many notes, and how they go to it, null while it is at work. */
-export type Asker = { label(notes: number): string; readonly send: (() => void) | null };
+/** A connected AI that takes words from the page: what the button to it says for so many notes, and how they go to it, null while it is at work, as is `say`, which sends other words. */
+export type Asker = { label(notes: number): string; readonly send: (() => void) | null; readonly say: ((text: string) => void) | null };
 
 const NOTHING: Selection = { shape: null, spots: [] };
 /** The room a new letter of the blank alphabet starts with. */

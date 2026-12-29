@@ -111,3 +111,37 @@ function lettersBack(state: EditorState, known: AiLetters): EditorState {
   const { drawings, homes, tweaks } = back.settings, alone = [...new Set([...Object.keys(drawings), ...Object.keys(first.settings.drawings)])].every((c) => same(drawings[c], first.settings.drawings[c]));
   return alone && same(homes, first.settings.homes) && same(tweaks, first.settings.tweaks) ? { ...state, font: first.font, settings: first.settings, name: state.name === last.name ? first.name : state.name } : back;
 }
+
+/** One letter in two to four drawings from the AI, of which the user keeps one; the first is in the font as they come. */
+export type Choice = { readonly char: string; readonly versions: readonly Moment[]; readonly before: Moment; readonly first: EditorState; readonly last: EditorState; readonly done: Readonly<Record<string, readonly Note[]>> };
+
+/** `now` has the first version, each of `others` the next; null where one has no drawing of the letter. */
+export function choiceOf(before: EditorState, now: EditorState, others: readonly EditorState[], c: string): Choice | null {
+  const versions = [now, ...others].map((s) => moment(s, c)), done = without(marksOf(before).notes[c] ?? [], marksOf(now).notes[c] ?? []);
+  return versions.length > 1 && versions.every((v) => v.drawing) ? { char: c, versions, before: moment(before, c), first: before, last: now, done: done.length ? { [c]: done } : {} } : null;
+}
+
+/** Which version the font has, from 0; -1 for another drawing or another font. */
+export const chosen = ({ char, versions, last }: Choice, now: EditorState): number => (sameWork(last, now) ? versions.findIndex((v) => same(v.drawing, now.settings.drawings[char] ?? null)) : -1);
+
+const between = ({ char, first, last }: Choice, before: Moment, after: Moment, done: AiLetters["done"]): AiLetters => ({ first, last, letters: new Map([[char, { before, after }]]), done });
+
+export function choose(state: EditorState, choice: Choice, k: number): EditorState {
+  const at = choice.versions[chosen(choice, state)], to = choice.versions[k];
+  return at && to ? pick(state, between(choice, at, to, {}), choice.char, "after") : state;
+}
+
+/** The letter as it was before the versions came, its notes with it. */
+export function chooseNone(state: EditorState, choice: Choice): EditorState {
+  const at = choice.versions[chosen(choice, state)];
+  return at ? pick(state, between(choice, choice.before, at, choice.done), choice.char, "before") : state;
+}
+
+/** With what the font has now as the AI's version of `c`; without the letter where that is what stood there before, or where the user has `settled` on it. */
+export function revised(known: AiLetters | null, now: EditorState, c: string, settled = false): AiLetters | null {
+  const l = known?.letters.get(c);
+  if (!known || !l) return known;
+  const letters = new Map(known.letters), after = moment(now, c);
+  if (settled || same(l.before.drawing, after.drawing)) letters.delete(c); else letters.set(c, { ...l, after });
+  return letters.size ? { ...known, letters } : null;
+}

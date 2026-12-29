@@ -81,6 +81,8 @@
   "live.did": "{who} 변경: {what}",
   "live.letters.one": "{who} 변경: 글자 {n}개",
   "live.letters.other": "{who} 변경: 글자 {n}개",
+  "live.versions": "{who} 시안 {n}개",
+  "live.keep": "{n}번 사용",
   "live.was": "변경 전",
   "live.is": "변경 후",
   "live.undoAll": "모두 실행 취소",

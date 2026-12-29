@@ -7,14 +7,17 @@
  */
 import { readCode } from "../core/liveCode";
 import { readProject } from "../core/project";
-import { AnotherFont, homesOf, ownOf, type Own } from "./engine";
+import type { EditorState } from "../core/editor";
+import { AnotherFont, homesOf, ownOf, type Own, type Taken } from "./engine";
 import { engineOf, type Around } from "./run";
-import { keepLocked, keepUnread, marksSaid, readSource, writeSource, type Source } from "./source";
+import { drawnLetter, keepLocked, keepUnread, letterText, marksSaid, readSource, writeSource, type LetterText, type Source } from "./source";
 
 export class Busy extends Error {}
 
 /** The steps that change the file, so the page shows them. */
 export const WRITES = ["change", "take", "hand"];
+
+type Picks = { readonly letter: string; readonly versions: readonly LetterText[] };
 
 /** One page, as text both ways. */
 export type Line = { send(text: string): void; close(): void; said: (text: string) => void; gone: () => void };
@@ -43,7 +46,12 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
   let page: Page | null = null, owns: readonly Own[] = [], count = 0, news: string[] = [];
   /** The name the file got for a font that has none on the page yet, which stays so there. */
   let unnamed = "", openFile = false;
-  const around: Around = { ...given, own: () => owns };
+  /** The last versions of a letter the page was given, as the AI wrote them, and those of the step at work. */
+  let picks: Picks | null = null, offered: Picks | null = null;
+  const around: Around = { ...given, own: () => owns, offer: (letter, versions) => {
+    if (!page) throw new Error(`${letter}: several drawings are for them to pick from, and their page is closed; give one`);
+    offered = { letter, versions };
+  } };
   // The page's hello and the AI's steps take turns, so no two write the file at once.
   let turn: Promise<unknown> = Promise.resolve();
   const next = <T>(go: () => Promise<T>): Promise<T> => { const made = turn.then(go); turn = made.catch(() => {}); return made; };
@@ -52,7 +60,9 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
   /** The file as the page takes it. */
   const project = async () => {
     const from = await text(), app = await engineOf(around), state = await app.stateOf(readSource(from));
-    return { from, set: await app.projectOf(state.name === unnamed ? { ...state, name: null } : state, false) };
+    const told = (s: EditorState) => app.projectOf(s.name === unnamed ? { ...s, name: null } : s, false), others: string[] = [];
+    for (const v of offered?.versions.slice(1) ?? []) others.push(await told(await app.stateOf(withLetter(readSource(from), offered!.letter, v))));
+    return { from, set: await told(state), ...(offered && { char: offered.letter, others }) };
   };
   /** The font as the page has it, made into the file. */
   const begun = async (from: string) => {
@@ -120,14 +130,14 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
   };
 
   /** Shows `set` on the page. "late": the person changed something first, which is in `theirs` now. */
-  async function show({ set, from }: { readonly set: string; readonly from: string }, open = false): Promise<"done" | "late" | "failed" | "gone" | "silent"> {
+  async function show({ from, ...sent }: { readonly set: string; readonly from: string; readonly char?: string; readonly others?: readonly string[] }, open = false): Promise<"done" | "late" | "failed" | "gone" | "silent"> {
     const to = page;
     if (!to) return "gone";
     const n = ++count;
     const answer = await new Promise<Answer | null | undefined>((ok) => {
       const late = setTimeout(() => ok(undefined), ANSWER);
       to.waits.set(n, (a) => { clearTimeout(late); ok(a); });
-      to.line.send(JSON.stringify({ n, on: to.held, set, ...(open && { open }) }));
+      to.line.send(JSON.stringify({ n, on: to.held, ...sent, ...(open && { open }) }));
     });
     to.waits.delete(n);
     if (!answer) return answer === null ? "gone" : "silent";
@@ -162,7 +172,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     const { v, project: now } = from.theirs;
     let said: readonly string[];
     try {
-      const current = await text(), { source, changes } = await (await engineOf(around)).take(readSource(base ?? current), now);
+      const current = await text(), { source, changes } = picked(await (await engineOf(around)).take(readSource(base ?? current), now), picks);
       if (joining && readProject(now)?.name === null) unnamed = source.name;
       const kept = joining && changes.length ? await backup() : "";
       both = changes.length ? writeSource(source) : base ?? current;
@@ -257,6 +267,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       said.push(...await theirs(false, base));
       if (!writes || !page) { const made = await go(); if (page) seen = await text(); return { made, said: told() }; }
       for (let i = 0; i < 3; i++) {
+        offered = null;
         const before = await text(), made = await go();
         let set: Awaited<ReturnType<typeof project>>;
         try { await unread(known, before); await settled(before); set = await project(); } catch (e) { await around.write(file, before); throw e; }
@@ -264,6 +275,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
         if (came === "failed") { await around.write(file, before); throw new Error("their page could not open the font after this change; the file is as it was before it"); }
         if (came !== "late") {
           said.push(...news.splice(0), ...(came === "silent" ? ["it has not shown this yet"] : []));
+          if (offered) picks = offered;
           // What a page that came back told is not read until the next answer.
           if (!base) seen = set.from;
           return { made, said: told() };
@@ -277,7 +289,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       // An error of the AI's own says nothing of what they did, so its next answer does.
       if (!(e instanceof Busy)) news.unshift(...said);
       throw e;
-    }
+    } finally { offered = null; }
   });
 
   return {
@@ -294,7 +306,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       if (open && !await around.exists(name)) throw new Error(`${name} does not exist`);
       shut();
       code = read;
-      both = seen = null;
+      both = seen = picks = offered = null;
       openFile = open;
       unnamed = "";
       file = name;
@@ -311,6 +323,19 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     /** Whether `name` is the file the page stands behind, or will. */
     holds: (name: unknown): boolean => name === file && file !== "",
   };
+}
+
+const withLetter = (s: Source, c: string, text: LetterText): Source => ({ ...s, letters: { ...s.letters, [c]: text } });
+
+/** What the person changed, with the version of a letter they took in the words the AI gave it. */
+function picked(taken: Taken, picks: Picks | null): Taken {
+  const { source, changes } = taken, c = picks?.letter ?? "", is = picks && source.letters[c] && drawnLetter(source, c), said = changes.findIndex((l) => l.startsWith(`${c}: `));
+  if (!picks || !is || said < 0) return taken;
+  const at = picks.versions.findIndex((v) => { try { return JSON.stringify(letterText(drawnLetter(withLetter(source, c, v), c)!)) === JSON.stringify(letterText(is)); } catch { return false; } });
+  if (at < 0) return taken;
+  // Letters made of this one were written out from the drawing on the page, so those stay with it.
+  const used = Object.entries(source.letters).some(([o, l]) => o !== c && l.shapes.some((s) => s.replace(/^cut +/, "").split(" ")[0] === `@${c}`));
+  return { source: used ? source : withLetter(source, c, picks.versions[at]!), changes: changes.map((l, i) => (i === said ? `${c}: they have version ${at + 1} now` : l)) };
 }
 
 // A hand edit is already on disk. Apply only what changed on the page since the last shared copy.

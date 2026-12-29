@@ -24,6 +24,6 @@ If your commands run in a sandbox, as in Codex, steps 1 and 2 need the network a
 
 3. "Connected" comes with the contents of my-font.json, their open font. If they are too long to print, `node fontbend.mjs show my-font.json` gives them. A different file that was there is kept beside it as my-font-before.json. Add --open to the line in step 2 only if they want to open your file on the page.
 
-   Ask what they want to change. Change one letter or slider at a time, so that they can follow and undo it. To pipe JSON in, use `change my-font.json -`. Check the result with `look`.
+   Ask what they want to change. Change one letter or slider at a time, so that they can follow and undo it. When they want versions of a letter, give two to four in one change, `{"letters": {"R": [{…}, {…}, {…}]}}`, and they pick one on the page. To pipe JSON in, use `change my-font.json -`. Check the result with `look`.
 
 If the program stops, as when your app ends it after an answer, run step 2 again with the same code within 30 minutes and the page joins again. Later, or once they press Disconnect, ask for a new message.

@@ -75,6 +75,36 @@ describe("the font open on the page", () => {
     expect((await s.call("read", { file: "harbor.json" })).text).not.toContain("On their page");
   }, 60000);
 
+  it("gives the person versions of a letter to pick from, and the AI the one they took, as it wrote it", async () => {
+    const s = setting(), app = await engineOf(s.around), begun = draw(await app.stateOf({ name: "Harbor", font: "inter", letters: {} }), "R");
+    const page = s.page(await app.projectOf(begun, false)), box = (w: number) => ({ advance: w + 50, shapes: [`50,0 50,700 ${w},700 ${w},0`] }), slab = { sides: [40, 40], shapes: ["stroke 90,80 60,0 60,700", "50,0 50,80 300,80 300,0"] };
+    const several = { letters: { R: [box(370), slab, box(390)] } };
+    page.join(await s.connect("harbor.json"));
+    await s.settled(() => page.heard.length > 0);
+    expect((await s.call("change", { file: "harbor.json", set: several })).text).toContain("R: they pick one of 3 on their page");
+    const sent = page.heard[1] as unknown as { set: string; char: string; others: string[] };
+    expect(sent.char).toBe("R");
+    expect(sent.others).toHaveLength(2);
+    expect(JSON.parse(s.text("harbor.json")).letters.R).toEqual(box(370));
+
+    page.change(sent.others[0]!);
+    expect((await s.call("read", { file: "harbor.json" })).text).toContain("R: they have version 2 now");
+    expect(JSON.parse(s.text("harbor.json")).letters.R).toEqual(slab);
+    // One point moved by hand is their own drawing again.
+    const own = await app.openProject(sent.others[1]!), { shapes } = own.settings.drawings.R!, bent = [{ ...shapes![0]!, nodes: shapes![0]!.nodes.map((n, i) => (i ? n : { ...n, y: n.y - 20 })) }];
+    page.change(await app.projectOf(setDrawing(own, "R", { ...drawnOutline({ shapes: bent, advance: 440 })!, shapes: bent }), false));
+    expect((await s.call("read", { file: "harbor.json" })).text).not.toContain("they have version");
+
+    // The next change brings no versions along.
+    await s.call("change", { file: "harbor.json", set: { pairs: { AV: -20 } } });
+    expect(page.heard.at(-1)).not.toHaveProperty("others");
+    for (const [set, says] of [[{ letters: { R: [box(1)] } }, "two to four versions"], [{ letters: { R: [box(370), box(380)], a: [box(370), box(380)] } }, "one letter at a time"], [{ letters: { R: [box(370), { advance: 5, shapes: ["x"] }] } }, "R"]] as const) expect(await s.call("change", { file: "harbor.json", set })).toMatchObject({ isError: true, text: expect.stringContaining(says) as string });
+    page.line.gone();
+    expect(await s.call("change", { file: "harbor.json", set: several })).toMatchObject({ isError: true, text: expect.stringContaining("their page is closed") as string });
+    await s.call("new", { file: "alone.json" });
+    expect(await s.call("change", { file: "alone.json", set: several })).toMatchObject({ isError: true, text: expect.stringContaining("while their page is connected") as string });
+  }, 60000);
+
   it("keeps what the person did while the AI was at work", async () => {
     const s = setting(), app = await engineOf(s.around), begun = await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} });
     let first = true;

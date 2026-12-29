@@ -84,6 +84,8 @@
   "live.did": "Изменено ({who}): {what}",
   "live.letters.one": "Изменено букв ({who}): {n}",
   "live.letters.other": "Изменено букв ({who}): {n}",
+  "live.versions": "Варианты ({who}): {n}",
+  "live.keep": "Оставить {n}",
   "live.was": "До",
   "live.is": "После",
   "live.undoAll": "Отменить всё",

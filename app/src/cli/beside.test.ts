@@ -38,6 +38,16 @@ describe("connect in a terminal", () => {
     expect((await s.onPage()).settings.kerns).toEqual({ AV: -40 });
   }, 60000);
 
+  it("gives them versions of a letter to pick from, and tells which they took", async () => {
+    const s = await setting(), box = (w: number) => ({ advance: w + 50, shapes: [`50,0 50,700 ${w},700 ${w},0`] });
+    expect((await s.command("change", "harbor.json", JSON.stringify({ letters: { R: [box(300), box(340)] } }))).say).toContain("R: they pick one of 2 on their page");
+    const sent = s.heard.at(-1) as unknown as { char: string; others: string[] };
+    expect([sent.char, sent.others.length]).toEqual(["R", 1]);
+    s.change(sent.others[0]!);
+    expect((await s.command("letter", "harbor.json", "R")).say).toContain("On their page: R: they have version 2 now");
+    expect(JSON.parse(s.text("harbor.json")).letters.R).toEqual(box(340));
+  }, 60000);
+
   it("shows what the AI writes into the file by hand, and says when that can't be read", async () => {
     const s = await setting(), theirs = JSON.parse(s.text("harbor.json"));
     await s.put("harbor.json", JSON.stringify({ ...theirs, pairs: { To: -25 } }));

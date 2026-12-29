@@ -45,7 +45,7 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
     /** A command on the file, with what the person did before it. */
     command: (args: readonly string[], around: Around): Promise<Answer & { notice?: string }> => next(async () => {
       await level();
-      const made = await step(WRITES.includes(args[0] ?? ""), () => run(args, { ...around, own: page.around.own! }));
+      const made = await step(WRITES.includes(args[0] ?? ""), () => run(args, { ...around, own: page.around.own!, offer: page.around.offer! }));
       const said = news.splice(0);
       if (!said.length) return made;
       const notice = `On their page: ${said.join("\n")}`;

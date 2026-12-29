@@ -84,6 +84,8 @@
   "live.did": "{who} a modifié : {what}",
   "live.letters.one": "{who} a modifié {n} lettre",
   "live.letters.other": "{who} a modifié {n} lettres",
+  "live.versions": "{who} a dessiné {n} versions",
+  "live.keep": "Garder la {n}",
   "live.was": "Avant",
   "live.is": "Après",
   "live.undoAll": "Tout annuler",

@@ -84,6 +84,8 @@
   "live.did": "{who} mengubah: {what}",
   "live.letters.one": "{who} mengubah {n} huruf",
   "live.letters.other": "{who} mengubah {n} huruf",
+  "live.versions": "{who} menggambar {n} versi",
+  "live.keep": "Pakai {n}",
   "live.was": "Sebelum",
   "live.is": "Sesudah",
   "live.undoAll": "Urungkan semua",

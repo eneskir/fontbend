@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
-import { afterAi, afterUser, keepLocked, pick, sideOf, undoAll } from "./aiLetters";
+import { afterAi, afterUser, choiceOf, choose, chooseNone, chosen, keepLocked, pick, revised, sideOf, undoAll } from "./aiLetters";
 import { parseCatalog } from "./catalog";
 import { marksOf, setAxis, setDrawing, setTweak, startEditing, withMarks, type EditorState } from "./editor";
 import { drawnOutline, type Shape } from "./shapes";
@@ -87,5 +87,41 @@ describe("the letters an AI changed", () => {
     expect(afterAi(null, mine, turned)).toBeNull();
     const locked = withMarks(mine, { notes: {}, locked: ["R"] });
     expect(keepLocked(locked, { ...mine, settings: { ...mine.settings, homes: {} } }).settings.homes).toEqual(mine.settings.homes);
+  });
+});
+
+describe("versions of one letter", () => {
+  const note = { x: 1, y: 2, text: "three ideas" }, before = withMarks(mine, { notes: { R: [note] }, locked: [] });
+  const [one, two, three] = [200, 300, 400].map((x) => withMarks(draw(before, "R", x), { notes: {}, locked: [] })) as [EditorState, EditorState, EditorState], choice = choiceOf(before, one, [two, three], "R")!;
+
+  it("go from one to another and back to the letter before them, its note too", () => {
+    expect(chosen(choice, one)).toBe(0);
+    const at = choose(one, choice, 2);
+    expect(chosen(choice, at)).toBe(2);
+    expect(at.settings).toEqual(three.settings);
+    expect(chooseNone(choose(at, choice, 1), choice).settings).toEqual(before.settings);
+  });
+
+  it("leave what the user set meanwhile, and end once they draw on the letter", () => {
+    const wide = setTweak(one, "R", { width: 110, spacing: 0 } as never), at = choose(wide, choice, 1);
+    expect(at.settings.tweaks).toEqual(wide.settings.tweaks);
+    const own = draw(at, "R", 350);
+    expect(chosen(choice, own)).toBe(-1);
+    expect(choose(own, choice, 0)).toBe(own);
+    expect(chooseNone(own, choice)).toBe(own);
+    expect(chosen(choice, { ...one, work: {} })).toBe(-1);
+  });
+
+  it("work for a letter the font had no drawing of", () => {
+    const bare = choiceOf(inter, draw(inter, "s", 200), [draw(inter, "s", 300)], "s")!;
+    expect(chooseNone(draw(inter, "s", 200), bare).settings.drawings.s).toBeUndefined();
+    expect(choiceOf(inter, inter, [inter], "s")).toBeNull();
+  });
+
+  it("count as the AI's version of the letter among its other changes, until the user has settled on one", () => {
+    const now = draw(one, "a", 200), known = afterAi(null, before, now)!, at = choose(now, choice, 1), next = revised(known, at, "R")!;
+    expect(sideOf(next, at, "R")).toBe("after");
+    expect([...revised(next, at, "R", true)!.letters.keys()]).toEqual(["a"]);
+    expect([...revised(next, chooseNone(at, choice), "R")!.letters.keys()]).toEqual(["a"]);
   });
 });

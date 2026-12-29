@@ -19,7 +19,7 @@ vi.mock("./dom", () => ({
 vi.mock("./menu", () => ({ menuButton: () => ({ addEventListener() {}, querySelector() {} }) }));
 vi.mock("./open", () => ({ MB: () => "1 MB" }));
 vi.mock("./opened", () => ({ allFonts: (c: { fonts: unknown }) => c.fonts, fileOf: () => null }));
-vi.mock("./effectFace", () => ({}));
+vi.mock("./effectFace", () => ({ keepThumbs: () => {} }));
 vi.mock("./faces", () => ({}));
 vi.mock("./drawn", () => ({}));
 

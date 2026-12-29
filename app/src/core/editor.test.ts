@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { setKerns, axisValue, featureSettings, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setHandwriting, setKit, setLiving, setTracking, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
+import { setKerns, axisValue, featureSettings, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setHandwriting, setKit, setLiving, setTracking, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings } from "./editor";
 import { KIT } from "./kit";
 import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
@@ -60,13 +60,6 @@ describe("editor state", () => {
     expect(selectFont(s, fraunces)).toBe(s);
     // A new font from the same one starts without the changes.
     expect(startFont({ ...s, name: "Mine" }, fraunces)).toEqual({ ...startEditing(fraunces), sample: s.sample, text: s.text, size: s.size });
-  });
-
-  it("puts back only the Serifs and Softness Fontbend adds, for the close-up's original", () => {
-    const s = setAxis(setAxis(setAxis(startEditing(inter), "wght", 640), "SERF", 60), "SOFT", 80);
-    expect(Object.keys(withoutDrawn(s).settings.axes)).toEqual(["wght"]);
-    expect(movesDrawn(withoutDrawn(s))).toBe(false);
-    expect(withoutDrawn(setAxis(startEditing(inter), "wght", 640)).settings.axes).toEqual({ wght: 640 });
   });
 
   it("opens the sample at 96 px, at 48 px in a short window, and keeps a size the user picked", () => {

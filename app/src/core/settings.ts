@@ -8,6 +8,7 @@ import { readTweaks, tweakText, type Tweaks } from "./tweak";
 import { kitText, readKit, type Kit } from "./kit";
 import { drawingsText, readDrawings, type Drawings } from "./draw";
 import { homesText, readHomes, type Homes } from "./drawnWeight";
+import { lastRead } from "./lastRead";
 import { kernText, readKerns, type Kerns, type Pairing } from "./kern";
 import { effectText, readEffect, type Effect } from "./effects";
 import { codingText, readCoding, type Coding } from "./coding";
@@ -90,9 +91,17 @@ const AXIS = "axis.";
 export const axisField = (tag: string): string => (RESERVED.has(tag) ? AXIS + tag : tag);
 const WHOLE = /^-?\d+$/;
 
+const drawingsOf = lastRead(readDrawings);
+/** The drawings' field as it stands in a link, made once: every step of a slider makes a link of the same ones. */
+let escaped: { readonly of: FontSettings["drawings"]; readonly text: string } | null = null;
+function drawingsField(of: FontSettings["drawings"]): string {
+  if (escaped?.of !== of) { const dr = drawingsText(of); escaped = { of, text: dr && `&${new URLSearchParams({ dr })}` }; }
+  return escaped.text;
+}
+
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
 export function encodeSettings(s: FontSettings): string {
-  const p = new URLSearchParams();
+  let p = new URLSearchParams();
   p.set("v", String(s.schemaVersion));
   p.set("f", s.source.kind === "catalog" ? s.source.id : `local:${s.source.sha256}`);
   if (s.italic) p.set("it", "1");
@@ -108,7 +117,8 @@ export function encodeSettings(s: FontSettings): string {
   put("mix", mixText(s.mix));
   if (s.kit) p.set("kit", kitText(s.kit));
   put("tw", tweakText(s.tweaks));
-  put("dr", drawingsText(s.drawings));
+  const first = `${p}${drawingsField(s.drawings)}`;
+  p = new URLSearchParams();
   put("dw", homesText(s.homes, s.drawings));
   put("kn", kernText(s.kerns));
   put("kg", (s.pairing.accents ? (p.has("kn") ? "a" : "") : p.has("kn") ? "" : "n") + (s.pairing.even ? "e" : ""));
@@ -123,7 +133,7 @@ export function encodeSettings(s: FontSettings): string {
   p.set("sub", s.subset);
   if (s.subset === "text") p.set("subt", s.subsetText);
   p.set("out", s.formats.join(","));
-  return p.toString();
+  return `${first}&${p}`;
 }
 
 /** Reads text from a link or from history. Anything it does not understand is an error, never a guess. */
@@ -182,7 +192,7 @@ export function decodeSettings(text: string): Decoded {
 
   const numbers = p.get("kit"), kit = numbers === null ? null : readKit(numbers);
   if (numbers !== null && !kit) return err(`bad alphabet ${numbers}`);
-  const drawings = readDrawings(p.get("dr") ?? "");
+  const drawings = drawingsOf(p.get("dr") ?? "");
   if (!drawings) return err("bad drawings");
   const homes = readHomes(p.get("dw") ?? "");
   if (!homes || Object.keys(homes).some((c) => !(c in drawings))) return err(`bad weights of drawings ${p.get("dw")}`);

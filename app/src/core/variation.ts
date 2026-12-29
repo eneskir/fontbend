@@ -175,10 +175,10 @@ export function deltasFor(t: Tuple, glyph: Glyph): [number[], number[]] {
   t.points.forEach((p, i) => { if (p < n) { dx[p] = t.dx[i]!; dy[p] = t.dy[i]!; touched[p] = true; } });
   let first = 0;
   for (const last of glyph.ends) {
-    const ring = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-    const set = ring.filter((i) => touched[i]);
+    const set: number[] = [];
+    for (let i = first; i <= last; i++) if (touched[i]) set.push(i);
     const next = (i: number) => (i === last ? first : i + 1);
-    if (set.length === 1) for (const i of ring) { dx[i] = dx[set[0]!]!; dy[i] = dy[set[0]!]!; }
+    if (set.length === 1) for (let i = first; i <= last; i++) { dx[i] = dx[set[0]!]!; dy[i] = dy[set[0]!]!; }
     else if (set.length > 1) {
       set.forEach((a, j) => {
         const b = set[(j + 1) % set.length]!;

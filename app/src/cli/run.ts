@@ -315,7 +315,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   }
   if (command === "check") {
     const tight: Record<string, Parameters<Less>[0][]> = {}, shapes = Object.fromEntries(Object.keys(source.letters).map((c) => [c, drawnLetter(source, c, (corner) => { if (corner.got < corner.asked * 0.9) (tight[c] ??= []).push(corner); })!.shapes]));
-    const found = check(bytes, await around.shaper(), shapes, tight, [...`ßẞæÆœŒþÞðŋŊ${source.alphabet ? "" : "łŁđĐøØħĦŧŦ"}@#%&€£$¥+*?!/`].filter((c) => charsOf(bytes).has(c.codePointAt(0)!)));
+    const has = charsOf(bytes), found = check(bytes, await around.shaper(), shapes, tight, [...`ßẞæÆœŒþÞðŋŊ${source.alphabet ? "" : "łŁđĐøØħĦŧŦ"}@#%&€£$¥+*?!/`].filter((c) => has.has(c.codePointAt(0)!)));
     // Characters a setting leaves out are not lacking in the font.
     const sub = new URLSearchParams(source.settings).get("sub"), left = sub && sub !== "all" ? `; "sub=${sub}" in its settings leaves some out, "sub=all" keeps every one` : "";
     return { say: found.length ? found.map((f) => `${f.kind} ${f.of}: ${f.say}${f.kind === "missing" ? left : ""}`).join("\n") : "nothing stands out", data: found };

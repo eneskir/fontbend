@@ -4,6 +4,7 @@
  * and the latest opens again when Fontbend does. New font below the list starts another, from the
  * font list or from a file.
  */
+import { BLANK_SHA256 } from "../core/blank";
 import type { Catalog } from "../core/catalog";
 import { axisValue, drawnNow, featureSettings, movesDrawn, pictured, sameWork, variationSettings, type EditorState } from "../core/editor";
 import { projectName, FAMILY_MAX } from "../core/download";
@@ -18,10 +19,10 @@ import type { Store } from "../store";
 import { h, listStep } from "./dom";
 import { drawnSettings } from "./drawn";
 import { drawnFamily, loadPreview, previewFamily, startedLoad } from "./faces";
-import { effectThumb } from "./effectFace";
+import { effectThumb, keepThumbs } from "./effectFace";
 import { menuButton } from "./menu";
 import { MB } from "./open";
-import { allFonts, fileOf as ownFile } from "./opened";
+import { allFonts } from "./opened";
 import { currentLang, t } from "../i18n";
 
 const KEY = "fontbend.recent";
@@ -67,8 +68,8 @@ export type MyFonts = {
   openId(id: string): boolean;
   /** When an entry last changed, in any tab. */
   changedAt(id: string): number;
-  /** How many entries the list shows. */
-  count(): number;
+  /** Whether the list shows a font. */
+  any(): boolean;
   /** Whether an entry was made from the font file with this SHA-256. */
   uses(sha256: string): boolean;
   /** The user's own font files the entries are made from, the latest entry's first. */
@@ -126,13 +127,23 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
 
   const stateOf = (e: RecentEntry) => entryState(allFonts(catalog), e);
   // A font file's entry whose file isn't open: the browser no longer has it, so the user chooses it again.
-  const fileOf = (e: RecentEntry) => { const d = decodeSettings(e.link); return d.ok && d.settings.source.kind === "local" ? d.settings.source.sha256 : null; };
+  const filesOf = new WeakMap<RecentEntry, string | null>();
+  const fileOf = (e: RecentEntry): string | null => {
+    let file = filesOf.get(e);
+    if (file === undefined) {
+      // A font of the list needs no more than a look at its link.
+      const d = new URLSearchParams(e.link).get("f")?.startsWith("local:") ? decodeSettings(e.link) : null;
+      filesOf.set(e, file = d?.ok && d.settings.source.kind === "local" ? d.settings.source.sha256 : null);
+    }
+    return file;
+  };
   const listed = () => list.entries.flatMap((e): { e: RecentEntry; s: EditorState | null }[] => { const s = stateOf(e); return s || fileOf(e) ? [{ e, s }] : []; });
 
-  const open = (e: RecentEntry) => {
+  /** `ready`: the entry's state where it was just read, which a change saved now may replace. */
+  const open = (e: RecentEntry, ready?: EditorState | null) => {
     // A change still to be saved belongs to the entry on screen; another tab may have changed that one, or this one, meanwhile.
-    if (saving) { save(); e = list.entries.find((x) => x.id === e.id) ?? e; }
-    const s = stateOf(e);
+    if (saving) { save(); ready = null; e = list.entries.find((x) => x.id === e.id) ?? e; }
+    const s = ready ?? stateOf(e);
     if (!s) return;
     opening = true;
     current = e.id;
@@ -144,6 +155,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     opened();
     render();
   };
+
+  const tryOpen = (e: RecentEntry) => { const s = stateOf(e); if (s) open(e, s); return s !== null; };
 
   /** `on`: the state the entry being edited was last in, where the page has gone on to another. */
   const save = (on?: EditorState["settings"]) => {
@@ -315,6 +328,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
 
   // Drawn only while the tab shows, so fonts load only for a user who looks.
   function render() {
+    keepThumbs(new Set(list.entries.map((e) => e.link)));
     if (view.hidden) return;
     note.hidden = true;
     if (!storage) {
@@ -338,8 +352,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   return {
     view,
     render,
-    openLatest() { const e = list.entries.find((x) => stateOf(x)); if (e) open(e); return e !== undefined; },
-    openFor(sha256) { const e = list.entries.find((x) => fileOf(x) === sha256 && stateOf(x)); if (e) open(e); return e !== undefined; },
+    openLatest: () => list.entries.some(tryOpen),
+    openFor: (sha256) => list.entries.some((e) => fileOf(e) === sha256 && tryOpen(e)),
     save: () => save(),
     detach() { if (saving) save(); setCurrent(null); },
     keep() { if (!current) { add(store.get()); render(); } },
@@ -355,11 +369,11 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     },
     ownerOf: (settings) => owners.get(settings) ?? null,
     own: (settings, id) => void owners.set(settings, id),
-    files: () => list.entries.flatMap((e) => ownFile(e.link) ?? []),
+    files: () => list.entries.flatMap((e) => { const file = fileOf(e); return file && file !== BLANK_SHA256 ? [file] : []; }),
     uses: (sha256) => list.entries.some((e) => fileOf(e) === sha256),
     currentId: () => current,
     changedAt: (id) => list.entries.find((e) => e.id === id)?.at ?? 0,
-    openId(id) { const e = list.entries.find((x) => x.id === id); if (e && stateOf(e)) { open(e); return true; } return false; },
-    count: () => (storage ? listed().length : 0),
+    openId: (id) => list.entries.some((e) => e.id === id && tryOpen(e)),
+    any: () => storage !== null && list.entries.some((e) => fileOf(e) !== null || stateOf(e) !== null),
   };
 }

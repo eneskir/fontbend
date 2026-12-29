@@ -261,7 +261,10 @@ export function match(ink: Ink, shapes: ReturnType<typeof told>, fonts: readonly
   return first.map((f, i) => {
     if (i >= AGAIN) return { id: f.of.id, ...f.starts[0]! };
     // Read again: what the first look read of every font would fill the memory over hundreds of them.
-    const at = measure(cells, f.of.font), axes = moving(f.of.axes), far = (v: Record<string, number>) => axes.reduce((sum, a) => sum + Math.abs((v[a.tag] ?? a.default) - a.default) / (a.max - a.min), 0) * PULL;
+    const off = measure(cells, f.of.font), axes = moving(f.of.axes), known = new Map<string, number | null>();
+    // The ways from several starts meet, so each place is measured once.
+    const at = (v: Record<string, number>) => { const key = axes.map((a) => v[a.tag] ?? a.default).join(); if (!known.has(key)) known.set(key, off(v)); return known.get(key)!; };
+    const far = (v: Record<string, number>) => axes.reduce((sum, a) => sum + Math.abs((v[a.tag] ?? a.default) - a.default) / (a.max - a.min), 0) * PULL;
     const ends = f.starts.map((start) => {
       let { values } = start, cost = start.off + far(values);
       for (const step of [0.2, 0.1, 0.05, 0.025, 0.0125]) for (let round = 0, moved = true; moved && round < 4; round++) {

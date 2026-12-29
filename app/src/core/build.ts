@@ -21,6 +21,8 @@ import { drawAxes } from "./previewFont";
 import type { AxisSetting } from "./settings";
 import { stretchFont } from "./stretch";
 import { subsetCodePoints, type Subset } from "./subsets";
+import { BLANK_CHARS, openSlots } from "./blank";
+import { codePoints } from "./cmap";
 import { readTables, view, writeFont } from "./sfnt";
 import { mergeStacked } from "./stacked";
 import { slant, transformFont, type Shear } from "./transform";
@@ -150,6 +152,8 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
   if (!isWholeFont(source.original, source.axes.length > 0)) throw new BuildError("FONT_DAMAGED", "The font file arrived damaged. Reload the page and try again.");
   /** Whether its letters and its space are all as wide, asked once a space is to change. */
   let columns: boolean | null = null;
+  /** The boxes of an alphabet begun empty that are still to draw. */
+  let slots: ReadonlySet<number> | null = null;
   /** The font to pin, by the axes drawn on it, and the same stretched once needed. */
   const bases = new Map<string, { readonly font: Uint8Array; stretched: Uint8Array | null; dotted: Uint8Array | null | undefined; lifts?: boolean }>();
   return (settings, names, subset = "all", look = {}, subsetText = "", drawnChars = "") => {
@@ -205,7 +209,10 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const map = drawnMap(base, mapped);
     const font = map ? attempt(() => transformFont(base, map)) : base;
 
-    const instance = attempt(() => hb.instance(font, pins, ranges, subsetCodePoints(subset, subsetText, drawnChars)));
+    // A letter not drawn yet is left out, so that a program shows it in another font and not as a box. With none drawn, the boxes are all there is.
+    const open = (slots ??= openSlots(source.original)), asked = subsetCodePoints(subset, subsetText, drawnChars);
+    const chars = open.size && open.size < BLANK_CHARS.length ? (asked ?? [...codePoints(readTables(source.original).get("cmap")!)]).filter((c) => !open.has(c)) : asked;
+    const instance = attempt(() => hb.instance(font, pins, ranges, chars));
     const read = readTables(instance);
     // A font of one drawing (core/seed) left as drawn keeps its empty variation tables; they go.
     if (read.has("fvar") && view(read.get("fvar")!).getUint16(8) === 0) for (const tag of ["fvar", "gvar", "avar", "STAT"]) read.delete(tag);

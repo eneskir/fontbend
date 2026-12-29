@@ -6,7 +6,9 @@
  */
 import { writeCmap } from "./draw";
 import { encodeSimple } from "./transform";
-import type { Glyph } from "./glyf";
+import { glyphMap } from "./cmap";
+import { outline, type Glyph } from "./glyf";
+import { readTables } from "./sfnt";
 import type { Heights } from "./metrics";
 
 /** The slots: capitals and small letters with Turkish's own, figures, then the punctuation a first line needs. */
@@ -70,6 +72,17 @@ export function sfnt(tables: ReadonlyMap<string, Uint8Array>): Uint8Array {
   });
   w.setUint32(placed[tags.indexOf("head")]! + 8, (0xb1b0afba - sum(out)) >>> 0);
   return out;
+}
+
+/** The characters of a font that are still the blank alphabet's empty boxes; none in any other font. */
+export function openSlots(font: Uint8Array): ReadonlySet<number> {
+  const tables = readTables(font), cmap = tables.get("cmap"), same = (gid: number, b: Glyph) => {
+    const g = outline(tables, gid);
+    return g?.points.length === b.points.length && g.points.every((p, i) => p.on && p.x === b.points[i]!.x && p.y === b.points[i]!.y);
+  };
+  if (!cmap || !tables.has("glyf") || !same(0, box(SLOT, CAP))) return new Set();
+  const map = glyphMap(cmap);
+  return new Set([...BLANK_CHARS].filter((c) => { const gid = map.get(c.charCodeAt(0)); return gid !== undefined && same(gid, box(SLOT, heightOf(c))); }).map((c) => c.charCodeAt(0)));
 }
 
 /** The blank alphabet's TrueType bytes: .notdef, the space, then a slot for each of BLANK_CHARS. */

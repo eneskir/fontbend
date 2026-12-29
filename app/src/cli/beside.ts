@@ -15,7 +15,7 @@ const AGAIN_SAID = "Do it, then run wait again.";
 const wordsOf = ({ text, letter }: Asked) => `They ask${letter ? `, with ${letter} open` : ""}: ${text}`;
 
 export function beside(file: string, who: string, given: Around, listen: Listen, heard: (now: Heard, why?: string) => void) {
-  let failed: string | null = null;
+  let failed: string | null = null, why = "";
   let on = false, last: string | null = null, news: string[] = [];
   // One at a time: a command never takes its own change for one the AI wrote by hand.
   let turn: Promise<unknown> = Promise.resolve();
@@ -42,7 +42,7 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
     waits = null;
     quiet(WORKS);
     // Their font as it was when they asked comes into the file first.
-    void next(async () => { await level(); if (!to || !deaf.has(to)) await page.told(); }).catch(() => {}).then(() => {
+    void next(async () => { await level(); if (!to || !deaf.has(to)) await page.told(); }).catch((e: Error) => { news.push(e instanceof Busy ? e.message : `${file} lacks their last changes: ${e.message}`); }).then(() => {
       if (to && deaf.has(to)) {
         asked.unshift(...all);
         return waits ? give() : quiet(AGAIN);
@@ -62,12 +62,12 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
   const level = async () => {
     if (!on) return;
     const now = await text(), byHand = last !== null && now !== last;
-    if (now === failed) return;
+    if (now === failed) { if (!news.includes(why)) news.push(why); return; }
     failed = null;
     try { await step(byHand, async () => {}, byHand ? last! : undefined, true); } catch (e) {
       if (e instanceof Busy) throw e;
       if (!byHand) throw e;
-      news.push(`${file} was edited, but their page does not show it: ${(e as Error).message}`);
+      news.push(why = `${file} was edited, but their page does not show it: ${(e as Error).message}`);
       failed = now;
     }
   };
@@ -92,12 +92,13 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
       if (works) quiet(WORKS);
       // Their page has the font; an older project over it would undo what they do there.
       const command = parted(args).words[0] ?? "";
-      if (command === "take" && on) throw new Error(`${file} is the font on their page, which has what they changed already; they open a project there themselves`);
+      if (command === "take") throw new Error(`${file} is the font on their page, which has what they changed already; they open a project there themselves`);
       await level();
       const writes = WRITES.includes(command);
       if (writes && news.some((l) => l.includes(OPENED))) throw new Busy(`On their page: ${[...told(), ELSEWHERE].join("\n")}`);
-      const made = await step(writes, () => run(args, { ...around, own: page.around.own!, offer: page.around.offer! }));
+      const made = await step(writes, () => run(args, { ...around, own: page.around.own!, offer: page.around.offer! }), undefined, most !== Infinity);
       if (made.say.length > most) return { ...made, say: "" };
+      if (most !== Infinity) await page.told();
       const said = [...told(), ...asked.splice(0).map(wordsOf)];
       if (!said.length) return made;
       const notice = `On their page: ${said.join("\n")}`;

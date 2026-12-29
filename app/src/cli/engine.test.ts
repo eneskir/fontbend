@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import data from "../catalog.json";
 import { parseCatalog, type FontFile } from "../core/catalog";
 import { catalogFiles } from "../core/fixtures";
-import { setAxis, setDrawing, setKern, setKit, setPairing, setWordSpacing, type EditorState } from "../core/editor";
+import { setAxis, setDrawing, setKern, setOneWidth, startEditing, setKit, setPairing, setWordSpacing, type EditorState } from "../core/editor";
 import { loadInstancer, type Instancer } from "../core/harfbuzz";
 import { drawnOf, KITS } from "../core/kit";
 import { lettersOf } from "../core/letters";
-import { readTables, view } from "../core/sfnt";
+import { openedFont, readFontFile } from "../core/open";
+import { readTables, view, writeFont } from "../core/sfnt";
 import { drawnOutline } from "../core/shapes";
 import { charsOf, engine, pathIn } from "./engine";
 import { readSource, writeSource, type Source } from "./source";
@@ -198,4 +199,22 @@ describe("what a person changed on the page", () => {
     expect(top(sign("Á", {}))).toBeGreaterThan(780);
     expect(sign("à", {})).toEqual(plain("à", {}));
   }, 60000);
+
+  it("keeps pairs off accented letters where they turned that off, also after the AI's next change", async () => {
+    const { source: made, changes } = await back(own, (s) => setPairing(s, { accents: false }));
+    expect(changes).toEqual(["pairs hold for accented letters: true -> false"]);
+    const next = await app.stateOf(readSource(writeSource({ ...made, pairs: { ...made.pairs, To: -10 } })));
+    expect(next.settings.pairing.accents).toBe(false);
+    expect((await back(made, (s) => setPairing(s, { accents: true }))).source.settings).toBeUndefined();
+  });
+
+  it("joins with a font of their own that has changes, and tells its mono slider from one width for all", async () => {
+    const inter = catalogFiles.find(([n]) => n.startsWith("inter."))![1], tables = readTables(inter), fvar = tables.get("fvar")!.slice();
+    fvar.set(new TextEncoder().encode("mono"), view(fvar).getUint16(4));
+    const bytes = writeFont(inter, new Map(tables).set("fvar", fvar)), opened = await readFontFile(bytes, async (b) => b);
+    if (!opened.ok) throw new Error("not read");
+    const font = openedFont(opened.file, { sha256: "1".repeat(64), fileName: "Own.ttf", url: "", oflTemplate: "" }), theirs = engine({ fonts, read, instancer, own: [{ font, bytes }] });
+    const set = setOneWidth(setAxis(startEditing(font), "mono", 20), true), made = await theirs.sourceOf(await theirs.projectOf(set, false)), again = await theirs.stateOf(readSource(writeSource(made)));
+    expect([again.settings.axes, again.settings.oneWidth]).toEqual([{ mono: 20 }, true]);
+  });
 });

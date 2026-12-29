@@ -8,7 +8,7 @@ import type { Drawing } from "./draw";
 import type { Kerns } from "./kern";
 import { NOTES, withNotes, without, type Note } from "./marks";
 import { bringBack, marksOf, sameWork, withMarks, setDrawing, setTweak, type EditorState } from "./editor";
-import { baseFont } from "./mixing";
+import { baseFont, withOwn } from "./mixing";
 import type { FontSettings } from "./settings";
 import type { Tweak } from "./tweak";
 
@@ -47,7 +47,10 @@ export const keepLocked = (before: EditorState, now: EditorState): EditorState =
 function withTheirs({ first, last }: AiLetters, before: EditorState): EditorState {
   const theirs = (Object.keys({ ...last.settings, ...before.settings }) as (keyof FontSettings)[]).filter((k) => !OF_LETTERS.includes(k) && !same(last.settings[k], before.settings[k]));
   if (!theirs.length && before.name === last.name) return first;
-  return { ...first, name: before.name === last.name ? first.name : before.name, settings: { ...first.settings, ...Object.fromEntries(theirs.map((k) => [k, before.settings[k]])) } };
+  const settings: FontSettings = { ...first.settings, ...Object.fromEntries(theirs.map((k) => [k, before.settings[k]])), kerns: pairsBack(before.settings.kerns, first.settings.kerns, last.settings.kerns) };
+  // The font that knows the fonts their letters come from.
+  const from = (["mix", "scripts", "living"] as const).some((k) => theirs.includes(k)) ? before.font : first.font;
+  return { ...first, font: withOwn(from, settings), name: before.name === last.name ? first.name : before.name, settings };
 }
 
 /** With one more change by the AI; null when no letter has two versions. A letter new to an empty font has none to go back to. */
@@ -112,9 +115,10 @@ const pairsBack = (now: Kerns, first: Kerns, last: Kerns): Kerns =>
 function lettersBack(state: EditorState, known: AiLetters): EditorState {
   const { first, last } = known, back = [...known.letters.keys()].reduce((s, c) => pick(s, known, c, "before"), state);
   const untouched = (Object.keys(last.settings) as (keyof FontSettings)[]).every((k) => OF_LETTERS.includes(k) || same(state.settings[k], last.settings[k]));
-  if (!untouched) return { ...back, settings: { ...back.settings, kerns: pairsBack(state.settings.kerns, first.settings.kerns, last.settings.kerns) } };
+  const kerns = pairsBack(state.settings.kerns, first.settings.kerns, last.settings.kerns), partly = { ...back, font: withOwn(back.font, { kerns }), settings: { ...back.settings, kerns } };
+  if (!untouched) return partly;
   const { drawings, homes, tweaks } = back.settings, alone = [...new Set([...Object.keys(drawings), ...Object.keys(first.settings.drawings)])].every((c) => same(drawings[c], first.settings.drawings[c]));
-  return alone && same(homes, first.settings.homes) && same(tweaks, first.settings.tweaks) ? { ...state, font: first.font, settings: first.settings, name: state.name === last.name ? first.name : state.name } : back;
+  return alone && same(homes, first.settings.homes) && same(tweaks, first.settings.tweaks) ? { ...state, font: first.font, settings: first.settings, name: state.name === last.name ? first.name : state.name } : partly;
 }
 
 /** One letter in two to four drawings from the AI, of which the user keeps one; the first is in the font as they come. */

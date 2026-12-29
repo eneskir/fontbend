@@ -86,6 +86,8 @@ export const FORMATS = ["ttf", "woff2", "otf", "ufo", "line"] as const;
 const RESERVED = new Set(["v", "f", "it", "opt", "trk", "wsp", "lh", "mix", "kit", "tw", "dr", "dw", "kn", "kg", "live", "code", "fill", "tf", "mono", "add", "lvl", "fx", "sub", "subt", "out"]);
 /** Stands before an axis of a font whose name is one of the keys. */
 const AXIS = "axis.";
+/** The link's key for the axis `tag`. */
+export const axisField = (tag: string): string => (RESERVED.has(tag) ? AXIS + tag : tag);
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -96,7 +98,7 @@ export function encodeSettings(s: FontSettings): string {
   if (s.italic) p.set("it", "1");
   for (const tag of Object.keys(s.axes).sort()) {
     const v = s.axes[tag]!;
-    p.set(RESERVED.has(tag) ? AXIS + tag : tag, typeof v === "number" ? String(v) : `${v[0]}..${v[1]}`);
+    p.set(axisField(tag), typeof v === "number" ? String(v) : `${v[0]}..${v[1]}`);
   }
   if (s.options.length) p.set("opt", s.options.join(","));
   if (s.tracking) p.set("trk", String(s.tracking));

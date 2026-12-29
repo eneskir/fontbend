@@ -29,7 +29,7 @@ import { scriptChars } from "../core/scripts";
 import { seedVariable } from "../core/seed";
 import { readTables } from "../core/sfnt";
 import { drawnOutline, shapesFrom, shapesText, type Drawn, type Shape } from "../core/shapes";
-import { decodeSettings, lookOf } from "../core/settings";
+import { axisField, decodeSettings, lookOf } from "../core/settings";
 import { inColumns, ONE_WIDTH, WORD_SPACING, wordShare } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
 import type { Outline } from "../core/svg";
@@ -122,7 +122,9 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
       for (const [k, v] of new URLSearchParams(source.settings)) {
         if (given.has(k)) throw new Error(`settings: "${k}" is there twice`);
         given.add(k);
-        if (Object.hasOwn(source.axes ?? {}, k)) throw new Error(`settings: "${k}" is in "axes" too; leave it in one`);
+        if (Object.keys(source.axes ?? {}).some((tag) => axisField(tag) === k)) throw new Error(`settings: "${k}" is in "axes" too; leave it in one`);
+        // Pairs kept from their accented letters, which the file has no line for.
+        if (k === "kg" && v === "n") { text.set("kg", state.settings.pairing.even ? "ne" : "n"); continue; }
         if (PLACED.includes(k)) throw new Error(`settings: "${k}" has a place of its own in the file`);
         if (k !== "dw") { text.set(k, v); continue; }
         const homes = homesIn(state, v);
@@ -219,7 +221,7 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
   /** The font file of a project someone began on the page. */
   async function sourceOf(project: string): Promise<Source> {
     const theirs = await openProject(project), from = theirs.settings.source, { kit } = theirs.settings;
-    const start = from.kind === "catalog" ? { font: from.id } : from.sha256 !== BLANK_SHA256 ? { font: theirs.font.id } : kit ? { alphabet: kit } : {};
+    const start = from.kind === "catalog" ? { font: from.id } : from.sha256 !== BLANK_SHA256 ? { font: baseFont(theirs.font).id } : kit ? { alphabet: kit } : {};
     return (await take({ name: theirs.name ?? defaultFamily(theirs.font), ...start, letters: {} }, project)).source;
   }
 
@@ -283,6 +285,8 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
   if (JSON.stringify(a.source) !== JSON.stringify(b.source)) throw new AnotherFont("the project started from another font than this file");
   // Every alphabet starts from the same empty font, so another font of theirs is known by its name and its letters.
   const own = Object.keys(a.drawings), alike = own.filter((c) => { const was = drawnOf(a.drawings[c]!), is = b.drawings[c] && drawnOf(b.drawings[c]!); return was && is && !changed(was, is).length; });
+  if ((theirs.name ?? source.name) !== source.name && !own.length && a.kit && b.kit && KIT_PARTS.some((p) => a.kit![p] !== b.kit![p]))
+    throw new AnotherFont(`the project is "${theirs.name}", with another alphabet than "${source.name}"; if it is this font, set "name" to "${theirs.name}" here first`);
   if ((theirs.name ?? source.name) !== source.name && !own.length && Object.keys(b.drawings).length && !!a.kit !== !!b.kit)
     throw new AnotherFont(`the project is "${theirs.name}", another font than "${source.name}"; if it is this font, set "name" to "${theirs.name}" here first`);
   if ((theirs.name ?? source.name) !== source.name && own.length && alike.length * 2 < own.length)
@@ -319,12 +323,17 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
   const p = new URLSearchParams(linkText(mine)), q = new URLSearchParams(linkText(theirs)), axes: Record<string, number> = { ...source.axes }, settings = new URLSearchParams(source.settings);
   for (const k of new Set([...p.keys(), ...q.keys()])) {
     if (PLACED.includes(k) || k === "dw" || p.get(k) === q.get(k)) continue;
-    const slider = theirs.font.axes.some((x) => x.tag === k), value = b.axes[k];
+    const slider = theirs.font.axes.find((x) => axisField(x.tag) === k)?.tag, value = slider && b.axes[slider];
     said(slider ? `slider ${k}` : `setting ${k}`, p.get(k), q.get(k));
     const follow = k === "wght" ? Object.keys(theirs.settings.homes) : [];
     if (follow.length) changes.push(`${follow.join(" ")} follow${follow.length > 1 ? "" : "s"} the Weight by ${follow.length > 1 ? "themselves" : "itself"}: no need to draw again`);
-    delete axes[k]; settings.delete(k);
-    if (slider && typeof value === "number") axes[k] = value; else if (q.get(k) !== null) settings.set(k, q.get(k)!);
+    if (slider) delete axes[slider];
+    settings.delete(k);
+    if (slider && typeof value === "number") axes[slider] = value; else if (q.get(k) !== null) settings.set(k, q.get(k)!);
+  }
+  if (a.pairing.accents !== b.pairing.accents) {
+    said("pairs hold for accented letters", a.pairing.accents, b.pairing.accents);
+    if (b.pairing.accents) settings.delete("kg"); else settings.set("kg", "n");
   }
   // Notes and locks are theirs, but for a note that is done.
   const marks = marksText(marksOf(theirs)), noted = (s: Pick<Source, "notes">) => Object.entries(s.notes ?? {}).flatMap(([c, all]) => all.map((n) => `${c} at ${n}`)), old = noted(source), now = noted(marks), fresh = now.filter((n) => !old.includes(n));

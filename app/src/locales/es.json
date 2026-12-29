@@ -84,6 +84,8 @@
   "live.did": "{who} cambió: {what}",
   "live.letters.one": "{who} cambió {n} letra",
   "live.letters.other": "{who} cambió {n} letras",
+  "live.versions": "{who} dibujó {n} versiones",
+  "live.keep": "Elegir la {n}",
   "live.was": "Antes",
   "live.is": "Después",
   "live.undoAll": "Deshacer todo",

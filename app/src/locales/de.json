@@ -84,6 +84,8 @@
   "live.did": "{who} hat geändert: {what}",
   "live.letters.one": "{who} hat {n} Buchstaben geändert",
   "live.letters.other": "{who} hat {n} Buchstaben geändert",
+  "live.versions": "{who} hat {n} Versionen gezeichnet",
+  "live.keep": "{n} behalten",
   "live.was": "Vorher",
   "live.is": "Nachher",
   "live.undoAll": "Alle rückgängig",

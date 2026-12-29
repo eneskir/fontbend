@@ -37,6 +37,8 @@ const TOOLS: readonly Tool[] = [
   { name: "hand", description: "Letters from photos (JPEG, PNG) of the handwriting sheet printed on fontbend.com. A new file gets only those.", takes: { file: FILE, photos: ["texts", "files in the folder, such as page-1.jpg"] }, needs: ["file", "photos"], args: (a) => [a.file as string, ...(a.photos as string[])] },
   { name: "fonts", description: "Open fonts to start from, by name or kind (serif, sans, slab, display, mono, handwriting).", takes: { word: ["text", "a part of the name, or a kind"] }, needs: [], reads: true, args: (a) => (a.word === undefined ? [] : [a.word as string]) },
 ];
+/** Said once a page is there. */
+const VERSIONS = 'When they want versions of a letter, give two to four in one change, "R": [{…}, {…}, {…}], and they pick one there';
 /** How long `connect` waits for the page before it answers. */
 const COMES = 15_000;
 /** The one tool that needs a program around it to wait for a page. */
@@ -97,7 +99,7 @@ export function server(around: Around, version: string, listen?: Listen): (line:
     if (tool === CONNECT) {
       checked(tool, a);
       const said = await page!.connect(inside(a.file as string), (a.code ?? "") as string, who, a.open === true);
-      return [{ type: "text", text: await page!.arrived(COMES) ? `connected; ${a.file} is the font they have open. change shows on their page at once, and what they change comes first in the next answer` : `${said} ${NO_PAGE}` }];
+      return [{ type: "text", text: await page!.arrived(COMES) ? `connected; ${a.file} is the font they have open. change shows on their page at once, and what they change comes first in the next answer. ${VERSIONS}` : `${said} ${NO_PAGE}` }];
     }
     if (!page?.holds(a.file)) return called(tool, a, kept);
     // Their page has the font; an older project over it would undo what they do there.

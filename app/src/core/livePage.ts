@@ -8,10 +8,14 @@ export type Socket = { send(text: string): void; close(): void; onopen: (() => v
 /** The font on the page. `file`: the SHA-256 of a font file the user opened, which `whole` puts into the project. */
 export type Now = { readonly project: string; readonly file: string | null; whole(): Promise<string> };
 
+/** The letter the project holds a first version of, and the projects with the others. */
+export type Versions = { readonly char: string; readonly others: readonly string[] };
+const versionsIn = ({ char, others }: Record<string, unknown>): Versions | null => (typeof char === "string" && Array.isArray(others) && others.every((o) => typeof o === "string") ? { char, others } : null);
+
 export type Page = {
   now(): Now;
   /** Gets a project ready to show, `open`: as another font. What it gives back shows it. */
-  ready(project: string, open: boolean): Promise<() => void>;
+  ready(project: string, open: boolean, versions: Versions | null): Promise<() => void>;
   /** Waits until the user's pointer is up. */
   rest(): Promise<void>;
   joined(who: string): void;
@@ -53,9 +57,9 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
     socket.send(JSON.stringify({ ...more, v: ++v, project: all, ...(brings && { file: true }) }));
   };
 
-  const shown = async (n: number, from: unknown, set: string, open: boolean) => {
+  const shown = async (n: number, from: unknown, set: string, open: boolean, versions: Versions | null) => {
     let put: () => void;
-    try { put = await page.ready(set, open); } catch { if (over) return; return tell({ n, done: false, failed: true }); }
+    try { put = await page.ready(set, open, versions); } catch { if (over) return; return tell({ n, done: false, failed: true }); }
     if (over) return;
     await page.rest();
     if (over) return;
@@ -75,7 +79,7 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
       return;
     }
     if (m.ok === true && !on) { on = true; page.joined(typeof m.who === "string" ? m.who.slice(0, NAME_MAX) : ""); joined.changed(); }
-    else if ((on || m.open === true) && typeof m.n === "number" && typeof m.set === "string") { const { n, on: from, set, open } = m; next(() => shown(n as number, from, set as string, open === true)); }
+    else if ((on || m.open === true) && typeof m.n === "number" && typeof m.set === "string") { const { n, on: from, set, open } = m; next(() => shown(n as number, from, set as string, open === true, versionsIn(m))); }
   };
   socket.onclose = () => end(null);
 

@@ -360,6 +360,9 @@ hr.menu-rule { margin: 4px 0; }
 .live-side:hover { background: var(--hover); }
 .live-side[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .live-side svg { display: block; height: 56px; fill: currentColor; }
+.live-side.is-version { gap: 4px; min-width: 80px; height: auto; padding: 12px 8px 8px; }
+.live-side.is-version svg { height: 72px; }
+.live-side.is-version .meta { color: inherit; }
 .live-did { min-width: 0; margin-right: auto; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; }
 /* A short window, or one at 200% zoom, gives the list its room. */
 @media (max-height: 620px) { .foot-link.store-link { display: none; } }

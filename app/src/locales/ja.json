@@ -81,6 +81,8 @@
   "live.did": "{who}が変更：{what}",
   "live.letters.one": "{who}が{n}文字を変更",
   "live.letters.other": "{who}が{n}文字を変更",
+  "live.versions": "{who}が{n}案を作成",
+  "live.keep": "{n}を使う",
   "live.was": "変更前",
   "live.is": "変更後",
   "live.undoAll": "すべて元に戻す",

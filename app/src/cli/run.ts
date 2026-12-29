@@ -24,7 +24,7 @@ import { check, measures } from "./check";
 import { charsOf, engine, savedByHand, type Engine, type Own, homesOf } from "./engine";
 import { look } from "./look";
 import type { Less } from "./shapeText";
-import { changed, drawnLetter, keepLocked, readSource, writeSource, type Source } from "./source";
+import { changed, drawnLetter, keepLocked, readSource, writeSource, type LetterText, type Source } from "./source";
 
 /** What the commands need of the program around them. */
 export type Around = {
@@ -39,6 +39,8 @@ export type Around = {
   readonly shaper: () => Promise<Shaper>;
   /** The font files someone opened on the page that is connected (cli/live). */
   readonly own?: () => readonly Own[];
+  /** Hands the page that is connected all versions of a letter to pick from; the file gets the first. */
+  readonly offer?: (letter: string, versions: readonly LetterText[]) => void;
 };
 /** What a command answers: a few lines, and the same for a program (`--json`). */
 export type Answer = { readonly say: string; readonly data: unknown };
@@ -163,6 +165,20 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
 }
 
 /** The file before a change, for its locks. Of one that can't be read as it stands, `whole` false, the locked letters alone. */
+/** A change that gives a letter as a list of drawings, as one change for each; null for any other. */
+function versionsIn(text: string): { readonly letter: string; readonly sets: readonly string[] } | null {
+  let set: { letters?: unknown } | null = null;
+  try { set = JSON.parse(text) as { letters?: unknown } | null; } catch { return null; }
+  const letters = set?.letters;
+  if (typeof letters !== "object" || letters === null) return null;
+  const lists = Object.entries(letters).filter((e): e is [string, unknown[]] => Array.isArray(e[1])), [first] = lists;
+  if (!first) return null;
+  const [letter, drawings] = first;
+  if (lists.length > 1) throw new Error(`${lists.map(([c]) => c).join(" ")}: give versions of one letter at a time`);
+  if (drawings.length < 2 || drawings.length > 4 || !drawings.every((d) => typeof d === "object" && d !== null)) throw new Error(`${letter}: give two to four versions, each { "advance": 600, "shapes": ["…"] }`);
+  return { letter, sets: drawings.map((d) => JSON.stringify({ ...set, letters: { ...letters, [letter]: d } })) };
+}
+
 const locksIn = (text: string): { readonly was: Source; readonly whole: boolean } => {
   try { return { was: readSource(text), whole: true }; } catch {
     let raw: Partial<Source> = {};
@@ -211,7 +227,8 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
 
   if (command === "change") {
     if (!rest[0]) throw new Error(`what changes? fontbend change ${path} '{"alphabet": {"stem": 120}}'`);
-    const text = new TextDecoder().decode(await around.read(path)), { source: asked, touched } = changed(text, rest[0]), { was, whole } = locksIn(text);
+    const text = new TextDecoder().decode(await around.read(path)), offered = versionsIn(rest[0]), { source: asked, touched } = changed(text, offered?.sets[0] ?? rest[0]), { was, whole } = locksIn(text);
+    if (offered && !around.offer) throw new Error(`${offered.letter}: several drawings are for them to pick from, while their page is connected; give one`);
     if (JSON.stringify(asked.locked ?? []) !== JSON.stringify(was.locked ?? [])) throw new Error("locked: only the person locks and unlocks letters, on the page");
     const { source: held, kept: drawn } = keepLocked(was, asked), drew = Object.keys((JSON.parse(rest[0]) as Partial<Source>).letters ?? {}), barred = drawn.filter((c) => drew.includes(c));
     if (barred.length) throw new Error(`${barred.join(" ")}: locked. The person wants the drawing left as it is, and only they unlock it, on the page`);
@@ -220,8 +237,13 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     const kept = [...drawn, ...still];
     // What can't be made is not kept: the file stays as good as it was.
     await app.stateOf(next);
+    if (offered) {
+      const { letter, sets } = offered, versions = sets.map((set) => changed(text, set).source.letters[letter]!);
+      for (const v of versions.slice(1)) await app.stateOf({ ...next, letters: { ...next.letters, [letter]: v } });
+      around.offer!(letter, versions);
+    }
     await around.write(path, writeSource(next));
-    return { say: [`${touched.join(", ")} changed in ${path}`, ...(kept.length ? [stays(kept)] : []), ...(open.length ? [`${open.join(" ")}: a note of theirs is still there; take it away once it is done`] : [])].join("\n"), data: { file: path, touched } };
+    return { say: [`${touched.join(", ")} changed in ${path}`, ...(offered ? [`${offered.letter}: they pick one of ${offered.sets.length} on their page, the first until then; see which with letter before you go on with it`] : []), ...(kept.length ? [stays(kept)] : []), ...(open.length ? [`${open.join(" ")}: a note of theirs is still there; take it away once it is done`] : [])].join("\n"), data: { file: path, touched } };
   }
 
   if (command === "hand") {

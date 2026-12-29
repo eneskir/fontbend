@@ -84,6 +84,8 @@
   "live.did": "{who} değiştirdi: {what}",
   "live.letters.one": "{who} {n} harf değiştirdi",
   "live.letters.other": "{who} {n} harf değiştirdi",
+  "live.versions": "{who} {n} seçenek çizdi",
+  "live.keep": "{n} kalsın",
   "live.was": "Önce",
   "live.is": "Sonra",
   "live.undoAll": "Tümünü geri al",

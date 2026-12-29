@@ -81,6 +81,8 @@
   "live.did": "{who} 更改了：{what}",
   "live.letters.one": "{who} 更改了 {n} 个字母",
   "live.letters.other": "{who} 更改了 {n} 个字母",
+  "live.versions": "{who} 画了 {n} 个版本",
+  "live.keep": "保留 {n}",
   "live.was": "更改前",
   "live.is": "更改后",
   "live.undoAll": "全部撤销",

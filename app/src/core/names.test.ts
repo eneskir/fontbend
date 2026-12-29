@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inter } from "./fixtures";
-import { menuFamily, postScriptName, readNames, writeNames } from "./names";
+import { menuFamily, readNames, writeNames } from "./names";
 import { readTables } from "./sfnt";
 
 const old = readTables(inter).get("name")!;
@@ -38,10 +38,7 @@ describe("the names of a made font", () => {
 });
 
 describe("Names of every script", () => {
-  it("are told apart by programs, and never cut inside a character", () => {
-    expect(postScriptName("星", "Regular")).toMatch(/^Fontbend[0-9A-F]{4}-Regular$/);
-    expect(postScriptName("星", "Regular")).not.toBe(postScriptName("月", "Regular"));
-    expect(postScriptName("", "Regular")).toBe("Fontbend-Regular");
+  it("are never cut inside a character", () => {
     expect(menuFamily(`${"A".repeat(25)}🌟`, "Weight 620 Width 90")).toMatch(/^A{25} [0-9A-F]{4}$/);
   });
   it("read a Mac name as the Mac wrote it", () => {

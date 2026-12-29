@@ -93,7 +93,7 @@ export function stemOf(family: string, style: string, code: string, linked = fal
 }
 
 /** A PostScript name, which may hold only ASCII: the family's letters and digits written plain, then the code or the style. */
-export const postScriptName = (family: string, style: string, code = "", linked = false) => stemOf(asciiLetters(family) || (/\S/.test(family) ? `Fontbend${digest(family)}` : ""), style, code, linked);
+export const postScriptName = (family: string, style: string, code = "", linked = false) => stemOf(asciiLetters(family), style, code, linked);
 
 /** The first `most` units of a text, never half a character. */
 export const cutTo = (text: string, most: number) => text.slice(0, most).replace(/[\uD800-\uDBFF]$/, "");

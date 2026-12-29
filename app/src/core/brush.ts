@@ -34,7 +34,7 @@ function rounded(touches: readonly Touch[], step: number): Touch[] {
 }
 
 /** The way as places about `step` apart, without the hand's small shakes. */
-function calm(touches: readonly Touch[], step: number): Touch[] {
+export function calm(touches: readonly Touch[], step: number): Touch[] {
   let out: Touch[] = [touches[0]!];
   for (const t of rounded(touches, step)) {
     const a = out.at(-1)!, d = far(a, t), n = Math.floor(d / step);

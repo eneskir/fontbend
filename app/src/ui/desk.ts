@@ -12,7 +12,7 @@ import { kitLetters, kitText, rootOf } from "../core/kit";
 import { withDotless } from "../core/ownAccents";
 import { lettersOf, pairsOf, type Letters, type Pairs } from "../core/letters";
 import { joins } from "../core/ligatures";
-import { isMarked, withLock, withNotes, type Note } from "../core/marks";
+import { isMarked, sameNote, withLock, withNotes, type Note } from "../core/marks";
 import { heightsOf, type Heights } from "../core/metrics";
 import { baseFont, withOwn } from "../core/mixing";
 import { moveNodes, tweaked, type Spot } from "../core/shapeEdit";
@@ -238,7 +238,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     setLocked(on: boolean) { store.update((s) => withMarks(s, withLock(marksOf(s), char, on))); },
     /** `old` becomes `next`: null for a new one, and for one taken away. */
     writeNote(c: string, old: Note | null, next: Note | null) {
-      const all = marks().notes[c] ?? [], own = old ? all.indexOf(old) : -1, at = old && own < 0 ? all.findIndex((n) => n.x === old.x && n.y === old.y && n.text === old.text) : own;
+      const all = marks().notes[c] ?? [], own = old ? all.indexOf(old) : -1, at = old && own < 0 ? all.findIndex((n) => sameNote(n, old)) : own;
       store.update((s) => withMarks(s, withNotes(marksOf(s), c, at < 0 ? [...all, ...(next ? [next] : [])] : all.flatMap((n, i) => (i !== at ? [n] : next ? [next] : [])))));
     },
     /** Opens one of the letter's notes on the canvas. */

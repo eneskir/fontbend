@@ -6,6 +6,7 @@
  */
 import { drawable } from "../core/draw";
 import { FAR as BEYOND, NOTES, readMarks, type Marks } from "../core/marks";
+import { LINE } from "../core/sketch";
 import { KERN_RANGE, pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
 import { boxOf, inkBoxOf } from "../core/shapeEdit";
@@ -117,20 +118,22 @@ export function changed(file: string, text: string): { readonly source: Source; 
   return { source: readSource(JSON.stringify(next)), touched };
 }
 
-const NOTED = /^(-?[0-9]+),(-?[0-9]+) +(.+)$/s;
+/** Its place, the lines drawn with it, each in brackets, and its words. */
+const NOTED = new RegExp(String.raw`^(-?[0-9]+),(-?[0-9]+)((?: +\[${LINE}\])*)(?: +(.+))?$`, "s");
 function marksIn(notes: unknown = {}, locked: unknown = []): Marks {
   if (!isObject(notes) || !Object.values(notes).every((all) => Array.isArray(all) && all.every((n) => typeof n === "string" && NOTED.test(n)))) throw new Error('notes: write { "R": ["520,80 shorter leg"] }');
   if (!Array.isArray(locked) || !locked.every((c) => typeof c === "string" && drawable(c))) throw new Error('locked: write ["a", "n"]');
-  const read = readMarks({ locked, notes: Object.fromEntries(Object.entries(notes as Record<string, string[]>).map(([c, all]) => [c, all.map((n) => { const [, x, y, text] = NOTED.exec(n)!; return { x: Number(x), y: Number(y), text }; })])) });
+  const read = readMarks({ locked, notes: Object.fromEntries(Object.entries(notes as Record<string, string[]>).map(([c, all]) => [c, all.map((n) => { const [, x, y, lines = "", text = ""] = NOTED.exec(n)!; return { x: Number(x), y: Number(y), text, lines: lines.split(/[[\]]/).filter((l) => l.trim()) }; })])) });
   // One that would be left out must not take the place of what they wrote.
   const lost = Object.entries(notes as Record<string, string[]>).find(([c, all]) => (read.notes[c]?.length ?? 0) !== all.length);
-  if (lost) throw new Error(`notes: ${lost[0]}: at most ${NOTES} on a letter, each with words and no farther than ${BEYOND} from it`);
+  if (lost) throw new Error(`notes: ${lost[0]}: at most ${NOTES} on a letter, each with words or a line and no farther than ${BEYOND} from it`);
   return read;
 }
+const DRAWN = new RegExp(String.raw`^[^ ]+ +\[${LINE}\]`);
 export const marksOfSource = (s: Source): Marks => marksIn(s.notes, s.locked);
 /** The marks as the file writes them; a key only for what there is. */
 export const marksText = ({ notes, locked }: Marks): Pick<Source, "notes" | "locked"> => ({
-  ...(Object.keys(notes).length > 0 && { notes: Object.fromEntries(Object.entries(notes).map(([c, all]) => [c, all.map((n) => `${n.x},${n.y} ${n.text}`)])) }),
+  ...(Object.keys(notes).length > 0 && { notes: Object.fromEntries(Object.entries(notes).map(([c, all]) => [c, all.map((n) => [`${n.x},${n.y}`, ...(n.lines ?? []).map((l) => `[${l}]`), ...(n.text ? [n.text] : [])].join(" "))])) }),
   ...(locked.length > 0 && { locked }),
 });
 
@@ -139,6 +142,7 @@ export function marksSaid({ notes, locked }: Pick<Source, "notes" | "locked">): 
   const first = Object.keys(notes ?? {})[0];
   return [
     first && `notes: what the person asks for on a letter, at x,y from its left side and the baseline. When they ask you to do the notes, take each away in the change that does it: write the letter's notes that are left, "notes": { ${JSON.stringify(first)}: [...] }, or null once all are done`,
+    Object.values(notes ?? {}).flat().some((n) => DRAWN.test(n)) && "in [ ]: a line they drew over the letter by hand, at the letter's own coordinates, written like a shape's corners and curves. It shows where an edge should go: change the outline to run there, with clean curves instead of the hand's shake, and compare with look",
     locked && `locked: ${locked.join(" ")}. Leave their drawings as they are; only the person unlocks them, on the page`,
   ].filter(Boolean).join("\n");
 }

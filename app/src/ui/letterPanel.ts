@@ -189,7 +189,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     notesBox.hidden = !notes.length;
     const noted = JSON.stringify([char, notes]);
     // Left alone while they are the same, so the focused one stays.
-    if (notesFor !== noted) noteRows.replaceChildren(...notes.map((n, i) => h("li", {}, h("button", { class: "note-row", type: "button", onclick: () => desk.openNote(n) }, h("b", {}, String(i + 1)), h("span", {}, n.text)))));
+    if (notesFor !== noted) noteRows.replaceChildren(...notes.map((n, i) => h("li", {}, h("button", { class: "note-row", type: "button", onclick: () => desk.openNote(n) }, h("b", {}, String(i + 1)), h("span", {}, n.text || t("desk.sketch"))))));
     notesFor = noted;
     notesHow.hidden = !!desk.asker;
     askNow.hidden = !desk.asker?.send;

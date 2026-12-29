@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changed, drawnLetter, keepLocked, readSource, writeSource } from "./source";
+import { changed, drawnLetter, keepLocked, marksOfSource, marksSaid, readSource, writeSource } from "./source";
 
 const file = (rest: object) => JSON.stringify({ name: "Trial", ...rest });
 const fails = (rest: object) => { try { readSource(file(rest)); } catch (e) { return (e as Error).message; } return ""; };
@@ -119,5 +119,14 @@ describe("letters the person locked", () => {
   it("are written and read again with the notes", () => {
     expect(readSource(writeSource(was))).toEqual(was);
     expect(() => readSource(JSON.stringify({ name: "Harbor", letters: {}, notes: { i: ["a dot"] } }))).toThrow("notes: write");
+  });
+
+  it("keeps a line drawn over a letter with its note, and says what it is", () => {
+    const line = "460,283 (525,233 536,185) 569,115 722,47", notes = { R: [`722,47 [${line}] [0,0 10,10] like this`, `5,6 [${line}]`, "7,8 [sic] words"] }, source = readSource(JSON.stringify({ letters: {}, notes }));
+    expect(marksOfSource(source).notes.R).toEqual([{ x: 722, y: 47, text: "like this", lines: [line, "0,0 10,10"] }, { x: 5, y: 6, text: "", lines: [line] }, { x: 7, y: 8, text: "[sic] words" }]);
+    expect(source.notes).toEqual(notes);
+    expect(marksSaid(source)).toContain("a line they drew");
+    expect(marksSaid({ notes: { R: ["7,8 words"] } })).not.toContain("a line they drew");
+    expect(() => readSource(JSON.stringify({ letters: {}, notes: { R: ["5,6"] } }))).toThrow("words or a line");
   });
 });

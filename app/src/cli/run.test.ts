@@ -30,6 +30,15 @@ describe("the commands", () => {
     expect(JSON.parse(f.text("harbor-line.json")).name).toBe("Harbor");
   }, 60000);
 
+  it("make a font of the letters drawn so far, with no boxes for the rest", async () => {
+    const f = folder(), l = { advance: 260, shapes: ["60,0 60,700 200,700 200,0"] };
+    await f.put("a.json", JSON.stringify({ name: "A", alphabet: "none", letters: { H: l, I: l } }));
+    await f.run("make", "a.json");
+    const has = charsOf(f.files.get("a.ttf")!), is = (c: string) => has.has(c.codePointAt(0)!);
+    expect([..."HI "].every(is)).toBe(true);
+    expect([..."Aaz09."].filter(is)).toEqual([]);
+  });
+
   it("make a font with a Weight slider, its letters as they were where it starts", async () => {
     const f = folder();
     await f.run("new", "a.json");

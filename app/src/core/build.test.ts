@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import initWasm from "harfbuzzjs/dist/harfbuzz-subset.wasm?init";
 import { drawnTags, SYNTHETIC_AXES } from "./axis";
 import { balanceSettings } from "./balance";
-import { blankFont } from "./blank";
+import { BLANK_CHARS, blankFont, openSlots } from "./blank";
 import { BuildError, fontMaker } from "./build";
 import { parseCatalog } from "./catalog";
+import { codePoints } from "./cmap";
+import { drawLetters } from "./draw";
 import { mixLetters } from "./mix";
 import { tweakLetters } from "./tweak";
 import { loadInstancer } from "./harfbuzz";
@@ -49,6 +51,17 @@ describe("fontMaker", () => {
   it("makes a font that lacks a slider its settings still name", () => {
     const plain = blankFont(), make = fontMaker(hb, { original: plain, category: null, axes: [] });
     expect(make({ wght: 626 }, names).bytes).toEqual(make({}, names).bytes);
+  });
+
+  it("leaves out the letters of an alphabet begun empty that are still to draw", () => {
+    const letter = { d: "M60 0L60 700L200 700L200 0Z", advance: 260 }, chars = (font: Uint8Array) => String.fromCodePoint(...[...codePoints(readTables(font).get("cmap")!)].sort((x, y) => x - y));
+    const make = fontMaker(hb, { original: drawLetters(blankFont(), { H: letter, i: letter, "Ω": letter }), category: null, axes: [] });
+    expect(chars(make({}, names).bytes)).toBe(" HiΩ");
+    expect(chars(make({}, names, "western", {}, "", "Ω").bytes)).toBe(" HiΩ");
+    expect(chars(make({}, names, "text", {}, "Hat").bytes)).toBe(" H");
+    // None drawn yet: the boxes are all there is. No other font has them.
+    expect(chars(fontMaker(hb, { original: blankFont(), category: null, axes: [] })({}, names).bytes)).toHaveLength(BLANK_CHARS.length + 1);
+    expect(openSlots(original).size).toBe(0);
   });
 
   it("names it as the user chose and signs it", () => {

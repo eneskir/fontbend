@@ -136,7 +136,8 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     showLetters();
     showSides();
     if (ai) {
-      const rest = stepChange({ ...ai.first, settings: { ...ai.first.settings, drawings: now.settings.drawings } }, now);
+      // Locks are the person's own, and a note that is gone belongs to its letter.
+      const rest = stepChange(withMarks({ ...ai.first, settings: { ...ai.first.settings, drawings: now.settings.drawings } }, marksOf(now)), now);
       said.textContent = [tn("live.letters", ai.letters.size, { who }), ...(rest === t("history.other") ? [] : [rest])].join(", ");
       line.replaceChildren(said, button(t("live.undoAll"), () => { if (ai) mineToo((s) => undoAll(s, ai!)); close(); }), button(t("live.done"), close));
     } else {

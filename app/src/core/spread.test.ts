@@ -36,6 +36,29 @@ describe("a change on other letters", () => {
     expect(Math.abs(tip.x - (feet[0]!.x + feet[1]!.x) / 2)).toBeLessThanOrEqual(1);
   });
 
+  it("offers nothing from a letter that was drawn anew", () => {
+    const at = (x: number, y: number): Node => ({ x, y }), old = letter("R").shapes;
+    // Another R on the same stem, its bowl and leg of other shapes: some of its points stand where the old ones did.
+    const { nodes } = old[0]!, xs = nodes.map((p) => p.x), ys = nodes.map((p) => p.y), l = Math.min(...xs), top = Math.max(...ys), foot = nodes.filter((p) => p.y === 0).sort((a, b) => a.x - b.x)[1]!.x;
+    const now: Shape[] = [{ ink: "add", nodes: [at(l, 0), at(l, top), at(l + 420, top), at(l + 520, top - 160), at(l + 420, 260), at(foot, 260), at(foot, 0)] }, { ink: "add", nodes: [at(l + 230, 330), at(l + 380, 330), at(l + 480, 120), at(l + 640, 120), at(l + 640, 0), at(l + 440, 0)] }];
+    const changes = changesOf(old, now);
+    expect([..."abdhnmprDEFHPBKLTI"].filter((c) => spread(changes, letter(c).shapes))).toEqual([]);
+    expect(spread(changes, now, changes.kept)).toBeNull();
+  });
+
+  it("still takes three rounded corners of a stem to another", () => {
+    const at = (x: number, y: number): Node => ({ x, y }), box = (h: number): Shape[] => [{ ink: "add", nodes: [at(60, 0), at(60, h), at(160, h), at(160, 0)] }];
+    const now: Shape[] = [{ ink: "add", nodes: [at(60, 0), at(60, 500), at(80, 520), at(140, 520), at(160, 500), at(160, 20), at(140, 0)] }];
+    expect(spread(changesOf(box(520), now), box(520))![0]!.nodes).toHaveLength(7);
+  });
+
+  it("reads a letter drawn the other way round as the same letter", () => {
+    const { was, now } = pointed(letter("n")), back = now.map((s): Shape => ({ ...s, nodes: [...s.nodes].reverse().map(({ in: i, out: o, ...p }) => ({ ...p, ...(o && { in: o }), ...(i && { out: i }) })) }));
+    const changes = changesOf(was, back);
+    expect(spread(changes, letter("h").shapes)).toEqual(spread(changesOf(was, now), letter("h").shapes));
+    expect(tips(spread(changes, back, changes.kept))).toBe(2);
+  });
+
   it("does not come a second time", () => {
     const { was, now } = pointed(letter("n")), changes = changesOf(was, now), h = spread(changes, letter("h").shapes)!;
     expect(spread(changes, h)).toBeNull();

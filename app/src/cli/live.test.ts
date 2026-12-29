@@ -247,7 +247,7 @@ describe("the page's own end (core/livePage)", () => {
     const link = joinProgram(socket, code.toLowerCase(), {
       now: () => ({ project, file: null, whole: async () => project }),
       ready: async (set) => { if (page.broken) throw new Error("no"); const state = await app.openProject(set); return () => { page.state = state; project = set; page.shown++; }; },
-      rest: async () => { await page.hold; },
+      rest: async () => { await page.hold; }, asks() {},
       joined: (who) => { page.who = who; }, left: (why) => { page.why = why; },
     });
     socket.onopen!();
@@ -323,7 +323,7 @@ describe("the door", () => {
     let disabled = true;
     const result = tryJoin(() => { throw new Error("blocked"); }, "422222", {
       now: () => { throw new Error("no font requested"); },
-      ready: async () => () => {}, rest: async () => {}, joined() {}, left: () => { disabled = false; },
+      ready: async () => () => {}, rest: async () => {}, asks() {}, joined() {}, left: () => { disabled = false; },
     });
     expect([result, disabled]).toEqual([null, false]);
   });
@@ -333,7 +333,7 @@ describe("the door", () => {
     const socket: Socket = { send: (text) => sent.push(JSON.parse(text)), close() {}, onopen: null, onmessage: null, onclose: null };
     const link = joinProgram(socket, "422222", {
       now: () => ({ project: "part", file: "local", whole: async () => "whole" }),
-      ready: async () => () => {}, rest: async () => {}, joined() {}, left() {},
+      ready: async () => () => {}, rest: async () => {}, asks() {}, joined() {}, left() {},
     });
     socket.onopen!();
     await new Promise((ok) => setTimeout(ok, 0));

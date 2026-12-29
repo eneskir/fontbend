@@ -19,15 +19,24 @@ export type Page = {
   /** Waits until the user's pointer is up. */
   rest(): Promise<void>;
   joined(who: string): void;
+  /** Whether the AI waits for the user's words, works on them, or does neither. */
+  asks(mode: Asks): void;
   /** `why`: no program took the code, the font can't be used there, or null once it was connected. */
   left(why: "code" | "font" | null): void;
 };
+
+/** An older program says nothing of it, so the page offers no words there. */
+export const ASKS = ["ready", "busy", "off"] as const;
+export type Asks = (typeof ASKS)[number];
+/** The longest the user can ask at once. */
+export const ASK_MAX = 1000;
 
 /** How long the user's changes rest before the program hears of them. */
 const REST_MS = 300;
 const NAME_MAX = 24;
 
-export type Joined = { changed(): void; leave(): void };
+/** `ask`: what the user wants, `char`: the letter they have open. */
+export type Joined = { changed(): void; ask(text: string, char: string | null): void; leave(): void };
 
 export function tryJoin(make: () => Socket, code: string, page: Page): Joined | null {
   let socket: Socket;
@@ -79,6 +88,7 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
       return;
     }
     if (m.ok === true && !on) { on = true; page.joined(typeof m.who === "string" ? m.who.slice(0, NAME_MAX) : ""); joined.changed(); }
+    else if (on && ASKS.includes(m.asks as Asks)) page.asks(m.asks as Asks);
     else if ((on || m.open === true) && typeof m.n === "number" && typeof m.set === "string") { const { n, on: from, set, open } = m; next(() => shown(n as number, from, set as string, open === true, versionsIn(m))); }
   };
   socket.onclose = () => end(null);
@@ -88,6 +98,8 @@ export function joinProgram(socket: Socket, code: string, page: Page): Joined {
       clearTimeout(timer);
       timer = setTimeout(() => next(async () => { if (on && page.now().project !== sent) await tell({}); }), REST_MS);
     },
+    // The font as they see it goes first, since the words are about it.
+    ask(text, char) { next(async () => { if (page.now().project !== sent) await tell({}); if (!over) socket.send(JSON.stringify({ ask: text, char })); }); },
     // Told apart from a page that was only reloaded, for which the program waits.
     leave() {
       if (accepted && !over) socket.send('{"leave":true}');

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { setKern } from "../core/editor";
 import { KITS } from "../core/kit";
-import { beside } from "./beside";
+import { AGAIN, beside, FETCH, WORKS } from "./beside";
 import { folder } from "./folder.fixture";
 import type { Line } from "./live";
 import { engineOf } from "./run";
@@ -100,5 +100,59 @@ describe("connect in a terminal", () => {
     expect(s.now).toEqual(["joined", "away"]);
     other.line.said('{"leave":true}');
     expect(other.now).toEqual(["joined", "left"]);
+  }, 60000);
+
+  const modes = (s: Awaited<ReturnType<typeof setting>>) => s.heard.flatMap((m) => (m as { asks?: string }).asks ?? []);
+  const nobody = () => {};
+
+  it("gives a wait what they ask on the page, after what they changed", async () => {
+    const s = await setting(), wait = s.held.wait(nobody);
+    s.change(await s.app.projectOf(setKern(s.begun, "AV", -30), false));
+    s.line.said(JSON.stringify({ ask: " Make the leg shorter ", char: "R" }));
+    expect((await wait).say).toBe("On their page: pair AV: none -> -30\nThey ask, with R open: Make the leg shorter\nDo it, then run wait again.");
+    expect(modes(s)).toEqual(["ready", "busy"]);
+    const again = s.held.wait(nobody);
+    s.line.said(JSON.stringify({ ask: "Rounder", char: null }));
+    expect((await again).say).toBe("They ask: Rounder\nDo it, then run wait again.");
+    expect(modes(s)).toEqual(["ready", "busy", "ready", "busy"]);
+  }, 60000);
+
+  it("loses nothing they asked while a wait was cut off", async () => {
+    const s = await setting();
+    let gone = nobody;
+    void s.held.wait((go) => { gone = go; });
+    gone();
+    s.line.said(JSON.stringify({ ask: "One", char: null }));
+    expect((await s.held.wait(nobody)).say).toContain("They ask: One");
+    void s.held.wait((go) => { gone = go; });
+    gone();
+    s.line.said(JSON.stringify({ ask: "Two", char: null }));
+    expect((await s.command("letter", "harbor.json", "o")).say).toMatch(/^On their page: They ask: Two/);
+    expect((await s.command("letter", "harbor.json", "o")).say).not.toContain("Two");
+  }, 60000);
+
+  it("tells the page when the AI is heard of no more, and ends a wait with the connection", async () => {
+    const s = await setting();
+    vi.useFakeTimers();
+    try {
+      let gone = nobody;
+      void s.held.wait((go) => { gone = go; });
+      gone();
+      vi.advanceTimersByTime(AGAIN - 1);
+      expect(modes(s)).toEqual(["ready"]);
+      vi.advanceTimersByTime(1);
+      expect(modes(s)).toEqual(["ready", "off"]);
+      s.line.said(JSON.stringify({ ask: "Late", char: null }));
+      vi.advanceTimersByTime(FETCH);
+      expect(modes(s).slice(2)).toEqual(["busy", "off"]);
+      const wait = s.held.wait(nobody);
+      vi.advanceTimersByTime(WORKS);
+      expect(modes(s).at(-1)).toBe("off");
+      vi.useRealTimers();
+      expect((await wait).say).toContain("Late");
+    } finally { vi.useRealTimers(); }
+    const last = s.held.wait(nobody);
+    s.held.over("The connection ended.");
+    expect((await last).say).toBe("The connection ended.");
   }, 60000);
 });

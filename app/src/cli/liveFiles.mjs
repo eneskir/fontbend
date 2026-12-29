@@ -83,7 +83,8 @@ export function ask({ port, token }, args) {
     });
     call.on("socket", (socket) => socket.once("connect", () => { reached = true; }));
     call.on("error", (e) => !reached && ["ECONNREFUSED", "EPERM", "EACCES"].includes(e.code) ? ok(null) : lost());
-    call.setTimeout(120000, () => call.destroy());
+    // They may take hours to ask for something.
+    if (args[0] !== "wait") call.setTimeout(120000, () => call.destroy());
     call.end(JSON.stringify({ args, folder: process.cwd() }));
   });
 }

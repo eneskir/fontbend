@@ -8,6 +8,7 @@
 import { readCode } from "../core/liveCode";
 import { readProject } from "../core/project";
 import type { EditorState } from "../core/editor";
+import { ASK_MAX, type Asks } from "../core/livePage";
 import { AnotherFont, homesOf, ownOf, type Own, type Taken } from "./engine";
 import { engineOf, type Around } from "./run";
 import { drawnLetter, keepLocked, keepUnread, letterText, marksSaid, readSource, writeSource, type LetterText, type Source } from "./source";
@@ -39,7 +40,7 @@ type Answer = { readonly v: number; readonly done: boolean; readonly failed: boo
 /** `theirs`: the font as the page has it now, `held`: as the file has it, by its number. `fonts`: projects that brought a font file. */
 type Page = { readonly line: Line; theirs: Told; held: number; readonly fonts: string[]; readonly waits: Map<number, (a: Answer | null) => void> };
 
-export function live(given: Around, listen: Listen, heard: (now: Heard, why?: string) => void = () => {}) {
+export function live(given: Around, listen: Listen, heard: (now: Heard, why?: string) => void = () => {}, asked: (text: string, letter: string | null) => void = () => {}) {
   let file = "", who = "AI", code: ReturnType<typeof readCode> = null, until = 0, misses = 0, door: Awaited<ReturnType<Listen>> | null = null;
   /** The file as page and program both had it last, by which a page that comes back is told from another. */
   let both: string | null = null, seen: string | null = null, comers: (() => void)[] = [];
@@ -47,6 +48,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
   /** The name the file got for a font that has none on the page yet, which stays so there. */
   let unnamed = "", openFile = false;
   /** The last versions of a letter the page was given, as the AI wrote them, and those of the step at work. */
+  let asks: Asks | null = null;
   let picks: Picks | null = null, offered: Picks | null = null;
   const around: Around = { ...given, own: () => owns, offer: (letter, versions) => {
     if (!page) throw new Error(`${letter}: several drawings are for them to pick from, and their page is closed; give one`);
@@ -208,6 +210,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       }
       if (page !== to) return;
       to.line.send(JSON.stringify({ ok: true, who }));
+      if (asks) to.line.send(JSON.stringify({ asks }));
       heard("joined");
       for (const go of comers.splice(0)) go();
       // What the AI did while the page was away.
@@ -242,6 +245,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       line.said = (said) => {
         const a = read(said);
         if (page === joined && a.leave === true) { clearTimeout(font); return leave(`they disconnected; ${file} stays as it was last`); }
+        if (page === joined && typeof a.ask === "string" && a.ask.trim()) return asked(a.ask.trim().slice(0, ASK_MAX), typeof a.char === "string" ? a.char.slice(0, 16) : null);
         if (page !== joined || !a.project || typeof a.project !== "string" || typeof a.v !== "number") return;
         const first = !joined.theirs.project;
         told(a.v, a.project, a.file);
@@ -294,6 +298,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
 
   return {
     around, step,
+    /** Tells the page whether the AI waits for their words, now and when it comes back. */
+    asks: (now: Asks) => { if (asks !== now) { asks = now; if (page?.held) page.line.send(JSON.stringify({ asks })); } },
     finish: () => next(async () => { shut(); code = null; leave("stopped"); }),
     /** Waits for the person's page as `name`. `typed`: the code of their message, `by`: what the page calls the AI. */
     connect: (name: string, typed: string, by: string, open = false): Promise<string> => next(async () => {

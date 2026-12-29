@@ -363,6 +363,20 @@ hr.menu-rule { margin: 4px 0; }
 .live-side.is-version { gap: 4px; min-width: 80px; height: auto; padding: 12px 8px 8px; }
 .live-side.is-version svg { height: 72px; }
 .live-side.is-version .meta { color: inherit; }
+/* What the user asks the AI for has a row of its own under the canvas, so that it covers nothing; the notes stand over it. */
+.live-ask { flex: none; display: flex; align-items: flex-end; gap: 4px; box-sizing: border-box; width: min(440px, calc(100% - 32px)); min-height: 40px; margin: 8px auto 16px; padding: 3px 3px 3px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
+.live-ask:has(.live-words:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.canvas:has(> .guide-control:not([hidden])) > .live-ask { margin-bottom: 52px; }
+.canvas:has(> .live-ask:not([hidden])) > .live-note { bottom: calc(var(--ask, 40px) + 32px); }
+.canvas:has(> .live-ask:not([hidden])):has(> .guide-control:not([hidden])) > .live-note { bottom: calc(var(--ask, 40px) + 68px); }
+.live-ask[hidden], .live-ask > [hidden] { display: none; }
+.live-words { flex: 1; min-width: 0; max-height: 86px; padding: 6px 0; background: none; border: 0; color: inherit; font: inherit; font-weight: 500; line-height: 20px; resize: none; field-sizing: content; }
+.live-words:focus-visible { outline: none; box-shadow: none; }
+.live-words::placeholder { color: var(--ink-muted); opacity: 1; }
+.live-send { flex: none; width: var(--control); padding: 0; }
+.live-works { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; align-self: center; font-weight: 500; }
+.live-works > * { white-space: nowrap; }
+.live-works > .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .live-did { min-width: 0; margin-right: auto; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; }
 /* A short window, or one at 200% zoom, gives the list its room. */
 @media (max-height: 620px) { .foot-link.store-link { display: none; } }

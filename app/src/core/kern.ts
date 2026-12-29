@@ -49,7 +49,7 @@ export function pairChars(pair: string): [string, string] | null {
 /** What someone says of the room between two characters, for an AI that writes the font's file (cli/source); `room` is the pair's own now. */
 export const pairAsk = (pair: string, room: number, words: string): string => {
   const [a, b] = pairChars(pair)!;
-  return `The space between ${a} and ${b}: ${words.trim()}\nChange only this pair, "pairs": { ${JSON.stringify(pair)}: ... }. It is ${room} now; less brings them closer.`;
+  return `The space between ${a} and ${b}: ${words.trim()}\nChange only this pair, "pairs": { ${JSON.stringify(pair)}: ... }. It is ${room} now, thousandths of an em on top of the font's own; below 0 is closer, above 0 wider.`;
 };
 
 const hex = (c: string) => c.codePointAt(0)!.toString(16);
@@ -156,6 +156,27 @@ export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
   return pairs.size ? addPairs(font, pairSubtables(pairs)) : font;
 }
 
+/** The pairs of a font that keeps them in a kern table alone, as old TrueType fonts do: first glyph, second glyph, room. Of its tables, the plain lists. */
+export function oldPairs(tables: ReadonlyMap<string, Uint8Array>): Map<number, Map<number, number>> {
+  const out = new Map<number, Map<number, number>>(), kern = tables.get("kern"), gpos = tables.get("GPOS");
+  if (!kern || kern.length < 4 || (gpos && readGsub(gpos, GPOS_EXTENSION).features.some((f) => f.tag === "kern"))) return out;
+  const v = view(kern);
+  if (v.getUint16(0) !== 0) return out;
+  for (let k = v.getUint16(2), at = 4; k > 0 && at + 14 <= kern.length; k--) {
+    const length = v.getUint16(at + 2), coverage = v.getUint16(at + 4), n = v.getUint16(at + 6), end = at + 14 + n * 6;
+    // Along the line, neither a least room nor across it; the high byte is the format.
+    if (coverage >> 8 === 0 && (coverage & 0b111) === 1 && end <= kern.length) {
+      for (let p = at + 14; p < end; p += 6) {
+        const row = out.get(v.getUint16(p)) ?? new Map<number, number>(), right = v.getUint16(p + 2);
+        out.set(v.getUint16(p), row.set(right, (coverage & 0b1000 ? 0 : row.get(right) ?? 0) + v.getInt16(p + 4)));
+      }
+    }
+    // A long list overflows its own length.
+    at = k === 1 ? kern.length : at + Math.max(length, 14);
+  }
+  return out;
+}
+
 /** Whether the font brings pair spacing of its own. */
 export function hasPairs(font: Uint8Array): boolean {
   const tables = readTables(font), gpos = tables.get("GPOS");
@@ -165,7 +186,9 @@ export function hasPairs(font: Uint8Array): boolean {
 /** `font` with `data` (PairPos subtables) as one more lookup of its kern feature. `moves`: how those pairs move with its axes. */
 export function addPairs(font: Uint8Array, data: readonly Uint8Array[], moves: Moves | null = null): Uint8Array {
   const tables = readTables(font), old = tables.get("GPOS");
-  const g = old ? readGsub(old, GPOS_EXTENSION) : EMPTY;
+  const from = old ? readGsub(old, GPOS_EXTENSION) : EMPTY, before = oldPairs(tables);
+  // Programs leave a kern table unread once GPOS has pairs, so the old ones come along.
+  const g = before.size ? addLookup(from, "kern", { type: PAIR, flag: 0, markSet: null, data: pairSubtables(before) }) : from;
   const out = new Map(tables);
   out.set("GPOS", writeGsub(addLookup(g, "kern", { type: PAIR, flag: 0, markSet: null, data }), GPOS_EXTENSION));
   addStore(out, moves);

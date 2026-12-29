@@ -85,6 +85,15 @@ describe("a font source opened as a font", () => {
     expect(await first("Tree-Black", "Tree-BookItalic", "Tree-Book")).toBe("Tree-Book.ttf");
   });
 
+  it("leaves out a glyph kept out of the font, unless it is part of another", async () => {
+    const { tables } = await open(await makeZip(ufo([["A", "0041", 400, SQUARE], ["B", "0042", 400, SQUARE], ["C", "0043", 400, SQUARE], ["D", "0044", 400, '<component base="C"/>']], {
+      "lib.plist": plist("<key>public.skipExportGlyphs</key><array><string>B</string><string>C</string></array>"),
+      "kerning.plist": plist("<key>A</key><dict><key>B</key><integer>-50</integer><key>D</key><integer>-30</integer></dict>") })));
+    expect([...glyphMap(tables.get("cmap")!).keys()].filter((c) => c > 64 && c < 70)).toEqual([65, 68]);
+    expect(advances(tables)).toHaveLength(4);
+    expect(room(tables, "AD")).toBe(-30);
+  });
+
   it("refuses a zip whose file changed on the way", async () => {
     const zip = await makeZip([{ name: "a.txt", bytes: enc("ABC") }]), at = zip.findIndex((b, i) => b === 65 && zip[i + 1] === 66 && zip[i + 2] === 67);
     expect(at).toBeGreaterThan(0);

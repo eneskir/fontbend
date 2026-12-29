@@ -10,6 +10,7 @@ import type { Drawings } from "./draw";
 import { glyphData, outline, segments, type Glyph } from "./glyf";
 import { glyphNames } from "./glyphNames";
 import { coverage, readGsub } from "./gsub";
+import { oldPairs } from "./kern";
 import { advances, nameText } from "./otf";
 import { united, type Contours } from "./planar";
 import { readTables, view } from "./sfnt";
@@ -129,6 +130,7 @@ function alike(keys: readonly number[], row: (k: number) => Int16Array): number[
 /** The kerning as UFO keeps it: glyphs that kern the same way in a group, and the room between two groups or glyphs. */
 function kerning(tables: ReadonlyMap<string, Uint8Array>, names: readonly string[]) {
   const rows = kernRows(tables.get("GPOS"), names.length);
+  if (!rows.size) for (const [left, pairs] of oldPairs(tables)) rows.set(left, Int16Array.from(names, (_, right) => pairs.get(right) ?? 0));
   const lefts = [...rows.keys()].sort((a, b) => a - b);
   const firsts = alike(lefts, (k) => rows.get(k)!);
   // One row per group of firsts is enough to tell the seconds apart.
@@ -200,7 +202,7 @@ function fontInfo(tables: ReadonlyMap<string, Uint8Array>): Plist {
   const type = os2.getUint16(8), width = os2.getUint16(6);
   return {
     ...text,
-    versionMajor: Number(major), versionMinor: Number(minor),
+    versionMajor: Number(major), versionMinor: Number(minor.padEnd(3, "0").slice(0, 3)),
     unitsPerEm: head.getUint16(18), ascender: hhea.getInt16(4), descender: hhea.getInt16(6), ...heights,
     italicAngle: post.getInt32(4) / 65536,
     openTypeHheaAscender: hhea.getInt16(4), openTypeHheaDescender: hhea.getInt16(6), openTypeHheaLineGap: hhea.getInt16(8),

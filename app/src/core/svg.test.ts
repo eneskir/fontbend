@@ -62,3 +62,26 @@ describe("SVG drawings as letters", () => {
     for (const bad of ["", "M0 0L10 0", "M0 0C1 1 2 2 3 3Z", "M0.5 0L1 1Z"]) expect(readOutline(bad, 1000)).toBeNull();
   });
 });
+
+describe("What an SVG shows", () => {
+  const of = (shape: string) => svgContours(`<svg viewBox="0 0 100 100"><g>${shape}</g></svg>`).contours.length;
+  it("ends at a number that belongs to no command", () => {
+    expect(() => parsePath("M0 0H9V9Z 5 5L1 1")).toThrow();
+  });
+  it("reads corners that follow a start without a command of their own, and refuses a letter too wide for a font", () => {
+    expect(parsePath("M0 0 10 0 10 10Z")).toEqual(parsePath("M0 0L10 0L10 10Z"));
+    expect(parsePath("m5 5 10 0 0 10z")).toEqual(parsePath("M5 5L15 5L15 15Z"));
+    expect(() => fitOutline('<svg><path d="M0 0L200 0L200 1Z"/></svg>', 700)).toThrow("too wide");
+  });
+  it("keeps two shapes that overlap solid, and a shape within another as its hole", () => {
+    const of = (x: number, y: number, side: number) => { const all = readOutline(fitOutline(`<svg><rect width="10" height="10"/><rect x="${x}" y="${y}" width="${side}" height="${side}"/></svg>`, 700)!.outline.d, 1000)!, turn = (from: number, to: number) => { const p = all.points.slice(from, to); return Math.sign(p.reduce((n, a, i) => { const b = p[(i + 1) % p.length]!; return n + a.x * b.y - b.x * a.y; }, 0)); }; return [turn(0, 4), turn(4, 8)]; };
+    expect(of(5, 5, 10)).toEqual([-1, -1]);
+    expect(of(2, 2, 4)).toEqual([-1, 1]);
+  });
+  it("reads lengths in px, and leaves out what can't be seen", () => {
+    expect(of('<rect width="50px" height=" 20PX "/>')).toBe(1);
+    expect(["opacity='0'", 'style="opacity:0%"', 'fill-opacity="0.0"'].map((a) => of(`<rect width="5" height="5" ${a}/>`))).toEqual([0, 0, 0]);
+    expect(of('<g opacity="0"><rect width="5" height="5" opacity="1"/></g>')).toBe(0);
+    expect(of('<g fill-opacity="0"><rect width="5" height="5" fill-opacity=".5"/></g>')).toBe(1);
+  });
+});

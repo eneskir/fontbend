@@ -110,8 +110,11 @@ export function readUfo(files: Files, at: string): { source: SourceFont; feature
     if (glif === null) throw new Error(`the glyph ${name} is missing`);
     return readGlif(glif, name);
   });
-  // Glyphs kept out of the font may still be parts of others, so they stay, without a character of their own.
-  const glyphs = all.map((g) => (skip.has(g.name) ? { ...g, chars: [] } : g));
+  // Glyphs kept out of the font stay only where they are parts of others, without a character of their own.
+  const named = new Map(all.map((g) => [g.name, g])), used = new Set<string>();
+  const use = (name: string) => { if (used.has(name)) return; used.add(name); for (const p of named.get(name)?.parts ?? []) use(p.base); };
+  for (const g of all) if (!skip.has(g.name)) use(g.name);
+  const glyphs = all.filter((g) => used.has(g.name)).map((g) => (skip.has(g.name) ? { ...g, chars: [] } : g));
 
   const num = (key: string) => (typeof info[key] === "number" && Number.isFinite(info[key]) ? info[key] : null), str = (...keys: string[]) => keys.map((k) => info[k]).find((v): v is string => typeof v === "string" && v !== "") ?? "";
   const em = num("unitsPerEm") ?? 1000, groups = dict("groups.plist"), first = new Map<string, string[]>(), second = new Map<string, string[]>(), pairs: [string, string, number][] = [];

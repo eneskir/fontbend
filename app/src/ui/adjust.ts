@@ -431,7 +431,8 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     for (const file of files) {
       const c = typed || charOfFile(file.name);
       if (!c) { unnamed++; continue; }
-      const fit = fitOutline(await file.text(), cap);
+      let fit: ReturnType<typeof fitOutline>;
+      try { fit = fitOutline(await file.text(), cap); } catch { notes.push(t("open.broken", { file: file.name })); continue; }
       if (!fit) { notes.push(t("draw.nothing", { file: file.name })); continue; }
       if (c in drawn) twice.add(c);
       drawn[c] = fit.outline;

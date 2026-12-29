@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { catalogFiles, checksumOk, shaper } from "./fixtures";
-import { kernLetters, kernText, pairAsk, pairSubtables, readKerns, SUBTABLE_MAX } from "./kern";
+import { kernLetters, kernText, oldPairs, pairAsk, pairSubtables, readKerns, SUBTABLE_MAX } from "./kern";
 import { drawnTags, withSynthetic } from "./axis";
 import { blankFont } from "./blank";
+import { parseCatalog } from "./catalog";
+import { setKerns, startEditing } from "./editor";
 import { readFontFile } from "./open";
 import { previewFont } from "./previewFont";
-import { readTables, view } from "./sfnt";
+import { glyphMap } from "./cmap";
+import { readTables, view, writeFont } from "./sfnt";
+import { kernRows } from "./ufo";
+import data from "../catalog.json";
 
 const em = (font: Uint8Array) => view(readTables(font).get("head")!).getUint16(18);
 /** The first glyph's advance in `text` as HarfBuzz shapes it. */
@@ -56,7 +61,23 @@ describe("Pair spacing in a font that had no GPOS", () => {
 
 describe("What someone says of a pair, for an AI", () => {
   it("names both letters, the key in the file and the room now", () => {
-    expect(pairAsk("To", 70, " Too loose ").split("\n")).toEqual(["The space between T and o: Too loose", 'Change only this pair, "pairs": { "To": ... }. It is 70 now; less brings them closer.']);
+    expect(pairAsk("To", 70, " Too loose ").split("\n")).toEqual(["The space between T and o: Too loose", 'Change only this pair, "pairs": { "To": ... }. It is 70 now, thousandths of an em on top of the font\'s own; below 0 is closer, above 0 wider.']);
     expect(pairAsk('"A', 0, "x")).toContain(JSON.stringify('"A'));
   });
+});
+
+describe("An old font whose pairs are in a kern table", () => {
+  it("keeps them once a pair is added", () => {
+    const font = blankFont(), tables = readTables(font), map = glyphMap(tables.get("cmap")!), [a, b, v] = ["A", "b", "V"].map((c) => map.get(c.codePointAt(0)!)!) as [number, number, number];
+    const words = [0, 1, 0, 20, 1, 1, 6, 0, 0, a, v, -80 & 0xffff], old = new Map(tables).set("kern", Uint8Array.from(words.flatMap((w) => [w >> 8, w & 0xff])));
+    old.delete("GPOS");
+    expect(oldPairs(old)).toEqual(new Map([[a, new Map([[v, -80]])]]));
+    const rows = kernRows(readTables(kernLetters(writeFont(font, old), { bA: -40 })).get("GPOS"), 2000);
+    expect([rows.get(a)?.[v], rows.get(b)?.[a]]).toEqual([-80, -40]);
+  });
+});
+
+it("a pair set to nothing against the one it would follow stays, whichever comes first", () => {
+  const state = startEditing(parseCatalog(data).fonts[0]!);
+  for (const pairs of [{ "ÁV": 0, AV: -30 }, { AV: -30, "ÁV": 0 }]) expect(setKerns(state, pairs).settings.kerns).toEqual({ AV: -30, "ÁV": 0 });
 });

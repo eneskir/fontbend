@@ -115,9 +115,9 @@ export function parsePath(d: string, m: Matrix = IDENTITY, tolerance = 0.5): Con
     if (/[A-Za-z]/.test(c)) { cmd = c; i++; } else if (!cmd) throw new Error("svg: a path must start with a command");
     const rel = cmd === cmd.toLowerCase(), up = cmd.toUpperCase();
     const pt = (x: number, y: number): Pt => (rel ? { x: cur.x + x, y: cur.y + y } : { x, y });
-    if (up === "Z") { if (open) open = null; cur = start; lastC = lastQ = null; continue; }
+    if (up === "Z") { if (open) open = null; cur = start; lastC = lastQ = null; cmd = ""; continue; }
     do {
-      if (up === "M") { moveTo(pt(number(), number())); cmd = rel ? "l" : "L"; lastC = lastQ = null; continue; }
+      if (up === "M") { moveTo(pt(number(), number())); cmd = rel ? "l" : "L"; lastC = lastQ = null; break; }
       const seg = ensure();
       if (up === "L") { const p = pt(number(), number()); seg.segs.push({ kind: "L", to: p }); cur = p; lastC = lastQ = null; }
       else if (up === "H") { const x = number(); const p = { x: rel ? cur.x + x : x, y: cur.y }; seg.segs.push({ kind: "L", to: p }); cur = p; lastC = lastQ = null; }
@@ -164,7 +164,10 @@ const prop = (attrs: string, name: string): string | null => {
   const inStyle = style ? new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`).exec(style) : null;
   return inStyle ? inStyle[1]!.trim() : attr(attrs, name);
 };
-const len = (attrs: string, name: string) => Number(attr(attrs, name) ?? 0) || 0;
+const len = (attrs: string, name: string) => Number((attr(attrs, name) ?? "").trim().replace(/px$/i, "")) || 0;
+
+/** Whether an opacity lets nothing be seen. */
+const unseen = (value: string | null) => value !== null && /^[+]?0*[.]?0*%?$/.test(value) && value.includes("0");
 
 /** Elements whose children are never drawn as they are. */
 const HIDDEN = new Set(["defs", "clipPath", "mask", "symbol", "pattern", "marker", "linearGradient", "radialGradient", "filter", "metadata", "title", "desc", "style", "script"]);
@@ -174,7 +177,7 @@ const SHAPES = new Set(["path", "rect", "circle", "ellipse", "polygon", "polylin
 export function svgContours(text: string): { contours: Contour[]; skipped: number; box: { x: number; y: number; w: number; h: number } | null } {
   const contours: Contour[] = [];
   let skipped = 0, box: { x: number; y: number; w: number; h: number } | null = null;
-  const stack: { name: string; m: Matrix; hidden: boolean; fillNone: boolean }[] = [{ name: "", m: IDENTITY, hidden: false, fillNone: false }];
+  const stack: { name: string; m: Matrix; hidden: boolean; fillNone: boolean; clear: boolean }[] = [{ name: "", m: IDENTITY, hidden: false, fillNone: false, clear: false }];
   const body = text.replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "").replace(/<\?[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[\s\S]*?>/gi, "");
   for (const [, close, rawName, attrs, selfClose] of body.matchAll(/<(\/?)([A-Za-z][\w:.-]*)([^>]*?)(\/?)>/g)) {
     const name = rawName!.replace(/^svg:/, "");
@@ -184,17 +187,18 @@ export function svgContours(text: string): { contours: Contour[]; skipped: numbe
     const m = t ? mul(parent.m, parseTransform(t)) : parent.m;
     const fill = prop(attrs!, "fill");
     const fillNone = fill === null ? parent.fillNone : fill === "none" || fill === "transparent";
-    const hidden = parent.hidden || HIDDEN.has(name) || prop(attrs!, "display") === "none" || prop(attrs!, "visibility") === "hidden";
+    const opacity = prop(attrs!, "fill-opacity"), clear = opacity === null ? parent.clear : unseen(opacity);
+    const hidden = parent.hidden || HIDDEN.has(name) || prop(attrs!, "display") === "none" || prop(attrs!, "visibility") === "hidden" || unseen(prop(attrs!, "opacity"));
     if (name === "svg" && !box) {
       const vb = attr(attrs!, "viewBox");
       const v = vb ? nums(vb) : [];
       box = v.length === 4 ? { x: v[0]!, y: v[1]!, w: v[2]!, h: v[3]! } : null;
     }
     if (SHAPES.has(name) && !hidden) {
-      if (fillNone) skipped++;
+      if (fillNone || clear) skipped++;
       else contours.push(...shape(name, attrs!, m));
     } else if (!hidden && ["text", "image", "use", "line", "foreignObject"].includes(name)) skipped++;
-    if (!selfClose) stack.push({ name, m, hidden, fillNone });
+    if (!selfClose) stack.push({ name, m, hidden, fillNone, clear });
   }
   return { contours, skipped, box };
 }
@@ -233,6 +237,10 @@ function area(c: Contour): number {
   return a;
 }
 
+type Reach = readonly [left: number, bottom: number, right: number, top: number];
+const reachOf = (c: Contour): Reach => [c.start, ...c.segs.map((s) => s.to)].reduce<Reach>(([l, b, r, t], p) => [Math.min(l, p.x), Math.min(b, p.y), Math.max(r, p.x), Math.max(t, p.y)], [Infinity, Infinity, -Infinity, -Infinity]);
+const within = (a: Reach, b: Reach) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+
 /** Whether `p` is inside contour `c` (even-odd, its curves as their control polygon). */
 function inside(p: Pt, c: Contour): boolean {
   const pts = [c.start, ...c.segs.flatMap((s) => (s.kind === "L" ? [s.to] : [s.c, s.to]))];
@@ -263,11 +271,13 @@ export type Outline = {
 
 /** Room on each side of a drawn letter, in thousandths of an em. */
 const SIDE = 50;
+/** The widest letter, in thousandths of an em; font coordinates end at 32767 units, also with 2048 to the em. */
+const WIDEST = 15_000;
 
 /**
  * The drawing fitted to a font whose cap height is `capHeight` thousandths of an em: scaled to that height,
  * foot on the baseline. Contours go clockwise for ink and counterclockwise for holes, by how deep each sits
- * inside the others, as TrueType fills them. Null when nothing could be drawn.
+ * inside the others, as TrueType fills them. Null when nothing could be drawn; a letter wider than a font can hold is refused.
  */
 export function fitOutline(svg: string, capHeight: number): { outline: Outline; skipped: number } | null {
   const { contours, skipped } = svgContours(svg);
@@ -280,16 +290,19 @@ export function fitOutline(svg: string, capHeight: number): { outline: Outline; 
   const scale = maxY > minY ? capHeight / (maxY - minY) : 1;
   const to = (p: Pt): Pt => ({ x: Math.round((p.x - minX) * scale + SIDE), y: Math.round((p.y - minY) * scale) });
   const placed = flipped.map((c) => ({ start: to(c.start), segs: c.segs.map((s) => (s.kind === "L" ? { kind: "L" as const, to: to(s.to) } : { kind: "Q" as const, c: to(s.c), to: to(s.to) })) }));
-  return { outline: { d: inkPath(placed), advance: Math.round((maxX - minX) * scale) + 2 * SIDE }, skipped };
+  const advance = Math.round((maxX - minX) * scale) + 2 * SIDE;
+  if (advance > WIDEST) throw new Error("svg: too wide for a letter");
+  return { outline: { d: inkPath(placed), advance }, skipped };
 }
 
 /**
  * Contours in thousandths of an em, y up, as an Outline's path: clockwise for ink and counterclockwise
- * for holes, by how deep each sits inside the others, as TrueType fills them.
+ * for holes, by how deep each sits inside the others, as TrueType fills them. One that only overlaps another is ink with it.
  */
 export function inkPath(contours: readonly Contour[]): string {
+  const boxes = contours.map(reachOf);
   const oriented = contours.map((c, k) => {
-    const depth = contours.filter((o, j) => j !== k && inside(c.start, o)).length;
+    const depth = contours.filter((o, j) => j !== k && within(boxes[k]!, boxes[j]!) && inside(c.start, o)).length;
     const clockwise = area(c) < 0;
     return clockwise === (depth % 2 === 0) ? c : reverse(c);
   });

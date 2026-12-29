@@ -89,6 +89,7 @@
   "live.done": "완료",
   "live.leave": "연결 끊기",
   "live.ask": "{who}에게 요청…",
+  "live.askNow": "{who}에게 요청",
   "live.send": "보내기",
   "live.works": "{who} 작업 중…",
   "live.deaf": "{who}의 대기가 끝났습니다. {who} 창에서 직접 입력하세요.",

@@ -32,6 +32,9 @@ export type Selection = { readonly shape: number | null; readonly spots: readonl
 export type News = "letter" | "shapes" | "selection" | "letters" | "tool" | "marks" | "note";
 export type Tool = "move" | "pen" | "brush" | "rectangle" | "oval" | "picture" | "note";
 
+/** A connected AI that takes words from the page: what the button to it says for so many notes, and how they go to it, null while it is at work. */
+export type Asker = { label(notes: number): string; readonly send: (() => void) | null };
+
 const NOTHING: Selection = { shape: null, spots: [] };
 /** The room a new letter of the blank alphabet starts with. */
 const NEW: Drawn = { shapes: [], advance: 600 };
@@ -201,7 +204,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
   });
 
   const marks = () => marksOf(store.get());
-  let wanted: Note | null = null;
+  let wanted: Note | null = null, asker: Asker | null = null;
   let emptied: Drawn | null = null, unfinished: (() => void) | null = null;
   const commit = () => {
     const outline = drawnOutline(drawn), c = char, had = drawingOf(c);
@@ -225,6 +228,10 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     get char() { return char; },
     /** The notes for an AI on the open letter, and what the letters list shows of the others. */
     get notes(): readonly Note[] { return marks().notes[char] ?? []; },
+    /** The letters with notes, and how many notes they have together. */
+    get noted(): { readonly letters: readonly string[]; readonly count: number } { const { notes } = marks(); return { letters: Object.keys(notes), count: Object.values(notes).flat().length }; },
+    get asker() { return asker; },
+    setAsker(to: Asker | null) { asker = to; tell("marks"); },
     get marked() { return isMarked(marks()); },
     hasNote: (c: string) => c in marks().notes,
     isLocked: (c: string) => marks().locked.includes(c),

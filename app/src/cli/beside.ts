@@ -41,10 +41,12 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
     quiet(WORKS);
     // Their font as it was when they asked comes into the file first.
     void next(level).catch(() => {}).then(() => {
-      const said = news.splice(0);
+      const said = told();
       to?.({ say: [...(said.length ? [`On their page: ${said.join("\n")}`] : []), ...all.map(wordsOf), AGAIN_SAID].join("\n"), data: { asked: all, page: said } });
     });
   };
+  /** Each line once: what a note is comes with every new one. */
+  const told = () => [...new Set(news.splice(0).flatMap((said) => said.split("\n")))];
   const step = async <T>(writes: boolean, go: () => Promise<T>, base?: string): Promise<T> => {
     const { said, made } = await page.step(writes, go, base);
     if (said) news.push(said);
@@ -84,7 +86,7 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
       if (works) quiet(WORKS);
       await level();
       const made = await step(WRITES.includes(args[0] ?? ""), () => run(args, { ...around, own: page.around.own!, offer: page.around.offer! }));
-      const said = [...news.splice(0), ...asked.splice(0).map(wordsOf)];
+      const said = [...told(), ...asked.splice(0).map(wordsOf)];
       if (!said.length) return made;
       const notice = `On their page: ${said.join("\n")}`;
       return args.includes("--json") ? { ...made, notice } : { ...made, say: `${notice}\n${made.say}` };

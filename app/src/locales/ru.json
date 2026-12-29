@@ -92,6 +92,7 @@
   "live.done": "Готово",
   "live.leave": "Отключить",
   "live.ask": "Запрос для {who}…",
+  "live.askNow": "Отправить в {who}",
   "live.send": "Отправить",
   "live.works": "{who} работает…",
   "live.deaf": "{who} больше не ждёт запросов. Напишите в его окне.",

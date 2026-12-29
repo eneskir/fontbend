@@ -89,6 +89,7 @@
   "live.done": "Fatto",
   "live.leave": "Scollega",
   "live.ask": "Chiedi a {who}…",
+  "live.askNow": "Invia a {who}",
   "live.send": "Invia",
   "live.works": "{who} sta lavorando…",
   "live.deaf": "{who} non è più in ascolto. Scrivi nella sua finestra.",

@@ -192,7 +192,16 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   ask.append(state4ai, words4ai, send);
   // The notes stand over it, however many lines it has.
   new ResizeObserver(() => { if (ask.offsetHeight) note.style.setProperty("--ask", `${ask.offsetHeight}px`); }).observe(ask);
+  // `asked` is what was typed, given back if the AI never takes it; notes stay on their letters.
   let mode: Asks | null = null, asked = "", typing = false, gone = 0;
+  const canSend = () => send.toggleAttribute("disabled", mode !== "ready" || !words4ai.value.trim());
+  const askLabel = (notes: number) => t("live.askNow", { who }) + (notes > 1 ? ` (${notes})` : "");
+  const sendNotes = () => {
+    const { letters, count } = desk.noted;
+    if (mode !== "ready" || !joined || !count) return;
+    joined.ask(`Make the changes in my notes: ${count} on ${letters.join(" ")}, all in the file. Take each away once it is done.`.slice(0, ASK_MAX), null);
+    showAsk("busy");
+  };
   const showAsk = (now: Asks | null) => {
     // An AI that stops listening is told of once, as the field would go without a word.
     const lost = now === "off" && (mode === "ready" || mode === "busy");
@@ -201,17 +210,18 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     mode = now;
     if (lost && asked && !words4ai.value) words4ai.value = asked;
     ask.hidden = !now;
-    words4ai.hidden = now !== "ready";
-    send.hidden = words4ai.hidden;
-    words4ai.placeholder = t("live.ask", { who });
+    // The next request can be written while the AI is at work on the last.
+    words4ai.hidden = send.hidden = now !== "ready" && now !== "busy";
+    words4ai.placeholder = t(now === "busy" ? "live.works" : "live.ask", { who });
     words4ai.setAttribute("aria-label", t("live.ask", { who }));
-    send.toggleAttribute("disabled", !words4ai.value.trim());
+    canSend();
     state4ai.hidden = now === "ready";
-    state4ai.replaceChildren(...(now === "busy" ? [h("span", { class: "live-dot", "aria-hidden": "true" }), h("span", {}, t("live.works", { who })), ...(asked ? [h("span", { class: "meta" }, asked)] : [])] : lost ? [t("live.deaf", { who })] : []));
+    state4ai.replaceChildren(...(now === "busy" ? [h("span", { class: "live-dot", "aria-hidden": "true" }), h("span", { class: "visually-hidden" }, t("live.works", { who }))] : lost ? [t("live.deaf", { who })] : []));
     if (now === "ready") { asked = ""; if (typing && document.activeElement === document.body) words4ai.focus(); }
+    desk.setAsker(now === "ready" ? { label: askLabel, send: sendNotes } : now === "busy" ? { label: askLabel, send: null } : null);
     if (lost) gone = window.setTimeout(() => { ask.hidden = true; }, SEEN_MS);
   };
-  words4ai.addEventListener("input", () => send.toggleAttribute("disabled", !words4ai.value.trim()));
+  words4ai.addEventListener("input", canSend);
   words4ai.addEventListener("focus", () => { typing = true; });
   words4ai.addEventListener("blur", () => { typing = words4ai.hidden === true; });
   words4ai.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.requestSubmit(); } });

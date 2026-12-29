@@ -92,6 +92,7 @@
   "live.done": "Done",
   "live.leave": "Disconnect",
   "live.ask": "Ask {who}…",
+  "live.askNow": "Ask {who}",
   "live.send": "Send",
   "live.works": "{who} is working…",
   "live.deaf": "{who} stopped listening. Write to it in its own window.",

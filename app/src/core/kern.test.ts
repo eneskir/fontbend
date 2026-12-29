@@ -17,6 +17,13 @@ const em = (font: Uint8Array) => view(readTables(font).get("head")!).getUint16(1
 const advance = (shape: (t: string, l: string) => string, text: string) => Number(/@(-?\d+)/.exec(shape(text, "en"))![1]);
 
 describe("Pair spacing", () => {
+  it("leaves a pair of capitals alone where the small letters have one", async () => {
+    const font = catalogFiles.find(([n]) => n.startsWith("fraunces"))![1], plain = advance(await shaper(font), "AV");
+    const of = async (kerns: Record<string, number>) => advance(await shaper(kernLetters(font, kerns)), "AV");
+    expect(await of({ av: 100 })).toBe(plain);
+    expect(await of({ AV: -100, av: 100 })).toBe(await of({ av: 100, AV: -100 }));
+  }, 60000);
+
   it("reads back what it writes and refuses anything else", () => {
     const kerns = { AV: -60, "To": 40, "\u{E000}a": 10 };
     expect(readKerns(kernText(kerns))).toEqual(kerns);

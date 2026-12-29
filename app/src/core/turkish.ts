@@ -104,7 +104,7 @@ export function fixTurkish(tables: Map<string, Uint8Array>): TurkishFix {
   const table = tables.get("GSUB"), cmap = tables.get("cmap");
   if (!table || !cmap) return none;
   const chars = glyphMap(cmap), i = chars.get(0x69), x = chars.get(0x78);
-  if (i === undefined || x === undefined) return none;
+  if (i === undefined) return none;
   const g = readGsub(table), v = view(table), si = latin(g);
   if (si < 0) return none;
   const script = g.scripts[si]!;
@@ -112,7 +112,7 @@ export function fixTurkish(tables: Map<string, Uint8Array>): TurkishFix {
   const lookups = [...g.lookups], features = [...g.features], found = new Map<number, TurkishLigature>();
   const lookupCopies = new Map<string, number>(), featureCopies = new Map<string, number>();
   const verdict = (lig: Lig, iGid: number) => {
-    if (!found.has(lig.glyph)) found.set(lig.glyph, { ...lig, dot: dotOf(tables, lig, iGid, x) });
+    if (!found.has(lig.glyph)) found.set(lig.glyph, { ...lig, dot: x === undefined ? "unsure" : dotOf(tables, lig, iGid, x) });
     return found.get(lig.glyph)!.dot;
   };
   // A copy of a ligature lookup without the ligatures that lose i's dot; the lookup itself when none does.

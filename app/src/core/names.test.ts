@@ -45,4 +45,12 @@ describe("Names of every script", () => {
     const text = [0x43, 0x61, 0x66, 0x8e];
     expect(readNames(Uint8Array.from([0, 0, 0, 1, 0, 18, 0, 1, 0, 0, 0, 0, 0, 1, 0, 4, 0, 0, ...text]))[0]!.text).toBe("Café");
   });
+
+  it("tell apart two families that have no Latin letter, by all but the PostScript name", () => {
+    const [a, b] = ["\u661f", "\u6708"].map((family) => texts(writeNames(old, { family, style: "Regular", variable: true }))) as [Record<number, string>, Record<number, string>];
+    expect(a[6]).toBe(b[6]);
+    expect(a[3]).not.toBe(b[3]);
+    expect(a[25]).not.toBe(b[25]);
+    expect(a[25]).toMatch(/^[A-Za-z0-9]+$/);
+  });
 });

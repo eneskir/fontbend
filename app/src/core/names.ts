@@ -130,12 +130,14 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
   const kept = keptRecords(name).filter((r) => !own.has(r.id));
   const code = opts.menu ?? opts.code ?? "";
   const ps = postScriptName(opts.family, opts.style, opts.code, opts.linked);
+  // Two families whose letters all drop out of the PostScript name are still told apart.
+  const lost = !/[A-Za-z]/.test(asciiLetters(opts.family)) && /\p{L}/u.test(opts.family);
   const full = code ? `${opts.family} ${code}` : opts.family;
   const fresh = new Map<number, string>([
     [0, copyrightOf(free ? undefined : textOf(old, 0), designer && `Copyright ${info.year ?? new Date().getFullYear()} ${designer}`)],
     [1, menuFamily(opts.family, code)],
     [2, opts.style],
-    [3, `${ps};Fontbend`],
+    [3, `${ps};Fontbend${lost ? `;${opts.family}` : ""}`],
     [4, opts.style === "Regular" ? full : `${full} ${opts.style}`],
     [6, ps],
     [10, opts.signed === false ? textOf(old, 10) ?? "" : SIGNATURE],
@@ -144,7 +146,7 @@ export function writeNames(name: Uint8Array, opts: { family: string; style: Styl
     fresh.set(16, opts.family);
     fresh.set(17, opts.style === "Regular" ? code : `${code} ${opts.style}`);
   }
-  if (opts.variable) fresh.set(25, ps.replace(/-.*$/, ""));
+  if (opts.variable) fresh.set(25, ps.replace(/-.*$/, "") + (lost ? digest(opts.family) : ""));
   if (version) fresh.set(5, `Version ${version}`);
   if (designer) fresh.set(9, designer);
   if (url) fresh.set(12, url);

@@ -44,6 +44,15 @@ describe("Turkish ligatures", () => {
     expect(fix.gsub !== null, name(file)).toBe(["newsreader", "newsreader-italic", "playfair-italic"].includes(name(file)));
   });
 
+  it("keeps the dot in a font cut to a word without x", async () => {
+    const original = catalogFiles.find(([f]) => f.startsWith("newsreader."))![1], hb = await loadInstancer(await initWasm({}));
+    const word = hb.instance(original, {}, {}, [..."fi"].map((c) => c.codePointAt(0)!));
+    expect(glyphMap(readTables(word).get("cmap")!).has(0x78)).toBe(false);
+    const { fix, font } = fixed(word), shape = await shaper(font);
+    expect(fix.gsub).not.toBeNull();
+    expect([shape("fi", "tr").split(" ").length, shape("fi", "en").split(" ").length]).toEqual([2, 1]);
+  });
+
   it("keeps the dot of Fraunces, which draws it apart from the f", () => {
     const fraunces = catalogFiles.find(([f]) => f.startsWith("fraunces."))![1];
     const { fix } = fixed(fraunces);

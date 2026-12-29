@@ -58,6 +58,9 @@ export function entryState(fonts: readonly CatalogFont[], e: RecentEntry): Edito
   return opened.kind === "shared" || opened.kind === "older" ? { ...withMarks(withShapes(state, e.shapes), readMarks(e.marks)), name: e.name } : null;
 }
 
+/** A time no calendar has is an unknown one, so that the font itself stays. */
+const dated = <T extends Deleted>(x: T): T => (Math.abs(x.at) <= 8.64e15 ? x : { ...x, at: 0 });
+
 /**
  * Reads stored text. Missing or unreadable text is an empty list; text a later version wrote is
  * null, so this version leaves it alone instead of writing over it. Lists written before deleting
@@ -71,7 +74,7 @@ export function parseRecent(text: string | null): RecentList | null {
   const { v, entries, deleted } = data as { v?: unknown; entries?: unknown; deleted?: unknown };
   if (typeof v === "number" && v > 1) return null;
   if (v !== 1 || !Array.isArray(entries)) return NO_FONTS;
-  return { entries: entries.filter(isEntry), deleted: Array.isArray(deleted) ? deleted.filter(isDeleted) : [] };
+  return { entries: entries.filter(isEntry).map(dated), deleted: Array.isArray(deleted) ? deleted.filter(isDeleted).map(dated) : [] };
 }
 
 export const serializeRecent = (list: RecentList): string => JSON.stringify({ v: 1, entries: list.entries, deleted: list.deleted });

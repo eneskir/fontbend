@@ -73,3 +73,10 @@ function withAxes(stat: Uint8Array | undefined, added: readonly StatAxis[], plai
   });
   return out;
 }
+
+/** `fvar` with its named weights known by this font's name, no longer by the PostScript names of the font it came from. */
+export function ownInstances(fvar: Uint8Array): Uint8Array {
+  const out = fvar.slice(), v = view(out), axes = v.getUint16(8), size = v.getUint16(14), start = v.getUint16(4) + axes * v.getUint16(10);
+  if (size === 6 + 4 * axes) for (let i = 1; i <= v.getUint16(12); i++) v.setUint16(start + i * size - 2, 0xffff);
+  return out;
+}

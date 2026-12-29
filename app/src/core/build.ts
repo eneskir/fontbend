@@ -6,7 +6,7 @@
  * name, one style and Fontbend's signature.
  */
 import { DOT_AXES, DOTP, drawnTags, HEIGHT_AXES, isBeyond, STRETCH, type Axis } from "./axis";
-import { nameAxes } from "./axisNames";
+import { nameAxes, ownInstances } from "./axisNames";
 import { balanceSettings } from "./balance";
 import { drawEffect } from "./effects";
 import { dotsLift, letterDots } from "./dots";
@@ -240,7 +240,10 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     const stat = tables.get("STAT") && pruneStat(tables.get("STAT")!, tables.get("fvar"));
     if (stat) tables.set("STAT", stat);
     else tables.delete("STAT");
-    if (tables.has("fvar")) nameAxes(tables, drawn, undefined, leans(names.style));
+    if (tables.has("fvar")) {
+      nameAxes(tables, drawn, undefined, leans(names.style));
+      tables.set("fvar", ownInstances(tables.get("fvar")!));
+    }
     // A digital signature no longer matches once the font changed.
     tables.delete("DSIG");
     // Before the Turkish fix, which looks at the ligatures the options bring in too.

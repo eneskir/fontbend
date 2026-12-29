@@ -161,13 +161,14 @@ const attr = (attrs: string, name: string): string | null => {
 /** A style property from the element's style attribute or its own attribute. */
 const prop = (attrs: string, name: string): string | null => {
   const style = attr(attrs, "style");
-  const inStyle = style ? new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`).exec(style) : null;
-  return inStyle ? inStyle[1]!.trim() : attr(attrs, name);
+  // The last one said holds.
+  const inStyle = style?.split(";").reverse().find((d) => d.includes(":") && d.slice(0, d.indexOf(":")).trim().toLowerCase() === name);
+  return inStyle ? inStyle.slice(inStyle.indexOf(":") + 1).trim() : attr(attrs, name)?.trim() ?? null;
 };
 const len = (attrs: string, name: string) => Number((attr(attrs, name) ?? "").trim().replace(/px$/i, "")) || 0;
 
 /** Whether an opacity lets nothing be seen. */
-const unseen = (value: string | null) => value !== null && /^[+]?0*[.]?0*%?$/.test(value) && value.includes("0");
+const unseen = (value: string | null) => !!value && Number(value.replace(/%$/, "")) <= 0;
 
 /** Elements whose children are never drawn as they are. */
 const HIDDEN = new Set(["defs", "clipPath", "mask", "symbol", "pattern", "marker", "linearGradient", "radialGradient", "filter", "metadata", "title", "desc", "style", "script"]);
@@ -186,7 +187,7 @@ export function svgContours(text: string): { contours: Contour[]; skipped: numbe
     const t = attr(attrs!, "transform");
     const m = t ? mul(parent.m, parseTransform(t)) : parent.m;
     const fill = prop(attrs!, "fill");
-    const fillNone = fill === null ? parent.fillNone : fill === "none" || fill === "transparent";
+    const fillNone = fill === null ? parent.fillNone : /^(?:none|transparent|#[0-9a-f]{3}0|#[0-9a-f]{6}00)$/i.test(fill);
     const opacity = prop(attrs!, "fill-opacity"), clear = opacity === null ? parent.clear : unseen(opacity);
     const hidden = parent.hidden || HIDDEN.has(name) || prop(attrs!, "display") === "none" || prop(attrs!, "visibility") === "hidden" || unseen(prop(attrs!, "opacity"));
     if (name === "svg" && !box) {
@@ -252,6 +253,28 @@ function inside(p: Pt, c: Contour): boolean {
   return n;
 }
 
+/** `c` as points along it, its curves in eight. */
+const along = (c: Contour): Pt[] => {
+  let from = c.start;
+  return [c.start, ...c.segs.flatMap((s) => {
+    const a = from, at = (t: number): Pt => { const u = 1 - t, m = s.kind === "Q" ? s.c : null; return m ? { x: u * u * a.x + 2 * u * t * m.x + t * t * s.to.x, y: u * u * a.y + 2 * u * t * m.y + t * t * s.to.y } : { x: a.x + t * (s.to.x - a.x), y: a.y + t * (s.to.y - a.y) }; };
+    from = s.to;
+    return Array.from({ length: 8 }, (_, i) => at((i + 1) / 8));
+  })];
+};
+/** How far, in thousandths of an em, a hole may reach over the edge around it and still be one. */
+const OVER = 5;
+/** Whether all of `c` lies inside `o`, as a hole does; a solid shape that comes out of another only overlaps it. */
+function lies(c: Contour, o: Contour): boolean {
+  const edge = along(o), round: Contour = { start: edge.at(-1)!, segs: edge.map((to) => ({ kind: "L", to })) }, points = along(c), step = Math.ceil(points.length / 400);
+  const far = (p: Pt) => edge.every((b, i) => {
+    const a = edge.at(i - 1)!, dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) > OVER;
+  });
+  const some = points.filter((_, i) => i % step === 0);
+  return some.every((p) => inside(p, round) || !far(p)) && some.some((p) => inside(p, round) && far(p));
+}
+
 const reverse = (c: Contour): Contour => {
   const pts: Pt[] = [c.start, ...c.segs.map((s) => s.to)];
   const segs: Contour["segs"] = [];
@@ -271,8 +294,10 @@ export type Outline = {
 
 /** Room on each side of a drawn letter, in thousandths of an em. */
 const SIDE = 50;
-/** The widest letter, in thousandths of an em; font coordinates end at 32767 units, also with 2048 to the em. */
-const WIDEST = 15_000;
+/** The widest letter, in thousandths of an em; font coordinates end at 32767 units, also with 4096 to the em. */
+const WIDEST = 7900;
+/** The most lines and curves of one letter, well inside what a font holds. */
+const MOST = 16_000;
 
 /**
  * The drawing fitted to a font whose cap height is `capHeight` thousandths of an em: scaled to that height,
@@ -284,6 +309,7 @@ export function fitOutline(svg: string, capHeight: number): { outline: Outline; 
   const flipped = contours.map((c) => ({ start: { x: c.start.x, y: -c.start.y }, segs: c.segs.map((s) => (s.kind === "L" ? { kind: "L" as const, to: { x: s.to.x, y: -s.to.y } } : { kind: "Q" as const, c: { x: s.c.x, y: -s.c.y }, to: { x: s.to.x, y: -s.to.y } })) }))
     .filter((c) => Math.abs(area(c)) > 1e-6);
   if (!flipped.length) return null;
+  if (flipped.reduce((n, c) => n + c.segs.length, 0) > MOST) throw new Error("svg: too many points for a letter");
   const all = flipped.flatMap((c) => [c.start, ...c.segs.flatMap((s) => (s.kind === "L" ? [s.to] : [s.c, s.to]))]);
   const minX = Math.min(...all.map((p) => p.x)), maxX = Math.max(...all.map((p) => p.x));
   const minY = Math.min(...all.map((p) => p.y)), maxY = Math.max(...all.map((p) => p.y));
@@ -302,7 +328,7 @@ export function fitOutline(svg: string, capHeight: number): { outline: Outline; 
 export function inkPath(contours: readonly Contour[]): string {
   const boxes = contours.map(reachOf);
   const oriented = contours.map((c, k) => {
-    const depth = contours.filter((o, j) => j !== k && within(boxes[k]!, boxes[j]!) && inside(c.start, o)).length;
+    const depth = contours.filter((o, j) => j !== k && within(boxes[k]!, boxes[j]!) && lies(c, o)).length;
     const clockwise = area(c) < 0;
     return clockwise === (depth % 2 === 0) ? c : reverse(c);
   });

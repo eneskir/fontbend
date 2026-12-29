@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLANK_SHA256 } from "./blank";
 import { parseCatalog, type CatalogFont } from "./catalog";
-import { axisValue, featureSettings, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setHandwriting, setKit, setLiving, setTracking, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
+import { setKerns, axisValue, featureSettings, drawnMoved, followsWeight, movesDrawn, resetAxes, selectFont, setAxis, pictured, setDrawing, setFollows, setFormat, setHandwriting, setKit, setLiving, setTracking, setSubset, setSubsetText, setWordSpacing, sizeFor, spacingStyle, startEditing, startFont, variationSettings, withoutDrawn } from "./editor";
 import { KIT } from "./kit";
 import { linkText, openLink } from "./link";
 import { decodeSettings, encodeSettings } from "./settings";
@@ -13,6 +13,10 @@ const fraunces = fonts.find((f) => f.id === "fraunces")!;
 const inter = fonts.find((f) => f.id === "inter")!;
 
 describe("editor state", () => {
+  it("keeps an accented pair at nothing, however it is written and in either order", () => {
+    for (const pairs of [{ "\u00c1V": 0.1, AV: -30 }, { AV: -30, "\u00c1V": 0.1 }]) expect(setKerns(startEditing(inter), pairs).settings.kerns).toEqual({ AV: -30, "\u00c1V": 0 });
+  });
+
   // Fraunces's own default instance is Black at 9 pt: the original is what the file says.
   it("starts at the font's defaults with nothing changed", () => {
     const s = startEditing(fraunces);

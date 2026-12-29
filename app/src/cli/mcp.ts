@@ -73,6 +73,7 @@ const marksIn = (text: string): string => { try { return marksSaid(readSource(te
 async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
   checked(tool, a);
   if (tool.name === "read" && !/[.]json$/i.test(a.file as string)) throw new Error(`${a.file as string} is not the font's file, which ends in .json; take brings in a project someone saved`);
+  if ((tool.name === "new" || tool.name === "hand") && !/[.]json$/i.test(a.file as string)) throw new Error(`${a.file as string}: the font's file ends in .json`);
   if (tool.name === "read") {
     const text = new TextDecoder().decode(await around.read(a.file as string)), marks = marksIn(text);
     return [{ type: "text", text: `${text}\n${marks && `${marks}\n\n`}${FORMAT}` }];
@@ -99,6 +100,8 @@ export function server(around: Around, version: string, listen?: Listen): (line:
       return [{ type: "text", text: await page!.arrived(COMES) ? `connected; ${a.file} is the font they have open. change shows on their page at once, and what they change comes first in the next answer` : `${said} ${NO_PAGE}` }];
     }
     if (!page?.holds(a.file)) return called(tool, a, kept);
+    // Their page has the font; an older project over it would undo what they do there.
+    if (tool.name === "take") throw new Error(`${a.file} is the font on their page, which has what they changed already; they open a project there themselves`);
     const { said, made } = await page.step(WRITES.includes(tool.name), () => called(tool, a, page.around));
     return said ? [{ type: "text", text: `On their page: ${said}` }, ...made] : made;
   };

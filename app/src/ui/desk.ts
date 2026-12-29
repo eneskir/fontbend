@@ -231,7 +231,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     setLocked(on: boolean) { store.update((s) => withMarks(s, withLock(marksOf(s), char, on))); },
     /** `old` becomes `next`: null for a new one, and for one taken away. */
     writeNote(c: string, old: Note | null, next: Note | null) {
-      const all = marks().notes[c] ?? [], at = old ? all.findIndex((n) => n.x === old.x && n.y === old.y && n.text === old.text) : -1;
+      const all = marks().notes[c] ?? [], own = old ? all.indexOf(old) : -1, at = old && own < 0 ? all.findIndex((n) => n.x === old.x && n.y === old.y && n.text === old.text) : own;
       store.update((s) => withMarks(s, withNotes(marksOf(s), c, at < 0 ? [...all, ...(next ? [next] : [])] : all.flatMap((n, i) => (i !== at ? [n] : next ? [next] : [])))));
     },
     /** Opens one of the letter's notes on the canvas. */
@@ -269,9 +269,11 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     /** The key for one more shape of the open letter; null for letters that join, and past the last set. */
     get another() {
       const { char: c } = variantOf(char) ?? { char };
-      const set = joins(c) || (!drawingOf(c) && (blank() || !read(c).shapes.length)) ? undefined : Array.from({ length: SHAPES_MAX }, (_, i) => variantKey(c, i + 1)).find((k) => !drawingOf(k));
+      const set = joins(c) || (!drawingOf(c) && (blank() || !read(c).shapes.length)) ? undefined : Array.from({ length: SHAPES_MAX }, (_, i) => variantKey(c, i + 1)).find((k) => !drawingOf(k) && !this.markedKeys.includes(k));
       return set && set !== char && variantOf(set) ? set : null;
     },
+    /** The letters with a note or a lock, drawn or not. */
+    get markedKeys() { const { notes, locked } = marks(); return [...new Set([...Object.keys(notes), ...locked])]; },
     get drawnKeys() { return Object.keys(store.get().settings.drawings); },
     /** The letters the user joined into one drawing, the longest first. */
     get joined() { return Object.keys(store.get().settings.drawings).filter(joins).sort((a, b) => b.length - a.length); },

@@ -9,7 +9,7 @@ import { readCode } from "../core/liveCode";
 import { readProject } from "../core/project";
 import { AnotherFont, homesOf, ownOf, type Own } from "./engine";
 import { engineOf, type Around } from "./run";
-import { keepLocked, marksSaid, readSource, writeSource, type Source } from "./source";
+import { keepLocked, keepUnread, marksSaid, readSource, writeSource, type Source } from "./source";
 
 export class Busy extends Error {}
 
@@ -39,7 +39,7 @@ type Page = { readonly line: Line; theirs: Told; held: number; readonly fonts: s
 export function live(given: Around, listen: Listen, heard: (now: Heard, why?: string) => void = () => {}) {
   let file = "", who = "AI", code: ReturnType<typeof readCode> = null, until = 0, misses = 0, door: Awaited<ReturnType<Listen>> | null = null;
   /** The file as page and program both had it last, by which a page that comes back is told from another. */
-  let both: string | null = null, comers: (() => void)[] = [];
+  let both: string | null = null, seen: string | null = null, comers: (() => void)[] = [];
   let page: Page | null = null, owns: readonly Own[] = [], count = 0, news: string[] = [];
   /** The name the file got for a font that has none on the page yet, which stays so there. */
   let unnamed = "", openFile = false;
@@ -51,8 +51,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
   const text = async () => new TextDecoder().decode(await around.read(file));
   /** The file as the page takes it. */
   const project = async () => {
-    const app = await engineOf(around), state = await app.stateOf(readSource(await text()));
-    return app.projectOf(state.name === unnamed ? { ...state, name: null } : state, false);
+    const from = await text(), app = await engineOf(around), state = await app.stateOf(readSource(from));
+    return { from, set: await app.projectOf(state.name === unnamed ? { ...state, name: null } : state, false) };
   };
   /** The font as the page has it, made into the file. */
   const begun = async (from: string) => {
@@ -78,9 +78,18 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     let edited: Source;
     // One that can't be read is mended by the step itself.
     try { edited = readSource(now); } catch { return []; }
-    const { source, kept } = keepLocked(was, edited);
+    const drawn = keepLocked(was, edited), { source, kept: still } = await (await engineOf(around)).lockedStill(was, drawn.source), kept = [...drawn.kept, ...still];
     if (source !== edited) await around.write(file, writeSource(source));
     return kept.length ? [`${kept.join(" ")}: locked, so drawn as before in ${file}`] : [];
+  };
+
+  /** Notes they wrote since the AI last read the file, put back where its change took them away. */
+  const unread = async (known: string, before: string) => {
+    if (known === before) return;
+    let was: Source, of: Source;
+    try { was = readSource(before); of = readSource(known); } catch { return; }
+    const now = readSource(await text()), kept = keepUnread(of, was, now);
+    if (kept !== now) await around.write(file, writeSource(kept));
   };
 
   const away = () => `their page was closed or reloaded; ${file} keeps what you change, and they see it once the page is back`;
@@ -111,7 +120,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
   };
 
   /** Shows `set` on the page. "late": the person changed something first, which is in `theirs` now. */
-  async function show(set: string, open = false): Promise<"done" | "late" | "failed" | "gone" | "silent"> {
+  async function show({ set, from }: { readonly set: string; readonly from: string }, open = false): Promise<"done" | "late" | "failed" | "gone" | "silent"> {
     const to = page;
     if (!to) return "gone";
     const n = ++count;
@@ -125,7 +134,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     if (answer.failed) return "failed";
     if (!answer.done) return "late";
     to.held = answer.v;
-    both = await text();
+    // What was sent, as the file may have been changed since.
+    both = from;
     return "done";
   }
 
@@ -241,19 +251,21 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
     if (page && !page.theirs.project) throw new Error("waiting for their font");
     // Their font goes into the file as soon as they join, over whatever was done there before.
     if (!page && code && both === null) throw new Error(NO_PAGE);
-    const said = news.splice(0), told = () => said.join("\n");
+    const said = news.splice(0), told = () => said.join("\n"), known = page ? seen ?? await text() : "";
     try {
       if (page) said.push(...await relocked());
       said.push(...await theirs(false, base));
-      if (!writes || !page) return { made: await go(), said: told() };
+      if (!writes || !page) { const made = await go(); if (page) seen = await text(); return { made, said: told() }; }
       for (let i = 0; i < 3; i++) {
         const before = await text(), made = await go();
-        let set: string;
-        try { await settled(before); set = await project(); } catch (e) { await around.write(file, before); throw e; }
+        let set: Awaited<ReturnType<typeof project>>;
+        try { await unread(known, before); await settled(before); set = await project(); } catch (e) { await around.write(file, before); throw e; }
         const came = await show(set);
         if (came === "failed") { await around.write(file, before); throw new Error("their page could not open the font after this change; the file is as it was before it"); }
         if (came !== "late") {
           said.push(...news.splice(0), ...(came === "silent" ? ["it has not shown this yet"] : []));
+          // What a page that came back told is not read until the next answer.
+          if (!base) seen = set.from;
           return { made, said: told() };
         }
         await around.write(file, before);
@@ -282,7 +294,7 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
       if (open && !await around.exists(name)) throw new Error(`${name} does not exist`);
       shut();
       code = read;
-      both = null;
+      both = seen = null;
       openFile = open;
       unnamed = "";
       file = name;

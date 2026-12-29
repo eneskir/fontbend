@@ -256,3 +256,49 @@ describe("photos of the handwriting sheet", () => {
     expect((await f.run("make", "b.json", "--weights")).say).not.toContain("stopped");
   }, 60000);
 });
+
+describe("letters the person locked", () => {
+  const box = { advance: 400, shapes: ["50,0 50,700 350,700 350,0"] }, read = (f: ReturnType<typeof folder>) => JSON.parse(f.text("a.json"));
+
+  it("stay when another letter of a broken file is mended, and it says so when they can't be read", async () => {
+    const f = folder();
+    await f.put("a.json", JSON.stringify({ name: "A", alphabet: "none", letters: { R: box, B: { advance: 400, shapes: ["nonsense"] } }, locked: ["R"] }));
+    await f.run("change", "a.json", '{"letters": {"B": null}}');
+    expect(read(f)).toMatchObject({ letters: { R: box }, locked: ["R"] });
+    expect(read(f).letters.B).toBeUndefined();
+    await f.put("a.json", JSON.stringify({ name: "A", alphabet: "none", letters: { R: { advance: 400, shapes: ["nonsense"] } }, locked: ["R"] }));
+    await expect(f.run("change", "a.json", '{"letters": {"R": null}}')).rejects.toThrow("R: locked, but the file can't be read");
+  });
+
+  it("keep their look when no one drew them and the letter they are made from changes", async () => {
+    const f = folder();
+    await f.run("new", "a.json");
+    await f.put("a.json", JSON.stringify({ ...read(f), locked: ["á"] }));
+    const was = (await f.run("letter", "a.json", "á")).data;
+    expect((await f.run("change", "a.json", JSON.stringify({ letters: { a: box } }))).say).toContain("á: locked, so drawn as before");
+    expect((await f.run("letter", "a.json", "á")).data).toEqual(was);
+    await f.run("change", "a.json", '{"alphabet": {"stem": 130}}');
+  });
+
+  it("are not taken from another font, nor swapped for a letter that reads alike", async () => {
+    const f = folder();
+    await f.put("a.json", JSON.stringify({ name: "A", font: "inter", letters: {}, locked: ["R"] }));
+    await expect(f.run("change", "a.json", '{"settings": "mix=fraunces.R"}')).rejects.toThrow("R: locked");
+    await expect(f.run("change", "a.json", '{"font": "fraunces"}')).rejects.toThrow("R: locked");
+    await f.run("change", "a.json", '{"settings": "mix=fraunces.g"}');
+    await f.put("a.json", JSON.stringify({ name: "A", alphabet: "none", letters: {}, locked: ["a", "b"] }));
+    await expect(f.run("change", "a.json", '{"locked": ["a,b"]}')).rejects.toThrow("only the person locks");
+  });
+});
+
+describe("what would be lost without a word", () => {
+  it("is refused: a second change, a setting given twice, a note out of reach", async () => {
+    const f = folder();
+    await f.put("a.json", JSON.stringify({ name: "A", font: "inter", letters: {}, notes: { R: ["1,2 older"] } }));
+    await expect(f.run("change", "a.json", "{}", "{}")).rejects.toThrow("one JSON");
+    await expect(f.run("change", "a.json", '{"settings": "trk=10&trk=40"}')).rejects.toThrow("twice");
+    await expect(f.run("change", "a.json", '{"axes": {"wght": 300}, "settings": "wght=850"}')).rejects.toThrow('"axes" too');
+    await expect(f.run("change", "a.json", '{"notes": {"R": ["99999,0 far"]}}')).rejects.toThrow("notes: R");
+    expect(JSON.parse(f.text("a.json")).notes).toEqual({ R: ["1,2 older"] });
+  });
+});

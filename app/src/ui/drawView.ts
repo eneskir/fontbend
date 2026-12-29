@@ -7,7 +7,7 @@ import { strokeShape, type Touch } from "../core/brush";
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
 import { wordsAdded } from "../core/editor";
 import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../core/evenPairs";
-import { NOTE_MAX, type Note } from "../core/marks";
+import { FAR, NOTE_MAX, NOTES, type Note } from "../core/marks";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
 import { oneLine, SAMPLES } from "../core/samples";
@@ -17,7 +17,7 @@ import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import type { Backdrop } from "./backdrop";
 import type { Desk, Tool } from "./desk";
-import { h, keepChosen } from "./dom";
+import { h } from "./dom";
 import { CAN } from "./live";
 import { standsInColumns } from "./faces";
 import { typing } from "./undo";
@@ -72,11 +72,17 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span", { class: "status-result" });
   // Notes for an AI: each a numbered pin whose tip stands on the spot, and the box one is written in.
   const pins = h("div", { class: "note-pins" }), words4ai = h("textarea", { class: "input note-field", rows: 2, maxlength: NOTE_MAX, placeholder: t("desk.noteHint"), "aria-label": t("desk.note") }) as HTMLTextAreaElement;
-  const drop = h("button", { class: "icon-button", type: "button", title: t("desk.delete"), "aria-label": t("desk.delete"), onmousedown: keepChosen, onclick: () => { if (writing) desk.writeNote(writing.char, writing.old, null); closeNote(false); } }, h("span", { class: "icon icon-bin", "aria-hidden": "true" }));
+  const drop = h("button", { class: "icon-button", type: "button", title: t("desk.delete"), "aria-label": t("desk.delete"), onmousedown: (e: Event) => e.preventDefault(), onclick: () => { if (writing) desk.writeNote(writing.char, writing.old, null); closeNote(false); svg.focus({ preventScroll: true }); } }, h("span", { class: "icon icon-bin", "aria-hidden": "true" }));
   const noteBox = h("div", { class: "note-box", hidden: true }, words4ai, drop);
   let writing: { readonly char: string; readonly old: Note | null; readonly at: Pt } | null = null, pinned = "";
   const openNote = (old: Note | null, at: Pt) => {
+    const place = old ? desk.notes.indexOf(old) : -1;
     closeNote(true);
+    const nth = old ? place : desk.notes.length;
+    if (!old && (desk.notes.length >= NOTES || Math.max(Math.abs(at.x), Math.abs(at.y)) > FAR)) return;
+    // One opened from the panel may stand outside what is seen.
+    if (old && (X(at.x) < 0 || X(at.x) > width || Y(at.y) < 0 || Y(at.y) > height)) { own = false; fit(); }
+    words4ai.setAttribute("aria-label", `${t("desk.letter", { char: desk.char })}, ${t("desk.note")}${nth < 0 ? "" : ` ${nth + 1}`}`);
     writing = { char: desk.char, old, at };
     words4ai.value = old?.text ?? "";
     drop.hidden = !old;
@@ -85,33 +91,37 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     words4ai.focus({ preventScroll: true });
     words4ai.select();
   };
-  const closeNote = (keep: boolean) => {
+  /** `emptied`: a note left without words goes too, which leaving the box alone doesn't mean. */
+  const closeNote = (keep: boolean, emptied = false) => {
     if (!writing) return;
     const { char, old, at } = writing, text = words4ai.value.trim();
     writing = null;
     noteBox.hidden = true;
-    if (keep && text !== (old?.text ?? "")) desk.writeNote(char, old, text ? { x: at.x, y: at.y, text } : null);
+    if (keep && (text || emptied) && text !== (old?.text ?? "")) desk.writeNote(char, old, text ? { x: at.x, y: at.y, text } : null);
     placeNotes();
   };
-  words4ai.addEventListener("blur", () => closeNote(true));
-  words4ai.addEventListener("keydown", (e) => {
-    if (e.isComposing || (e.key !== "Escape" && (e.key !== "Enter" || e.shiftKey))) return;
+  noteBox.addEventListener("focusout", (e) => { if (!(e.relatedTarget instanceof window.Node && noteBox.contains(e.relatedTarget))) closeNote(true); });
+  noteBox.addEventListener("keydown", (e) => {
+    if (e.isComposing || (e.target === drop && e.key === "Enter") || (e.key !== "Escape" && (e.key !== "Enter" || e.shiftKey))) return;
     e.preventDefault();
     e.stopPropagation();
-    closeNote(e.key === "Enter");
+    closeNote(e.key === "Enter", true);
     svg.focus({ preventScroll: true });
   });
+  // The pin that is pressed must still be there when the press ends.
+  pins.addEventListener("mousedown", (e) => { if (writing) e.preventDefault(); });
   const placeNotes = () => {
     const { notes } = desk, draft = writing && !writing.old ? [{ ...writing.at, text: "" }] : [], all = [...notes, ...draft], key = JSON.stringify([desk.char, all]);
     toolButtons.at(-1)!.hidden = !CAN && !desk.marked;
     if (pinned !== key) {
       pinned = key;
-      pins.replaceChildren(...all.map((n, i) => h("button", { class: "note-pin", type: "button", title: n.text, "aria-label": `${t("desk.note")} ${i + 1}: ${n.text}`, onclick: () => { if (n.text) openNote(n, n); } }, String(i + 1))));
+      pins.replaceChildren(...all.map((n, i) => (n.text ? h("button", { class: "note-pin", type: "button", title: n.text, "aria-label": `${t("desk.note")} ${i + 1}: ${n.text}`, onclick: () => openNote(n, n) }, String(i + 1)) : h("span", { class: "note-pin", "aria-hidden": "true" }, String(i + 1)))));
     }
     all.forEach((n, i) => { (pins.children[i] as HTMLElement).style.transform = `translate(${n1(X(n.x))}px, ${n1(Y(n.y))}px)`; });
     if (!writing) return;
-    const x = X(writing.at.x), y = Y(writing.at.y), w = noteBox.offsetWidth, tall = noteBox.offsetHeight, from = width > 640 ? strip.offsetWidth + 24 : 8;
-    noteBox.style.transform = `translate(${n1(Math.max(from, Math.min(width - w - 8, x - w / 2)))}px, ${n1(y + 12 + tall > height - 8 ? Math.max(8, y - tall - 36) : y + 12)}px)`;
+    const x = X(writing.at.x), y = Y(writing.at.y), w = noteBox.offsetWidth, tall = noteBox.offsetHeight, edge = strip.offsetLeft + strip.offsetWidth + 12, from = edge + w + 8 <= width ? edge : 8;
+    const top = y + 12 + tall > height - 8 ? y - tall - 36 : y + 12;
+    noteBox.style.transform = `translate(${n1(Math.max(from, Math.min(width - w - 8, x - w / 2)))}px, ${n1(Math.max(8, Math.min(height - tall - 8, top)))}px)`;
   };
   const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, pins, strip, noteBox, note, file), h("div", { class: "draw-foot" }, words, typed));
 
@@ -730,6 +740,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
         return true;
       }
       const step = e.shiftKey ? 10 : 1, by = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, step], arrowdown: [0, -step] }[key];
+      // The cross stays in the middle, so the letter goes under it.
+      if (by && tool === "note") { view = { ...view, x: view.x - by[0]! * view.k, y: view.y + by[1]! * view.k }; own = true; draw(); return true; }
       if (by && tool === "picture" && backdrop.there) { backdrop.put({ ...backdrop.place, x: backdrop.place.x + by[0]!, y: backdrop.place.y + by[1]! }); return true; }
       if (!by || !chosen.length) return false;
       desk.editShapes(moveNodes(shapes, chosen, by[0]!, by[1]!));

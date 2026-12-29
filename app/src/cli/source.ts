@@ -5,7 +5,7 @@
  * page comes back into it and is not undone the next time the font is made.
  */
 import { drawable } from "../core/draw";
-import { readMarks, type Marks } from "../core/marks";
+import { FAR as BEYOND, NOTES, readMarks, type Marks } from "../core/marks";
 import { KERN_RANGE, pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
 import { boxOf, inkBoxOf } from "../core/shapeEdit";
@@ -121,7 +121,11 @@ const NOTED = /^(-?[0-9]+),(-?[0-9]+) +(.+)$/s;
 function marksIn(notes: unknown = {}, locked: unknown = []): Marks {
   if (!isObject(notes) || !Object.values(notes).every((all) => Array.isArray(all) && all.every((n) => typeof n === "string" && NOTED.test(n)))) throw new Error('notes: write { "R": ["520,80 shorter leg"] }');
   if (!Array.isArray(locked) || !locked.every((c) => typeof c === "string" && drawable(c))) throw new Error('locked: write ["a", "n"]');
-  return readMarks({ locked, notes: Object.fromEntries(Object.entries(notes as Record<string, string[]>).map(([c, all]) => [c, all.map((n) => { const [, x, y, text] = NOTED.exec(n)!; return { x: Number(x), y: Number(y), text }; })])) });
+  const read = readMarks({ locked, notes: Object.fromEntries(Object.entries(notes as Record<string, string[]>).map(([c, all]) => [c, all.map((n) => { const [, x, y, text] = NOTED.exec(n)!; return { x: Number(x), y: Number(y), text }; })])) });
+  // One that would be left out must not take the place of what they wrote.
+  const lost = Object.entries(notes as Record<string, string[]>).find(([c, all]) => (read.notes[c]?.length ?? 0) !== all.length);
+  if (lost) throw new Error(`notes: ${lost[0]}: at most ${NOTES} on a letter, each with words and no farther than ${BEYOND} from it`);
+  return read;
 }
 export const marksOfSource = (s: Source): Marks => marksIn(s.notes, s.locked);
 /** The marks as the file writes them; a key only for what there is. */
@@ -134,7 +138,7 @@ export const marksText = ({ notes, locked }: Marks): Pick<Source, "notes" | "loc
 export function marksSaid({ notes, locked }: Pick<Source, "notes" | "locked">): string {
   const first = Object.keys(notes ?? {})[0];
   return [
-    first && `notes: what the person asks for on a letter, at x,y from its left side and the baseline. When they ask you to do the notes, take each away in the change that does it: "notes": { ${JSON.stringify(first)}: null }`,
+    first && `notes: what the person asks for on a letter, at x,y from its left side and the baseline. When they ask you to do the notes, take each away in the change that does it: write the letter's notes that are left, "notes": { ${JSON.stringify(first)}: [...] }, or null once all are done`,
     locked && `locked: ${locked.join(" ")}. Leave their drawings as they are; only the person unlocks them, on the page`,
   ].filter(Boolean).join("\n");
 }
@@ -148,9 +152,19 @@ export function keepLocked(was: Source, next: Source): { readonly source: Source
     kept.push(c);
     if (before) letters[c] = letterText(before); else delete letters[c];
   }
-  if (!kept.length && String(locked) === String(next.locked ?? [])) return { source: next, kept };
+  if (!kept.length && JSON.stringify(locked) === JSON.stringify(next.locked ?? [])) return { source: next, kept };
   const { locked: _, ...rest } = next;
   return { source: { ...rest, letters, ...(locked.length > 0 && { locked }) }, kept };
+}
+
+/** `next` with the notes of `was` that whoever wrote it had not seen, so none is taken away unread. `seen`: the file as they knew it. */
+export function keepUnread(seen: Source, was: Source, next: Source): Source {
+  const notes: Record<string, readonly string[]> = { ...next.notes };
+  for (const [c, all] of Object.entries(was.notes ?? {})) {
+    const lost = all.filter((n) => !seen.notes?.[c]?.includes(n) && !next.notes?.[c]?.includes(n));
+    if (lost.length) notes[c] = [...(notes[c] ?? []), ...lost];
+  }
+  return JSON.stringify(notes) === JSON.stringify(next.notes ?? {}) ? next : { ...next, notes };
 }
 
 function numbers(where: string, data: unknown): Record<string, number> {

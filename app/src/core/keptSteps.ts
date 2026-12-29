@@ -7,7 +7,7 @@ import type { CatalogFont } from "./catalog";
 import { linkText } from "./link";
 import { entryState } from "./recent";
 import { shapesText } from "./shapes";
-import { readMarks, type Marks } from "./marks";
+import { NO_MARKS, readMarks, type Marks } from "./marks";
 import type { Entry, Step } from "./undo";
 import type { EditorState } from "./editor";
 
@@ -70,7 +70,7 @@ export function readSteps(text: string | null): { readonly list: readonly Kept[]
 /** The kept states as steps again, if `now` is the one the page was left in; a state whose font is not here is left out. `keeps` hears which font of My fonts keeps each. */
 export function stepsFrom(fonts: readonly CatalogFont[], kept: ReturnType<typeof readSteps>, now: Step, keeps: (settings: Step["settings"], entry: string) => void = () => {}): { readonly list: readonly Entry[]; readonly here: number } | null {
   const left = kept?.list[kept.here], own = textOf(now);
-  if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes || left.name !== now.name) return null;
+  if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes || left.name !== now.name || JSON.stringify(left.marks ?? NO_MARKS) !== JSON.stringify(now.settings.marks ?? NO_MARKS)) return null;
   const works = new Map([[left.work, now.work]]);
   const steps = kept.list.map((e, i): Entry | null => {
     if (i === kept.here) return { step: now, at: e.at };

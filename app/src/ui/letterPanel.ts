@@ -175,7 +175,7 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
   // A number typed and entered gives the keys back to the drawing: copy, paste and undo are for shapes again.
   el.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target as Element).matches(".slider-number")) document.querySelector<SVGElement>(".draw-canvas")?.focus({ preventScroll: true }); });
 
-  let rowsFor = "";
+  let rowsFor = "", notesFor = "";
   function fill() {
     const { char, drawn: { shapes }, selection: { shape, spots } } = desk, chosen = shape !== null ? shapes[shape] : undefined;
     title.textContent = t(joins(char) ? "desk.letters" : "desk.letter", { char: charName(char) });
@@ -183,10 +183,13 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     lock.hidden = !CAN && !desk.marked;
     lock.setAttribute("aria-pressed", String(locked));
     lock.title = t(locked ? "desk.unlock" : "desk.lock");
-    lock.setAttribute("aria-label", t("desk.lock"));
+    lock.setAttribute("aria-label", `${title.textContent}, ${t("desk.lock")}`);
     lockIcon.className = `icon icon-${locked ? "lock" : "unlock"}`;
     notesBox.hidden = !notes.length;
-    noteRows.replaceChildren(...notes.map((n, i) => h("li", {}, h("button", { class: "note-row", type: "button", onclick: () => desk.openNote(n) }, h("b", {}, String(i + 1)), h("span", {}, n.text)))));
+    const noted = JSON.stringify([char, notes]);
+    // Left alone while they are the same, so the focused one stays.
+    if (notesFor !== noted) noteRows.replaceChildren(...notes.map((n, i) => h("li", {}, h("button", { class: "note-row", type: "button", onclick: () => desk.openNote(n) }, h("b", {}, String(i + 1)), h("span", {}, n.text)))));
+    notesFor = noted;
     brushBox.hidden = desk.tool !== "brush";
     pictureBox.hidden = desk.tool !== "picture" || !backdrop.there;
     if (!brushBox.hidden && nib.usual !== desk.usualNib) { nib = nibFrom(desk.usualNib); brushBox.replaceChildren(nib.slider.el); }

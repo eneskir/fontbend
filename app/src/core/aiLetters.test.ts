@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { afterAi, afterUser, keepLocked, pick, sideOf, undoAll } from "./aiLetters";
 import { parseCatalog } from "./catalog";
-import { setAxis, setDrawing, startEditing, withMarks, type EditorState } from "./editor";
+import { marksOf, setAxis, setDrawing, setTweak, startEditing, withMarks, type EditorState } from "./editor";
 import { drawnOutline, type Shape } from "./shapes";
 
 const inter = startEditing(parseCatalog(catalog).fonts.find((f) => f.id === "inter")!);
@@ -53,5 +53,39 @@ describe("the letters an AI changed", () => {
     const own = undoAll(setAxis(heavy, "wght", 500), known);
     expect(own.settings.axes.wght).toBe(500);
     expect(own.settings.drawings).toEqual(mine.settings.drawings);
+  });
+
+  it("bring back only the notes the AI took, and one letter's with that letter", () => {
+    const note = (text: string) => ({ x: 1, y: 2, text }), noted = (s: EditorState, notes: Record<string, ReturnType<typeof note>[]>) => withMarks(s, { notes, locked: [] });
+    const before = noted(mine, { R: [note("old"), note("still")], s: [note("rounder")] }), now = noted(ai, { R: [note("still")] }), known = afterAi(null, before, now)!;
+    expect(marksOf(undoAll(now, known)).notes).toEqual(marksOf(before).notes);
+    // One the user took away since stays away, one they wrote stays there.
+    expect(marksOf(undoAll(noted(ai, { R: [note("new")] }), known)).notes).toEqual({ R: [note("old"), note("new")], s: [note("rounder")] });
+    const back = pick(now, known, "R", "before");
+    expect(marksOf(back).notes).toEqual({ R: [note("old"), note("still")] });
+    expect(marksOf(pick(back, known, "R", "after")).notes).toEqual({ R: [note("still")] });
+    // Written between two of its changes, and done in the second.
+    const later = noted(now, { R: [note("still"), note("later")] }), last = noted(draw(later, "s", 300), { R: [note("still")] });
+    expect(marksOf(undoAll(last, afterAi(known, later, last)!)).notes.R).toEqual([note("old"), note("later"), note("still")]);
+  });
+
+  it("leave what the user set between the AI's changes, on a slider, the name or the letter", () => {
+    const known = afterAi(null, mine, ai)!, own = { ...setTweak(setAxis(ai, "wght", 650), "R", { width: 150 } as never), name: "Mine" }, next = draw(own, "s", 300), back = undoAll(next, afterAi(known, own, next)!);
+    expect(back.settings.axes.wght).toBe(650);
+    expect(back.name).toBe("Mine");
+    expect(back.settings.tweaks.R).toEqual(own.settings.tweaks.R);
+    expect(back.settings.drawings).toEqual(mine.settings.drawings);
+    expect(pick(own, known, "R", "before").settings.tweaks.R).toEqual(own.settings.tweaks.R);
+    // A name given since does not keep the AI's weight.
+    const heavy = setAxis(ai, "wght", 800), renamed = undoAll({ ...heavy, name: "Mine" }, afterAi(null, mine, heavy)!);
+    expect(renamed.settings).toEqual(mine.settings);
+    expect(renamed.name).toBe("Mine");
+  });
+
+  it("know a drawing whose fields come back in another order, and a lock its weight", () => {
+    const R = mine.settings.drawings.R!, turned = setDrawing(mine, "R", Object.fromEntries(Object.entries(R).reverse()) as unknown as typeof R);
+    expect(afterAi(null, mine, turned)).toBeNull();
+    const locked = withMarks(mine, { notes: {}, locked: ["R"] });
+    expect(keepLocked(locked, { ...mine, settings: { ...mine.settings, homes: {} } }).settings.homes).toEqual(mine.settings.homes);
   });
 });

@@ -1,23 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { glyphMap } from "./cmap";
+import { donorLetters } from "./addScript";
+import { letterDots } from "./dots";
 import { readDrawings, writeCmap } from "./draw";
+import { drawEffect } from "./effects";
 import { needed } from "./fewest";
 import { fillFont } from "./fill";
 import { catalogFiles } from "./fixtures";
-import { glyphData, segments, type Glyph } from "./glyf";
+import { glyphData, outline, segments, type Glyph } from "./glyf";
 import { writeGlyphs } from "./newaxes";
-import { region } from "./planar";
+import { pointAt, region } from "./planar";
 import { seedVariable } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
 import { setTurn } from "./shapeEdit";
 import { drawnOutline, shapesOf, type Shape } from "./shapes";
+import { thicken } from "./thicken";
 import { inkIn, letterAt, shapesIn } from "./trace";
 import { encodeComposite, encodeSimple, readSource, slant, transformFont } from "./transform";
+import { variableGlyph } from "./variation";
 
 type Ring = readonly (readonly [number, number, boolean?])[];
 const file = (id: string) => catalogFiles.find(([name]) => name.startsWith(`${id}.`))![1];
 const inter = file("inter"), tables = readTables(inter), gid = (c: string, t = tables) => glyphMap(t.get("cmap")!).get(c.codePointAt(0)!)!;
-const box = (l: number, b: number, r: number, t: number): Ring => [[l, b], [l, t], [r, t], [r, b]];
+const box = (l: number, b: number, r: number, t: number): Ring => [[l, b], [l, t], [r, t], [r, b]], hole = (...at: Parameters<typeof box>): Ring => [...box(...at)].reverse();
 const glyph = (...rings: Ring[]): Glyph => { let n = 0; return { points: rings.flat().map(([x, y, on = true]) => ({ x, y, on })), ends: rings.map((r) => (n += r.length) - 1) }; };
 /** Inter without its variations, each glyph of `drawn` as given. */
 function fixed(drawn: Record<string, Uint8Array>): Uint8Array {
@@ -26,8 +31,23 @@ function fixed(drawn: Record<string, Uint8Array>): Uint8Array {
   return writeFont(inter, out);
 }
 const part = (of: string, dx: number, dy: number) => ({ gid: gid(of), dx, dy, m: [1, 0, 0, 1] as const, flags: 2 });
+/** How often the outline turns around a point, along its points. */
+const turns = (g: Glyph, x: number, y: number) => segments(g).flat().reduce((n, s) => (s.y0 > y) === (s.y1 > y) || s.x0 + ((y - s.y0) * (s.x1 - s.x0)) / (s.y1 - s.y0) < x ? n : n + (s.y1 > s.y0 ? 1 : -1), 0);
 
 describe("letters of unusual shape", () => {
+  it("get a stencil bridge at every counter, also where a narrow one stands beside the line of a wide one", () => {
+    const f = fixed({ B: encodeSimple(glyph(box(0, 0, 1400, 1400), hole(100, 100, 1240, 600), hole(120, 800, 360, 1240)), true) });
+    const cut = outline(readTables(drawEffect(f, { id: "stencil", values: [45] })), gid("B"))!;
+    // The counter is open to the outside: nothing goes around its middle, and it is no ring of its own.
+    const rings = cut.ends.map((end, i) => cut.points.slice(i ? cut.ends[i - 1]! + 1 : 0, end + 1));
+    expect(rings.some((r) => r.every((p) => p.x >= 119 && p.x <= 361 && p.y >= 799 && p.y <= 1241))).toBe(false);
+  });
+
+  it("keep a small counter open inside a wide inline", () => {
+    const f = fixed({ O: encodeSimple(glyph(box(0, 0, 720, 720), hole(300, 300, 420, 420)), true) });
+    for (const width of [50, 60, 70]) expect(turns(outline(readTables(drawEffect(f, { id: "inline", values: [width] })), gid("O"))!, 361, 361), String(width)).toBe(0);
+  });
+
   it("keep a curved hole when they are taken apart to be edited, whichever way it lies", () => {
     for (const d of ["M0 200L200 0L800 0L1000 200L1000 700L800 900L200 900L0 700ZM10 450Q500 1330 990 450Q500 -430 10 450Z", "M200 0L0 200L0 800L200 1000L700 1000L900 800L900 200L700 0ZM450 10Q1330 500 450 990Q-430 500 450 10Z"]) {
       const { shapes, advance } = shapesOf({ d, advance: 1100 })!;
@@ -52,6 +72,15 @@ describe("letters of unusual shape", () => {
     expect([at.in!.x + at.out!.x, at.in!.y + at.out!.y]).toEqual([2 * at.x, 2 * at.y]);
   });
 
+  it("get as much wider with an accent as without it when bold, each keeping its own width", () => {
+    const f = fixed({}), t = readTables(f);
+    for (const c of "ÌÎÏĥ") { const d = view(glyphData(t, gid(c))!); d.setUint16(10, d.getUint16(10) & ~0x200); }
+    const look = donorLetters(thicken(seedVariable(writeFont(f, t)))!), wide = (c: string) => look.at([16384])(c)!.advance - look.at([0])(c)!.advance;
+    expect(wide("I")).toBeGreaterThan(0);
+    expect([..."ÌÎÏ"].map(wide)).toEqual([wide("I"), wide("I"), wide("I")]);
+    expect(wide("ĥ")).toBe(wide("h"));
+  });
+
   it("have ı and í made of an i whose dot is lifted from the line", () => {
     const made = (y: number) => {
       const map = new Map(glyphMap(tables.get("cmap")!));
@@ -72,6 +101,17 @@ describe("letters of unusual shape", () => {
     const f = seedVariable(fixed({ B, l: encodeSimple(glyph(box(-31900, -5000, -31800, -4500)), false) }));
     const lean = () => { const s = readSource(glyphData(readTables(transformFont(f, slant(f, 9))), gid("B"))); return s.kind === "composite" ? s.parts[0]!.dx : 0; };
     expect(lean).toThrow("no longer fits");
+  });
+
+  it("have square dots with clean corners at every weight and size", () => {
+    const draw = variableGlyph(letterDots(inter)!, "i".charCodeAt(0))!;
+    for (const wght of [100, 250, 400, 900]) for (const DOTZ of [50, 100, 200]) {
+      const g = draw({ wght, DOTS: 100, DOTZ }), dot = segments(g).at(-1)!, xs = dot.flatMap((s) => [s.x0, s.x1]), ys = dot.flatMap((s) => [s.y0, s.y1]);
+      const [l, r, b, t] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const least = Math.min(...dot.flatMap((s) => Array.from({ length: 20 }, (_, i) => pointAt(s, i / 20))).map((p) => Math.max(Math.abs(2 * p.x - l - r) / (r - l), Math.abs(2 * p.y - b - t) / (t - b))));
+      expect(least, `${wght} ${DOTZ}`).toBeGreaterThan(0.96);
+      expect(Math.max(...dot.flatMap((s) => Array.from({ length: 20 }, (_, i) => pointAt(s, i / 20))).map((p) => Math.max(p.x - r, l - p.x, p.y - t, b - p.y))), `${wght} ${DOTZ}`).toBeLessThan(5);
+    }
   });
 
   it("keep a small dot when traced, and leave out a speck in the ink", () => {

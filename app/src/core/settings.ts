@@ -84,6 +84,8 @@ const NUMBER = "-?\\d+(?:\\.\\d+)?";
 const VALUE = new RegExp(`^(${NUMBER})(?:\\.\\.(${NUMBER}))?$`);
 export const FORMATS = ["ttf", "woff2", "otf", "ufo", "line"] as const;
 const RESERVED = new Set(["v", "f", "it", "opt", "trk", "wsp", "lh", "mix", "kit", "tw", "dr", "dw", "kn", "kg", "live", "code", "fill", "tf", "mono", "add", "lvl", "fx", "sub", "subt", "out"]);
+/** Stands before an axis of a font whose name is one of the keys. */
+const AXIS = "axis.";
 const WHOLE = /^-?\d+$/;
 
 /** Short, readable text for a link, keys sorted: v=1&f=inter&wdth=75..120&wght=640&opt=cv11%2Css01&trk=20&lh=140&mix=fraunces.ag&sub=western&out=ttf%2Cwoff2 */
@@ -94,7 +96,7 @@ export function encodeSettings(s: FontSettings): string {
   if (s.italic) p.set("it", "1");
   for (const tag of Object.keys(s.axes).sort()) {
     const v = s.axes[tag]!;
-    p.set(tag, typeof v === "number" ? String(v) : `${v[0]}..${v[1]}`);
+    p.set(RESERVED.has(tag) ? AXIS + tag : tag, typeof v === "number" ? String(v) : `${v[0]}..${v[1]}`);
   }
   if (s.options.length) p.set("opt", s.options.join(","));
   if (s.tracking) p.set("trk", String(s.tracking));
@@ -107,7 +109,7 @@ export function encodeSettings(s: FontSettings): string {
   put("dr", drawingsText(s.drawings));
   put("dw", homesText(s.homes, s.drawings));
   put("kn", kernText(s.kerns));
-  put("kg", (s.pairing.accents && p.has("kn") ? "a" : "") + (s.pairing.even ? "e" : ""));
+  put("kg", (s.pairing.accents ? (p.has("kn") ? "a" : "") : p.has("kn") ? "" : "n") + (s.pairing.even ? "e" : ""));
   if (s.living) p.set("live", livingText(s.living));
   if (s.coding) p.set("code", codingText(s.coding));
   if (s.fill) p.set("fill", "1");
@@ -137,8 +139,9 @@ export function decodeSettings(text: string): Decoded {
   if (!source) return err(`bad font ${JSON.stringify(f)}`);
 
   const axes: Record<string, AxisSetting> = {};
-  for (const [key, raw] of p) {
-    if (RESERVED.has(key)) continue;
+  for (const [field, raw] of p) {
+    if (RESERVED.has(field)) continue;
+    const own = field.startsWith(AXIS) ? field.slice(AXIS.length) : "", key = RESERVED.has(own) ? own : field;
     const m = VALUE.exec(raw);
     if (!TAG.test(key) || !m) return err(`bad axis ${key}=${raw}`);
     if (key in axes) return err(`axis ${key} given twice`);
@@ -184,9 +187,9 @@ export function decodeSettings(text: string): Decoded {
   const kerns = readKerns(p.get("kn") ?? "");
   if (!kerns) return err(`bad pair spacing ${p.get("kn")}`);
   const reach = p.get("kg") ?? "";
-  if (!/^a?e?$/.test(reach)) return err(`bad pairing ${reach}`);
+  if (!/^[an]?e?$/.test(reach)) return err(`bad pairing ${reach}`);
   // A link from before pairs could follow keeps each pair to its own two letters.
-  const pairing: Pairing = { accents: reach.includes("a") || !p.has("kn"), even: reach.includes("e") };
+  const pairing: Pairing = { accents: reach.includes("a") || (!p.has("kn") && !reach.includes("n")), even: reach.includes("e") };
 
   const live = p.get("live"), living = live === null ? null : readLiving(live);
   if (live !== null && !living) return err(`bad changing letters ${live}`);

@@ -62,3 +62,18 @@ describe("settings text", () => {
     ]) expect(decodeSettings(bad).ok, bad).toBe(false);
   });
 });
+
+describe("Settings that once came back changed", () => {
+  const of = (more: Partial<FontSettings>) => {
+    const read = decodeSettings("v=1&f=inter&sub=western&out=ttf");
+    if (!read.ok) throw new Error(read.error);
+    const again = decodeSettings(encodeSettings({ ...read.settings, ...more }));
+    return again.ok ? again.settings : again.error;
+  };
+  it("keeps an axis named like a setting apart from it", () => {
+    expect(of({ axes: { mono: 20, live: [1, 5] } })).toMatchObject({ axes: { mono: 20, live: [1, 5] }, oneWidth: false });
+  });
+  it("keeps pairs to their own letters, chosen before there is a pair", () => {
+    for (const accents of [true, false]) for (const even of [true, false]) for (const kerns of [{}, { AV: -20 }]) expect(of({ kerns, pairing: { accents, even } })).toMatchObject({ pairing: { accents, even } });
+  });
+});

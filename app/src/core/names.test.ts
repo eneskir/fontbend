@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inter } from "./fixtures";
-import { readNames, writeNames } from "./names";
+import { menuFamily, postScriptName, readNames, writeNames } from "./names";
 import { readTables } from "./sfnt";
 
 const old = readTables(inter).get("name")!;
@@ -34,5 +34,18 @@ describe("the names of a made font", () => {
     expect(alone).toMatchObject({ 1: "Marrow Lane", 4: "Marrow Lane", 6: "MarrowLane-wght654" });
     expect(alone[16]).toBeUndefined();
     expect(texts(writeNames(old, names))[1]).toBe("Marrow Lane wght654");
+  });
+});
+
+describe("Names of every script", () => {
+  it("are told apart by programs, and never cut inside a character", () => {
+    expect(postScriptName("星", "Regular")).toMatch(/^Fontbend[0-9A-F]{4}-Regular$/);
+    expect(postScriptName("星", "Regular")).not.toBe(postScriptName("月", "Regular"));
+    expect(postScriptName("", "Regular")).toBe("Fontbend-Regular");
+    expect(menuFamily(`${"A".repeat(25)}🌟`, "Weight 620 Width 90")).toMatch(/^A{25} [0-9A-F]{4}$/);
+  });
+  it("read a Mac name as the Mac wrote it", () => {
+    const text = [0x43, 0x61, 0x66, 0x8e];
+    expect(readNames(Uint8Array.from([0, 0, 0, 1, 0, 18, 0, 1, 0, 0, 0, 0, 0, 1, 0, 4, 0, 0, ...text]))[0]!.text).toBe("Café");
   });
 });

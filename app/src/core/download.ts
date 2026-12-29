@@ -9,7 +9,7 @@ import type { CatalogFont, Category } from "./catalog";
 import { isItalic } from "./italic";
 import { baseFont } from "./mixing";
 import type { License } from "./open";
-import { SIGNATURE, menuFamily, stemOf, type FontInfo, type Style } from "./names";
+import { SIGNATURE, cutTo, menuFamily, stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
 import type { ZipEntry } from "./zip";
@@ -96,7 +96,7 @@ export const nameHint = (font: CatalogFont): string | null => (coversTrademark(f
 export const FAMILY_MAX = 31;
 
 /** The name a project goes by everywhere: the one typed, else the suggestion. */
-export const projectName = (font: CatalogFont, typed: string): string => (typed.trim().replace(/\s+/g, " ") || defaultFamily(font)).slice(0, FAMILY_MAX).trim();
+export const projectName = (font: CatalogFont, typed: string): string => cutTo(typed.trim().replace(/\s+/g, " ") || defaultFamily(font), FAMILY_MAX).trim();
 
 /**
  * `code` is the settings the font was made at ("wght1100 opsz72"), empty when none moved.
@@ -168,7 +168,7 @@ export function lineSettings(axes: readonly Axis[], settings: Readonly<Record<st
 /** Its names: the family's with "Line", and in the code only what still shows. */
 export function lineNames(font: CatalogFont, typed: string, axes: readonly Axis[], settings: Readonly<Record<string, number>>, look: Partial<Look>, info?: FontInfo): MadeNames {
   const { family } = madeNames(font, typed, axes, {}), rest = Object.fromEntries(Object.entries(settings).filter(([tag]) => tag !== "wght"));
-  return madeNames(font, `${family.slice(0, FAMILY_MAX - 5).trim()} Line`, axes, rest, { ...look, effect: null }, info);
+  return madeNames(font, `${cutTo(family, FAMILY_MAX - 5).trim()} Line`, axes, rest, { ...look, effect: null }, info);
 }
 
 /** One font of the download: its names and the formats made of it. */

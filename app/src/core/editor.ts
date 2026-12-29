@@ -198,7 +198,9 @@ export const setKern = (state: EditorState, pair: string, room: number | null): 
 export function setKerns(state: EditorState, change: Readonly<Record<string, number | null>>): EditorState {
   const kerns: Record<string, number> = { ...state.settings.kerns };
   let changed = false;
-  for (const [pair, room] of Object.entries(change)) {
+  // 0 stays only against a pair it would follow, so those come first.
+  const all = Object.entries(change), zero = ([, room]: [string, number | null]) => room === 0;
+  for (const [pair, room] of [...all.filter((p) => !zero(p)), ...all.filter(zero)]) {
     const chars = pairChars(pair), old = kerns[pair];
     if (!chars) continue;
     const value = room === null ? null : Math.round(Math.min(KERN_RANGE.max, Math.max(KERN_RANGE.min, room)));

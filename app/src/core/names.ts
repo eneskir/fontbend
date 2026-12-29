@@ -51,7 +51,7 @@ export function readNames(name: Uint8Array): NameRecord[] {
       for (let k = 0; k + 1 < bytes.length; k += 2) text += String.fromCharCode((bytes[k]! << 8) | bytes[k + 1]!);
       out.push({ platform, encoding, language, id, text });
     } else if (platform === 1 && encoding === 0) {
-      out.push({ platform, encoding, language, id, text: String.fromCharCode(...bytes) });
+      out.push({ platform, encoding, language, id, text: new TextDecoder("macintosh").decode(bytes) });
     }
   }
   return out;
@@ -93,13 +93,16 @@ export function stemOf(family: string, style: string, code: string, linked = fal
 }
 
 /** A PostScript name, which may hold only ASCII: the family's letters and digits written plain, then the code or the style. */
-export const postScriptName = (family: string, style: string, code = "", linked = false) => stemOf(asciiLetters(family), style, code, linked);
+export const postScriptName = (family: string, style: string, code = "", linked = false) => stemOf(asciiLetters(family) || (/\S/.test(family) ? `Fontbend${digest(family)}` : ""), style, code, linked);
+
+/** The first `most` units of a text, never half a character. */
+export const cutTo = (text: string, most: number) => text.slice(0, most).replace(/[\uD800-\uDBFF]$/, "");
 
 /** The family as Windows' menus show it: the family and the code, or the code's digest when that is too long. */
 export function menuFamily(family: string, code: string): string {
   if (!code) return family;
   const full = `${family} ${code}`;
-  return full.length <= MENU_MAX ? full : `${family.slice(0, MENU_MAX - 5).trimEnd()} ${digest(code)}`;
+  return full.length <= MENU_MAX ? full : `${cutTo(family, MENU_MAX - 5).trimEnd()} ${digest(code)}`;
 }
 
 /** The original copyright with a line added; a font drawn in Fontbend from nothing has no other maker, so it was made with it, not modified. */

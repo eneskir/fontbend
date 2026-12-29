@@ -109,7 +109,7 @@ Add the settings that differ from the font's own:
 - `&<tag>=<value>`: an axis. A range such as `&wght=300..700` keeps it as a slider in the font. An axis Fontbend adds can keep one only for Serifs, Softness and the heights.
 - `&it=1`: the font's own italic.
 - `&trk=`, `&wsp=`, `&lh=`: letter spacing, word spacing and line height, as in `&trk=20&wsp=30&lh=140`.
-- `&opt=`: letter options turned on, the font's own `ss01` to `ss20`, `cv01` to `cv99`, `zero`, `onum`, `tnum` and `smcp`, comma-separated.
+- `&opt=`: OpenType features turned on, the font's own `ss01` to `ss20`, `cv01` to `cv99`, `zero`, `onum`, `tnum` and `smcp`, comma-separated.
 - `&mix=`: letters taken from other catalog fonts, `<id>.<letters>`, comma-separated, as in `fraunces.ag,playfair.R`. A letter from a font no longer in the catalog stays the font's own.
 - `&fx=`: an effect drawn into every letter, with lengths in thousandths of an em:
   - `outline.<line>` or `inline.<line>`, 8 to 80

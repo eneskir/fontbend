@@ -166,9 +166,12 @@ export function shapesIn(ink: Ink, which: readonly number[], place: Place): Shap
   const rings = trace({ values: smoothed(own, W, H) }, W, H).map((ring) => ring.map((p) => toEm(place, ink, { x: p.x + box.l - EDGE + 0.5, y: p.y + box.t - EDGE + 0.5 })));
   const area = (ring: readonly Pt[]) => Math.abs(ring.reduce((n, a, i) => { const b = ring[(i + 1) % ring.length]!; return n + a.x * b.y - b.x * a.y; }, 0) / 2);
   const holds = (ring: readonly Pt[], p: Pt) => ring.reduce((on, a, i) => { const b = ring[(i + 1) % ring.length]!; return (a.y > p.y) !== (b.y > p.y) && p.x < a.x + ((p.y - a.y) * (b.x - a.x)) / (b.y - a.y) ? !on : on; }, false);
-  const whole = rings.map((ring) => ({ ring, area: area(ring) })).filter((q) => q.area > DUST * place.k ** 2).sort((a, b) => b.area - a.area);
+  const whole = rings.map((ring) => ({ ring, area: area(ring) })).filter((q) => q.area > 0).sort((a, b) => b.area - a.area);
   const size = place.k * Math.max(box.r - box.l, box.b - box.t);
-  return whole.map(({ ring }, i): Shape => ({ ink: whole.slice(0, i).filter((q) => holds(q.ring, ring[0]!)).length % 2 ? "cut" : "add", nodes: nodesOf(ring, { grain: place.k, size, loose: LOOSE * size }) })).filter((s) => s.nodes.length > 1);
+  // Dust among the parts is gone by now, and a small dot is smaller still once its edge is calm; specks in the ink are not.
+  return whole.map(({ ring, area }, i) => ({ ring, area, cut: whole.slice(0, i).filter((q) => holds(q.ring, ring[0]!)).length % 2 === 1 }))
+    .filter((q) => q.area > (q.cut ? DUST : DUST / 4) * place.k ** 2)
+    .map(({ ring, cut }): Shape => ({ ink: cut ? "cut" : "add", nodes: nodesOf(ring, { grain: place.k, size, loose: LOOSE * size }) })).filter((s) => s.nodes.length > 1);
 }
 
 /** The field with each value shared among its neighbours, so that a picture of hard pixels has a calm edge. */

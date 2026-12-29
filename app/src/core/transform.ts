@@ -388,6 +388,7 @@ export function encodeComposite(parts: readonly Part[]): Uint8Array {
     const [a, b, c, d] = p.m.map(f2dot14) as [number, number, number, number];
     const form = b === 0 && c === 0 ? (a === 16384 && d === 16384 ? 0 : a === d ? SCALE : XY_SCALE) : TWO_BY_TWO;
     const xy = (p.flags & XY_VALUES) !== 0;
+    if (xy && [p.dx, p.dy].some((v) => v < -32768 || v > 32767)) fail("a part's offset no longer fits");
     const words = xy || (p.flags & WORDS) !== 0;
     const keep = p.flags & (XY_VALUES | ROUND_XY | MY_METRICS | OVERLAP_COMPOUND | SCALED_OFFSET | UNSCALED_OFFSET);
     u16(keep | form | (words ? WORDS : 0) | (i < parts.length - 1 ? MORE : 0));

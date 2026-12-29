@@ -280,7 +280,14 @@ function parted(s: Segment): Segment[] {
 export function parts(contour: readonly Segment[]): { readonly pieces: Piece[]; readonly size: number } {
   const xs = contour.flatMap((s) => [s.x0, s.x1]), ys = contour.flatMap((s) => [s.y0, s.y1]);
   const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  const pieces = contour.flatMap(parted).map((s): Piece => {
+  // Lines that go on the same way are one.
+  const runs: Segment[] = [];
+  for (const s of contour) {
+    const p = runs.at(-1), x = p ? p.x1 - p.x0 : 0, y = p ? p.y1 - p.y0 : 0, u = s.x1 - s.x0, v = s.y1 - s.y0;
+    if (p && p.cx === null && s.cx === null && x * v === y * u && x * u + y * v > 0) runs[runs.length - 1] = { ...p, x1: s.x1, y1: s.y1 };
+    else runs.push(s);
+  }
+  const pieces = runs.flatMap(parted).map((s): Piece => {
     const from = { x: s.x0, y: s.y0 }, to = { x: s.x1, y: s.y1 }, third = (c: number, p: number) => p + (2 / 3) * (c - p);
     const curve = s.cx === null || s.cy === null ? { from, out: null, in: null, to } : { from, out: { x: third(s.cx, s.x0), y: third(s.cy, s.y0) }, in: { x: third(s.cx, s.x1), y: third(s.cy, s.y1) }, to };
     return { curve, points: [from, ...[1, 2, 3, 4, 5].map((k) => pointAt(s, k / 6)), to] };

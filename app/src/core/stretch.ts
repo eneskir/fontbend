@@ -213,7 +213,8 @@ function rewriteGlyph(data: Uint8Array, axisCount: number, shared: number[][], p
     let combos: Piece[][] = [[]];
     t.peak.forEach((p, k) => {
       const pieces = axisPieces(t.start[k]!, p, t.end[k]!, plan[k]!);
-      combos = combos.flatMap((c) => pieces.map((piece) => [...c, piece]));
+      if (pieces.length === 1) for (const c of combos) c.push(pieces[0]!);
+      else combos = combos.flatMap((c) => pieces.map((piece) => [...c, piece]));
     });
     for (const c of combos) {
       const start = c.map((x) => x.start), peak = c.map((x) => x.peak), end = c.map((x) => x.end);

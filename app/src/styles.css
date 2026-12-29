@@ -537,7 +537,7 @@ hr.menu-rule { margin: 4px 0; }
 .alphabet > .fold-body > .axis-list { margin-top: 16px; }
 .alphabet-letters { display: block; height: 32px; max-width: 100%; fill: currentColor; }
 .alphabet-slot { display: inline-block; width: 13px; height: 19px; margin: 6px 5px 0 0; border: 1px solid currentColor; }
-:is(.letter-ready, .letter-another) { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }
+.letter-another { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }
 .start-grid.is-few { border-top: 0; }
 .is-few > .start { border-top: 1px solid var(--line); }
 .letter-steps { display: flex; margin-left: auto; }

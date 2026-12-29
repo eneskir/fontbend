@@ -33,13 +33,16 @@ async function opened(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
 export function onPaper(data: Uint8ClampedArray, width: number, height: number): void {
   const solid = (i: number) => data[i * 4 + 3]! >= 128, light = (i: number) => (data[i * 4]! * 3 + data[i * 4 + 1]! * 6 + data[i * 4 + 2]!) / 10;
   let clear = 0, dark = 0, rim = 0, bright = 0;
+  // Most photos have no such parts, which is soon seen.
+  for (let i = 3; i < data.length && clear <= 0.02 * width * height; i += 4) if (data[i]! < 128) clear++;
+  if (clear <= 0.02 * width * height) return;
+  clear = 0;
   for (let i = 0; i < width * height; i++) {
     if (!solid(i)) { clear++; continue; }
     const l = light(i), x = i % width;
     if (l < 96) dark++;
     if ((x > 0 && !solid(i - 1)) || (x < width - 1 && !solid(i + 1)) || (i >= width && !solid(i - width)) || (i < width * (height - 1) && !solid(i + width))) { rim++; if (l > 192) bright++; }
   }
-  if (clear <= 0.02 * width * height) return;
   const card = bright > 0.9 * rim && dark > 0.002 * (width * height - clear);
   for (let i = 0; i < width * height; i++) {
     const a = data[i * 4 + 3]! / 255, v = 255 * (1 - a) + (card ? light(i) * a : 0);

@@ -1,3 +1,4 @@
+import { lastRead } from "./lastRead";
 import { drawnTags, clampToReach } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
@@ -178,9 +179,10 @@ const withDrawings = (state: EditorState, drawings: FontSettings["drawings"], ho
   return { ...state, font: withOwn(state.font, { drawings: kept, homes }), settings: { ...state.settings, drawings: kept, homes } };
 };
 
+const shapesOf = lastRead(readShapes);
 /** The state of a share link with the shapes kept beside it (core/shapes), so its drawn letters stay editable. */
 export function withShapes(state: EditorState, text: string | undefined): EditorState {
-  const kept = [...readShapes(text ?? "")].filter(([c]) => c in state.settings.drawings);
+  const kept = [...shapesOf(text ?? "")].filter(([c]) => c in state.settings.drawings);
   return kept.length ? withDrawings(state, { ...state.settings.drawings, ...Object.fromEntries(kept.map(([c, shapes]) => [c, { ...state.settings.drawings[c]!, shapes }])) }) : state;
 }
 
@@ -384,12 +386,6 @@ export const drawnNow = (state: EditorState): string[] => drawnTags(state.font.a
 
 /** Whether an axis Fontbend draws has moved, so only the font with it drawn can show it (core/previewFont). */
 export const movesDrawn = (state: EditorState): boolean => drawnNow(state).length > 0;
-
-/** The state with the axes Fontbend draws back at their defaults, every other axis as the user set it. */
-export const withoutDrawn = (state: EditorState): EditorState => ({
-  ...state,
-  settings: { ...state.settings, axes: Object.fromEntries(Object.entries(state.settings.axes).filter(([tag]) => !state.font.axes.some((a) => a.tag === tag && a.synthetic === "drawn"))) },
-});
 
 /** Whether an axis Fontbend draws was moved between two states of the same font. */
 export const drawnMoved = (before: EditorState, now: EditorState): boolean =>

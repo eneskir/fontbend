@@ -19,14 +19,21 @@ type Kept = { readonly link: string; readonly shapes: string; readonly name: str
 export type Part = readonly [number, string, number];
 
 const known = new WeakMap<Step["settings"], { readonly link: string; readonly shapes: string }>();
+const drawn = new WeakMap<Step["settings"]["drawings"], string>();
+function shapesOf(drawings: Step["settings"]["drawings"]): string {
+  let text = drawn.get(drawings);
+  if (text === undefined) drawn.set(drawings, text = shapesText(drawings));
+  return text;
+}
 /** A state's settings as text, made once. */
 export function textOf(step: Step): { readonly link: string; readonly shapes: string } {
   let text = known.get(step.settings);
-  if (!text) known.set(step.settings, text = { link: linkText(step as EditorState), shapes: shapesText(step.settings.drawings) });
+  if (!text) known.set(step.settings, text = { link: linkText(step as EditorState), shapes: shapesOf(step.settings.drawings) });
   return text;
 }
 
 export function part(text: string, next: string): Part {
+  if (text === next) return [text.length, "", 0];
   const most = Math.min(text.length, next.length);
   let start = 0, end = 0;
   while (start < most && text[start] === next[start]) start++;

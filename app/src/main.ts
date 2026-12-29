@@ -94,7 +94,7 @@ let first = false;
 const start = () => {
   if (links.open()) return;
   // A new language reloads the page: the start screen comes back in it.
-  first = carried ? carried.start === true : mine.count() === 0 && !startSeen();
+  first = carried ? carried.start === true : !startSeen() && !mine.any();
   if (!comeBack(store, catalog, mine)) mine.openLatest();
   opened.mark();
 };
@@ -134,7 +134,7 @@ const tabs = drawerTabs([
   { id: "fonts", label: t("drawer.fonts"), icon: h("span", { class: "icon-text", "aria-hidden": "true" }, "Aa"), panel: fonts },
   { id: "letters", label: t("drawer.letters"), icon: h("span", { class: "icon icon-draw", "aria-hidden": "true" }), panel: letters },
   { id: "history", label: t("drawer.history"), icon: h("span", { class: "icon icon-history", "aria-hidden": "true" }), panel: steps.view, shown: steps.render },
-], mine.count() > 0 ? "mine" : "fonts", !narrow.matches);
+], mine.any() ? "mine" : "fonts", !narrow.matches);
 if (!narrow.matches && ["mine", "fonts", "history"].includes(carried?.tab ?? "")) tabs.select(carried!.tab!);
 
 // Draw opens the drawer's letters and goes back to the list that was there.

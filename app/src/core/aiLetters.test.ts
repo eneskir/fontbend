@@ -4,6 +4,7 @@ import { afterAi, afterUser, choiceOf, choose, chooseNone, chosen, keepLocked, p
 import { parseCatalog } from "./catalog";
 import { marksOf, setAxis, setDrawing, setKern, setTweak, startEditing, withMarks, type EditorState } from "./editor";
 import { drawnOutline, type Shape } from "./shapes";
+import { withOwn } from "./mixing";
 
 const inter = startEditing(parseCatalog(catalog).fonts.find((f) => f.id === "inter")!);
 const stem = (x: number): Shape[] => [{ ink: "add", nodes: [{ x: 50, y: 0 }, { x, y: 0 }, { x, y: 700 }, { x: 50, y: 700 }] }];
@@ -132,5 +133,12 @@ describe("versions of one letter", () => {
     expect(revised({ ...next, done: asked }, at, "R", true)!.done).toEqual({ a: asked.a });
     expect(revised({ ...next, done: asked }, at, "R")!.done).toEqual(asked);
     expect([...revised(next, chooseNone(at, choice), "R")!.letters.keys()]).toEqual(["a"]);
+  });
+
+  it("take the AI's pairs back in the font too, over two turns of it and with a letter of the user's own", () => {
+    const one = setKern(ai, "AV", -30), known = afterAi(null, mine, one)!, theirs = setKern(one, "To", -10), two = draw(theirs, "s", 300), own = draw(one, "X", 320);
+    const once = undoAll(theirs, known), twice = undoAll(two, afterAi(known, theirs, two)!), drew = undoAll(own, afterUser(known, own)!);
+    expect([once, twice, drew].map((s) => s.settings.kerns)).toEqual([{ To: -10 }, { To: -10 }, {}]);
+    for (const s of [once, twice, drew]) expect(s.font).toBe(withOwn(s.font, s.settings));
   });
 });

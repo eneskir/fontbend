@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { marksOf, setKern, withMarks } from "../core/editor";
+import { marksOf, setKern, setPairing, withMarks } from "../core/editor";
 import { KITS } from "../core/kit";
 import { withNotes } from "../core/marks";
 import { AGAIN, beside, FETCH, WORKS } from "./beside";
@@ -282,4 +282,71 @@ it("words of a note that look like a line stay words", () => {
     const marks = { locked: [], notes: { R: [{ x: 1, y: 2, text }, { x: 1, y: 2, text, lines: ["1,1 2,2"] }] } };
     expect(marksOfSource({ name: "A", letters: {}, ...marksText(marks) } as Source)).toEqual(marks);
   }
+});
+
+describe("two at work on one font", () => {
+  /** The page answers the next change with `project`, which the person has just made. */
+  let later = 100;
+  const theyChange = (s: Awaited<ReturnType<typeof setting>>, project: string) => {
+    const { send } = s.line;
+    s.line.send = (text) => {
+      const m = JSON.parse(text);
+      if (!m.set) return send(text);
+      s.line.send = send;
+      s.line.said(JSON.stringify({ n: m.n, v: later++, done: false, project }));
+    };
+  };
+
+  it("leaves what they changed at the same moment, also where the AI gave the value it had before", async () => {
+    const s = await setting();
+    await s.command("change", "harbor.json", '{"pairs": {"AV": -20}}');
+    theyChange(s, await s.app.projectOf(setKern(s.begun, "AV", -80), false));
+    await expect(s.command("change", "harbor.json", '{"pairs": {"AV": -20, "To": -10}}')).rejects.toThrow("they changed AV at the same moment");
+    expect(JSON.parse(s.text("harbor.json")).pairs).toEqual({ AV: -80 });
+    const other = await setting();
+    theyChange(other, await other.app.projectOf(setPairing(other.begun, { even: false }), false));
+    await expect(other.command("change", "harbor.json", '{"evenPairs": true}')).rejects.toThrow("they changed evenPairs at the same moment");
+  }, 60000);
+
+  it("does nothing to another alphabet they opened meanwhile", async () => {
+    const s = await setting();
+    theyChange(s, await s.app.projectOf(await s.app.stateOf({ name: "Square", alphabet: KITS.square, letters: {} }), false));
+    await expect(s.command("change", "harbor.json", '{"pairs": {"AV": -20}}')).rejects.toThrow("nothing was changed");
+    expect(JSON.parse(s.text("harbor.json"))).toMatchObject({ name: "Square" });
+    expect(JSON.parse(s.text("harbor.json")).pairs?.AV).toBeUndefined();
+  }, 60000);
+
+  it("keeps a note the AI has not read, and takes no project while the page is away", async () => {
+    const s = await setting(), noted = withMarks(s.begun, { notes: { R: [{ x: 1, y: 2, text: "longer leg" }] }, locked: [] });
+    s.change(await s.app.projectOf(noted, false));
+    await s.held.level();
+    // Too long an answer is not given, so its news are not read either.
+    expect((await s.held.command(["show", "harbor.json"], s.around, 1)).say).toBe("");
+    await s.command("change", "harbor.json", '{"notes": {"R": null}}');
+    expect(JSON.parse(s.text("harbor.json")).notes.R).toHaveLength(1);
+    await s.put("old.fontbend", await s.app.projectOf(s.begun, false));
+    s.line.gone();
+    await expect(s.command("take", "harbor.json", "old.fontbend")).rejects.toThrow("the font on their page");
+  }, 60000);
+
+  it("says with their request that the file lacks what they did", async () => {
+    const s = await setting();
+    await s.put("harbor.json", "{ half");
+    const ask = async () => { const said = s.held.wait(() => {}); s.line.said(JSON.stringify({ ask: "do my notes" })); return (await said).say; };
+    expect(await ask()).toContain("their page does not show it");
+    expect(await ask()).toContain("their page does not show it");
+  }, 60000);
+
+  it("keeps a file saved by hand while a change is on its way to the page", async () => {
+    const s = await setting(), get = s.files.get.bind(s.files), { send } = s.line, project = await s.app.projectOf(s.begun, false);
+    let reads = 0;
+    s.files.get = (k) => {
+      const data = get(k), now = data && new TextDecoder().decode(data);
+      if (now?.includes('"AV"') && ++reads === 2) s.files.set("harbor.json", new TextEncoder().encode(now.replace('"Harbor"', '"Hand"')));
+      return data;
+    };
+    s.line.send = (text) => { const m = JSON.parse(text); if (m.set) s.line.said(JSON.stringify({ n: m.n, v: 100, failed: true, project })); else send(text); };
+    await expect(s.command("change", "harbor.json", '{"pairs": {"AV": -20}}')).rejects.toThrow("saved again");
+    expect(JSON.parse(s.text("harbor.json")).name).toBe("Hand");
+  }, 60000);
 });

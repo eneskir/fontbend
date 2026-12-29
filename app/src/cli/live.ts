@@ -40,16 +40,19 @@ type Answer = { readonly v: number; readonly done: boolean; readonly failed: boo
 /** `theirs`: the font as the page has it now, `held`: as the file has it, by its number. `fonts`: projects that brought a font file. */
 type Page = { readonly line: Line; theirs: Told; held: number; readonly fonts: string[]; readonly waits: Map<number, (a: Answer | null) => void> };
 
-/** What both `a` and `b` changed in the file as it was at `from`, by letter, pair, slider or part. */
+/** What changed in the file from `a` to `b`, by letter, pair, slider or part. */
+function changedIn(a: string, b: string): Set<string> {
+  const was = readSource(a), now = readSource(b), parts = ["letters", "pairs", "axes"] as const, off = (x: unknown, y: unknown) => JSON.stringify(x) !== JSON.stringify(y);
+  return new Set([
+    ...parts.flatMap((p) => Object.keys({ ...was[p], ...now[p] }).filter((k) => off((was[p] as Record<string, unknown> | undefined)?.[k], (now[p] as Record<string, unknown> | undefined)?.[k]))),
+    ...(["name", "settings", "alphabet", "space", "evenPairs"] as const).filter((p) => off(was[p], now[p])),
+  ]);
+}
+
+/** What both `a` and `b` changed in the file as it was at `from`. */
 export function clashes(from: string, a: string, b: string): string[] {
-  const was = readSource(from), [mine, theirs] = [a, b].map((text) => {
-    const now = readSource(text), parts = ["letters", "pairs", "axes"] as const, off = (x: unknown, y: unknown) => JSON.stringify(x) !== JSON.stringify(y);
-    return new Set([
-      ...parts.flatMap((p) => Object.keys({ ...was[p], ...now[p] }).filter((k) => off((was[p] as Record<string, unknown> | undefined)?.[k], (now[p] as Record<string, unknown> | undefined)?.[k]))),
-      ...(["name", "settings", "alphabet", "space"] as const).filter((p) => off(was[p], now[p])),
-    ]);
-  }) as [Set<string>, Set<string>];
-  return [...mine].filter((k) => theirs.has(k));
+  const theirs = changedIn(from, b);
+  return [...changedIn(from, a)].filter((k) => theirs.has(k));
 }
 
 /** Said of a change made for the font they had before. */
@@ -236,6 +239,8 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
         both = fresh = await text();
       }
       if (page !== to) return;
+      // A note written after this is one the AI has yet to read.
+      seen ??= both;
       to.line.send(JSON.stringify({ ok: true, who }));
       if (asks) to.line.send(JSON.stringify({ asks }));
       heard("joined");
@@ -303,12 +308,17 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
         if (page && !unheard) seen = known;
         return { made, said: told(), at: writes ? await text() : known };
       }
+      const atOnce = (keys: readonly string[]) => new Busy(`${told()}\nthey changed ${keys.join(" ")} at the same moment, so yours was left out; look at theirs, and do it again only if it is still wanted`);
+      const newer = new Set<string>();
       for (let i = 0; i < 3; i++) {
         offered = null;
         const before = await text(), made = await go();
+        // A value the AI gave that was in the file already shows only now that theirs is another.
+        const over = newer.size ? [...changedIn(before, await text())].filter((k) => newer.has(k)) : [];
+        if (over.length) { await around.write(file, before); throw atOnce(over); }
         let set: Awaited<ReturnType<typeof project>>;
         try { await unread(known, before); await settled(before); set = await project(); } catch (e) { await around.write(file, before); throw e; }
-        const sent = await text(), came = await show(set), edited = await text() !== sent;
+        const sent = set.from, came = await show(set), edited = await text() !== sent;
         // What was saved in the file meanwhile is newer than this step.
         if (edited && (came === "failed" || came === "late")) throw new Busy(`${told()}\n${file} was saved again while their page took this change, so it stays as it is; look at it, and do this again if it is still wanted`.trim());
         if (came === "failed") { await around.write(file, before); throw new Error("their page could not open the font after this change; the file is as it was before it"); }
@@ -316,14 +326,16 @@ export function live(given: Around, listen: Listen, heard: (now: Heard, why?: st
           said.push(...news.splice(0), ...(came === "silent" ? ["it has not shown this yet"] : []));
           if (offered) picks = offered;
           // What a page that came back told is not read until the next answer.
-          if (!base) seen = set.from;
+          if (!unheard) seen = set.from;
           return { made, said: told(), at: set.from };
         }
         await around.write(file, before);
         said.push(...await theirs(false, base));
         elsewhere();
-        const both = base ? [] : clashes(before, sent, await text());
-        if (both.length) throw new Busy(`${told()}\nthey changed ${both.join(" ")} at the same moment, so yours was left out; look at theirs, and do it again only if it is still wanted`);
+        if (base) continue;
+        const now = await text(), both = clashes(before, sent, now);
+        if (both.length) throw atOnce(both);
+        for (const k of changedIn(before, now)) newer.add(k);
       }
       if (base) news.push(...new Set(said));
       throw new Busy(`they are changing the font right now; try again in a moment\n${told()}`);

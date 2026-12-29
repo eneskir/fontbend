@@ -549,7 +549,7 @@
   "download.fixedNote": "These files have no sliders.",
   "download.use.phone": "Phone: install it with a font app.",
   "download.use.web": "Website: upload fonts.css and the WOFF2 files.",
-  "download.split": "Split by language for websites",
+  "download.split": "Split by writing system for websites",
   "download.splitLoads": "A page in English loads {part} of {all}.",
   "download.use.figma": "Figma: install the TTF. In a browser, run Figma's font installer too.",
   "download.use.mac": "Mac: double-click the TTF, then Install.",

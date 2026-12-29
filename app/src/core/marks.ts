@@ -3,9 +3,10 @@
  * again. They belong to the font being made and go with its project, but never into a link or a made font.
  */
 import { drawable } from "./draw";
+import { isLine, LINES_MAX } from "./sketch";
 
-/** `x`, `y`: in thousandths of an em from the letter's left side and the baseline, y up. */
-export type Note = { readonly x: number; readonly y: number; readonly text: string };
+/** `x`, `y`: in thousandths of an em from the letter's left side and the baseline, y up. `lines`: drawn over the letter (core/sketch), with words or without. */
+export type Note = { readonly x: number; readonly y: number; readonly text: string; readonly lines?: readonly string[] };
 export type Marks = { readonly notes: Readonly<Record<string, readonly Note[]>>; readonly locked: readonly string[] };
 
 export const NOTE_MAX = 300;
@@ -26,7 +27,8 @@ export function readMarks(data: unknown): Marks {
     const read = drawable(c) && Array.isArray(all) ? all.flatMap((n: unknown): Note[] => {
       if (!isObject(n) || !place(n.x) || !place(n.y) || typeof n.text !== "string") return [];
       const text = oneLine(n.text);
-      return text ? [{ x: Math.round(n.x), y: Math.round(n.y), text }] : [];
+      const lines = Array.isArray(n.lines) ? n.lines.filter(isLine).slice(0, LINES_MAX) : [];
+      return text || lines.length ? [{ x: Math.round(n.x), y: Math.round(n.y), text, ...(lines.length > 0 && { lines }) }] : [];
     }).slice(0, NOTES) : [];
     return read.length ? [[c, read]] : [];
   }) : [];
@@ -34,11 +36,13 @@ export function readMarks(data: unknown): Marks {
   return { notes: Object.fromEntries(notes), locked };
 }
 
+export const sameNote = (a: Note, b: Note): boolean => a.x === b.x && a.y === b.y && a.text === b.text && (a.lines ?? []).join() === (b.lines ?? []).join();
+
 /** The notes of `all` that are not in `gone`; of two alike each in `gone` takes one. */
 export function without(all: readonly Note[], gone: readonly Note[]): readonly Note[] {
   const left = [...gone];
   return all.filter((n) => {
-    const i = left.findIndex((g) => g.x === n.x && g.y === n.y && g.text === n.text);
+    const i = left.findIndex((g) => sameNote(g, n));
     if (i >= 0) left.splice(i, 1);
     return i < 0;
   });

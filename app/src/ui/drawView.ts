@@ -4,6 +4,7 @@
  * a strip at the left. The letter and what is selected live on the desk (ui/desk).
  */
 import { strokeShape, type Touch } from "../core/brush";
+import { lineOf, LINES_MAX, pathOf, placesOf } from "../core/sketch";
 import { addNode, boxOf, moveHandle, moveNodes, nearestEdge, oval, rectangle, removeNodes, roomOf, setRoom, setTurn, turnOf, type Spot } from "../core/shapeEdit";
 import { wordsAdded } from "../core/editor";
 import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../core/evenPairs";
@@ -72,21 +73,22 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   const note = h("p", { class: "draw-note meta", hidden: true }), line = h("span", { class: "status-result" });
   // Notes for an AI: each a numbered pin whose tip stands on the spot, and the box one is written in.
   const pins = h("div", { class: "note-pins" }), words4ai = h("textarea", { class: "input note-field", rows: 2, maxlength: NOTE_MAX, placeholder: t("desk.noteHint"), "aria-label": t("desk.note") }) as HTMLTextAreaElement;
-  const drop = h("button", { class: "icon-button", type: "button", title: t("desk.delete"), "aria-label": t("desk.delete"), onmousedown: (e: Event) => e.preventDefault(), onclick: () => { if (writing) desk.writeNote(writing.char, writing.old, null); closeNote(false); svg.focus({ preventScroll: true }); } }, h("span", { class: "icon icon-bin", "aria-hidden": "true" }));
+  const drop = h("button", { class: "icon-button", type: "button", title: t("desk.delete"), "aria-label": t("desk.delete"), onmousedown: (e: Event) => e.preventDefault(), onclick: () => { if (writing?.old) desk.writeNote(writing.char, writing.old, null); closeNote(false); svg.focus({ preventScroll: true }); } }, h("span", { class: "icon icon-bin", "aria-hidden": "true" }));
   // To a connected AI that waits, this note and all the others go at once.
   const askNow = h("button", { class: "primary-button", type: "button", onmousedown: (e: Event) => e.preventDefault(), onclick: () => { closeNote(true, true); desk.asker?.send?.(); svg.focus({ preventScroll: true }); } }), askRow = h("div", { class: "note-ask", hidden: true }, askNow);
   const showAskNow = () => {
     const { asker } = desk;
     askRow.hidden = !asker?.send;
     if (!asker?.send || !writing) return;
-    const n = desk.noted.count - (writing.old ? 1 : 0) + (words4ai.value.trim() ? 1 : 0);
+    const n = desk.noted.count - (writing.old ? 1 : 0) + (words4ai.value.trim() || writing.lines.length ? 1 : 0);
     askNow.textContent = asker.label(n);
     askNow.toggleAttribute("disabled", !n);
   };
   const noteBox = h("div", { class: "note-box", hidden: true }, words4ai, drop, askRow);
   words4ai.addEventListener("input", showAskNow);
-  let writing: { readonly char: string; readonly old: Note | null; readonly at: Pt } | null = null, pinned = "";
-  const openNote = (old: Note | null, at: Pt) => {
+  // `lines`: what was drawn over the letter with it.
+  let writing: { readonly char: string; readonly old: Note | null; readonly at: Pt; readonly lines: readonly string[] } | null = null, pinned = "", hand: Pt[] = [];
+  const openNote = (old: Note | null, at: Pt, lines = old?.lines ?? []) => {
     const place = old ? desk.notes.indexOf(old) : -1;
     closeNote(true);
     const nth = old ? place : desk.notes.length;
@@ -94,22 +96,25 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     // One opened from the panel may stand outside what is seen.
     if (old && (X(at.x) < 0 || X(at.x) > width || Y(at.y) < 0 || Y(at.y) > height)) { own = false; fit(); }
     words4ai.setAttribute("aria-label", `${t("desk.letter", { char: desk.char })}, ${t("desk.note")}${nth < 0 ? "" : ` ${nth + 1}`}`);
-    writing = { char: desk.char, old, at };
+    writing = { char: desk.char, old, at, lines };
+    words4ai.placeholder = t(lines.length ? "desk.sketchHint" : "desk.noteHint");
     words4ai.value = old?.text ?? "";
-    drop.hidden = !old;
+    drop.hidden = !old && !lines.length;
     noteBox.hidden = false;
     placeNotes();
     words4ai.focus({ preventScroll: true });
     words4ai.select();
+    draw();
   };
   /** `emptied`: a note left without words goes too, which leaving the box alone doesn't mean. */
   const closeNote = (keep: boolean, emptied = false) => {
     if (!writing) return;
-    const { char, old, at } = writing, text = words4ai.value.trim();
+    const { char, old, at, lines } = writing, text = words4ai.value.trim(), drew = lines.length > 0;
     writing = null;
     noteBox.hidden = true;
-    if (keep && (text || emptied) && text !== (old?.text ?? "")) desk.writeNote(char, old, text ? { x: at.x, y: at.y, text } : null);
+    if (keep && (text || emptied || drew) && (text !== (old?.text ?? "") || lines.join() !== (old?.lines ?? []).join())) desk.writeNote(char, old, text || drew ? { x: at.x, y: at.y, text, ...(drew && { lines }) } : null);
     placeNotes();
+    if (drew) draw();
   };
   noteBox.addEventListener("focusout", (e) => { if (!(e.relatedTarget instanceof window.Node && noteBox.contains(e.relatedTarget))) closeNote(true); });
   noteBox.addEventListener("keydown", (e) => {
@@ -126,13 +131,15 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     toolButtons.at(-1)!.hidden = !CAN && !desk.marked;
     if (pinned !== key) {
       pinned = key;
-      pins.replaceChildren(...all.map((n, i) => (n.text ? h("button", { class: "note-pin", type: "button", title: n.text, "aria-label": `${t("desk.note")} ${i + 1}: ${n.text}`, onclick: () => openNote(n, n) }, String(i + 1)) : h("span", { class: "note-pin", "aria-hidden": "true" }, String(i + 1)))));
+      pins.replaceChildren(...all.map((n, i) => (i < notes.length ? h("button", { class: "note-pin", type: "button", title: n.text || t("desk.sketch"), "aria-label": `${t("desk.note")} ${i + 1}: ${n.text || t("desk.sketch")}`, onclick: () => openNote(n, n) }, String(i + 1)) : h("span", { class: "note-pin", "aria-hidden": "true" }, String(i + 1)))));
     }
     all.forEach((n, i) => { (pins.children[i] as HTMLElement).style.transform = `translate(${n1(X(n.x))}px, ${n1(Y(n.y))}px)`; });
     showAskNow();
     if (!writing) return;
-    const x = X(writing.at.x), y = Y(writing.at.y), w = noteBox.offsetWidth, tall = noteBox.offsetHeight, edge = strip.offsetLeft + strip.offsetWidth + 12, from = edge + w + 8 <= width ? edge : 8;
-    const top = y + 12 + tall > height - 8 ? y - tall - 36 : y + 12;
+    // Clear of what was drawn, so more can be drawn beside it.
+    const drew = writing.lines.flatMap(placesOf), low = Math.max(Y(writing.at.y), ...drew.map((p) => Y(p.y))), high = Math.min(Y(writing.at.y), ...drew.map((p) => Y(p.y)));
+    const x = X(writing.at.x), w = noteBox.offsetWidth, tall = noteBox.offsetHeight, edge = strip.offsetLeft + strip.offsetWidth + 12, from = edge + w + 8 <= width ? edge : 8;
+    const top = low + 12 + tall > height - 8 ? high - tall - 36 : low + 12;
     noteBox.style.transform = `translate(${n1(Math.max(from, Math.min(width - w - 8, x - w / 2)))}px, ${n1(Math.max(8, Math.min(height - tall - 8, top)))}px)`;
   };
   const el = h("div", { class: "draw", hidden: true }, h("div", { class: "draw-board" }, image, svg, pins, strip, noteBox, note, file), h("div", { class: "draw-foot" }, words, typed));
@@ -306,6 +313,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       out.push(`<path class="draw-frame" d="M${corners.map((p) => `${n1(X(p.x))} ${n1(Y(p.y))}`).join("L")}Z"/>`, ...corners.map((p) => `<rect class="draw-point is-on" x="${n1(X(p.x) - 4)}" y="${n1(Y(p.y) - 4)}" width="8" height="8"/>`), `<path class="draw-target" d="M${n1(width / 2 - 8)} ${n1(height / 2)}h16M${n1(width / 2)} ${n1(height / 2 - 8)}v16"/>`);
     }
     if (tool === "note") out.push(`<path class="draw-target" d="M${n1(width / 2 - 8)} ${n1(height / 2)}h16M${n1(width / 2)} ${n1(height / 2 - 8)}v16"/>`);
+    const onto = (p: Pt) => `${n1(X(p.x))} ${n1(Y(p.y))}`, sketched = [...desk.notes.flatMap((n) => (n === writing?.old ? [] : n.lines ?? [])), ...(writing?.lines ?? [])].map((l) => pathOf(l, onto));
+    for (const d of [...sketched, ...(hand.length > 1 ? [`M${hand.map(onto).join("L")}`] : [])]) out.push(`<path class="draw-sketch" d="${d}"/>`);
     const stroke = touches.length ? strokeShape(touches, desk.nib, ink()) : null;
     if (stroke) out.push(`<path class="draw-stroke${cut ? " is-cut" : ""}" d="${edge(stroke)}"/>`);
     if (tool === "brush" && at && !touches.length) out.push(`<circle class="draw-nib" cx="${n1(X(at.x))}" cy="${n1(Y(at.y))}" r="${n1((desk.nib / 2) * view.k)}"/>`);
@@ -398,7 +407,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     dropped = done;
     held = { char: desk.char, drawing: store.get().settings.drawings[desk.char] };
   };
-  const letGo = () => { drag = dropped = marquee = begun = null; touches = []; snaps = { x: null, y: null }; };
+  const letGo = () => { drag = dropped = marquee = begun = null; touches = []; hand = []; snaps = { x: null, y: null }; };
   /** What the press had begun is put back. */
   const putBack = () => {
     if (begun) {
@@ -437,7 +446,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   };
   const start = (e: PointerEvent) => {
     if (drag || !desk.ready) return;
-    const wrote = !!writing;
+    const wrote = !!writing, drawing = writing?.lines.length ? writing.at : null;
     svg.focus({ preventScroll: true });
     const p = point(e), first = { x: e.clientX, y: e.clientY };
     if (e.button === 1 || (e.button === 0 && panning)) {
@@ -453,7 +462,20 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (tool === "note") {
       // A press beside an open note only closes it.
       const write = () => { if (!wrote) openNote(null, { x: Math.round(p.x), y: Math.round(p.y) }); };
-      return e.pointerType === "touch" ? swipe(e, write) : begin(e, () => {}, write);
+      if (e.pointerType === "touch") return swipe(e, write);
+      // A drag draws a line; one more, right after another, goes with the same note.
+      hand = [p];
+      return begin(e, (q, m) => {
+        const all = m.getCoalescedEvents?.() ?? [];
+        hand = m.shiftKey ? [p, q] : [...hand, ...(all.length ? all.map(point) : [q])];
+        draw();
+      }, () => {
+        const long = hand.some((q) => Math.hypot(q.x - p.x, q.y - p.y) * view.k > 6), line = long ? lineOf(hand) : null, end = hand.at(-1)!;
+        hand = [];
+        if (!line) { if (!long) write(); return; }
+        const note = drawing && desk.notes.find((n) => n.x === drawing.x && n.y === drawing.y);
+        if (note) openNote(note, note, [...(note.lines ?? []), line].slice(0, LINES_MAX)); else openNote(null, { x: Math.round(end.x), y: Math.round(end.y) }, [line]);
+      });
     }
     const before = desk.drawn;
     if (tool !== "move") {

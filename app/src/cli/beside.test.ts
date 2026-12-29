@@ -6,6 +6,7 @@ import { AGAIN, beside, FETCH, WORKS } from "./beside";
 import { folder } from "./folder.fixture";
 import type { Line } from "./live";
 import { engineOf } from "./run";
+import { marksOfSource, marksText, type Source } from "./source";
 
 /** `connect` on harbor.json, and a page that takes whatever font it is sent. */
 async function setting() {
@@ -37,6 +38,23 @@ describe("connect in a terminal", () => {
     expect(shown.data).toEqual(JSON.parse(shown.say));
     expect((await s.command("change", "harbor.json", '{"pairs": {"AV": -40}}')).say).toBe("AV changed in harbor.json");
     expect((await s.onPage()).settings.kerns).toEqual({ AV: -40 });
+  }, 60000);
+
+  it("keeps a file of a font that was worked on, not of each one they look at", async () => {
+    const s = await setting(), other = async (name: string, font: string) => s.app.projectOf(await s.app.stateOf({ name, font, letters: {} }), false), fonts = [await other("One", "inter"), await other("Two", "fraunces"), await other("Three", "inter"), await other("Four", "fraunces")];
+    const before = () => [...s.files.keys()].filter((f) => f.includes("-before"));
+    for (const font of fonts.slice(0, 3)) {
+      s.change(font);
+      await s.held.level();
+    }
+    const { say } = await s.command("show", "harbor.json");
+    expect(["One", "Two", "Three"].map((name) => say.includes(`another font, "${name}"`))).toEqual([true, false, true]);
+    // The alphabet they had at first is their own work.
+    expect(before()).toEqual(["harbor-before.json"]);
+    await s.command("change", "harbor.json", '{"pairs": {"AV": -40}}');
+    s.change(fonts[3]!);
+    expect((await s.command("show", "harbor.json")).say).toContain('"Four"; harbor.json holds it now, and what was in it is in harbor-before-2.json');
+    expect(JSON.parse(s.text("harbor-before-2.json"))).toMatchObject({ name: "Three", pairs: { AV: -40 } });
   }, 60000);
 
   it("gives them versions of a letter to pick from, and tells which they took", async () => {
@@ -147,6 +165,92 @@ describe("connect in a terminal", () => {
     expect((await s.command("letter", "harbor.json", "o")).say).not.toContain("Two");
   }, 60000);
 
+  it("loses nothing they asked when the wait is cut off as the answer is on its way", async () => {
+    const s = await setting();
+    let gone = nobody;
+    const dead = vi.fn();
+    void s.held.wait((go) => { gone = go; }).then(dead);
+    s.line.said(JSON.stringify({ ask: "Keep my words", char: null }));
+    gone();
+    expect((await s.held.wait(nobody)).say).toContain("They ask: Keep my words");
+    expect(dead).not.toHaveBeenCalled();
+  }, 60000);
+
+  it("puts no change into a font it was not meant for", async () => {
+    const s = await setting(), other = await s.app.projectOf(await s.app.stateOf({ name: "Other", font: "inter", letters: {} }), false);
+    s.change(other);
+    await expect(s.command("change", "harbor.json", '{"pairs": {"AV": -40}}')).rejects.toThrow(/another font, "Other"[^]*nothing was changed/);
+    expect(JSON.parse(s.text("harbor.json")).pairs).toBeUndefined();
+    expect((await s.command("change", "harbor.json", '{"pairs": {"AV": -40}}')).say).toBe("AV changed in harbor.json");
+  }, 60000);
+
+  it("takes no older project over the font on their page, and keeps what was saved while it answered", async () => {
+    const s = await setting(), send = s.line.send;
+    await expect(s.command("take", "harbor.json", "old.fontbend")).rejects.toThrow("the font on their page");
+    (s.line as { send: (text: string) => void }).send = (text) => {
+      const m = JSON.parse(text);
+      if (!m.set) return send(text);
+      void s.put("harbor.json", JSON.stringify({ ...JSON.parse(s.text("harbor.json")), name: "Hand" })).then(() => s.line.said(JSON.stringify({ n: m.n, v: 2, failed: true, project: m.set })));
+    };
+    await expect(s.command("change", "harbor.json", '{"pairs": {"AV": -20}}')).rejects.toThrow("saved again");
+    expect(JSON.parse(s.text("harbor.json")).name).toBe("Hand");
+  }, 60000);
+
+  it("shows an edit of the file saved while the page answered, and keeps a note the AI has not heard of", async () => {
+    const s = await setting(), send = s.line.send;
+    let first = true;
+    (s.line as { send: (text: string) => void }).send = (text) => {
+      if (!JSON.parse(text).set || !first) return send(text);
+      first = false;
+      void s.put("harbor.json", JSON.stringify({ ...JSON.parse(s.text("harbor.json")), pairs: { AV: -20, To: -40 } })).then(() => send(text));
+    };
+    await s.command("change", "harbor.json", '{"pairs": {"AV": -20}}');
+    await s.held.level();
+    expect((await s.onPage()).settings.kerns).toEqual({ AV: -20, To: -40 });
+    const noted = async (text: string) => { s.change(await s.app.projectOf(withMarks(await s.onPage(), withNotes(marksOf(await s.onPage()), "R", [{ x: 1, y: 2, text }])), false)); await s.held.level(); };
+    await noted("unread");
+    expect((await s.command("change", "harbor.json", '{"notes": {"R": null}}')).say).toContain("unread");
+    expect(marksOf(await s.onPage()).notes.R).toHaveLength(1);
+    await s.command("change", "harbor.json", '{"notes": {"R": null}}');
+    expect(marksOf(await s.onPage()).notes.R).toBeUndefined();
+    const wait = s.held.wait(nobody);
+    await noted("told by the wait");
+    s.line.said(JSON.stringify({ ask: "Do it", char: null }));
+    expect((await wait).say).toContain("told by the wait");
+    await s.command("change", "harbor.json", '{"notes": {"R": null}}');
+    expect(marksOf(await s.onPage()).notes.R).toBeUndefined();
+  }, 60000);
+
+  it("offers no other drawing of a locked letter, and keeps what they asked for when a first look is too long", async () => {
+    const s = await setting(), box = (w: number) => ({ advance: w + 50, shapes: [`50,0 50,700 ${w},700 ${w},0`] });
+    await s.command("change", "harbor.json", JSON.stringify({ letters: { R: box(300) } }));
+    s.change(await s.app.projectOf(withMarks(await s.onPage(), { locked: ["R"], notes: {} }), false));
+    await expect(s.command("change", "harbor.json", JSON.stringify({ letters: { R: [box(300), box(340)] } }))).rejects.toThrow("R: locked");
+    s.line.said(JSON.stringify({ ask: "Wider please", char: null }));
+    expect((await s.held.command(["show", "harbor.json"], s.around, 10)).say).toBe("");
+    expect((await s.held.wait(nobody)).say).toContain("Wider please");
+  }, 60000);
+
+  it("shows a change whose options come first", async () => {
+    const s = await setting();
+    await s.command("--json", "change", "harbor.json", '{"pairs": {"AV": -20}}');
+    expect((await s.onPage()).settings.kerns).toEqual({ AV: -20 });
+  }, 60000);
+
+  it("leaves what they change at the same moment to them", async () => {
+    const s = await setting(), send = s.line.send;
+    let first = true;
+    const late = (pair: string) => { first = true; (s.line as { send: (text: string) => void }).send = (text) => {
+      const m = JSON.parse(text);
+      if (!m.set || !first) return send(text);
+      first = false;
+      void s.app.projectOf(setKern(s.begun, pair, -80), false).then((p) => { s.change(p); s.line.said(JSON.stringify({ n: m.n, v: 2, done: false, project: p })); });
+    }; };
+    late("AV");
+    await expect(s.command("change", "harbor.json", '{"pairs": {"AV": -20}}')).rejects.toThrow("they changed AV at the same moment");
+    expect(JSON.parse(s.text("harbor.json")).pairs).toEqual({ AV: -80 });
+  }, 60000);
+
   it("tells the page when the AI is heard of no more, and ends a wait with the connection", async () => {
     const s = await setting();
     vi.useFakeTimers();
@@ -171,4 +275,11 @@ describe("connect in a terminal", () => {
     s.held.over("The connection ended.");
     expect((await last).say).toBe("The connection ended.");
   }, 60000);
+});
+
+it("words of a note that look like a line stay words", () => {
+  for (const text of ["[10,20 30,40] remove this", String.raw`\[10,20 30,40] this`, "[wide] foot"]) {
+    const marks = { locked: [], notes: { R: [{ x: 1, y: 2, text }, { x: 1, y: 2, text, lines: ["1,1 2,2"] }] } };
+    expect(marksOfSource({ name: "A", letters: {}, ...marksText(marks) } as Source)).toEqual(marks);
+  }
 });

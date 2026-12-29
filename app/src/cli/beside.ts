@@ -4,8 +4,8 @@
  * the AI writes into the file by hand shows there too, and what the person changes comes into the file as they do it.
  * `wait` answers once the person asks for something on the page, so they need not go back to the AI's window.
  */
-import { Busy, live, WRITES, type Heard, type Listen } from "./live";
-import { run, type Answer, type Around } from "./run";
+import { Busy, ELSEWHERE, live, OPENED, WRITES, type Heard, type Listen } from "./live";
+import { parted, run, type Answer, type Around } from "./run";
 
 /** How long an AI may be quiet at work, how soon it has to wait again when its wait was cut off, and to fetch what was asked meanwhile. */
 export const WORKS = 10 * 60_000, AGAIN = 20_000, FETCH = 60_000;
@@ -35,22 +35,28 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
   let asked: Asked[] = [], waits: ((said: Answer) => void) | null = null, still: ReturnType<typeof setTimeout> | undefined, works = false;
   /** An AI that is heard of no more is not waited for on the page either. */
   const quiet = (ms: number) => { clearTimeout(still); works = true; still = setTimeout(() => { works = false; page.asks("off"); }, ms); (still as { unref?: () => void }).unref?.(); };
+  /** The waits nobody hears any more. */
+  const deaf = new WeakSet<(said: Answer) => void>();
   const give = () => {
     const to = waits, all = asked.splice(0);
     waits = null;
     quiet(WORKS);
     // Their font as it was when they asked comes into the file first.
-    void next(level).catch(() => {}).then(() => {
+    void next(async () => { await level(); if (!to || !deaf.has(to)) await page.told(); }).catch(() => {}).then(() => {
+      if (to && deaf.has(to)) {
+        asked.unshift(...all);
+        return waits ? give() : quiet(AGAIN);
+      }
       const said = told();
       to?.({ say: [...(said.length ? [`On their page: ${said.join("\n")}`] : []), ...all.map(wordsOf), AGAIN_SAID].join("\n"), data: { asked: all, page: said } });
     });
   };
-  /** Each line once: what a note is comes with every new one. */
-  const told = () => [...new Set(news.splice(0).flatMap((said) => said.split("\n")))];
-  const step = async <T>(writes: boolean, go: () => Promise<T>, base?: string): Promise<T> => {
-    const { said, made } = await page.step(writes, go, base);
+  /** Each line once: what a note is comes with every new one. Of fonts they looked through, the last. */
+  const told = () => [...new Set(news.splice(0).flatMap((said) => said.split("\n")))].filter((l, i, all) => !(l.startsWith(OPENED) && l.endsWith(" holds it now") && all.slice(i + 1).some((later) => later.startsWith(OPENED))));
+  const step = async <T>(writes: boolean, go: () => Promise<T>, base?: string, unheard = false): Promise<T> => {
+    const { said, made, at } = await page.step(writes, go, base, unheard);
     if (said) news.push(said);
-    last = await text();
+    last = at;
     return made;
   };
   const level = async () => {
@@ -58,7 +64,7 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
     const now = await text(), byHand = last !== null && now !== last;
     if (now === failed) return;
     failed = null;
-    try { await step(byHand, async () => {}, byHand ? last! : undefined); } catch (e) {
+    try { await step(byHand, async () => {}, byHand ? last! : undefined, true); } catch (e) {
       if (e instanceof Busy) throw e;
       if (!byHand) throw e;
       news.push(`${file} was edited, but their page does not show it: ${(e as Error).message}`);
@@ -72,7 +78,7 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
     wait: (cut: (gone: () => void) => void): Promise<Answer> => new Promise((ok) => {
       waits?.({ say: "Another wait took over from this one.", data: { asked: [] } });
       waits = ok;
-      cut(() => { if (waits === ok) { waits = null; quiet(AGAIN); } });
+      cut(() => { deaf.add(ok); if (waits === ok) { waits = null; quiet(AGAIN); } });
       clearTimeout(still);
       works = false;
       if (asked.length) give(); else page.asks("ready");
@@ -81,11 +87,17 @@ export function beside(file: string, who: string, given: Around, listen: Listen,
     over: (why: string) => { clearTimeout(still); waits?.({ say: why, data: { asked: [], ended: why } }); waits = null; },
     /** Brings the file and the page to the same font. */
     level: () => next(level).catch((e) => { if (!(e instanceof Busy)) throw e; }),
-    /** A command on the file, with what the person did before it. */
-    command: (args: readonly string[], around: Around): Promise<Answer & { notice?: string }> => next(async () => {
+    /** A command on the file, with what the person did before it. An answer longer than `most` is not said, nor is what they did. */
+    command: (args: readonly string[], around: Around, most = Infinity): Promise<Answer & { notice?: string }> => next(async () => {
       if (works) quiet(WORKS);
+      // Their page has the font; an older project over it would undo what they do there.
+      const command = parted(args).words[0] ?? "";
+      if (command === "take" && on) throw new Error(`${file} is the font on their page, which has what they changed already; they open a project there themselves`);
       await level();
-      const made = await step(WRITES.includes(args[0] ?? ""), () => run(args, { ...around, own: page.around.own!, offer: page.around.offer! }));
+      const writes = WRITES.includes(command);
+      if (writes && news.some((l) => l.includes(OPENED))) throw new Busy(`On their page: ${[...told(), ELSEWHERE].join("\n")}`);
+      const made = await step(writes, () => run(args, { ...around, own: page.around.own!, offer: page.around.offer! }));
+      if (made.say.length > most) return { ...made, say: "" };
       const said = [...told(), ...asked.splice(0).map(wordsOf)];
       if (!said.length) return made;
       const notice = `On their page: ${said.join("\n")}`;

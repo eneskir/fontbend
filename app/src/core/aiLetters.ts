@@ -5,7 +5,8 @@
  */
 import { BLANK_SHA256 } from "./blank";
 import type { Drawing } from "./draw";
-import { withNotes, without, type Note } from "./marks";
+import type { Kerns } from "./kern";
+import { NOTES, withNotes, without, type Note } from "./marks";
 import { bringBack, marksOf, sameWork, withMarks, setDrawing, setTweak, type EditorState } from "./editor";
 import { baseFont } from "./mixing";
 import type { FontSettings } from "./settings";
@@ -85,7 +86,7 @@ export function afterUser(known: AiLetters, now: EditorState): AiLetters | null 
 
 /** With the notes the AI took off `letters`, before those there are now. */
 const notesBack = (state: EditorState, known: AiLetters, letters: readonly string[]): EditorState =>
-  withMarks(state, letters.reduce((m, c) => { const back = without(known.done[c] ?? [], m.notes[c] ?? []); return back.length ? withNotes(m, c, [...back, ...(m.notes[c] ?? [])]) : m; }, marksOf(state)));
+  withMarks(state, letters.reduce((m, c) => { const now = m.notes[c] ?? [], back = without(known.done[c] ?? [], now).slice(0, Math.max(0, NOTES - now.length)); return back.length ? withNotes(m, c, [...back, ...now]) : m; }, marksOf(state)));
 
 /** The font with one letter as it was, its notes with it, or as the AI left it. What the user set on the letter since stays. */
 export function pick(state: EditorState, known: AiLetters, c: string, side: Side): EditorState {
@@ -104,10 +105,14 @@ export function undoAll(state: EditorState, known: AiLetters): EditorState {
   return notesBack(withMarks(lettersBack(state, known), marksOf(state)), known, Object.keys(known.done));
 }
 
+/** The pairs as they were first, but for those the user set since the AI left them. */
+const pairsBack = (now: Kerns, first: Kerns, last: Kerns): Kerns =>
+  Object.fromEntries([...new Set([...Object.keys(now), ...Object.keys(first)])].flatMap((p) => { const room = now[p] === last[p] ? first[p] : now[p]; return room === undefined ? [] : [[p, room]]; }));
+
 function lettersBack(state: EditorState, known: AiLetters): EditorState {
   const { first, last } = known, back = [...known.letters.keys()].reduce((s, c) => pick(s, known, c, "before"), state);
   const untouched = (Object.keys(last.settings) as (keyof FontSettings)[]).every((k) => OF_LETTERS.includes(k) || same(state.settings[k], last.settings[k]));
-  if (!untouched) return back;
+  if (!untouched) return { ...back, settings: { ...back.settings, kerns: pairsBack(state.settings.kerns, first.settings.kerns, last.settings.kerns) } };
   const { drawings, homes, tweaks } = back.settings, alone = [...new Set([...Object.keys(drawings), ...Object.keys(first.settings.drawings)])].every((c) => same(drawings[c], first.settings.drawings[c]));
   return alone && same(homes, first.settings.homes) && same(tweaks, first.settings.tweaks) ? { ...state, font: first.font, settings: first.settings, name: state.name === last.name ? first.name : state.name } : back;
 }
@@ -143,5 +148,7 @@ export function revised(known: AiLetters | null, now: EditorState, c: string, se
   if (!known || !l) return known;
   const letters = new Map(known.letters), after = moment(now, c);
   if (settled || same(l.before.drawing, after.drawing)) letters.delete(c); else letters.set(c, { ...l, after });
-  return letters.size ? { ...known, letters } : null;
+  // What was asked of a settled letter is over with it.
+  const { [c]: over, ...open } = known.done;
+  return letters.size ? { ...known, letters, done: letters.has(c) ? known.done : open } : null;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { afterAi, afterUser, choiceOf, choose, chooseNone, chosen, keepLocked, pick, revised, sideOf, undoAll } from "./aiLetters";
 import { parseCatalog } from "./catalog";
-import { marksOf, setAxis, setDrawing, setTweak, startEditing, withMarks, type EditorState } from "./editor";
+import { marksOf, setAxis, setDrawing, setKern, setTweak, startEditing, withMarks, type EditorState } from "./editor";
 import { drawnOutline, type Shape } from "./shapes";
 
 const inter = startEditing(parseCatalog(catalog).fonts.find((f) => f.id === "inter")!);
@@ -11,6 +11,12 @@ const draw = (s: EditorState, c: string, x: number) => setDrawing(s, c, { ...dra
 const mine = draw(inter, "R", 100), ai = ["R", "s", "a"].reduce((s, c) => draw(s, c, 200), mine);
 
 describe("the letters an AI changed", () => {
+  it("take the AI's pairs with them, not the ones the user set since", () => {
+    const before = setKern(mine, "Ta", -5), now = setKern(setKern(ai, "AV", -30), "Ta", -15), known = afterAi(null, before, now)!;
+    expect(undoAll(setKern(now, "To", -10), known).settings.kerns).toEqual({ To: -10, Ta: -5 });
+    expect(undoAll(setKern(now, "AV", -50), known).settings.kerns).toEqual({ AV: -50, Ta: -5 });
+  });
+
   it("leave a locked one as it was, and get their notes back with the drawing", () => {
     const marks = { notes: { R: [{ x: 1, y: 2, text: "shorter" }] }, locked: ["a"] }, before = withMarks(mine, marks);
     const now = keepLocked(before, withMarks(ai, { notes: {}, locked: ["a"] }));
@@ -122,6 +128,9 @@ describe("versions of one letter", () => {
     const now = draw(one, "a", 200), known = afterAi(null, before, now)!, at = choose(now, choice, 1), next = revised(known, at, "R")!;
     expect(sideOf(next, at, "R")).toBe("after");
     expect([...revised(next, at, "R", true)!.letters.keys()]).toEqual(["a"]);
+    const asked = { R: [{ x: 1, y: 2, text: "shorter" }], a: [{ x: 1, y: 2, text: "wider" }] };
+    expect(revised({ ...next, done: asked }, at, "R", true)!.done).toEqual({ a: asked.a });
+    expect(revised({ ...next, done: asked }, at, "R")!.done).toEqual(asked);
     expect([...revised(next, chooseNone(at, choice), "R")!.letters.keys()]).toEqual(["a"]);
   });
 });

@@ -296,6 +296,9 @@ describe("letters the person locked", () => {
     await expect(f.run("change", "a.json", '{"font": "fraunces"}')).rejects.toThrow("R: locked");
     await f.run("change", "a.json", '{"settings": "mix=fraunces.g"}');
     await f.put("a.json", JSON.stringify({ name: "A", alphabet: "none", letters: {}, locked: ["a", "b"] }));
+    await f.put("a.json", JSON.stringify({ name: "A", alphabet: "none", letters: { R: box }, locked: ["R"] }));
+    await expect(f.run("change", "a.json", JSON.stringify({ letters: { R: [box, { ...box, advance: 900 }] } }))).rejects.toThrow(/locked|connected/);
+    await f.put("a.json", JSON.stringify({ name: "A", alphabet: "none", letters: {}, locked: ["a", "b"] }));
     await expect(f.run("change", "a.json", '{"locked": ["a,b"]}')).rejects.toThrow("only the person locks");
   });
 });

@@ -209,7 +209,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     if (now === "off" && !lost) return;
     clearTimeout(gone);
     mode = now;
-    if (lost && asked && !words4ai.value) words4ai.value = asked;
+    if ((lost || !now) && asked && !words4ai.value) { words4ai.value = asked; asked = ""; }
     ask.hidden = !now;
     // The next request can be written while the AI is at work on the last.
     words4ai.hidden = send.hidden = now !== "ready" && now !== "busy";

@@ -10,7 +10,7 @@ export type Marks = { readonly notes: Readonly<Record<string, readonly Note[]>>;
 
 export const NOTE_MAX = 300;
 /** The most notes on one letter, and how far from it one may stand. */
-const NOTES = 50, FAR = 20_000;
+export const NOTES = 50, FAR = 20_000;
 export const NO_MARKS: Marks = { notes: {}, locked: [] };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -32,6 +32,16 @@ export function readMarks(data: unknown): Marks {
   }) : [];
   const locked = Array.isArray(data.locked) ? [...new Set(data.locked.filter((c): c is string => typeof c === "string" && drawable(c)))].sort() : [];
   return { notes: Object.fromEntries(notes), locked };
+}
+
+/** The notes of `all` that are not in `gone`; of two alike each in `gone` takes one. */
+export function without(all: readonly Note[], gone: readonly Note[]): readonly Note[] {
+  const left = [...gone];
+  return all.filter((n) => {
+    const i = left.findIndex((g) => g.x === n.x && g.y === n.y && g.text === n.text);
+    if (i >= 0) left.splice(i, 1);
+    return i < 0;
+  });
 }
 
 /** The marks with these notes on `c` instead of the ones it had. */

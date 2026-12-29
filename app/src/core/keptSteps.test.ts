@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { selectFont, setAxis, startEditing, type EditorState } from "./editor";
+import { selectFont, setAxis, withMarks, startEditing, type EditorState } from "./editor";
 import { packSteps, readSteps, stepsFrom } from "./keptSteps";
 import { createHistory } from "./undo";
 
@@ -45,6 +45,12 @@ describe("kept steps", () => {
   it("stay away from another font than the one the page was left with", () => {
     const { history, state } = made(changes), { list, here } = history.entries(state);
     expect(stepsFrom(fonts, readSteps(packSteps(list, here)), startEditing(font("inter")))).toBeNull();
+  });
+
+  it("stay away from the same font with other notes, which another tab left", () => {
+    const lock = (c: string) => (s: EditorState) => withMarks(s, { notes: {}, locked: [c] }), { history, state } = made([lock("R")]), { list, here } = history.entries(state), kept = readSteps(packSteps(list, here));
+    expect(stepsFrom(fonts, kept, state)!.list).toHaveLength(2);
+    expect(stepsFrom(fonts, kept, lock("A")(state))).toBeNull();
   });
 
   it("lose the oldest first where the browser's room ends", () => {

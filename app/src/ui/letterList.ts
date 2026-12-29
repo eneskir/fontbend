@@ -46,10 +46,10 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
     return el;
   };
   const counts = GROUPS.map(() => h("span", { class: "count" }));
-  // A letter's other shapes, the open one too before it is drawn.
+  // A letter's other shapes, the open one and those with a note or a lock too before they are drawn.
   const otherCells = h("div", { class: "letter-cells" }), otherBox = h("section", { hidden: true }, h("div", { class: "letter-group" }, h("h3", { class: "label" }, t("desk.others"))), otherCells);
   const listOthers = () => {
-    const keys = [...new Set([...desk.others, ...(variantOf(desk.char) ? [desk.char] : [])])].sort();
+    const keys = [...new Set([...desk.others, ...desk.markedKeys.filter(variantOf), ...(variantOf(desk.char) ? [desk.char] : [])])].sort();
     if (keys.join() === listed) return;
     listed = keys.join();
     for (const c of [...cells.keys()]) if (variantOf(c) && !keys.includes(c)) cells.delete(c);
@@ -82,7 +82,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
   const rest = [...el.querySelectorAll<HTMLDetailsElement>(".letter-fold")];
   /** A letter the user drew that no list has, such as one of another alphabet, gets a place among the rest. */
   const listDrawn = () => {
-    for (const c of desk.drawnKeys) {
+    for (const c of [...desk.drawnKeys, ...desk.markedKeys]) {
       if (cells.has(c) || variantOf(c) || joins(c)) continue;
       const fold = rest[LETTER.test(c) ? 0 : 1]!;
       fold.querySelector(".letter-cells")!.append(cell(c, fold));
@@ -104,7 +104,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
     requestAnimationFrame(() => {
       queued = false;
       const joined = desk.joined;
-      joined.forEach(joinCell);
+      [...joined, ...desk.markedKeys.filter(joins)].forEach(joinCell);
       listOthers();
       listDrawn();
       // A letter opened from the text shows where it is.

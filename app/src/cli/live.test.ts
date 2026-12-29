@@ -440,4 +440,24 @@ describe("frames", () => {
     expect(next).toContain("locked: none now");
     expect(JSON.parse(s.text("harbor.json")).locked).toBeUndefined();
   }, 60000);
+
+  it("never takes away a note the AI has not read, and takes no older project over the page", async () => {
+    const s = setting(), app = await engineOf(s.around), note = (text: string) => ({ x: 20, y: 30, text });
+    const noted = (texts: string[]) => app.projectOf(withMarks(drawn, { notes: texts.length ? { R: texts.map(note) } : {}, locked: ["a"] }), false);
+    const drawn = draw(await app.stateOf({ name: "Harbor", alphabet: KITS.plain, letters: {} }), "a"), late = await noted(["old", "while it worked"]);
+    let first = true;
+    const page = s.page(await noted(["old"]), (set) => { if (!first) return { done: true, project: set }; first = false; return { done: false, project: late }; });
+    page.join(await s.connect("harbor.json"));
+    await s.settled(() => page.heard.length > 0);
+    await s.call("read", { file: "harbor.json" });
+    expect((await s.call("change", { file: "harbor.json", set: { notes: { R: null } } })).text).toContain("while it worked");
+    expect(JSON.parse(s.text("harbor.json")).notes).toEqual({ R: ["20,30 while it worked"] });
+    // Reworded before the AI's next change.
+    page.change(await noted(["reworded"]));
+    await s.call("change", { file: "harbor.json", set: { notes: { R: null } } });
+    expect(JSON.parse(s.text("harbor.json")).notes).toEqual({ R: ["20,30 reworded"] });
+    await s.call("change", { file: "harbor.json", set: { notes: { R: null } } });
+    expect(JSON.parse(s.text("harbor.json")).notes).toBeUndefined();
+    expect(await s.call("take", { file: "harbor.json", project: "old.fontbend" })).toMatchObject({ isError: true, text: expect.stringContaining("the font on their page") });
+  }, 60000);
 });

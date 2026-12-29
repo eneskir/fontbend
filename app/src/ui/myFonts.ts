@@ -172,7 +172,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     setCurrent(goesOn());
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
-    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || before.settings.marks || now.name !== null) add(now);
+    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || (sameWork(now, before) && before.settings.marks) || now.name !== null) add(now);
   });
   const entry = () => list.entries.find((e) => e.id === current);
   // The drawings as they are stored, written out again only once one changes.

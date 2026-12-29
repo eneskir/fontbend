@@ -167,8 +167,9 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     const made = { ...withShapes(state, p.shapes), name: p.name };
     return () => {
       const before = store.get();
-      // An older program knows of no notes and no locks.
-      const next = open ? withMarks(made, p.marks ?? NO_MARKS) : keepLocked(before, withMarks(made, p.marks ?? marksOf(before)));
+      // An older program knows of no notes, and only the person locks and unlocks.
+      const mark = marksOf(before);
+      const next = open ? withMarks(made, p.marks ?? NO_MARKS) : keepLocked(before, withMarks(made, { notes: p.marks?.notes ?? mark.notes, locked: mark.locked }));
       if (!open) keepBefore(before);
       ours = true;
       try {

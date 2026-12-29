@@ -90,7 +90,8 @@ strokes   S thick where upright, B where level; then level, upright, across or r
           bowl S,B 0,-10 430,top  the same all round: b p. d q g: 430,-10 0,top. The far corner takes a radius
           stroke S,B ...          its middle: S s, diagonals; or left, right: its ink's side
           stroke S,B to 40,34 ... thinner to its end
-pairs     spaced already; numbers add; "evenPairs": false: only them. One "advance" for all: a font for code
+pairs     spaced already; numbers add; "evenPairs": false: only them
+code      every letter as wide: "settings": "mono=1"
 about     "designer", "url", "version", "license": "OFL"`;
 /** What a font of the file takes besides, in the words of a share link. */
 export const SETTINGS = `What the file has no place of its own for goes into "settings", written as in a link of fontbend.com:
@@ -161,12 +162,15 @@ export async function run(args: readonly string[], around: Around): Promise<Answ
   }
 }
 
-/** The file before a change, for its locks; one that can't be read as it stands is mended first. */
-const locksIn = (text: string): Source => {
-  try { return readSource(text); } catch {
-    let locked: unknown;
-    try { ({ locked } = JSON.parse(text) as { locked?: unknown }); } catch { /* nothing can be read of it */ }
-    return { name: "", letters: {}, ...(Array.isArray(locked) && { locked: locked as string[] }) };
+/** The file before a change, for its locks. Of one that can't be read as it stands, `whole` false, the locked letters alone. */
+const locksIn = (text: string): { readonly was: Source; readonly whole: boolean } => {
+  try { return { was: readSource(text), whole: true }; } catch {
+    let raw: Partial<Source> = {};
+    try { raw = JSON.parse(text) as Partial<Source>; } catch { /* nothing can be read of it */ }
+    if (!Array.isArray(raw.locked) || !raw.locked.length) return { was: { name: "", letters: {} }, whole: false };
+    const { sizes, parts } = raw, locked = raw.locked, letters = Object.fromEntries(Object.entries(raw.letters ?? {}).filter(([c]) => locked.includes(c)));
+    try { return { was: readSource(JSON.stringify({ name: "-", alphabet: "none", sizes, parts, letters, locked })), whole: false }; }
+    catch (e) { throw new Error(`${locked.join(" ")}: locked, but the file can't be read, so they can't be kept: ${(e as Error).message}`); }
   }
 };
 const stays = (letters: readonly string[]) => `${letters.join(" ")}: locked, so drawn as before`;
@@ -187,6 +191,9 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   if (["show", "new", "look", "check", "make"].includes(command) && rest.length) throw new Error(`${command} takes one file; what is ${rest.join(" ")} for? fontbend help ${command}`);
   if (command === "look" && options.before !== undefined && !options.letters) throw new Error("--before shows an earlier letter behind the new one: say which with --letters");
 
+  if (command === "change" && rest.length > 1) throw new Error("change takes one JSON; put everything that changes into it");
+  if (command === "take" && rest.length > 1) throw new Error("take brings in one project at a time");
+
   if (command === "show") {
     const say = new TextDecoder().decode(await around.read(path)).trimEnd();
     return { say, data: JSON.parse(say) };
@@ -204,13 +211,15 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
 
   if (command === "change") {
     if (!rest[0]) throw new Error(`what changes? fontbend change ${path} '{"alphabet": {"stem": 120}}'`);
-    const text = new TextDecoder().decode(await around.read(path)), { source: asked, touched } = changed(text, rest[0]), was = locksIn(text);
-    if (String(asked.locked ?? []) !== String(was.locked ?? [])) throw new Error("locked: only the person locks and unlocks letters, on the page");
-    const { source: next, kept } = keepLocked(was, asked), drew = Object.keys((JSON.parse(rest[0]) as Partial<Source>).letters ?? {}), barred = kept.filter((c) => drew.includes(c));
+    const text = new TextDecoder().decode(await around.read(path)), { source: asked, touched } = changed(text, rest[0]), { was, whole } = locksIn(text);
+    if (JSON.stringify(asked.locked ?? []) !== JSON.stringify(was.locked ?? [])) throw new Error("locked: only the person locks and unlocks letters, on the page");
+    const { source: held, kept: drawn } = keepLocked(was, asked), drew = Object.keys((JSON.parse(rest[0]) as Partial<Source>).letters ?? {}), barred = drawn.filter((c) => drew.includes(c));
     if (barred.length) throw new Error(`${barred.join(" ")}: locked. The person wants the drawing left as it is, and only they unlock it, on the page`);
-    const open = Object.keys(next.notes ?? {}).filter((c) => drew.includes(c));
+    const open = Object.keys(held.notes ?? {}).filter((c) => drew.includes(c)), app = await engineOf(around, [was, held].every((s) => s.font === undefined && s.settings === undefined));
+    const { source: next, kept: still } = whole ? await app.lockedStill(was, held) : { source: held, kept: [] };
+    const kept = [...drawn, ...still];
     // What can't be made is not kept: the file stays as good as it was.
-    await (await engineOf(around, next.font === undefined && next.settings === undefined)).stateOf(next);
+    await app.stateOf(next);
     await around.write(path, writeSource(next));
     return { say: [`${touched.join(", ")} changed in ${path}`, ...(kept.length ? [stays(kept)] : []), ...(open.length ? [`${open.join(" ")}: a note of theirs is still there; take it away once it is done`] : [])].join("\n"), data: { file: path, touched } };
   }
@@ -234,6 +243,9 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
       if (empty.length) notes.push(`${file}: empty: ${empty.map(charName).join(" ")}`);
       if (read.touching.length) notes.push(`${file}: may be cut off at the box: ${read.touching.map(charName).join(" ")}`);
     }
+    const barred = Object.keys(written).filter((c) => source.locked?.includes(c));
+    for (const c of barred) delete written[c];
+    if (barred.length) notes.push(stays(barred));
     const letters = Object.keys(written);
     if (!letters.length) throw new Error(notes.join("\n"));
     const { source: next, kept } = keepLocked(source, (await app.write(source, written)).source);

@@ -23,6 +23,7 @@ import { keyText, readKey } from "../core/ligatures";
 import { linkText, openLink } from "../core/link";
 import { heightsOf } from "../core/metrics";
 import { openedFont, readFontFile } from "../core/open";
+import { baseFont } from "../core/mixing";
 import { readProject, writeProject } from "../core/project";
 import { scriptChars } from "../core/scripts";
 import { seedVariable } from "../core/seed";
@@ -117,7 +118,11 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     state = setPairing(state, { even: source.evenPairs ?? evenByDefault(source) });
     if (source.settings) {
       const text = new URLSearchParams(linkText(state));
+      const given = new Set<string>();
       for (const [k, v] of new URLSearchParams(source.settings)) {
+        if (given.has(k)) throw new Error(`settings: "${k}" is there twice`);
+        given.add(k);
+        if (Object.hasOwn(source.axes ?? {}, k)) throw new Error(`settings: "${k}" is in "axes" too; leave it in one`);
         if (PLACED.includes(k)) throw new Error(`settings: "${k}" has a place of its own in the file`);
         if (k !== "dw") { text.set(k, v); continue; }
         const homes = homesIn(state, v);
@@ -218,7 +223,20 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     return (await take({ name: theirs.name ?? defaultFamily(theirs.font), ...start, letters: {} }, project)).source;
   }
 
-  return { stateOf, make, projectOf, openProject, sourceOf, homed, letter, take, write, capOf };
+  /** `next` with the letters locked in `was` that no one drew still looking as they did, though made from another letter that changed. */
+  async function lockedStill(was: Source, next: Source): Promise<{ readonly source: Source; readonly kept: readonly string[] }> {
+    const bare = (was.locked ?? []).filter((c) => !was.letters[c] && !next.letters[c]);
+    if (!bare.length) return { source: next, kept: [] };
+    const a = await stateOf(was), b = await stateOf(next), from = (s: EditorState, c: string) => `${s.settings.mix[c] ?? baseFont(s.font).id} ${!!s.settings.kit}`;
+    const moved = bare.filter((c) => from(a, c) !== from(b, c));
+    if (moved.length) throw new Error(`${moved.join(" ")}: locked, so it stays the letter of the font it is from. Only the person unlocks it, on the page`);
+    const kit = b.settings.kit;
+    if (!kit) return { source: next, kept: [] };
+    const old = kitLetters(kit, a.settings.drawings, bare), now = kitLetters(kit, b.settings.drawings, bare), kept = bare.filter((c) => old.has(c) && JSON.stringify(old.get(c)) !== JSON.stringify(now.get(c)));
+    return { source: kept.length ? { ...next, letters: { ...next.letters, ...Object.fromEntries(kept.map((c) => [c, letterText(old.get(c)!, true)])) } } : next, kept };
+  }
+
+  return { lockedStill, stateOf, make, projectOf, openProject, sourceOf, homed, letter, take, write, capOf };
 }
 
 /** An alphabet of one's own has no pairs but Fontbend's; an open font brings its own. */
@@ -265,6 +283,8 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
   if (JSON.stringify(a.source) !== JSON.stringify(b.source)) throw new AnotherFont("the project started from another font than this file");
   // Every alphabet starts from the same empty font, so another font of theirs is known by its name and its letters.
   const own = Object.keys(a.drawings), alike = own.filter((c) => { const was = drawnOf(a.drawings[c]!), is = b.drawings[c] && drawnOf(b.drawings[c]!); return was && is && !changed(was, is).length; });
+  if ((theirs.name ?? source.name) !== source.name && !own.length && Object.keys(b.drawings).length && !!a.kit !== !!b.kit)
+    throw new AnotherFont(`the project is "${theirs.name}", another font than "${source.name}"; if it is this font, set "name" to "${theirs.name}" here first`);
   if ((theirs.name ?? source.name) !== source.name && own.length && alike.length * 2 < own.length)
     throw new AnotherFont(`the project is "${theirs.name}" and shares ${alike.length} of the ${own.length} letters of "${source.name}"; if it is this font, set "name" to "${theirs.name}" here first`);
   const said = (what: string, was: unknown, is: unknown) => { changes.push(`${what}: ${was ?? "none"} -> ${is ?? "none"}`); };
@@ -309,7 +329,8 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
   // Notes and locks are theirs, but for a note that is done.
   const marks = marksText(marksOf(theirs)), noted = (s: Pick<Source, "notes">) => Object.entries(s.notes ?? {}).flatMap(([c, all]) => all.map((n) => `${c} at ${n}`)), old = noted(source), now = noted(marks), fresh = now.filter((n) => !old.includes(n));
   changes.push(...fresh.map((n) => `note on ${n}`), ...old.filter((n) => !now.includes(n)).map((n) => `note taken back: ${n}`));
-  const locks = String(source.locked ?? []) !== String(marks.locked ?? []);
+  if (old.length !== now.length && !fresh.length && old.every((n) => now.includes(n))) changes.push("one of two notes alike taken back");
+  const locks = JSON.stringify(source.locked ?? []) !== JSON.stringify(marks.locked ?? []);
   if (locks && !marks.locked) changes.push("locked: none now");
   const about = marksSaid({ ...(fresh.length > 0 && { notes: marks.notes! }), ...(locks && marks.locked && { locked: marks.locked }) });
   if (about) changes.push(about);

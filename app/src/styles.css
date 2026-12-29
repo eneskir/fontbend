@@ -348,6 +348,8 @@ hr.menu-rule { margin: 4px 0; }
 .live-letter:hover { background: var(--hover); }
 .live-letter svg { display: block; height: 72px; fill: currentColor; }
 .live-note[hidden], .live-rows[hidden] { display: none; }
+/* Beside a drawing, Before and After have a place of their own, so that they cover neither the letter nor the text; a window too short for all the tools beside it has no room. */
+@media (min-height: 880px), (min-width: 1310px) and (min-height: 800px) { .canvas:has(> .stage.is-draw) > .live-note:has(.live-rows:not([hidden])) { position: static; flex: none; max-height: 45%; margin-bottom: 16px; overflow: auto; } }
 /* A note being written on the letter comes first. */
 :has(> .live-note):has(.note-box:not([hidden])) > .live-note { visibility: hidden; }
 /* Two rows that scroll sideways as one, under a name that stays. */
@@ -524,6 +526,7 @@ hr.menu-rule { margin: 4px 0; }
 .is-few > .start { border-top: 1px solid var(--line); }
 .letter-steps { display: flex; margin-left: auto; }
 .letter-lock { margin-left: auto; }
+.icon-button.letter-lock[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .letter-lock:not([hidden]) + .letter-steps { margin-left: 0; }
 .letter-own { margin-left: -8px; }
 .note-rows { margin: 0 0 8px; padding: 0; list-style: none; }
@@ -903,11 +906,11 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 }
 /* Notes for an AI on the letter. */
 .note-pins { position: absolute; inset: 0; pointer-events: none; }
-.note-pin { position: absolute; left: 0; bottom: 100%; width: 24px; height: 24px; padding: 0; border-radius: 50% 50% 50% 0; background: var(--changed); color: #fff; font: 600 12px/24px var(--mono); text-align: center; }
+.note-pin { position: absolute; left: 0; bottom: 100%; width: 24px; height: 24px; padding: 0; border-radius: 50% 50% 50% 0; background: var(--changed); color: var(--paper); font: 600 12px/24px var(--mono); text-align: center; }
 .note-pins:is([data-tool="move"], [data-tool="note"]) > .note-pin { pointer-events: auto; }
 .note-box { position: absolute; top: 0; left: 0; z-index: 1; display: flex; gap: 4px; align-items: flex-start; width: 264px; max-width: calc(100% - 16px); padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
 .note-box[hidden] { display: none; }
-.note-field { flex: 1; min-width: 0; height: auto; max-height: 160px; padding: 6px 8px; background: var(--paper); font: inherit; font-weight: 500; line-height: 20px; resize: none; field-sizing: content; }
+.input.note-field { flex: 1; min-width: 0; height: auto; max-height: 160px; padding: 6px 8px; background: var(--paper); font: inherit; font-weight: 500; line-height: 20px; resize: none; field-sizing: content; }
 .draw-note { position: absolute; top: 18px; left: 68px; max-width: calc(100% - 164px); padding: 2px 4px; background: var(--paper); /* over the letter's side line */ pointer-events: none; }
 /* The drawer's letters (ui/letterList.ts). */
 .letter-list { gap: 16px; padding: 4px 8px 16px; }

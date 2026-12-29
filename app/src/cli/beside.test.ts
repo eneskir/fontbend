@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { setKern } from "../core/editor";
+import { marksOf, setKern, withMarks } from "../core/editor";
 import { KITS } from "../core/kit";
+import { withNotes } from "../core/marks";
 import { AGAIN, beside, FETCH, WORKS } from "./beside";
 import { folder } from "./folder.fixture";
 import type { Line } from "./live";
@@ -115,6 +116,21 @@ describe("connect in a terminal", () => {
     s.line.said(JSON.stringify({ ask: "Rounder", char: null }));
     expect((await again).say).toBe("They ask: Rounder\nDo it, then run wait again.");
     expect(modes(s)).toEqual(["ready", "busy", "ready", "busy"]);
+  }, 60000);
+
+  it("explains notes once, however many they send", async () => {
+    const s = await setting(), wait = s.held.wait(nobody);
+    let marked = s.begun;
+    for (const text of ["Shorter leg", "Thinner here"]) {
+      marked = withMarks(marked, withNotes(marksOf(marked), "R", [...(marksOf(marked).notes.R ?? []), { x: 300, y: 100, text }]));
+      s.change(await s.app.projectOf(marked, false));
+      await s.held.level();
+    }
+    s.line.said(JSON.stringify({ ask: "Make the changes in my notes", char: null }));
+    const { say } = await wait;
+    expect(say).toContain("Shorter leg");
+    expect(say).toContain("Thinner here");
+    expect(say.match(/^notes: /gm)).toHaveLength(1);
   }, 60000);
 
   it("loses nothing they asked while a wait was cut off", async () => {

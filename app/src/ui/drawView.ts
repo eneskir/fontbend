@@ -73,7 +73,18 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   // Notes for an AI: each a numbered pin whose tip stands on the spot, and the box one is written in.
   const pins = h("div", { class: "note-pins" }), words4ai = h("textarea", { class: "input note-field", rows: 2, maxlength: NOTE_MAX, placeholder: t("desk.noteHint"), "aria-label": t("desk.note") }) as HTMLTextAreaElement;
   const drop = h("button", { class: "icon-button", type: "button", title: t("desk.delete"), "aria-label": t("desk.delete"), onmousedown: (e: Event) => e.preventDefault(), onclick: () => { if (writing) desk.writeNote(writing.char, writing.old, null); closeNote(false); svg.focus({ preventScroll: true }); } }, h("span", { class: "icon icon-bin", "aria-hidden": "true" }));
-  const noteBox = h("div", { class: "note-box", hidden: true }, words4ai, drop);
+  // To a connected AI that waits, this note and all the others go at once.
+  const askNow = h("button", { class: "primary-button", type: "button", onmousedown: (e: Event) => e.preventDefault(), onclick: () => { closeNote(true, true); desk.asker?.send?.(); svg.focus({ preventScroll: true }); } }), askRow = h("div", { class: "note-ask", hidden: true }, askNow);
+  const showAskNow = () => {
+    const { asker } = desk;
+    askRow.hidden = !asker?.send;
+    if (!asker?.send || !writing) return;
+    const n = desk.noted.count - (writing.old ? 1 : 0) + (words4ai.value.trim() ? 1 : 0);
+    askNow.textContent = asker.label(n);
+    askNow.toggleAttribute("disabled", !n);
+  };
+  const noteBox = h("div", { class: "note-box", hidden: true }, words4ai, drop, askRow);
+  words4ai.addEventListener("input", showAskNow);
   let writing: { readonly char: string; readonly old: Note | null; readonly at: Pt } | null = null, pinned = "";
   const openNote = (old: Note | null, at: Pt) => {
     const place = old ? desk.notes.indexOf(old) : -1;
@@ -102,7 +113,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   };
   noteBox.addEventListener("focusout", (e) => { if (!(e.relatedTarget instanceof window.Node && noteBox.contains(e.relatedTarget))) closeNote(true); });
   noteBox.addEventListener("keydown", (e) => {
-    if (e.isComposing || (e.target === drop && e.key === "Enter") || (e.key !== "Escape" && (e.key !== "Enter" || e.shiftKey))) return;
+    if (e.isComposing || (e.target !== words4ai && e.key === "Enter") || (e.key !== "Escape" && (e.key !== "Enter" || e.shiftKey))) return;
     e.preventDefault();
     e.stopPropagation();
     closeNote(e.key === "Enter", true);
@@ -118,6 +129,7 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       pins.replaceChildren(...all.map((n, i) => (n.text ? h("button", { class: "note-pin", type: "button", title: n.text, "aria-label": `${t("desk.note")} ${i + 1}: ${n.text}`, onclick: () => openNote(n, n) }, String(i + 1)) : h("span", { class: "note-pin", "aria-hidden": "true" }, String(i + 1)))));
     }
     all.forEach((n, i) => { (pins.children[i] as HTMLElement).style.transform = `translate(${n1(X(n.x))}px, ${n1(Y(n.y))}px)`; });
+    showAskNow();
     if (!writing) return;
     const x = X(writing.at.x), y = Y(writing.at.y), w = noteBox.offsetWidth, tall = noteBox.offsetHeight, edge = strip.offsetLeft + strip.offsetWidth + 12, from = edge + w + 8 <= width ? edge : 8;
     const top = y + 12 + tall > height - 8 ? y - tall - 36 : y + 12;

@@ -92,6 +92,7 @@
   "live.done": "Tamam",
   "live.leave": "Bağlantıyı kes",
   "live.ask": "{who} için bir istek yaz…",
+  "live.askNow": "{who} yapsın",
   "live.send": "Gönder",
   "live.works": "{who} çalışıyor…",
   "live.deaf": "{who} artık dinlemiyor. Ona kendi penceresinden yaz.",

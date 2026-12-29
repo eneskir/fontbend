@@ -27,7 +27,8 @@ function kind({ nodes }: Shape): Key {
 export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit) => void, fonts: () => void, hand: (say: (text: string) => void) => HTMLElement): HTMLElement {
   const title = h("h2", { class: "title" });
   const lockIcon = h("span", { "aria-hidden": "true" }), lock = h("button", { class: "icon-button letter-lock", type: "button", onclick: () => desk.setLocked(!desk.isLocked(desk.char)) }, lockIcon);
-  const noteRows = h("ol", { class: "note-rows" }), notesBox = h("div", { class: "letter-notes", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.notes"))), noteRows, h("p", { class: "meta" }, t("desk.notesHow")));
+  const notesHow = h("p", { class: "meta" }, t("desk.notesHow")), askNow = h("button", { class: "primary-button is-wide", type: "button", onclick: () => desk.asker?.send?.() });
+  const noteRows = h("ol", { class: "note-rows" }), notesBox = h("div", { class: "letter-notes", hidden: true }, h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("desk.notes"))), noteRows, notesHow, askNow);
   const reset = h("button", { class: "text-button", type: "button", onclick: () => desk.reset() }, t("desk.reset"));
   const note = h("p", { class: "meta" });
   const followsBox = h("input", { type: "checkbox", class: "check", onchange: () => desk.setFollows(followsBox.checked) }) as HTMLInputElement;
@@ -190,6 +191,9 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     // Left alone while they are the same, so the focused one stays.
     if (notesFor !== noted) noteRows.replaceChildren(...notes.map((n, i) => h("li", {}, h("button", { class: "note-row", type: "button", onclick: () => desk.openNote(n) }, h("b", {}, String(i + 1)), h("span", {}, n.text)))));
     notesFor = noted;
+    notesHow.hidden = !!desk.asker;
+    askNow.hidden = !desk.asker?.send;
+    if (desk.asker) askNow.textContent = desk.asker.label(desk.noted.count);
     brushBox.hidden = desk.tool !== "brush";
     pictureBox.hidden = desk.tool !== "picture" || !backdrop.there;
     if (!brushBox.hidden && nib.usual !== desk.usualNib) { nib = nibFrom(desk.usualNib); brushBox.replaceChildren(nib.slider.el); }

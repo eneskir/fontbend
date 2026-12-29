@@ -89,6 +89,7 @@
   "live.done": "完了",
   "live.leave": "接続を解除",
   "live.ask": "{who} に頼む…",
+  "live.askNow": "{who} に頼む",
   "live.send": "送信",
   "live.works": "{who} が作業中…",
   "live.deaf": "{who} は待機していません。{who} のウィンドウで入力してください。",

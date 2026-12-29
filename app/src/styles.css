@@ -364,7 +364,7 @@ hr.menu-rule { margin: 4px 0; }
 .live-side.is-version svg { height: 72px; }
 .live-side.is-version .meta { color: inherit; }
 /* What the user asks the AI for has a row of its own under the canvas, so that it covers nothing; the notes stand over it. */
-.live-ask { flex: none; display: flex; align-items: flex-end; gap: 4px; box-sizing: border-box; width: min(440px, calc(100% - 32px)); min-height: 40px; margin: 8px auto 16px; padding: 3px 3px 3px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
+.live-ask { position: relative; flex: none; display: flex; align-items: flex-end; gap: 4px; box-sizing: border-box; width: min(440px, calc(100% - 32px)); min-height: 40px; margin: 8px auto 16px; padding: 3px 3px 3px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
 .live-ask:has(.live-words:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .canvas:has(> .guide-control:not([hidden])) > .live-ask { margin-bottom: 52px; }
 .canvas:has(> .live-ask:not([hidden])) > .live-note { bottom: calc(var(--ask, 40px) + 32px); }
@@ -375,8 +375,7 @@ hr.menu-rule { margin: 4px 0; }
 .live-words::placeholder { color: var(--ink-muted); opacity: 1; }
 .live-send { flex: none; width: var(--control); padding: 0; }
 .live-works { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; align-self: center; font-weight: 500; }
-.live-works > * { white-space: nowrap; }
-.live-works > .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.live-ask:has(> .live-words:not([hidden])) > .live-works { flex: none; margin-right: 4px; }
 .live-did { min-width: 0; margin-right: auto; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; }
 /* A short window, or one at 200% zoom, gives the list its room. */
 @media (max-height: 620px) { .foot-link.store-link { display: none; } }
@@ -925,8 +924,9 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .note-pins { position: absolute; inset: 0; pointer-events: none; }
 .note-pin { position: absolute; left: 0; bottom: 100%; width: 24px; height: 24px; padding: 0; border-radius: 50% 50% 50% 0; background: var(--changed); color: var(--paper); font: 600 12px/24px var(--mono); text-align: center; }
 .note-pins:is([data-tool="move"], [data-tool="note"]) > .note-pin { pointer-events: auto; }
-.note-box { position: absolute; top: 0; left: 0; z-index: 1; display: flex; gap: 4px; align-items: flex-start; width: 264px; max-width: calc(100% - 16px); padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
-.note-box[hidden] { display: none; }
+.note-box { position: absolute; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; width: 264px; max-width: calc(100% - 16px); padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-out); }
+.note-box[hidden], .note-ask[hidden] { display: none; }
+.note-ask { flex-basis: 100%; display: flex; justify-content: flex-end; }
 .input.note-field { flex: 1; min-width: 0; height: auto; max-height: 160px; padding: 6px 8px; background: var(--paper); font: inherit; font-weight: 500; line-height: 20px; resize: none; field-sizing: content; }
 .draw-note { position: absolute; top: 18px; left: 68px; max-width: calc(100% - 164px); padding: 2px 4px; background: var(--paper); /* over the letter's side line */ pointer-events: none; }
 /* The drawer's letters (ui/letterList.ts). */

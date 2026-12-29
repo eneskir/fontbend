@@ -92,6 +92,7 @@
   "live.done": "Listo",
   "live.leave": "Desconectar",
   "live.ask": "Pide algo a {who}…",
+  "live.askNow": "Enviar a {who}",
   "live.send": "Enviar",
   "live.works": "{who} está trabajando…",
   "live.deaf": "{who} ya no escucha. Escríbele en su propia ventana.",

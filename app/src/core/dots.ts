@@ -209,7 +209,7 @@ const CORNER = 0.2;
  * The DOTG, DOTZ and DOTS tuples for the given dots of `glyph`, each a list of point indexes: every dot
  * moves about its own middle and bottom, so the two dots of an ö grow and turn square apart.
  */
-function dotMoves(glyph: Glyph, dots: readonly (readonly number[])[], em: number, at: (axis: number, x: number) => number[], axes: number): Written[] {
+function movesAt(glyph: Glyph, dots: readonly (readonly number[])[], em: number, at: (axis: number, x: number) => number[], axes: number): Written[] {
   const all = dots.flat();
   const zeros = all.map(() => 0);
   const raise = (value: number) => all.map(() => Math.round((value / 1000) * em));
@@ -250,6 +250,25 @@ function dotMoves(glyph: Glyph, dots: readonly (readonly number[])[], em: number
       return { peak, start: null, end: null, points: all, dx: xs((e) => e.out, share), dy: ys((e) => e.out, share) };
     }),
   ];
+}
+
+/**
+ * The same moves for every setting of the font's own axes: these change the dot, and with it the way to its square. Its
+ * size changes by as much at each of them.
+ */
+function dotMoves(glyph: Glyph, dots: readonly (readonly number[])[], em: number, at: (axis: number, x: number) => number[], axes: number, tuples: readonly Tuple[]): Written[] {
+  const moves = movesAt(glyph, dots, em, at, axes);
+  return [...moves, ...tuples.flatMap((t) => {
+    const [dx, dy] = deltasFor(t, glyph), there = movesAt({ ...glyph, points: glyph.points.map((p, i) => ({ ...p, x: p.x + dx[i]!, y: p.y + dy[i]! })) }, dots, em, at, axes);
+    return there.flatMap((m, k): Written[] => {
+      if (m.peak[axes + 3] !== ONE || m.peak[axes + 2]) return [];
+      const more = { dx: m.dx.map((d, i) => d - moves[k]!.dx[i]!), dy: m.dy.map((d, i) => d - moves[k]!.dy[i]!) };
+      if (![...more.dx, ...more.dy].some(Boolean)) return [];
+      // Within the tuple's own region, and along the dots' axes from their defaults.
+      const join = (of: readonly number[], side: (d: number) => number) => m.peak.map((d, a) => (a < axes ? of[a]! : side(d)));
+      return [{ peak: join(t.peak, (d) => d), start: join(t.start ?? t.peak.map((p) => Math.min(p, 0)), (d) => Math.min(d, 0)), end: join(t.end ?? t.peak.map((p) => Math.max(p, 0)), (d) => Math.max(d, 0)), points: m.points, ...more }];
+    });
+  })];
 }
 
 /** The contours of `glyph` from contour `first` on, each as its point indexes. */
@@ -326,7 +345,7 @@ export function letterDots(font: Uint8Array, drawn: readonly string[] = []): Uin
     if (!parts) continue;
     if (flat) writeFlat(g, data!, glyph, tuples);
     const dot = parts.dot;
-    const moves = dotMoves(glyph, [dot], em, at, axes);
+    const moves = dotMoves(glyph, [dot], em, at, axes, tuples);
     const lift = lifts(glyph, tuples, axes, parts, ridden);
     added.set(g, lift ? [...moves, ...keepClear(tuples, lift, dot, axes, total)] : moves);
   }
@@ -339,7 +358,7 @@ export function letterDots(font: Uint8Array, drawn: readonly string[] = []): Uin
     const contours = contoursFrom(source.glyph, 0);
     if (!allDots(source.glyph, contours, em)) continue;
     dotMarks.add(g);
-    added.set(g, dotMoves(source.glyph, contours, em, at, axes));
+    added.set(g, dotMoves(source.glyph, contours, em, at, axes, readTuples(gvar, g, pointCount(source) + 4)));
   }
   if (!added.size) return null;
   // A letter with a mark above, drawn of a base and the mark: the mark is every contour after the base's.
@@ -357,7 +376,7 @@ export function letterDots(font: Uint8Array, drawn: readonly string[] = []): Uin
     if (!lift || Math.max(...lift) > MOST_LIFT * em) continue;
     writeFlat(g, data, f.glyph, f.tuples);
     // Flattened, the letter no longer follows its mark glyph: a dotted mark's moves come along.
-    const own = dotMarks.has(source.parts[1]!.gid) ? dotMoves(f.glyph, contoursFrom(f.glyph, base), em, at, axes) : [];
+    const own = dotMarks.has(source.parts[1]!.gid) ? dotMoves(f.glyph, contoursFrom(f.glyph, base), em, at, axes, f.tuples) : [];
     added.set(g, [...keepClear(f.tuples, lift, parts.dot, axes, total), ...own]);
   }
 

@@ -177,7 +177,6 @@ function placed(tables: Map<string, Uint8Array>, parts: readonly Part[], shape: 
   // The parts that carry the word along: each begins past the middle of those before it.
   const order = parts.map((_, i) => i).filter((i) => at[i]).sort((a, b) => at[a]!.x0 - at[b]!.x0);
   const bearing: { i: number; before: number }[] = [];
-  let gained = 0;
   for (const i of order) {
     const under = bearing.find(({ i: k }) => Math.min(at[k]!.x1, at[i]!.x1) - Math.max(at[k]!.x0, at[i]!.x0) > 0.3 * Math.min(at[k]!.x1 - at[k]!.x0, at[i]!.x1 - at[i]!.x0));
     if (under) {
@@ -185,9 +184,10 @@ function placed(tables: Map<string, Uint8Array>, parts: readonly Part[], shape: 
       if (i < under.i) under.i = i;
       continue;
     }
-    bearing.push({ i, before: gained });
-    gained += shape(parts[i]!.gid)?.width ?? 0;
+    bearing.push({ i, before: 0 });
   }
+  let gained = 0;
+  for (const c of bearing) { c.before = gained; gained += shape(parts[c.i]!.gid)?.width ?? 0; }
   const dx = parts.map(() => 0);
   parts.forEach((p, i) => {
     if (!at[i] || !(p.flags & XY_VALUES)) return;

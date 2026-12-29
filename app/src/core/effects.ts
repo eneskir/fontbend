@@ -11,7 +11,7 @@ import { moved, side, toGlyph, without } from "./cut";
 import { glyphData, outline, segments, type Segment } from "./glyf";
 import { advanceOffset, lsbOffset, writeGlyphs } from "./newaxes";
 import { moreGlyphs } from "./moreGlyphs";
-import { cast, grown, inset, pointAt, reversed, swept, united, wayAt } from "./planar";
+import { cast, grown, inset, pointAt, region, reversed, swept, united, wayAt } from "./planar";
 import { polygons, ray, type Poly } from "./polygons";
 import { readTables, view, writeFont } from "./sfnt";
 import { encodeSimple } from "./transform";
@@ -174,7 +174,9 @@ function bridges(letter: Contours, polys: readonly Poly[], em: number, round: re
   const found = counters.map((c) => {
     // Counters over each other, as in B and 8, share one line.
     const stack = counters.filter((d) => d.left <= c.right && d.right >= c.left);
-    const x = stack.reduce((n, d) => n + middle(d), 0) / stack.length, col = ink.column(x);
+    const shared = stack.reduce((n, d) => n + middle(d), 0) / stack.length, there = ink.column(shared);
+    // One much narrower may not reach that line: it gets its own.
+    const x = there >= c.left && there <= c.right ? shared : middle(c), col = ink.column(x);
     const filled = (row: number) => row >= 0 && row < ink.h && ink.cells[row * ink.w + col] === 1;
     let top = c.top, bottom = c.bottom;
     while (top < ink.h && !filled(top)) top++;
@@ -258,7 +260,9 @@ function inlined(letter: Contours, { clean, thick }: Strokes, [width]: readonly 
   if (by < BESIDE_LINE * unit) return plain(letter);
   const core = inset(clean, by + hair);
   // In a dot, and where strokes meet, the line would be a speck.
-  const inside = ((core && grown(core, hair)) ?? []).filter((c) => across(c) > 2.5 * width! * unit);
+  const all = (core && grown(core, hair)) ?? [], large = all.filter((c) => across(c) > 2.5 * width! * unit);
+  // The line's own inner edge may be small too, around a small counter: it stays with the line.
+  const inside = large.length === all.length ? all : region([all, large], ([line, kept]) => line! > 0 && kept! > 0) ?? [];
   return inside.length ? { whole: [...reversed(clean), ...inside], parts: [{ ink: letter, letter: true }, { ink: reversed(inside), letter: false }] } : plain(letter);
 }
 

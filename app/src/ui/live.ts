@@ -10,7 +10,7 @@ import type { Catalog } from "../core/catalog";
 import { marksOf, withMarks, withShapes, type EditorState } from "../core/editor";
 import { linkText, openLink } from "../core/link";
 import { newCode, readCode, shownCode } from "../core/liveCode";
-import { tryJoin, type Joined, type Now, type Socket, type Versions } from "../core/livePage";
+import { ASK_MAX, tryJoin, type Asks, type Joined, type Now, type Socket, type Versions } from "../core/livePage";
 import { NO_MARKS } from "../core/marks";
 import { baseFont } from "../core/mixing";
 import { readProject, writeProject } from "../core/project";
@@ -75,9 +75,9 @@ export type LiveParts = {
   openLetter(char: string): void;
 };
 
-export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement; readonly open: (() => void) | null } {
-  const note = h("div", { class: "live-note", hidden: true });
-  if (!CAN) return { button: document.createComment("no AI here"), note, open: null };
+export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement; readonly ask: HTMLElement; readonly open: (() => void) | null } {
+  const note = h("div", { class: "live-note", hidden: true }), ask = h("form", { class: "live-ask", hidden: true });
+  if (!CAN) return { button: document.createComment("no AI here"), note, ask, open: null };
 
   let joined: Joined | null = null, who = "", ours = false, down = false, seen = 0;
   const waiting: (() => void)[] = [];
@@ -186,6 +186,46 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     note.hidden = false;
   }
 
+  // What the user wants, typed here while the AI waits for it, so they need not go back to its window.
+  const words4ai = h("textarea", { class: "live-words", rows: 1, maxlength: ASK_MAX }) as HTMLTextAreaElement, state4ai = h("span", { class: "live-works", role: "status" });
+  const send = h("button", { class: "primary-button live-send", type: "submit", title: t("live.send"), "aria-label": t("live.send"), disabled: true }, h("span", { class: "icon icon-up", "aria-hidden": "true" }));
+  ask.append(state4ai, words4ai, send);
+  // The notes stand over it, however many lines it has.
+  new ResizeObserver(() => { if (ask.offsetHeight) note.style.setProperty("--ask", `${ask.offsetHeight}px`); }).observe(ask);
+  let mode: Asks | null = null, asked = "", typing = false, gone = 0;
+  const showAsk = (now: Asks | null) => {
+    // An AI that stops listening is told of once, as the field would go without a word.
+    const lost = now === "off" && (mode === "ready" || mode === "busy");
+    if (now === "off" && !lost) return;
+    clearTimeout(gone);
+    mode = now;
+    if (lost && asked && !words4ai.value) words4ai.value = asked;
+    ask.hidden = !now;
+    words4ai.hidden = now !== "ready";
+    send.hidden = words4ai.hidden;
+    words4ai.placeholder = t("live.ask", { who });
+    words4ai.setAttribute("aria-label", t("live.ask", { who }));
+    send.toggleAttribute("disabled", !words4ai.value.trim());
+    state4ai.hidden = now === "ready";
+    state4ai.replaceChildren(...(now === "busy" ? [h("span", { class: "live-dot", "aria-hidden": "true" }), h("span", {}, t("live.works", { who })), ...(asked ? [h("span", { class: "meta" }, asked)] : [])] : lost ? [t("live.deaf", { who })] : []));
+    if (now === "ready") { asked = ""; if (typing && document.activeElement === document.body) words4ai.focus(); }
+    if (lost) gone = window.setTimeout(() => { ask.hidden = true; }, SEEN_MS);
+  };
+  words4ai.addEventListener("input", () => send.toggleAttribute("disabled", !words4ai.value.trim()));
+  words4ai.addEventListener("focus", () => { typing = true; });
+  words4ai.addEventListener("blur", () => { typing = words4ai.hidden === true; });
+  words4ai.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.requestSubmit(); } });
+  ask.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = words4ai.value.trim();
+    if (!text || mode !== "ready" || !joined) return;
+    asked = text;
+    typing = true;
+    joined.ask(text, document.querySelector(".stage.is-draw") ? desk.char : null);
+    words4ai.value = "";
+    showAsk("busy");
+  });
+
   // What the AI is told: the font alone, not what the user typed to look at it.
   const now = (): Now => {
     const s = store.get(), told = { ...s, sample: SAMPLE_IDS[0]!, text: null, size: null }, link = linkText(s), local = baseFont(s.font).local;
@@ -267,6 +307,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
   };
   const left = async (why: "code" | "font" | null) => {
     joined = null;
+    showAsk(null);
     if (who) { who = ""; until &&= Date.now() + LOOKS_FOR; }
     if (why === "font") stop();
     show();
@@ -289,6 +330,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
         desk.flush();
       },
       joined: (name) => { who = name && name !== "AI" ? name : t("live.someone"); say.textContent = ""; kept.set(code.code); show(); },
+      asks: showAsk,
       left: (why) => void left(why),
     });
   }
@@ -304,5 +346,5 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     body.replaceChildren(...(who ? [leave] : [steps]));
   }
   show();
-  return { button: item, note, open: () => item.querySelector<HTMLElement>(".menu")!.showPopover() };
+  return { button: item, note, ask, open: () => item.querySelector<HTMLElement>(".menu")!.showPopover() };
 }

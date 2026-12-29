@@ -59,6 +59,7 @@ const USAGE = `fontbend <command>
   take <file> <theirs>     import edits
   hand <file> <photo> ...  from sheet photos
   connect <file> <code>    their open font, live
+  wait <file>              ends once they ask on the page
   fonts [word]             to start from
   mcp [folder]             as AI tools
   licenses                 of its parts
@@ -196,6 +197,7 @@ const pictureOf = (path: string, options: Options) => options.o ?? `${stemOf(pat
 async function answer({ words, options }: ReturnType<typeof parted>, around: Around): Promise<Answer> {
   const [command = "help", path, ...rest] = words;
   if (command === "help") { const say = path === "drawing" ? DRAWING : path === "settings" ? SETTINGS : linesOf(path) || HELP; return { say, data: { help: say } }; }
+  if (command === "wait") throw new Error("wait needs connect running on this file");
   const open = async (file: string) => readSource(new TextDecoder().decode(await around.read(file)));
   if (options.o !== undefined && command !== "look") throw new Error(`-o names look's picture; what ${command} writes stands beside the file, under its name`);
   if (command === "fonts") return listed(words.slice(1).join(" ").toLowerCase());

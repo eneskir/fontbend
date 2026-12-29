@@ -98,6 +98,7 @@ async function connect([path, code = "", ...rest]) {
   const end = (said, code = 0) => ending ??= (async () => {
     clearTimeout(late);
     clearTimeout(hint);
+    page.over(said);
     await drain(server);
     await page.finish();
     await stopped(at, token);
@@ -114,7 +115,7 @@ async function connect([path, code = "", ...rest]) {
     }
     // A font drawn from scratch is long, so its file is left to `show` and `letter`.
     void page.command(["show", path], around(".", root)).then(({ say }) => (say.length > 4000 ? "" : `\n${say}`), () => "")
-      .then((shown) => console.log(`Connected. ${path} holds the font they have open.${shown}`));
+      .then((shown) => console.log(`Connected. ${path} holds the font they have open. After each answer to them, run wait ${path}: it ends with what they ask on the page.${shown}`));
   });
   const said = await page.connect(code, rest.includes("--open"));
   const server = createServer(async (ask, answer) => {
@@ -125,7 +126,8 @@ async function connect([path, code = "", ...rest]) {
       let body = "";
       for await (const piece of ask.setEncoding("utf8")) body += piece;
       const { args, folder } = JSON.parse(body);
-      reply(await page.command(args, around(folder, root)));
+      if (args[0] === "wait") reply(await page.wait((gone) => answer.on("close", () => answer.writableFinished || gone())));
+      else reply(await page.command(args, around(folder, root)));
     } catch (e) { reply({ error: e.message }); }
   });
   await new Promise((ok, no) => { server.once("error", no); server.listen(0, "127.0.0.1", ok); });

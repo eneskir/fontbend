@@ -19,6 +19,7 @@ import type { Opened } from "./asOpened";
 import type { DrawView } from "./drawView";
 import { compareMenu, fieldMenu, type Compare } from "./compare";
 import { dragGuides, type Drawn } from "./dragGuides";
+import { caretPair } from "./gapNote";
 import { outlineFilter } from "./loupe";
 import { h, typedText } from "./dom";
 import { drawnSettings, drawnValues, loadStems } from "./drawn";
@@ -31,7 +32,7 @@ const OWN = "own";
 
 /** The centre: the sample at the chosen size, smaller sizes under it, then a paragraph. `banner` sits over the sample. */
 /** The canvas, its controls for the app's top bar, and its status line for the bar at the foot. */
-export function preview(store: Store, opened: Opened, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void, pick: (char: string) => void): { readonly canvas: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void; readonly closeDraw: () => void } {
+export function preview(store: Store, opened: Opened, banner: HTMLElement, desk: DrawView, viewed: (draw: boolean) => void, pick: (char: string) => void): { readonly canvas: HTMLElement; /** The large line the user types in. */ readonly line: HTMLElement; readonly toolbar: HTMLElement; readonly status: HTMLElement; readonly guides: HTMLElement; readonly openDraw: () => void; readonly closeDraw: () => void } {
   // The sample the font could not draw, named in the status line until the user picks a sample or a font has its letters.
   let fellBack: SampleId | null = null;
   // The characters of the font on show, once read.
@@ -74,16 +75,10 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const kerning = afterPause(store, 150);
   main.addEventListener("keydown", (e) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-    const sel = getSelection();
-    if (!sel?.isCollapsed || !sel.anchorNode || !main.contains(sel.anchorNode)) return;
-    const range = document.createRange();
-    range.setStart(main, 0);
-    range.setEnd(sel.anchorNode, sel.anchorOffset);
-    const before = [...range.toString()], after = [...(main.textContent ?? "").slice(range.toString().length)];
-    const pair = (before.at(-1) ?? "") + (after[0] ?? "");
+    const pair = caretPair(main)?.pair;
     // Alt with an arrow is also the browser's Back and Forward, which nobody typing here asks for.
-    e.preventDefault();
-    if (!pairChars(pair)) return;
+    if (getSelection()?.isCollapsed) e.preventDefault();
+    if (!pair) return;
     const step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 50 : 10);
     if (kernDraft?.pair !== pair || !kerning.waiting) { kerning.now(); kernDraft = null; }
     const room = (kernDraft?.pair === pair ? kernDraft.room : kernRoom(store.get().settings.kerns, store.get().settings.pairing.accents, ...pairChars(pair)!)) + step;
@@ -684,5 +679,5 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     new ResizeObserver(() => fitCompare()).observe(compareBox);
     new ResizeObserver(() => stage.style.setProperty("--step-width", `${guidesControl.offsetWidth}px`)).observe(guidesControl);
   }
-  return { canvas, toolbar, status: statusRow, guides: guidesControl, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
+  return { canvas, line: main, toolbar, status: statusRow, guides: guidesControl, openDraw: () => { if (view !== "draw") setView("draw"); }, closeDraw: () => { if (view === "draw") setView("sample"); } };
 }

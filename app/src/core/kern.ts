@@ -46,6 +46,12 @@ export function pairChars(pair: string): [string, string] | null {
   return chars.length === 2 && chars.every((c) => /^[^\p{Z}\p{C}]$|^[\u{E000}-\u{F8FF}]$/u.test(c)) ? [chars[0]!, chars[1]!] : null;
 }
 
+/** What someone says of the room between two characters, for an AI that writes the font's file (cli/source); `room` is the pair's own now. */
+export const pairAsk = (pair: string, room: number, words: string): string => {
+  const [a, b] = pairChars(pair)!;
+  return `The space between ${a} and ${b}: ${words.trim()}\nChange only this pair, "pairs": { ${JSON.stringify(pair)}: ... }. It is ${room} now; less brings them closer.`;
+};
+
 const hex = (c: string) => c.codePointAt(0)!.toString(16);
 
 /** "41-56.-60,54-6f.-40": each pair's code points (hex) and its room, in code order; "" for none. */

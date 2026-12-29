@@ -8,6 +8,7 @@ import { marksOf, sameWork, selectFont, setKit, startEditing, startFont, withMar
 import { KIT } from "./core/kit";
 import { createStore, pausable } from "./store";
 import { adjustPanel } from "./ui/adjust";
+import { gapNote } from "./ui/gapNote";
 import { skipLink, watchKeys } from "./ui/keys";
 import { h } from "./ui/dom";
 import { leftToFix } from "./ui/doctor";
@@ -138,7 +139,7 @@ if (!narrow.matches && ["mine", "fonts", "history"].includes(carried?.tab ?? "")
 
 // Draw opens the drawer's letters and goes back to the list that was there.
 let listBefore = "fonts";
-const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered, opened, links.banner, drawView(store, desk, backdrop, mine.full), (on) => {
+const { canvas, line, toolbar, status, guides, openDraw, closeDraw } = preview(covered, opened, links.banner, drawView(store, desk, backdrop, mine.full), (on) => {
   covered.pause(on);
   adjust.el.hidden = on;
   panel.hidden = !on;
@@ -148,6 +149,7 @@ const { canvas, toolbar, status, guides, openDraw, closeDraw } = preview(covered
   if (on && open !== "letters") listBefore = open;
   if (on || open === "letters") tabs.select(on ? "letters" : listBefore);
 }, (char) => desk.open(char));
+gapNote(line.parentElement!, line, store, desk);
 guides.prepend(loupe(covered));
 // An AI on this computer can work on the font along with the user.
 const live = liveLink(store, catalog, { mine, restored, blank: () => opener.addBlank(), apart: steps.apart, undo: () => steps.undo.click(), opened: () => { opened.mark(); tabs.select("fonts"); }, desk, openLetter });

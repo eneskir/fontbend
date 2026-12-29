@@ -202,6 +202,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     joined.ask(`Make the changes in my notes: ${count} on ${letters.join(" ")}, all in the file. Take each away once it is done.`.slice(0, ASK_MAX), null);
     showAsk("busy");
   };
+  const sayTo = (text: string) => { if (mode === "ready" && joined) { joined.ask(text.slice(0, ASK_MAX), null); showAsk("busy"); } };
   const showAsk = (now: Asks | null) => {
     // An AI that stops listening is told of once, as the field would go without a word.
     const lost = now === "off" && (mode === "ready" || mode === "busy");
@@ -218,7 +219,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     state4ai.hidden = now === "ready";
     state4ai.replaceChildren(...(now === "busy" ? [h("span", { class: "live-dot", "aria-hidden": "true" }), h("span", { class: "visually-hidden" }, t("live.works", { who }))] : lost ? [t("live.deaf", { who })] : []));
     if (now === "ready") { asked = ""; if (typing && document.activeElement === document.body) words4ai.focus(); }
-    desk.setAsker(now === "ready" ? { label: askLabel, send: sendNotes } : now === "busy" ? { label: askLabel, send: null } : null);
+    desk.setAsker(now === "ready" ? { label: askLabel, send: sendNotes, say: sayTo } : now === "busy" ? { label: askLabel, send: null, say: null } : null);
     if (lost) gone = window.setTimeout(() => { ask.hidden = true; }, SEEN_MS);
   };
   words4ai.addEventListener("input", canSend);

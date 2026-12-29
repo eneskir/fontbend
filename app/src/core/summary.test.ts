@@ -83,16 +83,16 @@ describe("what changed", () => {
 
   it("shows Slant leaning right as positive, as its slider does", () => {
     expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { slnt: -5 }))).toBe("Slant 0° → 5°");
-    expect(valueList(robotoFlex, { slnt: -5, wdth: 75, YTUC: 700 })).toEqual(["Width 75%", "Slant 5°", "Uppercase height 700"]);
+    expect(valueList(robotoFlex, { slnt: -5, wdth: 75, YTUC: 700 })).toEqual(["Width 75%", "Slant 5°", "Cap height 700"]);
   });
 
   it("puts the big sliders first, then the font's own axes in the font's order", () => {
-    expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, Uppercase height 712 → 700");
+    expect(stepChange(startEditing(robotoFlex), moved(robotoFlex, { YTUC: 700, opsz: 20, wght: 700 }))).toBe("Weight 400 → 700, Optical size 14 → 20, Cap height 712 → 700");
   });
 
   // Every font has the heights since 27.12, and a step that moved one said "Change".
   it("names a height that Fontbend moves", () => {
-    expect(stepChange(startEditing(interFont), moved(interFont, { YTLC: 110 }))).toBe("Lowercase height 100% → 110%");
+    expect(stepChange(startEditing(interFont), moved(interFont, { YTLC: 110 }))).toBe("x-height 100% → 110%");
     expect(hasChanges(moved(interFont, { YTDE: 90 }))).toBe(true);
   });
 

@@ -102,7 +102,7 @@ export const SETTINGS = `What the file has no place of its own for goes into "se
 
 trk     room between all letters, -100 to 300 thousandths of an em
 lh      line height in percent, 80 to 300
-opt     letter options the font has: ss01, cv05, zero, onum, tnum, with commas
+opt     OpenType features the font has: ss01, cv05, zero, onum, tnum, with commas
 mix     letters from open fonts: fraunces.ag,playfair.R
 fx      an effect in every letter: outline.40, inline.24, stencil.45, shadow.70.12, glitch.60.3; colors after it: shadow.70.0.text.e4572e
 live    letters that change as they repeat: hand.40, or every 4th from another font: font.fraunces.4

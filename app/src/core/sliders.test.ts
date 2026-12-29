@@ -55,7 +55,7 @@ describe("font axes", () => {
   it("name every axis of every catalog font, Roboto Flex's parametric ones by the font's own names", () => {
     expect(fontAxes(font("fraunces")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Wonky"]);
     expect(fontAxes(font("roboto-flex")).map((a) => axisLabel(a.tag))).toEqual(["Optical size", "Grade", "Thick stroke", "Thin stroke", "Counter width"]);
-    const heights = ["Uppercase height", "Lowercase height", "Ascender height", "Descender depth"];
+    const heights = ["Cap height", "x-height", "Ascender", "Descender"];
     expect(heightAxes(font("roboto-flex")).map((a) => axisLabel(a.tag))).toEqual([...heights, "Figure height"]);
     expect(heightAxes(font("fraunces")).map((a) => axisLabel(a.tag))).toEqual(heights);
     for (const lang of LANGS) {

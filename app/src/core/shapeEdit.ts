@@ -67,7 +67,8 @@ export function setTurn(shapes: readonly Shape[], spot: Spot, turn: Turn): Shape
       return { ...bare(at), in: at.in ?? toward(before), out: at.out ?? toward(after) };
     }
     // Along the way from one neighbour to the other, or along the handles where it has them.
-    const a = at.in ?? before, b = at.out ?? after, way = far(a, b) || 1, wx = (b.x - a.x) / way, wy = (b.y - a.y) / way;
+    const ring = far(before, after) === 0; // both neighbours are one point: its handles tell the way
+    const a = at.in ?? ((ring && before.out) || before), b = at.out ?? ((ring && after.in) || after), way = far(a, b) || 1, wx = (b.x - a.x) / way, wy = (b.y - a.y) / way;
     const back = at.in ? far(at, at.in) : far(at, before) / 3, on = at.out ? far(at, at.out) : far(at, after) / 3;
     return { ...bare(at), in: { x: n(at.x - wx * back), y: n(at.y - wy * back) }, out: { x: n(at.x + wx * on), y: n(at.y + wy * on) }, smooth: true };
   });

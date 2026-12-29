@@ -20,7 +20,7 @@ import { advanceOffset, writeGlyphs } from "./newaxes";
 import { readTables, view, writeFont } from "./sfnt";
 import { stemAt } from "./stem";
 import { readOutline } from "./svg";
-import { encodeComposite, encodeSimple, readSource, type Matrix, type Part } from "./transform";
+import { encodeComposite, encodeSimple, plainOffset, readSource, type Matrix, type Part } from "./transform";
 import type { Tuple } from "./variation";
 
 /** The letters a font should have to write Europe's Latin languages. */
@@ -186,7 +186,7 @@ function builder(font: Uint8Array) {
     if (!i) return null;
     const source = readSource(glyphData(tables, i.g));
     if (source.kind === "composite") {
-      const body = source.parts.filter((p) => { const s = shape(p.gid); return s && boxOf(s.points).b < xTop * 0.5; });
+      const body = source.parts.filter((p) => { const s = shape(p.gid), y = p.flags & XY_VALUES ? plainOffset(p, p.dx, p.dy)[1] : 0; return s?.points.some((q) => p.m[1] * q.x + p.m[3] * q.y + y < xTop * 0.5); });
       return body.length === 1 && body[0]!.dx === 0 && body[0]!.dy === 0 && body[0]!.m.every((n, k) => n === SAME[k]) ? body[0]!.gid : null;
     }
     const whole = gvar ? flatten(tables, gvar, i.g) : { glyph: i.glyph, tuples: [] };

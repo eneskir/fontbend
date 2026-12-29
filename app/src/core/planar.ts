@@ -105,10 +105,10 @@ function winding(segs: readonly Segment[], p: XY): number {
 
 const CHORDS = 8;
 const chords = (s: Segment) => Array.from({ length: CHORDS }, (_, i) => line(pointAt(s, i / CHORDS), pointAt(s, (i + 1) / CHORDS)));
-/** A curve is held against every curve near it, so the boxes of its chords are worked out once. */
+/** A curve is held against every curve near it, so the boxes of its parts are worked out once; a chord's own box would miss what bulges out of it. */
 const boxesOf = new WeakMap<Segment, Box[]>();
 function chordBoxes(s: Segment): Box[] {
-  const known = boxesOf.get(s) ?? chords(s).map(boxOf);
+  const known = boxesOf.get(s) ?? Array.from({ length: CHORDS }, (_, i) => boxOf(part(s, i / CHORDS, (i + 1) / CHORDS)));
   boxesOf.set(s, known);
   return known;
 }
@@ -132,27 +132,30 @@ function crossings(a: Segment, b: Segment): [number, number][] {
       return inside(t) && inside(u) ? [[t, u]] : [];
     });
   }
-  // Two curves: where their chords cross, or nearly, brought onto both curves by Newton's method.
+  // Two curves: where their parts come near each other, brought onto both curves by Newton's method; from the
+  // middle and both ends of the parts, as two crossings may lie in one.
   const out: [number, number][] = [];
   const bb = chordBoxes(b), whole = boxOf(b);
   chordBoxes(a).forEach((bp, i) => {
     if (!touch(bp, whole, 0.5)) return;
     bb.forEach((bq, j) => {
       if (!touch(bp, bq, 0.5)) return;
-      let t = (i + 0.5) / CHORDS, u = (j + 0.5) / CHORDS;
-      for (let k = 0; k < 12; k++) {
-        const pa = pointAt(a, t), pb = pointAt(b, u), da = wayAt(a, t), db = wayAt(b, u), den = da.x * db.y - da.y * db.x;
-        if (Math.abs(den) < 1e-9) return;
-        const dx = pb.x - pa.x, dy = pb.y - pa.y;
-        if (Math.abs(dx) + Math.abs(dy) < 1e-9) break;
-        t += (dx * db.y - dy * db.x) / den;
-        u += (dx * da.y - dy * da.x) / den;
-        if (!(Math.abs(t) < 3 && Math.abs(u) < 3)) return;
-      }
-      const pa = pointAt(a, t), pb = pointAt(b, u);
-      if (inside(t) && inside(u) && Math.hypot(pa.x - pb.x, pa.y - pb.y) < 1e-3 && !out.some(([v]) => Math.abs(v - t) < 1e-6)) out.push([t, u]);
+      for (const share of [0.5, 0, 1]) meet((i + share) / CHORDS, (j + share) / CHORDS);
     });
   });
+  function meet(t: number, u: number): void {
+    for (let k = 0; k < 12; k++) {
+      const pa = pointAt(a, t), pb = pointAt(b, u), da = wayAt(a, t), db = wayAt(b, u), den = da.x * db.y - da.y * db.x;
+      if (Math.abs(den) < 1e-9) return;
+      const dx = pb.x - pa.x, dy = pb.y - pa.y;
+      if (Math.abs(dx) + Math.abs(dy) < 1e-9) break;
+      t += (dx * db.y - dy * db.x) / den;
+      u += (dx * da.y - dy * da.x) / den;
+      if (!(Math.abs(t) < 3 && Math.abs(u) < 3)) return;
+    }
+    const pa = pointAt(a, t), pb = pointAt(b, u);
+    if (inside(t) && inside(u) && Math.hypot(pa.x - pb.x, pa.y - pb.y) < 1e-3 && !out.some(([v]) => Math.abs(v - t) < 1e-6)) out.push([t, u]);
+  }
   return out;
 }
 

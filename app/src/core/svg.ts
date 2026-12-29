@@ -335,6 +335,9 @@ export function inkPath(contours: readonly Contour[]): string {
   return oriented.map((c) => `M${c.start.x} ${c.start.y}` + c.segs.map((s) => (s.kind === "L" ? `L${s.to.x} ${s.to.y}` : `Q${s.c.x} ${s.c.y} ${s.to.x} ${s.to.y}`)).join("") + "Z").join("");
 }
 
+/** No letter reaches this far, and near the last whole numbers there are, points can't be told apart. */
+const FARTHEST = 1e6;
+
 /** An outline's contours as TrueType points (on and off the curve), scaled from thousandths to `em`; null when `d` is not one fitOutline writes. */
 export function readOutline(d: string, em: number): { points: { x: number; y: number; on: boolean }[]; ends: number[] } | null {
   if (!/^(?:M-?\d+ -?\d+(?:L-?\d+ -?\d+|Q-?\d+ -?\d+ -?\d+ -?\d+)*Z)+$/.test(d)) return null;
@@ -344,6 +347,7 @@ export function readOutline(d: string, em: number): { points: { x: number; y: nu
     const first = points.length;
     for (const [, cmd, args] of parts) {
       const n = args!.trim().split(" ").map((v) => Math.round(Number(v) * k));
+      if (n.some((v) => Math.abs(v) > FARTHEST)) return null;
       if (cmd === "Q") points.push({ x: n[0]!, y: n[1]!, on: false }, { x: n[2]!, y: n[3]!, on: true });
       else points.push({ x: n[0]!, y: n[1]!, on: true });
     }

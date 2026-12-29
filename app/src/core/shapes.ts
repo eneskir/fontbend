@@ -109,10 +109,11 @@ export function drawnOutline({ shapes, advance }: Drawn): Outline | null {
   return d && readOutline(d, 1000) ? { d, advance: Math.round(advance) } : null;
 }
 
-/** Twice the area inside the contour, its curves as their control polygon: ink counts up, a hole down. */
+/** Twice the area inside the contour: ink counts up, a hole down. */
 const area = (contour: readonly Segment[]) => contour.reduce((n, s) => {
   const cx = s.cx ?? s.x1, cy = s.cy ?? s.y1;
-  return n + s.x0 * cy - cx * s.y0 + cx * s.y1 - s.x1 * cy;
+  // A curve takes in two thirds of what lies between its chord and its control point.
+  return n + (s.x0 * s.y1 - s.x1 * s.y0 + 2 * (s.x0 * cy - cx * s.y0 + cx * s.y1 - s.x1 * cy)) / 3;
 }, 0);
 
 /** Whether a closed contour is less than a unit wide, all along. */

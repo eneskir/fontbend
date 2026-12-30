@@ -89,7 +89,7 @@ Node.js 22.12 ya da üstü gerekir. Deponun kök klasöründe önce `npm ci --ig
 
 ## Nasıl geliştiriliyor
 
-Fontbend'i Enes Kır tasarlıyor ve her değişikliği onaylıyor. Kodu Claude Code yazıyor.
+Fontbend'i Enes Kır tasarlıyor ve her değişikliği onaylıyor. Kodu Claude Code, Codex ve diğer yapay zeka ajanları yazıyor.
 
 ## Lisans
 

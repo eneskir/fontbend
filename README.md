@@ -133,7 +133,7 @@ Fontbend needs Node.js 22.12 or later. From the repository's root, run `npm ci -
 
 ## How it is made
 
-Enes Kır designs Fontbend and approves every change. Claude Code writes the code.
+Enes Kır designs Fontbend and approves every change. Claude Code, Codex and other AI agents write the code.
 
 ## License
 

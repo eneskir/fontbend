@@ -48,10 +48,13 @@ function characterMap(of: ReadonlyMap<number, string>): string {
 }
 
 /** A page's drawing: its bars, then its text, each line placed glyph by glyph as HarfBuzz set it. */
-function drawing({ runs, bars }: Page, height: number, widths: readonly (readonly number[])[], ems: readonly number[]): string {
+function drawing({ runs, bars }: Page, height: number, widths: readonly (readonly number[])[], ems: readonly number[], says: readonly ReadonlyMap<number, string>[]): string {
   const out = bars.map((b) => `${n(b.grey)} g ${n(b.x)} ${n(height - b.y - b.height)} ${n(b.width)} ${n(b.height)} re f`);
-  for (const { font, size, x, y, grey = 0, glyphs } of runs) {
+  for (const { font, size, x, y, grey = 0, glyphs, text } of runs) {
     if (!glyphs.length) continue;
+    // A line whose glyphs stand for other letters elsewhere says itself what is copied; any other is left to them, letter by letter.
+    const letters = glyphs.map((g) => says[font]!.get(g.gid)), plain = letters.every(Boolean) && letters.join("") === text;
+    if (!plain) out.push(`/Span << /ActualText ${words(text)} >> BDC`);
     const per = 1000 / ems[font]!, parts: string[] = [];
     let row = "", rise = 0, pen = glyphs[0]!.x * per;
     const close = () => { if (row) parts.push(`[${row}] TJ`); row = ""; };
@@ -64,6 +67,7 @@ function drawing({ runs, bars }: Page, height: number, widths: readonly (readonl
     }
     close();
     out.push(`${n(grey)} g BT /F${font} ${n(size)} Tf 1 0 0 1 ${n(x + (glyphs[0]!.x * size) / ems[font]!)} ${n(height - y)} Tm ${parts.join(" ")}${rise ? " 0 Ts" : ""} ET`);
+    if (!plain) out.push("EMC");
   }
   return out.join("\n");
 }
@@ -86,11 +90,12 @@ export async function pdfOf({ width, height, title, lang, fonts, pages }: Paged)
   object(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(" ")}] >>`);
   object(3, `<< /Title ${words(title)} /Creator ${words("Fontbend")} /Producer ${words("Fontbend")} >>`);
 
-  const widths: number[][] = [], ems: number[] = [];
+  const widths: number[][] = [], ems: number[] = [], says: Map<number, string>[] = [];
   for (const [i, font] of fonts.entries()) {
     const tables = readTables(font), head = view(tables.get("head")!), hhea = view(tables.get("hhea")!), em = head.getUint16(18), wide = advances(tables), id = fontId(i);
     widths.push(wide); ems.push(em);
     const text = spoken(pages.flatMap((p) => p.runs.filter((r) => r.font === i))), used = [...new Set(pages.flatMap((p) => p.runs.filter((r) => r.font === i).flatMap((r) => r.glyphs.map((g) => g.gid))))].sort((a, b) => a - b);
+    says.push(text);
     const per = 1000 / em, name = `${String.fromCharCode(...[0, 1, 2, 3, 4, 5].map((k) => 65 + ((i + k * 7) % 26)))}+${nameText(tables, 6).replace(/[^A-Za-z0-9-]/g, "") || `Font${i}`}`;
     const file = writeFont(font, new Map([...tables].filter(([tag]) => DRAWN_FROM.includes(tag))));
     object(id, `<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${id + 1} 0 R] /ToUnicode ${id + 4} 0 R >>`);
@@ -102,7 +107,7 @@ export async function pdfOf({ width, height, title, lang, fonts, pages }: Paged)
   const resources = `<< /Font << ${fonts.map((_, i) => `/F${i} ${fontId(i)} 0 R`).join(" ")} >> >>`;
   for (const [i, page] of pages.entries()) {
     object(pageId(i), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(width)} ${n(height)}] /Resources ${resources} /Contents ${pageId(i) + 1} 0 R >>`);
-    await packed(pageId(i) + 1, bytesOf(drawing(page, height, widths, ems)));
+    await packed(pageId(i) + 1, bytesOf(drawing(page, height, widths, ems, says)));
   }
   const from = length, count = at.length;
   put(bytesOf(`xref\n0 ${count}\n0000000000 65535 f \n${at.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${count} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${from}\n%%EOF\n`));

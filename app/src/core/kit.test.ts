@@ -219,3 +219,12 @@ test("a letter drawn again leaves the rest of the alphabet as it was, and is in 
   expect(kitDrawings(KIT, one)).toEqual(first);
   expect(kitDrawings(KITS.heavy, one).n).not.toEqual(first.n);
 });
+
+test("A, 2, G, J, ø and the colon keep their openings where the sliders end", () => {
+  const thin: Kit = { stem: 20, bar: 20, width: 40, round: 0, small: 380, second: 20, notch: 0, room: 40 }, wide = { stem: 260, bar: 220 };
+  const broken: [Kit, string][] = [[{ ...KIT, ...wide, width: 40, small: 380, round: 0, second: 20 }, "A2Gø:;"], [{ ...thin, round: 100, second: 100, stem: 20, bar: 20 }, "2"], [{ ...KIT, ...wide, small: 380 }, "ø:;"]];
+  const parts = (kit: Kit, c: string) => kitDrawings(kit, {}, c)[c]!.d.match(/M/g)!.length;
+  for (const [kit, all] of broken) for (const c of all) expect(parts(kit, c), `${c} ${kitText(kit)}`).toBe(parts(KIT, c));
+  // The I and the J of Ĳ stand apart.
+  expect(parts(broken[0]![0], "Ĳ")).toBe(2);
+});

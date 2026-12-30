@@ -278,7 +278,7 @@ function tools(kit: Kit) {
   };
   const two = () => {
     // Two parallel straights, each running into its side of the bowl in one curve.
-    const w = F, y = CAP * 0.66, t = ct - H / 2, foot = H, turn = y - CAP * 0.13, d = lean(w - S2, turn - foot, S), turn2 = foot + (turn - foot) * (w - d) / (w - S2);
+    const w = F, y = CAP * 0.66, t = ct - H / 2, foot = H, turn = y - CAP * 0.13, d = Math.min(w - 20, lean(w - S2, turn - foot, S)), turn2 = foot + (turn - foot) * (w - d) / (w - S2);
     const run = (x: number, low: number, side: number, corner: number, far: number) => { const on = (k: number) => at(side + (x - side) * k, corner + (low - corner) * k); return { on: on(far), toward: on(far * (1 - BEND)), down: at(side, y + (corner - y) * BEND) }; };
     const inner = run(0, foot, w - S2, turn, 0.4), outer = run(d, foot, w, turn2, 0.6);
     return [stroke([[S / 2, CAP * 0.46], [S / 2, t], [w - S2 / 2, t], [w - S2 / 2, y]], { mid: w / 2, tall: CAP * 0.62 }), gap(w, -1, CAP * 0.3, CAP - H - CAP * 0.1),
@@ -350,16 +350,16 @@ function letters(kit: Kit, own: Drawings = {}): Readonly<Record<string, () => Le
     y: () => { const w = N * 1.02 + S * 0.1, sa = lean(w / 2, X, S), sb = lean(w / 2, X, S2), run = (w - sb) / 2 * (X - LOW) / X; return letter([slantTo(sa / 2, X, w / 2, 0, sa, at(w - sb / 2 - run, LOW), at(w - sb / 2, X)), slant(w - sb / 2 - run, LOW, w - sb / 2, X, sb)], "slant"); },
     z: () => letter(zed(N * 0.9, X), "open"),
 
-    A: () => { const w = C * 1.08 + S * 0.15, sa = lean(w / 2, CAP, S), sb = lean(w / 2, CAP, S2), y = CAP * 0.2; return letter([slant(sa / 2, 0, w / 2, CAP, sa), slant(w - sb / 2, 0, w / 2, CAP, sb), box(sa / 2 + (w - sa) / 2 * (y + H / 2) / CAP, y, w - sb / 2 - (w - sb) / 2 * (y + H / 2) / CAP, y + H)], "slant"); },
+    A: () => { const w = C * 1.08 + S * 0.15, y = CAP * 0.2, a = lean(w / 2, CAP, S), b = lean(w / 2, CAP, S2), k = Math.min(1, 2 * (w * (CAP - y - H) - 24 * CAP) / ((a + b) * (2 * CAP - y - H))), sa = a * k, sb = b * k; return letter([slant(sa / 2, 0, w / 2, CAP, sa), slant(w - sb / 2, 0, w / 2, CAP, sb), box(sa / 2 + (w - sa) / 2 * (y + H / 2) / CAP, y, w - sb / 2 - (w - sb) / 2 * (y + H / 2) / CAP, y + H)], "slant"); },
     B: () => { const w = narrow + S2 * 0.95, m = CAP * 0.5; return letter([loop(w * 0.95, m - c3 / 2, CAP, c3), loop(w, 0, m + c3 / 2, c3), box(0, 0, S, CAP)], "flat", "round"); },
     C: () => letter(round2(OC * 0.96, ct, -over, 0.36), "round", "open"),
     D: () => letter([loop(OC * 0.98, 0, CAP, H, 1.3), box(0, 0, S, CAP)], "flat", "round"),
     E: () => { const w = narrow * 0.96, m = CAP * 0.51; return letter([box(0, 0, S, CAP), box(0, CAP - c3, w, CAP), box(0, m - c3 / 2, w * 0.92, m + c3 / 2), box(0, 0, w, c3)], "flat", "open"); },
     F: () => { const w = narrow * 0.93, m = CAP * 0.47; return letter([box(0, 0, S, CAP), box(0, CAP - H, w, CAP), box(0, m - H / 2, w * 0.92, m + H / 2)], "flat", "open"); },
-    G: () => { const w = OC, g = CAP * 0.43, r = w - S2 / 2, t = ct - H / 2, b = -over + H / 2; return letter([stroke([[r, g + H / 2 + 1], [r, t], [S / 2, t], [S / 2, b], [r, b], [r, g], [w * 0.52, g]], { mid: w / 2, sharp: [5], tall: CAP + 2 * over }), gap(w, 1, g + H / 2, g + H / 2 + (CAP - H - g) * 0.42)], "round", "flat"); },
+    G: () => { const w = OC, g = CAP * 0.43, r = w - S2 / 2, t = ct - H / 2, b = -over + H / 2; return letter([stroke([[r, g + H / 2 + 1], [r, t], [S / 2, t], [S / 2, b], [r, b], [r, g], [Math.max(w * 0.52, S + 20), g]], { mid: w / 2, sharp: [5], tall: CAP + 2 * over }), gap(w, 1, g + H / 2, g + H / 2 + (CAP - H - g) * 0.42)], "round", "flat"); },
     H: () => { const m = CAP * 0.51; return letter([box(0, 0, S, CAP), box(0, m - H / 2, C, m + H / 2), box(C - S2, 0, C, CAP)], "flat"); },
     I: () => letter([box(0, 0, S, CAP)], "flat"),
-    J: () => { const w = S + wide * 0.62 + S2, r = w - S / 2; return letter([stroke([[r, CAP], [r, -over + H / 2], [S2 / 2, -over + H / 2], [S2 / 2, CAP * 0.29]], { tall: CAP * 0.56 })], "open", "flat"); },
+    J: () => { const w = S + wide * 0.62 + S2 + Math.max(0, (S - S2) / 2 - wide * 0.32), r = w - S / 2; return letter([stroke([[r, CAP], [r, -over + H / 2], [S2 / 2, -over + H / 2], [S2 / 2, CAP * 0.29]], { tall: CAP * 0.56 })], "open", "flat"); },
     K: () => letter(kay(C * 1.02, CAP, CAP), "flat", "slant"),
     L: () => letter([box(0, 0, S, CAP), box(0, 0, narrow * 0.9, H)], "flat", "open"),
     M: () => { const w = C * 1.2 + S * 0.3, a = lean(w * 0.33, CAP * 0.8, S2 * 0.9), b = lean(w * 0.33, CAP * 0.8, S * 0.9), foot = CAP * 0.12, m = w / 2; return letter([box(0, 0, S, CAP), box(w - S2, 0, w, CAP), slant(m, foot, a / 2, CAP, a), slant(m, foot, w - b / 2, CAP, b)], "flat"); },
@@ -395,8 +395,8 @@ function letters(kit: Kit, own: Drawings = {}): Readonly<Record<string, () => Le
 
     ".": () => letter([dot(0, 0)], "flat"),
     ",": () => { const w = S * 1.12; return letter([dot(0, 0), poly("add", [w * 0.42, w * 0.3], [w, w * 0.4], [w * 0.62, -w * 0.85], [w * 0.12, -w * 0.85])], "flat"); },
-    ":": () => letter([dot(0, 0), dot(0, X - dotHigh)], "flat"),
-    ";": () => with2(table[","]!(), [dot(0, X - dotHigh)]),
+    ":": () => letter([dot(0, 0), dot(0, Math.max(X - dotHigh, dotHigh + 34))], "flat"),
+    ";": () => with2(table[","]!(), [dot(0, Math.max(X - dotHigh, dotHigh + 34))]),
     "!": () => letter([dot(0, 0), poly("add", [S * 0.2, aboveDot], [0, CAP], [S * 1.12, CAP], [S * 0.92, aboveDot])], "flat"),
     "?": () => {
       const w = Math.max(F * 0.94, S * 1.9 + S2 + inside * 0.3), m = w * 0.5, y = Math.max(CAP * 0.43, aboveDot + H * 0.6), t = ct - H / 2, open = Math.max(y + H / 2, CAP * 0.5);

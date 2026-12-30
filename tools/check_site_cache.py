@@ -29,11 +29,20 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
 
 HASHED_NAME = re.compile(r"\.([0-9a-f]{8})\.[A-Za-z0-9]+$")
 VITE_DIR = "/assets/"
 VITE_NAME = re.compile(r"-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$")
-LOCAL_REF = re.compile(r"""(?:href|src)\s*=\s*["'](/[^"'#?]*)|url\(\s*["']?(/[^"')#?]*)""")
+HTML_REF = re.compile(r"""(?<![\w-])(?:href|src)\s*=\s*["']([^"']+)["']""", re.I)
+CSS_REF = re.compile(r"""\burl\(\s*(?:"([^"]+)"|'([^']+)'|([^\s)]+))\s*\)""", re.I)
+
+
+def local_path(url: str, ref: str) -> str | None:
+    target = urlsplit(ref.strip())
+    if target.scheme or target.netloc or not target.path:
+        return None
+    return unquote(urljoin(url, target.path))
 
 
 def immutable_patterns(headers_text: str) -> list[str]:
@@ -62,12 +71,16 @@ def to_regex(pattern: str) -> re.Pattern:
 
 def local_refs(url: str, page: Path) -> list[str]:
     """Returns the local paths a page, the web app manifest or the service worker points to."""
-    text = page.read_text(encoding="utf-8") if page.suffix in (".html", ".webmanifest", ".js") else ""
-    if page.suffix == ".html":
-        return [m.group(1) or m.group(2) for m in LOCAL_REF.finditer(text)]
-    if page.suffix == ".webmanifest":
-        return [icon["src"] for icon in json.loads(text).get("icons", [])]
+    if page.suffix in (".html", ".css", ".webmanifest"):
+        text = page.read_text(encoding="utf-8")
+        if page.suffix == ".webmanifest":
+            refs = [icon["src"] for icon in json.loads(text).get("icons", [])]
+        else:
+            refs = HTML_REF.findall(text) if page.suffix == ".html" else []
+            refs.extend(a or b or c for a, b, c in CSS_REF.findall(text))
+        return [path for ref in refs if (path := local_path(url, ref))]
     if url == "/sw.js":
+        text = page.read_text(encoding="utf-8")
         match = re.match(r"const BUILD = (\{.*?\});\n", text)
         if not match:
             raise ValueError("/sw.js does not start with its BUILD lists")

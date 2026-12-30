@@ -792,8 +792,17 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     tallest = 0;
     panel.style.removeProperty("--tallest");
     savedNote.remove();
-    if (open) { void faults.update(); const now = side(); if (now) now.show(); else void make(); }
-    else { stopLooking(); clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true; }
+    if (open) {
+      void faults.update();
+      const now = side();
+      if (now) now.show(); else void make();
+      // A dialog takes the keyboard, as the menus do: the button that opened it keeps the focus otherwise.
+      // After the click, so the button does not take it back.
+      requestAnimationFrame(() => { if (panel.matches(":popover-open") && !panel.contains(document.activeElement)) tabs[TABS.indexOf(tab)]!.focus(); });
+    } else {
+      stopLooking(); clearTimeout(timer); job++; stopWoff2(); side()?.hide(); picture.el.hidden = tab !== "picture"; sheet.el.hidden = tab !== "sheet"; main.hidden = tab !== "font"; check.panel.hidden = true; faults.panel.hidden = true;
+      if (panel.contains(document.activeElement)) button.focus();
+    }
   });
   button.setAttribute("aria-expanded", "false");
   // The window stays as tall as it has been while open: with a shorter picture or tab its foot moved up from under the

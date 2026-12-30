@@ -21,7 +21,7 @@ import { compareMenu, fieldMenu, type Compare } from "./compare";
 import { dragGuides, type Drawn } from "./dragGuides";
 import { caretPair } from "./gapNote";
 import { outlineFilter } from "./loupe";
-import { h, typedText } from "./dom";
+import { gridCols, gridStep, h, typedText } from "./dom";
 import { drawnSettings, drawnValues, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
@@ -69,6 +69,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const main = h("p", { class: "line is-main", contenteditable: "true", spellcheck: "false", "aria-label": t("preview.textLabel") });
   // Plain text alone: Enter puts in a line break, and what is pasted leaves its look behind. A browser without it edits as before.
   try { main.contentEditable = "plaintext-only"; } catch { /* "true" stays */ }
+  // Chrome leaves a plaintext-only field out of the Tab order unless it is given a tab stop.
+  main.tabIndex = 0;
   main.addEventListener("input", () => store.update((s) => ({ ...s, text: typedText(main) })));
   // Alt with ← or → at the caret between two characters: their room 10 units narrower or wider, 50 with Shift (core/kern).
   let kernDraft: { pair: string; room: number } | null = null;
@@ -154,7 +156,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
 
   // Glyphs: every character the font draws, in its settings, in place of the sample lines; a click copies one.
   const glyphGrid = h("div", { class: "glyph-grid" });
-  const glyphNote = h("p", { class: "meta glyph-note" }, t("preview.glyphsHint"));
+  const glyphNote = h("p", { class: "meta glyph-note", role: "status" }, t("preview.glyphsHint"));
   // A dot marks each character that comes from another font (core/mixing), with the font named in its label.
   const takenNote = h("p", { class: "meta glyph-note is-taken", hidden: true }, t("preview.glyphsTaken"));
   const glyphBox = h("div", { class: "glyphs", hidden: true }, glyphNote, takenNote, glyphGrid);
@@ -163,9 +165,9 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     if (glyphBox.hidden || !chars || gridOf === chars) return;
     gridOf = chars;
     const s = store.get(), blank = undrawn(s);
-    glyphGrid.replaceChildren(...glyphList(chars).map((c) => {
+    glyphGrid.replaceChildren(...glyphList(chars).map((c, i) => {
       const ch = String.fromCodePoint(c);
-      return h("button", { class: blank && !(ch in s.settings.drawings) ? "glyph is-undrawn" : "glyph", type: "button", title: codeName(c), "aria-label": `${ch} ${codeName(c)}` }, ch);
+      return h("button", { class: blank && !(ch in s.settings.drawings) ? "glyph is-undrawn" : "glyph", type: "button", title: codeName(c), "aria-label": `${ch} ${codeName(c)}`, tabindex: i === 0 ? 0 : -1 }, ch);
     }));
     takenNote.hidden = true;
     const font = store.get().font, grid = chars;
@@ -181,6 +183,21 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     }, () => { /* unread: the grid stays unmarked */ });
   };
   let copied: HTMLElement | null = null;
+  const markGlyph = (to: HTMLElement) => {
+    for (const cell of glyphGrid.querySelectorAll<HTMLElement>(".glyph")) cell.tabIndex = cell === to ? 0 : -1;
+  };
+  glyphGrid.addEventListener("focusin", (e) => {
+    const cell = (e.target as Element).closest<HTMLElement>(".glyph");
+    if (cell) markGlyph(cell);
+  });
+  glyphGrid.addEventListener("keydown", (e) => {
+    const all = [...glyphGrid.querySelectorAll<HTMLElement>(".glyph")], i = all.indexOf(document.activeElement as HTMLElement);
+    const next = i < 0 ? null : gridStep(e.key, i, all.length, gridCols(glyphGrid));
+    if (next === null) return;
+    e.preventDefault();
+    markGlyph(all[next]!);
+    all[next]!.focus();
+  });
   glyphGrid.addEventListener("click", (e) => {
     const cell = (e.target as Element).closest<HTMLElement>(".glyph");
     if (!cell) return;

@@ -6,7 +6,7 @@ import { joins } from "../core/ligatures";
 import { variantOf } from "../core/variants";
 import { t, num } from "../i18n";
 import type { Desk } from "./desk";
-import { h } from "./dom";
+import { gridCols, gridStep, h } from "./dom";
 
 const GROUPS = [
   ["desk.small", "abcçdefgğhıijklmnoöpqrsştuüvwxyz"],
@@ -91,10 +91,10 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
   // One stop for Tab; the arrows go from letter to letter, across the groups.
   el.addEventListener("keydown", (e) => {
     const all = [...el.querySelectorAll<HTMLButtonElement>(".letter-cell")].filter((c) => c.closest("details")?.open !== false), i = all.indexOf(document.activeElement as HTMLButtonElement);
-    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 5, ArrowUp: -5 }[e.key];
-    if (i < 0 || !by) return;
+    const next = i < 0 ? null : gridStep(e.key, i, all.length, gridCols((document.activeElement as HTMLElement).closest(".letter-cells")));
+    if (next === null) return;
     e.preventDefault();
-    all[Math.min(all.length - 1, Math.max(0, i + by))]!.focus();
+    all[next]!.focus();
   });
 
   let queued = false, shown = "";
@@ -110,7 +110,7 @@ export function letterList(desk: Desk, open: (char: string) => void): HTMLElemen
       // A letter opened from the text shows where it is.
       if (shown !== desk.char) { shown = desk.char; const fold = cells.get(shown)?.fold; if (fold) fold.open = true; }
       for (const [c, item] of cells) {
-        if (item.fold && !item.fold.open) continue;
+        if (item.fold && !item.fold.open) { item.cell.tabIndex = -1; continue; }
         const look = desk.look(c), on = c === desk.char, d = look ? `${look.d} ${look.advance} ${look.empty}` : "";
         item.cell.classList.toggle("is-drawn", desk.isDrawn(c));
         const noted = desk.hasNote(c), locked = desk.isLocked(c), name = [charName(c), ...(noted ? [t("desk.hasNote")] : []), ...(locked ? [t("desk.isLocked")] : [])].join(", ");

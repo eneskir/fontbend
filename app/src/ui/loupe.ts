@@ -125,6 +125,12 @@ export function loupe(store: Store): HTMLButtonElement {
 
   const toggle = h("button", { class: "chip loupe-toggle", type: "button", "aria-pressed": "false", "aria-keyshortcuts": "L", title: `${t("closeUp.title")} (L)`, onclick: () => setOpen(!open) }, t("closeUp.title"));
   document.addEventListener("keydown", (e) => {
+    // A dialog closes on Escape, as the menus do.
+    if (open && win.getClientRects().length && e.key === "Escape" && !e.defaultPrevented && !document.querySelector(":popover-open")) {
+      e.preventDefault();
+      setOpen(false);
+      return;
+    }
     if (e.key.toLowerCase() !== "l" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(document.activeElement) || !toggle.offsetParent || toggle.closest("[inert]")) return;
     // In a list the key picks the entry that starts with it.
     if ((e.target as HTMLElement).closest?.("select")) return;

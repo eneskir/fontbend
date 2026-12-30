@@ -24,7 +24,7 @@ export function githubLink(href: string, label: string, noteId: string): HTMLEle
 }
 
 /** The language button and its menu; `atStart` tells whether the start screen is open, to open it again in the new language. */
-export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId" | "save" | "on" | "full">, atStart: () => boolean): HTMLElement {
+export function languageMenu(store: Store, mine: Pick<MyFonts, "currentId" | "save" | "versions" | "changedAt" | "on" | "full">, atStart: () => boolean): HTMLElement {
   const choose = (next: Lang) => {
     if (next === currentLang()) return;
     const kept = carryPage(store, mine, { start: atStart(), tab: document.querySelector('.drawer-tab[aria-selected="true"]')?.id.slice(4), keys: !!item.querySelector(":focus-visible") });

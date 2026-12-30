@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { selectFont, setAxis, withMarks, startEditing, type EditorState } from "./editor";
+import { setDrawing, selectFont, setAxis, withMarks, startEditing, type EditorState } from "./editor";
 import { packSteps, readSteps, stepsFrom } from "./keptSteps";
 import { createHistory } from "./undo";
 
@@ -65,4 +65,21 @@ describe("kept steps", () => {
   it("leave text alone that can't be read", () => {
     for (const text of [null, "", "{", "null", "[]", '{"v":2,"here":0,"steps":[]}', '{"v":1,"here":0,"steps":[]}', '{"v":1,"here":0,"steps":[[1,2]]}']) expect(readSteps(text), String(text)).toBeNull();
   });
+});
+
+it("rejects history that borrows more text than the next step has", () => {
+  const { history, state } = made(changes), { list, here } = history.entries(state);
+  const saved = JSON.parse(packSteps(list, here));
+  saved.steps[1][1] = [0, "", 1];
+  expect(readSteps(JSON.stringify(saved))).toBeNull();
+});
+
+it("keeps Undo when a large undone drawing fills History", () => {
+  const { history, state } = made([changes[0]!]);
+  const before = history.entries(state), budget = packSteps(before.list, before.here).length;
+  const drawn = setDrawing(state, "a", { d: "M0 0L100 0L100 500L0 500Z", advance: 400 });
+  history.record(drawn, state, 3000);
+  const { list, here } = history.entries(history.undo(drawn)!);
+  const restored = stepsFrom(fonts, readSteps(packSteps(list, here, budget)), state);
+  expect(restored && weights(restored.list)).toEqual(weights(before.list));
 });

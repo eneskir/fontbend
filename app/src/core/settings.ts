@@ -37,6 +37,8 @@ export type FontSettings = {
   readonly leading: number | null;
   /** Letters taken from other catalog fonts (core/mixing). */
   readonly mix: Mix;
+  /** Borrowed letters kept for when their fonts are available again. */
+  readonly missingMix?: Mix;
   /** Drawn from the font's own italic file (core/italic). */
   readonly italic: boolean;
   /** Single letters made bigger, wider, moved or spaced (core/tweak). */
@@ -114,7 +116,7 @@ export function encodeSettings(s: FontSettings): string {
   if (s.wordSpacing) p.set("wsp", String(s.wordSpacing));
   if (s.leading !== null) p.set("lh", String(s.leading));
   const put = (key: string, text: string) => { if (text) p.set(key, text); };
-  put("mix", mixText(s.mix));
+  put("mix", mixText(s.missingMix ? { ...s.missingMix, ...s.mix } : s.mix));
   if (s.kit) p.set("kit", kitText(s.kit));
   put("tw", tweakText(s.tweaks));
   const first = `${p}${drawingsField(s.drawings)}`;

@@ -121,7 +121,7 @@ opened.mark();
 const desk = createDesk(store, opened), backdrop = createBackdrop(), covered = pausable(store);
 // Undo starts after the page opened its font, so the opened state is where it stops.
 const steps = undoControls(store, (now, before) => desk.follow(now, before), desk, {
-  ...mine, get on() { return mine.on; },
+  ...mine, available: () => allFonts(catalog), get on() { return mine.on; },
   stateOf: async (v) => { await knowFonts(catalog, [v.link]); const s = entryState(allFonts(catalog), { id: "", ...v }); return s && withMarks(s, marksOf(store.get())); },
 });
 desk.subscribe(steps.show);

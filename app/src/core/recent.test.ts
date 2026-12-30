@@ -96,3 +96,22 @@ describe("recent fonts", () => {
     expect(byDay(back.entries, new Date(), String)).toHaveLength(1);
   });
 });
+
+it("keeps both fonts when one version list is damaged", () => {
+  const a = entry("a", 2), b = entry("b", 1, "Saved");
+  const saved = JSON.stringify({ v: 1, entries: [a, { ...b, versions: 42 }] });
+  expect(parseRecent(saved)?.entries).toEqual([a, b]);
+});
+
+it("keeps an idle tab from restoring any of the last 1000 deletions", () => {
+  const deleted = Array.from({ length: 1001 }, (_, i) => ({ id: String(i), at: i + 1 }));
+  const empty = mergeRecent(NO_FONTS, { entries: [], deleted });
+  const idle = { entries: [entry("1", 1)], deleted: [] };
+  expect(mergeRecent(empty, idle).entries).toEqual([]);
+  expect(empty.deleted).toHaveLength(1000);
+});
+
+it("leaves a whole character before the copy number", () => {
+  const stem = "R".repeat(28);
+  expect(copyName(stem + "\u{1f31f}", [], 31)).toBe(stem + " 2");
+});

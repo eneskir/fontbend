@@ -57,7 +57,7 @@ export function readShapes(text: string): ReadonlyMap<string, readonly Shape[]> 
       const read = s.slice(1).split(";").map(readNode), nodes = read.filter((n) => n !== null);
       return nodes.length === read.length ? [{ ink: s[0] === "a" ? "add" : "cut", nodes }] : [];
     });
-    if (shapes.length === m[2]!.match(/[ac]/g)!.length) letters.set(key, shapes);
+    if (shapes.length === m[2]!.match(/[ac]/g)!.length && shapes.some((s) => s.ink === "add" && s.nodes.length > 1)) letters.set(key, shapes);
   }
   return letters;
 }

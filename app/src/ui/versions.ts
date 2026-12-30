@@ -11,6 +11,7 @@ import { h } from "./dom";
 /** Where the versions are kept (ui/myFonts). */
 export type VersionsOf = {
   readonly on: boolean;
+  available?(): readonly EditorState["font"][];
   full(): boolean;
   /** The font being edited; null before it is listed. */
   currentId(): string | null;
@@ -29,7 +30,7 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
   // `naming`: the row whose name is being typed, "new" for one to be saved; `asking`: the row whose Delete waits for a yes.
   let naming: Version | "new" | null = null, asking: Version | null = null, of: string | null = null, turn = 0;
   // Told again by what it holds: an AI may put another version over it meanwhile.
-  const same = (a: Version | "new" | null, b: Version) => a !== null && a !== "new" && a.at === b.at && a.label === b.label && a.link === b.link && a.shapes === b.shapes;
+  const same = (a: Version | "new" | null, b: Version) => a !== null && a !== "new" && a.at === b.at && a.label === b.label && a.name === b.name && a.link === b.link && a.shapes === b.shapes;
   const button = () => rows.querySelector<HTMLElement>(".new-font");
   const focusRow = (i: number) => (rows.querySelectorAll(".version")[i]?.querySelector("button") ?? button())?.focus();
 

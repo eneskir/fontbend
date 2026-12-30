@@ -88,3 +88,10 @@ describe("undo", () => {
     expect(steps).toBe(STEPS_KEPT);
   });
 });
+
+it("undoes a quick switch without undoing the rename", () => {
+  const { history, state } = run(startEditing(inter), [
+    (s) => ({ ...s, name: "New" }), () => startEditing(fraunces),
+  ], 300);
+  expect(history.undo(state)?.name).toBe("New");
+});

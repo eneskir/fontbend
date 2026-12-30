@@ -214,3 +214,9 @@ describe("letters written by hand", () => {
     expect(setHandwriting(set, { l, [second]: l }).settings.living).toEqual({ kind: "hand", amount: 60 });
   });
 });
+
+it("reopens a text subset after clearing the preview", () => {
+  const start = startEditing(inter);
+  const saved = setSubset({ ...start, text: "" }, "text");
+  expect(openLink(fonts, linkText(saved)).state.settings.subsetText).toBe(setSubset(start, "text").settings.subsetText);
+});

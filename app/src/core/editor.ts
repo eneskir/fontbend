@@ -102,7 +102,8 @@ export function setMix(state: EditorState, char: string, from: string | null, fo
   if (!MIXABLE.test(char) || (state.settings.mix[char] ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
   const { [char]: _old, ...rest } = state.settings.mix;
   const mix = from === null ? rest : { ...rest, [char]: from };
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings), settings: { ...state.settings, mix } };
+  const { [char]: _missing, ...missingMix } = state.settings.missingMix ?? {};
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings), settings: { ...state.settings, mix, missingMix } };
 }
 
 /** The font's own italic on or off, its mixed letters kept; nothing for a font without an italic file. */
@@ -294,22 +295,28 @@ export function setFormat(state: EditorState, format: Format, on: boolean): Edit
   return formats.length === 0 ? state : { ...state, settings: { ...state.settings, formats } };
 }
 
+const subsetLine = (text: string) => [...text].slice(0, SUBSET_TEXT_MAX).join("");
+
 /** A text set starts from the preview's first line, the text the user is looking at. */
 export function setSubset(state: EditorState, subset: Subset): EditorState {
   if (state.settings.subset === subset) return state;
-  const subsetText = subset === "text" ? [...oneLine(state)].slice(0, SUBSET_TEXT_MAX).join("") : "";
+  let subsetText = "";
+  if (subset === "text") {
+    subsetText = subsetLine(oneLine(state));
+    if (!subsetText.trim()) subsetText = subsetLine(oneLine({ ...state, text: null }));
+  }
   return { ...state, settings: { ...state.settings, subset, subsetText } };
 }
 
 /** The text set's text; an empty one keeps the last, as a set with no letters makes no font. */
 export function setSubsetText(state: EditorState, text: string): EditorState {
-  const kept = [...text].slice(0, SUBSET_TEXT_MAX).join("");
+  const kept = subsetLine(text);
   return state.settings.subset !== "text" || kept.trim() === "" || kept === state.settings.subsetText ? state : { ...state, settings: { ...state.settings, subsetText: kept } };
 }
 
 /** Every axis back to its default and every letter option off; an alphabet made from numbers (core/kit) is the font itself, and stays, as do the faults put right in it. */
 export function resetAxes(state: EditorState): EditorState {
-  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, wordSpacing: 0, leading: null, mix: {}, italic: false, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
+  return { ...state, font: mixedFont(uprightFont(baseFont(state.font)), {}, [], { kit: state.settings.kit, tweaks: {}, drawings: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, fill: state.settings.fill, scripts: {} }), settings: { ...state.settings, axes: {}, options: [], tracking: 0, wordSpacing: 0, leading: null, mix: {}, missingMix: {}, italic: false, tweaks: {}, drawings: {}, homes: {}, kerns: {}, pairing: PAIRING, living: null, coding: null, figures: false, oneWidth: false, scripts: {}, effect: null } };
 }
 
 /** Whether the font is an alphabet of the user's own, started empty. */

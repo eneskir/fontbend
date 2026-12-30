@@ -99,10 +99,14 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   };
   // Until they are back, leaving the page must not write over them; nor may a tab where nothing was done, over another's.
   const leave = () => {
-    if (left || !fresh) return;
-    fresh = false;
+    if (!fresh) return;
+    if (left && kept?.available) bring(kept.available());
+    if (left) return;
     const { list, here } = history.entries(store.get());
-    try { localStorage.setItem(KEY, packSteps(list, here, undefined, kept?.ownerOf)); } catch { /* no room: the next visit starts without */ }
+    try {
+      localStorage.setItem(KEY, packSteps(list, here, undefined, kept?.ownerOf));
+      fresh = false;
+    } catch { /* retry when hidden again */ }
   };
   window.addEventListener("pagehide", leave);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leave(); });

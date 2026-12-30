@@ -14,9 +14,6 @@ import { loadName, nameFamily } from "./faces";
 import { libraryFonts, loadLibrary } from "./library";
 import { onOpened, openedFonts } from "./opened";
 
-/** How many fonts the list holds in all (vite.config.ts). */
-declare const __FONTS__: number;
-
 /** The list's sections: Fontbend's own fonts, the catalog's kinds, then the library's fonts made for one alphabet beside Latin. */
 type Section = Category | "own" | "other";
 const sectionOf = (font: CatalogFont): Section => (font.own ? "own" : font.script ? "other" : font.category!);
@@ -42,7 +39,7 @@ export function cellLetters(width: number, path: string): SVGElement {
  * looks through them all. A section folds to its title, which is kept between visits. `open` asks for a font file, offered when a search finds nothing.
  */
 export function fontList(store: Store, catalog: Catalog, open: () => void): { readonly el: HTMLElement; readonly byPicture: (picture?: File) => void } {
-  const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search", { n: __FONTS__ }), "aria-label": t("fonts.searchLabel") });
+  const search = h("input", { class: "field", type: "search", placeholder: t("fonts.search"), "aria-label": t("fonts.search") });
   const keys = h("p", { class: "meta font-keys" }, t("fonts.keys"));
   // The filters are in a list of their own behind the button beside the search; a font has to pass each one ticked.
   const picked = new Set<FontFilter>();

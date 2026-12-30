@@ -50,13 +50,13 @@ describe("interface languages", () => {
   });
 
   it("fills values and writes numbers, counts, units and lists as each language does", () => {
-    expect(t("fonts.search", { n: 20 })).toBe("Search 20 fonts");
+    expect(t("fonts.showAll", { n: 20 })).toBe("Show all 20");
     expect(tn("share.changes", 1, { family: "Inter" })).toBe("Inter with 1 change.");
     expect(tn("share.changes", 3, { family: "Inter" })).toBe("Inter with 3 changes.");
     expect([num(1.5), withUnit("75", "%"), withUnit("+5", "%"), withUnit("12", "°")]).toEqual(["1.5", "75%", "+5%", "12°"]);
     expect(listText(["Grade", "Wonky", "Flare"])).toBe("Grade, Wonky, and Flare");
     useLang("tr");
-    expect(t("fonts.search", { n: 20 })).toBe("20 fontta ara");
+    expect(t("fonts.showAll", { n: 20 })).toBe("20 fontun hepsini göster");
     expect([num(1.5), withUnit("75", "%"), withUnit("+5", "%"), withUnit("-3", "%"), withUnit("12", "°")]).toEqual(["1,5", "%75", "+%5", "-%3", "12°"]);
     // Megabytes keep their one decimal (ui/preview.ts).
     expect([num(2, 1, 1), num(1.25, 1, 1)]).toEqual(["2,0", "1,3"]);

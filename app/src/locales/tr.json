@@ -34,8 +34,7 @@
   "versions.ok": "Kaydet",
   "versions.rename": "Yeniden adlandır: {name}",
 
-  "fonts.search": "{n} fontta ara",
-  "fonts.searchLabel": "Fontlarda ara",
+  "fonts.search": "Font ara",
   "fonts.opened": "Açtığın dosyalar",
   "fonts.noMatch": "“{query}” adında font yok",
   "fonts.filter": "Fontları filtrele",

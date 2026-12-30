@@ -34,8 +34,7 @@
   "versions.ok": "Сохранить",
   "versions.rename": "Переименовать: {name}",
 
-  "fonts.search": "Поиск шрифта ({n})",
-  "fonts.searchLabel": "Поиск шрифтов",
+  "fonts.search": "Поиск шрифтов",
   "fonts.opened": "Открытые файлы",
   "fonts.noMatch": "Шрифта «{query}» нет",
   "fonts.filter": "Фильтр шрифтов",

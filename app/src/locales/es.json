@@ -34,8 +34,7 @@
   "versions.ok": "Guardar",
   "versions.rename": "Cambiar el nombre de {name}",
 
-  "fonts.search": "Buscar {n} fuentes",
-  "fonts.searchLabel": "Buscar fuentes",
+  "fonts.search": "Buscar fuentes",
   "fonts.opened": "Archivos abiertos",
   "fonts.noMatch": "No hay ninguna fuente llamada «{query}»",
   "fonts.filter": "Filtrar fuentes",

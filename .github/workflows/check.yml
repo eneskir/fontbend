@@ -50,6 +50,7 @@ jobs:
       - name: Cache-safe file names, links and the assembled site
         run: |
           python3 tools/check_site_cache.py dist site
+          python3 tools/test_assemble_site.py
           python3 tools/assemble_site.py "$RUNNER_TEMP/site"
 
       - name: The command line makes a font in an empty folder

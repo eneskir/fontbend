@@ -6,7 +6,11 @@ import type { Store } from "../store";
 export type Opened = { get(): EditorState; /** The font on screen now is one just opened. */ mark(): void };
 
 export function asOpened(store: Store): Opened {
-  let state = store.get();
-  store.subscribe((now, before) => { if (baseFont(now.font) !== baseFont(before.font)) state = now; });
-  return { get: () => state, mark: () => { state = store.get(); } };
+  const starts = new WeakMap<EditorState["work"], EditorState>();
+  const mark = () => { const s = store.get(); starts.set(s.work, s); };
+  mark();
+  store.subscribe((now, before) => {
+    if (!starts.has(now.work) || (now.work === before.work && baseFont(now.font) !== baseFont(before.font))) mark();
+  });
+  return { get: () => starts.get(store.get().work)!, mark };
 }

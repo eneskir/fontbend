@@ -51,3 +51,10 @@ describe("versions", () => {
     for (const text of [undefined, "", "{", "null", "[]", '{"v":2,"versions":[]}', '{"v":1,"versions":[[1,2]]}', '{"v":1,"versions":[[[0,"a",0],[0,"",0],null,"x","A"]]}']) expect(readVersions(text), String(text)).toEqual([]);
   });
 });
+
+it("keeps the newest version without passing its settings to a damaged one", () => {
+  const latest = versionOf(inter, "Latest", 2);
+  const saved = JSON.parse(packVersions([latest, versionOf(setAxis(inter, "wght", 700), "Old", 1)]));
+  saved.versions[1][0] = [latest.link.length + 1, "", 0];
+  expect(readVersions(JSON.stringify(saved))).toEqual([latest]);
+});

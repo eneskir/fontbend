@@ -6,11 +6,14 @@
 import type { CatalogFont } from "./catalog";
 import { readMarks, type Marks } from "./marks";
 import { withMarks, withShapes, type EditorState } from "./editor";
+import { cutTo } from "./names";
 import { openLink } from "./link";
 import { t } from "../i18n";
 
 /** Past this many, the font changed longest ago drops off; the user deletes the rest. */
 export const RECENT_LIMIT = 100;
+/** More of the deleted ones, so that a tab left open for long doesn't bring one back. */
+const DELETED_LIMIT = 1000;
 
 export type RecentEntry = {
   readonly id: string;
@@ -74,19 +77,21 @@ export function parseRecent(text: string | null): RecentList | null {
   const { v, entries, deleted } = data as { v?: unknown; entries?: unknown; deleted?: unknown };
   if (typeof v === "number" && v > 1) return null;
   if (v !== 1 || !Array.isArray(entries)) return NO_FONTS;
+  // Damaged versions go; the font they belong to stays.
+  for (const item of entries) if (item && typeof item === "object" && "versions" in item && typeof item.versions !== "string") delete item.versions;
   return { entries: entries.filter(isEntry).map(dated), deleted: Array.isArray(deleted) ? deleted.filter(isDeleted).map(dated) : [] };
 }
 
 export const serializeRecent = (list: RecentList): string => JSON.stringify({ v: 1, entries: list.entries, deleted: list.deleted });
 
-/** Each id once, at its latest, newest first, at most RECENT_LIMIT. */
-function latest<T extends { readonly id: string; readonly at: number }>(items: readonly T[]): T[] {
+/** Each id once, at its latest, newest first. */
+function latest<T extends { readonly id: string; readonly at: number }>(items: readonly T[], limit = RECENT_LIMIT): T[] {
   const byId = new Map<string, T>();
   for (const x of items) {
     const known = byId.get(x.id);
     if (!known || x.at >= known.at) byId.set(x.id, x);
   }
-  return [...byId.values()].sort((x, y) => y.at - x.at).slice(0, RECENT_LIMIT);
+  return [...byId.values()].sort((x, y) => y.at - x.at).slice(0, limit);
 }
 
 /**
@@ -94,7 +99,7 @@ function latest<T extends { readonly id: string; readonly at: number }>(items: r
  * deleted, unless it changed after it was deleted.
  */
 export function mergeRecent(a: RecentList, b: RecentList): RecentList {
-  const deleted = latest([...a.deleted, ...b.deleted]);
+  const deleted = latest([...a.deleted, ...b.deleted], DELETED_LIMIT);
   const gone = new Map(deleted.map((d) => [d.id, d.at]));
   return { entries: latest([...a.entries, ...b.entries].filter((e) => (gone.get(e.id) ?? -Infinity) < e.at)), deleted };
 }
@@ -102,7 +107,11 @@ export function mergeRecent(a: RecentList, b: RecentList): RecentList {
 /** A copy's name: the next number free after `name` ("Halfmoon Sans 2"), within `most` characters. */
 export function copyName(name: string, taken: readonly string[], most: number): string {
   const stem = name.replace(/ \d+$/, "");
-  for (let n = 2; ; n++) { const next = `${stem.slice(0, most - 1 - String(n).length).trimEnd()} ${n}`; if (!taken.includes(next)) return next; }
+  for (let n = 2; ; n++) {
+    const prefix = cutTo(stem, most - 1 - String(n).length);
+    const next = `${prefix.trimEnd()} ${n}`;
+    if (!taken.includes(next)) return next;
+  }
 }
 
 /** The list without entry `id`, deleted at `at`. */

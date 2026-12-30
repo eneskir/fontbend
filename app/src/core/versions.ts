@@ -2,7 +2,7 @@
  * Versions of a font that the user saved under a name, to go back to. They are kept as one text beside the font in My fonts
  * and in its project file; of all but the latest only what differs from the next one is written, as in core/keptSteps.
  */
-import { isPart, part, textOf, whole } from "./keptSteps";
+import { fitsPart, isPart, part, textOf, whole } from "./keptSteps";
 import type { Step } from "./undo";
 
 export type Version = {
@@ -49,6 +49,7 @@ export function readVersions(text: string | undefined): Version[] {
     if (!Array.isArray(line)) return [];
     const [link, shapes, name, at, label] = line as unknown[], next = list.at(-1) ?? { link: "", shapes: "" };
     if (!isPart(link) || !isPart(shapes) || !(name === null || typeof name === "string") || typeof at !== "number" || !Number.isFinite(at) || typeof label !== "string") return [];
+    if (!fitsPart(link, next.link) || !fitsPart(shapes, next.shapes)) break;
     list.push({ label, at, link: whole(link, next.link), shapes: whole(shapes, next.shapes), name });
   }
   return list;

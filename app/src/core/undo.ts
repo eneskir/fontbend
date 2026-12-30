@@ -56,7 +56,7 @@ export function createHistory(startedAt = 0): History {
   return {
     record(now, before, at, press = null) {
       if (!makesFont(now, before)) return;
-      if (at - lastAt > STEP_GAP_MS && (press === null || press !== lastPress)) {
+      if (now.work !== before.work || (at - lastAt > STEP_GAP_MS && (press === null || press !== lastPress))) {
         past.push({ step: stepOf(before), at: currentAt });
         if (past.length > STEPS_KEPT) past.shift();
         currentAt = at;

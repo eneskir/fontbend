@@ -3,12 +3,13 @@ import data from "../catalog.json";
 import drawnBreaks from "../drawnBreaks.json";
 import { BLANK_SHA256 } from "../core/blank";
 import { parseCatalog } from "../core/catalog";
-import { selectFont, setAxis, setDrawing, setFollows, setKit, setTweak, startEditing } from "../core/editor";
+import { withShapes, selectFont, setAxis, setDrawing, setFollows, setKit, setTweak, startEditing } from "../core/editor";
 import { inter } from "../core/fixtures";
 import { KIT, kitLetters } from "../core/kit";
 import { withOwn } from "../core/mixing";
 import { boxOf, moveNodes, oval, rectangle, roomOf, setRoom } from "../core/shapeEdit";
 import { createStore, pausable } from "../store";
+import { asOpened } from "./asOpened";
 import { createDesk } from "./desk";
 import { fontForLetters } from "./faces";
 
@@ -362,4 +363,24 @@ describe("a part of the page out of sight", () => {
     name("d");
     expect(heard).toEqual([">a", "a>c", "c>d"]);
   });
+});
+
+it("resets to the first project's letter after undoing a switch", () => {
+  const drawn = (advance: number) => setDrawing(startEditing(font), "a", { d: "M0 0L100 0L100 500Z", advance });
+  const first = drawn(400), store = createStore(first), opened = asOpened(store), desk = createDesk(store, opened);
+  store.update(() => drawn(700));
+  opened.mark();
+  store.update(() => first);
+  expect(desk.changedSinceOpened).toBe(false);
+  store.update((s) => setDrawing(s, "a", drawn(550).settings.drawings.a!));
+  desk.reset();
+  expect(store.get().settings.drawings.a?.advance).toBe(400);
+});
+
+it("keeps the outline on a width edit when the saved layer ends at one point", () => {
+  const drawn = setDrawing(startEditing(font), "a", { d: "M100 0L100 500L300 500L300 0Z", advance: 400 });
+  const store = createStore(withShapes(drawn, "61.a100,0")), desk = createDesk(store);
+  desk.open("a");
+  desk.edit({ ...desk.drawn, advance: 450 });
+  expect(store.get().settings.drawings.a?.advance).toBe(450);
 });

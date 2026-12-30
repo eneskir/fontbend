@@ -11,7 +11,7 @@ import { projectName, FAMILY_MAX } from "../core/download";
 import { linkText } from "../core/link";
 import { breakNotice, hasChanges, settingsSummary } from "../core/summary";
 import { byDay, copyName, deleteRecent, entryState, mergeRecent, NO_FONTS, parseRecent, serializeRecent, type RecentEntry, type RecentList } from "../core/recent";
-import { decodeSettings } from "../core/settings";
+import { decodeSettings, encodeSettings } from "../core/settings";
 import { shapesText } from "../core/shapes";
 import { packVersions, readVersions, type Version } from "../core/versions";
 import { OPEN_MAX } from "../core/open";
@@ -110,18 +110,24 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   // `read`: when the entry being edited had last changed, as this tab knows it. Where another tab changed it since, that one
   // keeps the entry and what is changed here goes on in one of its own.
   let read = 0;
-  const partFrom = (theirs: RecentList, on = store.get().settings) => {
+  const detached = new WeakMap<EditorState["work"], string>();
+  const partFrom = (theirs: RecentList, on = store.get()) => {
     // Another font changed there too: Undo back to it here goes on in one of its own.
     const known = new Map(list.entries.map((e) => [e.id, e.at]));
     for (const e of theirs.entries) if (e.id !== current && e.at > (known.get(e.id) ?? Infinity)) part(e.id);
     const other = theirs.entries.find((e) => e.id === current), own = entry();
-    if (!other || !own || other.at <= read) return;
+    if (!own) return;
+    const deleted = theirs.deleted.some((d) => d.id === own.id && d.at >= own.at);
+    if (!deleted && (!other || other.at <= read)) return;
     list = { ...list, entries: list.entries.filter((e) => e !== own) };
     current = null;
     part(own.id);
-    if (own.at <= read) return;
+    if (own.at <= read) {
+      if (own.versions) detached.set(on.work, own.versions);
+      return;
+    }
     current = crypto.randomUUID();
-    owners.set(on, current);
+    owners.set(on.settings, current);
     list = mergeRecent(list, { entries: [{ ...own, id: current }], deleted: [] });
   };
 
@@ -159,7 +165,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   const tryOpen = (e: RecentEntry) => { const s = stateOf(e); if (s) open(e, s); return s !== null; };
 
   /** `on`: the state the entry being edited was last in, where the page has gone on to another. */
-  const save = (on?: EditorState["settings"]) => {
+  const save = (on?: EditorState) => {
     clearTimeout(saving);
     saving = 0;
     if (!storage) return;
@@ -181,24 +187,38 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     if (opening) return;
     // A letter drawn, taken or changed makes a font of its own (core/mixing) but stays in the same entry.
     const goesOn = () => { const owner = owners.get(now.settings); return owner && list.entries.some((e) => e.id === owner) ? owner : sameWork(now, before) ? current : null; };
-    if (saving && goesOn() !== current) save(before.settings);
+    if (saving && goesOn() !== current) save(before);
     setCurrent(goesOn());
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
-    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || (sameWork(now, before) && before.settings.marks) || now.name !== null) add(now);
+    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || (sameWork(now, before) && before.settings.marks) || now.name !== null) return add(now);
+    const saved = entry();
+    if (!saved || !sameWork(now, before)) return;
+    if (now.settings === before.settings && now.name !== before.name) return queue(now, { ...saved, name: now.name });
+    const { subset, subsetText, formats } = now.settings;
+    if (subset !== before.settings.subset || subsetText !== before.settings.subsetText || formats.join() !== before.settings.formats.join()) {
+      const old = decodeSettings(saved.link);
+      if (old.ok) queue(now, { ...saved, link: encodeSettings({ ...old.settings, subset, subsetText, formats }) });
+    }
   });
   const entry = () => list.entries.find((e) => e.id === current);
-  /** Now, and past `e` also where the computer's clock was set back since. */
-  const after = (e: RecentEntry | undefined) => Math.max(Date.now(), (e?.at ?? 0) + 1);
+  /** The latest change even when the clock went back. */
+  const after = (e: RecentEntry | undefined) => Math.max(Date.now(), (e?.at ?? 0) + 1, (list.entries[0]?.at ?? 0) + 1);
   // The drawings as they are stored, written out again only once one changes.
   let written: { of: object; text: string } | null = null;
+  const versionsFor = (s: EditorState) => current ? entry()?.versions : detached.get(s.work);
   const add = (now: EditorState) => {
+    const versions = versionsFor(now);
+    detached.delete(now.work);
     current ??= crypto.randomUUID();
-    owners.set(now.settings, current);
     const { drawings } = now.settings;
     if (written?.of !== drawings) written = { of: drawings, text: shapesText(drawings) };
-    const file = now.font.local?.fileName, { marks } = now.settings, shapes = written.text, versions = entry()?.versions;
-    list = mergeRecent(list, { entries: [{ id: current, at: after(entry()), link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(marks && { marks }), ...(versions && { versions }) }], deleted: [] });
+    const file = now.font.local?.fileName, { marks } = now.settings, shapes = written.text;
+    queue(now, { id: current, link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(marks && { marks }), ...(versions && { versions }) });
+  };
+  const queue = (now: EditorState, e: Omit<RecentEntry, "at">) => {
+    owners.set(now.settings, e.id);
+    list = mergeRecent(list, { entries: [{ ...e, at: after(entry()) }], deleted: [] });
     clearTimeout(saving);
     saving = window.setTimeout(() => save(), SAVE_AFTER);
   };
@@ -305,7 +325,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
   };
   // A copy to try something on, opened at once; the font it comes from stays as it is.
   const copy = (e: RecentEntry, s: EditorState) => {
-    const id = crypto.randomUUID(), name = copyName(nameOf(e, s), list.entries.map((x) => nameOf(x, stateOf(x))), FAMILY_MAX), next = { ...e, id, at: Date.now(), name };
+    const id = crypto.randomUUID(), name = copyName(nameOf(e, s), list.entries.map((x) => nameOf(x, stateOf(x))), FAMILY_MAX), next = { ...e, id, at: after(e), name };
     list = mergeRecent(list, { entries: [next], deleted: [] });
     save();
     open(next);
@@ -360,7 +380,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     full: () => full,
     whole,
     get on() { return storage !== null; },
-    versions: () => readVersions(entry()?.versions),
+    versions: () => readVersions(versionsFor(store.get())),
     setVersions(next) {
       if (!entry()) add(store.get());
       // The entry's own settings stay: a font set back to how it was designed keeps those it had.

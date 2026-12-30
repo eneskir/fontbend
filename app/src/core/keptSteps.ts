@@ -40,6 +40,7 @@ export function part(text: string, next: string): Part {
   while (end < most - start && text[text.length - 1 - end] === next[next.length - 1 - end]) end++;
   return [start, text.slice(start, text.length - end), end];
 }
+export const fitsPart = (p: Part, next: string) => p[0] + p[2] <= next.length;
 export const whole = ([start, middle, end]: Part, next: string) => next.slice(0, start) + middle + next.slice(next.length - end);
 
 /** `here`: the state the font is in; `ownerOf`: the font of My fonts a state is kept in. "" when there is nothing to keep. */
@@ -53,6 +54,7 @@ export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT
     next = text;
     from--;
   }
+  if (here > 0 && here < list.length - 1 && from > here) return packSteps(list.slice(0, here + 1), here, most, ownerOf);
   return steps.length > 1 && from <= here ? `{"v":1,"here":${here - from},"steps":[${steps.join(",")}]}` : "";
 }
 
@@ -69,6 +71,7 @@ export function readSteps(text: string | null): { readonly list: readonly Kept[]
     if (!Array.isArray(step)) return null;
     const [link, shapes, name, at, work, entry, marks] = step as unknown[], next = list[0] ?? { link: "", shapes: "" };
     if (!isPart(link) || !isPart(shapes) || !(name === null || typeof name === "string") || typeof at !== "number") return null;
+    if (!fitsPart(link, next.link) || !fitsPart(shapes, next.shapes)) return null;
     list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at, work: typeof work === "number" ? work : 0, entry: typeof entry === "string" ? entry : null, ...(marks !== undefined && { marks: readMarks(marks) }) });
   }
   return list[here as number] ? { list, here: here as number } : null;

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import data from "../catalog.json";
 import { parseCatalog } from "../core/catalog";
-import { setOption, setTracking, startEditing } from "../core/editor";
+import { resetSettings, setMix, setOption, setSubset, setSubsetText, setTracking, startEditing } from "../core/editor";
 import { readSteps, stepsFrom } from "../core/keptSteps";
 import { linkText, openLink } from "../core/link";
 import { entryState } from "../core/recent";
@@ -40,7 +40,7 @@ function tab() {
   vi.stubGlobal("location", { search: "" });
   vi.stubGlobal("HTMLElement", class {}); vi.stubGlobal("HTMLInputElement", class {}); vi.stubGlobal("HTMLTextAreaElement", class {});
   const store = createStore(startEditing(inter)), mine = myFonts(store, catalog, noop, noop, noop, noop, {} as HTMLElement, noop);
-  const steps = undoControls(store, noop, undefined, { ...mine, on: true, stateOf: async (v) => entryState(catalog.fonts, { id: "", ...v }) });
+  const steps = undoControls(store, noop, undefined, { ...mine, on: true, available: () => catalog.fonts, stateOf: async (v) => entryState(catalog.fonts, { id: "", ...v }) });
   const say = (kind: string, e: unknown = {}) => { vi.stubGlobal("document", page); for (const f of heard[kind] ?? []) f(e); };
   return {
     store, mine, steps, say,
@@ -274,4 +274,160 @@ describe("History and versions", () => {
     expect(stepsFrom(catalog.fonts, readSteps(disk.get("fontbend.history")!), a.store.get())).not.toBeNull();
     expect(linkText(a.store.get())).toBe(kept()[0]!.link);
   });
+});
+
+it("keeps a borrowed letter when renamed before its font loads", () => {
+  const link = linkText(startEditing(inter)) + "&mix=missing.A";
+  disk.set(KEY, JSON.stringify({ v: 1, entries: [{ id: "a", at: 1, name: null, link }] }));
+  const a = tab();
+  a.mine.openLatest();
+  a.store.update((s) => ({ ...s, name: "Next" }));
+  rest();
+  expect(kept().map((e) => e.id)).toEqual(["a"]);
+  const fonts = [...catalog.fonts, { ...inter, id: "missing" }];
+  expect(openLink(fonts, kept()[0]!.link).state.settings.mix.A).toBe("missing");
+  a.store.update((s) => setMix(s, "A", "fraunces", fonts));
+  a.store.update((s) => setMix(s, "A", null, fonts));
+  rest();
+  expect(openLink(fonts, kept()[0]!.link).state.settings.mix).toEqual({});
+});
+
+it("brings versions through a language change when My fonts is full", async () => {
+  const a = tab(), page = await import("./page");
+  a.space(10); rest();
+  full.add(KEY);
+  a.mine.setVersions([versionOf(a.store.get(), "Draft", 1)]);
+  expect(page.carryPage(a.store, a.mine, {})).toBe(true);
+  vi.resetModules();
+  const again = await import("./page"), b = tab();
+  again.comeBack(b.store, catalog, b.mine);
+  expect(b.mine.versions().map((v) => v.label)).toEqual(["Draft"]);
+});
+
+it("keeps versions here after another tab renames the font", () => {
+  const a = tab();
+  a.space(10); rest();
+  a.mine.setVersions([versionOf(a.store.get(), "Draft", 1)]);
+  const b = tab();
+  b.mine.openLatest();
+  b.store.update((s) => ({ ...s, name: "Elsewhere" }));
+  rest(); a.told();
+  expect(a.mine.versions()[0]?.label).toBe("Draft");
+  a.space(20); rest();
+  expect(a.mine.versions()[0]?.label).toBe("Draft");
+});
+
+it("keeps a new font in a full list after the clock goes back", () => {
+  const link = linkText(startEditing(inter));
+  const entries = Array.from({ length: 100 }, (_, i) => ({ id: String(i), at: Date.now() + 500 - i, name: null, link }));
+  disk.set(KEY, JSON.stringify({ v: 1, entries }));
+  const a = tab();
+  a.space(25); rest();
+  expect(spaces()).toContain(25);
+  expect(kept()).toHaveLength(100);
+});
+
+it("saves the next edit separately after another tab deletes the font", () => {
+  const a = tab();
+  a.space(10); rest();
+  const id = a.mine.currentId();
+  disk.set(KEY, JSON.stringify({ v: 1, entries: [], deleted: [{ id, at: Date.now() + 500 }] }));
+  a.told();
+  a.space(20); rest();
+  expect(spaces()).toEqual([20]);
+  expect(kept()[0]!.id).not.toBe(id);
+});
+
+it("remembers the download characters without replacing a reset design", () => {
+  const a = tab();
+  const choose = () => a.store.update((s) => setSubsetText(setSubset(s, "text"), "QW"));
+  choose(); rest();
+  expect(kept()).toHaveLength(0);
+  a.mine.keep(); rest();
+  const b = tab();
+  b.mine.openLatest();
+  b.store.update((s) => setSubsetText(s, "AB"));
+  b.mine.keep(); rest();
+  expect(openLink(catalog.fonts, kept()[0]!.link).state.settings.subsetText).toBe("AB");
+  b.space(30); rest();
+  b.store.update(resetSettings);
+  b.store.update((s) => setSubsetText(s, "CD"));
+  rest();
+  expect(spaces()).toEqual([30]);
+});
+
+it("deletes only the version with the chosen family name", () => {
+  const a = tab(), v = versionOf(a.store.get(), "Draft", 1);
+  a.mine.setVersions([{ ...v, name: "First" }, { ...v, name: "Second" }]);
+  const list = versionList({ ...a.mine, on: true, stateOf: async () => null }, a.store.get, noop, String);
+  list.render();
+  const rows = (list.el as unknown as Fake).kids[1]!;
+  rows.kids[1]!.kids[1]!.kids[1]!.onclick!();
+  rows.kids[1]!.kids[2]!.kids[1]!.onclick!();
+  expect(a.mine.versions().map((x) => x.name)).toEqual(["Second"]);
+});
+
+it("keeps the suggested name after clearing the only edit", () => {
+  const a = tab();
+  a.store.update((s) => ({ ...s, name: "Custom" }));
+  rest();
+  a.store.update((s) => ({ ...s, name: null }));
+  rest();
+  const b = tab();
+  expect(b.mine.openLatest()).toBe(true);
+  expect(b.store.get().name).toBeNull();
+});
+
+it.each(["gone", null])("leaves a deleted name-only font out on return (entry %s)", async (entry) => {
+  disk.set("fontbend.page", JSON.stringify({ entry, name: "Deleted", link: linkText(startEditing(inter)) }));
+  vi.resetModules();
+  const page = await import("./page"), a = tab();
+  expect(page.comeBack(a.store, catalog, a.mine)).toBe(false);
+  rest();
+  expect(kept()).toHaveLength(0);
+});
+
+it("keeps both visits' edits when leaving before History loads", () => {
+  const a = tab();
+  a.space(10); rest(); a.say("pagehide");
+  const b = tab();
+  b.mine.openLatest(); b.steps.begin();
+  b.space(20); b.say("pagehide");
+  const c = tab();
+  c.mine.openLatest(); c.steps.begin(); c.steps.bring(catalog.fonts);
+  expect(c.at).toBe(20);
+  c.steps.undo.click();
+  expect(c.at).toBe(10);
+  c.steps.undo.click();
+  expect(c.at).toBe(0);
+});
+
+it("saves History when space returns without another edit", () => {
+  const a = tab();
+  a.space(10);
+  full.add("fontbend.history");
+  a.say("visibilitychange");
+  full.clear();
+  a.say("pagehide");
+  const b = tab();
+  b.mine.openLatest(); b.steps.begin(); b.steps.bring(catalog.fonts);
+  expect(b.at).toBe(10);
+  b.steps.undo.click();
+  expect(b.at).toBe(0);
+});
+
+it("keeps both version lists when another tab saves during a language change", async () => {
+  const a = tab(), page = await import("./page");
+  a.space(10); rest();
+  a.mine.setVersions([versionOf(a.store.get(), "Here", 1)]);
+  page.carryPage(a.store, a.mine, {});
+  const b = tab();
+  b.mine.openLatest();
+  b.mine.setVersions([versionOf(b.store.get(), "There", 2)]);
+  vi.resetModules();
+  const again = await import("./page"), c = tab();
+  again.comeBack(c.store, catalog, c.mine);
+  expect(c.mine.versions()[0]?.label).toBe("Here");
+  expect(c.mine.openId(b.mine.currentId()!)).toBe(true);
+  expect(c.mine.versions()[0]?.label).toBe("There");
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gridStep } from "./dom";
+import main from "../main.ts?raw";
 import preview from "./preview.ts?raw";
 import letterList from "./letterList.ts?raw";
 import live from "./live.ts?raw";
@@ -18,6 +19,11 @@ describe("a grid's arrow keys", () => {
 });
 
 describe("keyboard and screen reader reach", () => {
+  it("blocks the sidebar only behind the full-screen phone welcome", () => {
+    expect(main).toContain("strip.inert = welcome.open() && phone.matches");
+    expect(main).toContain('phone.addEventListener("change", syncStrip)');
+  });
+
   it("puts the preview text in the Tab order", () => {
     expect(preview).toMatch(/main\.tabIndex\s*=\s*0/);
   });

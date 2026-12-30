@@ -4,6 +4,7 @@ import type { CatalogFont } from "../core/catalog";
 import { UNSEEN } from "../core/cellWord";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { axisValue, drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
+import { guideNames, previewSize } from "./previewLayout";
 import { afterPause } from "./pause";
 import { withAccented } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
@@ -58,8 +59,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     ...SAMPLE_IDS.map((id) => h("option", { value: id }, t(`sample.${id}`))));
   const sizeSelect = h("select", { class: "select", "aria-label": t("preview.size"), onchange: () => store.update((s) => ({ ...s, size: Number(sizeSelect.value) || null })) },
     ...SIZES.map((px) => h("option", { value: px }, t("preview.px", { n: px }))));
-  // On a phone, Auto draws the line as large as its words fit.
-  const fitted = h("option", { value: "" }, t("closeUp.auto")), narrowScreen = window.matchMedia("(max-width: 760px)");
+  // Phones and tablets start in Auto. A selected size survives a change in layout.
+  const fitted = h("option", { value: "" }, t("closeUp.auto")), compact = window.matchMedia("(max-width: 1024px)");
   sizeSelect.prepend(fitted);
 
   // Drawn by the page, a list's field is only as wide as its choice: it keeps the room of its longest, so nothing beside it moves.
@@ -396,14 +397,15 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     } }) as HTMLInputElement;
   // The sample and the Draw view read them from the canvas.
   const showGuides = () => { document.documentElement.style.setProperty("--guides", String(opacity / 100)); document.documentElement.toggleAttribute("data-no-names", !named); };
-  // The line names have a switch of their own beside the slider, kept between visits too (design 20.12). On a phone they
-  // start off: the text fills the line, and the names behind it can't be read (design 27.12).
   const NAMES_KEY = "fontbend.guideNames";
-  let named = (() => { try { const kept = localStorage.getItem(NAMES_KEY); if (kept) return kept === "on"; } catch { /* nothing is kept */ } return !matchMedia("(max-width: 760px)").matches; })();
+  let savedNames: string | null = null;
+  try { savedNames = localStorage.getItem(NAMES_KEY); } catch { /* use the screen default */ }
+  let named = guideNames(savedNames, compact.matches);
   const namesInput = h("input", { type: "checkbox", onchange: () => {
     named = namesInput.checked;
     showGuides();
-    try { localStorage.setItem(NAMES_KEY, named ? "on" : "off"); } catch { /* kept until the page closes */ }
+    savedNames = named ? "on" : "off";
+    try { localStorage.setItem(NAMES_KEY, savedNames); } catch { /* kept until the page closes */ }
     drawGuides();
   } }) as HTMLInputElement;
   namesInput.checked = named;
@@ -442,7 +444,10 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     heights.set(font.id, null);
     stretchedFont(font).then((b) => { const own = heightsOf(new Uint8Array(b)); heights.set(font.id, own && withDrawn(own, font.axes)); drawGuides(); }, () => { /* no guides for a font that would not stretch */ });
   };
-  const mainRow = h("div", { class: "row is-main-row" }, mainSize, main, guides, ghost, ghostDefs);
+  // A min-content line measures the longest word in the current face, even after the visible line shrinks.
+  const measure = h("span", { class: "line measure-word" });
+  const probe = h("div", { class: "word-probe", "aria-hidden": "true" }, measure);
+  const mainRow = h("div", { class: "row is-main-row" }, mainSize, main, guides, ghost, ghostDefs, probe);
   dragGuides(mainRow, main, store, () => drawnGuides, (key, held) => { heldLine = { key, held }; drawGuides(); });
 
   const sample = h("div", { class: "sample" },
@@ -467,6 +472,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     const s = store.get();
     const text = lineText();
     if (document.activeElement !== main && main.textContent !== text) main.textContent = text;
+    measure.textContent = text;
     for (const line of waterfall) line.textContent = text;
     paragraph.textContent = SAMPLES[s.sample].paragraph;
     source.textContent = SAMPLES[s.sample].source;
@@ -480,18 +486,27 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   };
   // Two lines of 96 px need 211 px under the bars (214 px, and the fixed slider strip's 127 px up to 760 px wide).
   const shortWindow = window.matchMedia("(max-width: 760px) and (max-height: 551px), (min-width: 761px) and (max-height: 375px)");
-  const fillSize = () => {
-    const size = sizeFor(store.get().size, shortWindow.matches);
+  const fitMain = () => {
+    const chosen = store.get().size, base = sizeFor(null, shortWindow.matches);
+    const size = previewSize(chosen, base, main.clientWidth, measure.scrollWidth);
     main.style.setProperty("--size", `${size}px`);
-    const auto = store.get().size === null && narrowScreen.matches;
+  };
+  const fillSize = () => {
+    const chosen = store.get().size, auto = chosen === null && compact.matches;
     main.classList.toggle("is-fitted", auto);
-    fitted.hidden = fitted.disabled = !narrowScreen.matches;
-    sizeSelect.value = auto ? "" : String(size);
+    probe.hidden = !auto;
+    measure.style.fontSize = `${sizeFor(null, shortWindow.matches)}px`;
+    fitted.hidden = fitted.disabled = !compact.matches;
+    sizeSelect.value = auto ? "" : String(sizeFor(chosen, shortWindow.matches));
+    fitMain();
     showSize();
     fitCompare();
   };
   // On a phone Auto draws the line smaller (styles.css); the number says what shows.
   const showSize = () => { sizeNumber.textContent = String(Math.round(parseFloat(getComputedStyle(main).fontSize)) || sizeFor(store.get().size, shortWindow.matches)); };
+  const fit = new ResizeObserver(fitMain);
+  fit.observe(probe);
+  fit.observe(measure);
   new ResizeObserver(showSize).observe(mainRow);
   // Each new axis value makes the browser lay out every line again, once per size: about 13 ms
   // for the whole sample against 5 ms for the main line (measured 22.11 on Roboto Flex and Fraunces).
@@ -660,7 +675,13 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   }
 
   fillText(); fillSize(); fillAxes(true); show(); fillEffect();
-  for (const q of [shortWindow, narrowScreen]) q.addEventListener("change", fillSize);
+  shortWindow.addEventListener("change", fillSize);
+  compact.addEventListener("change", () => {
+    named = namesInput.checked = guideNames(savedNames, compact.matches);
+    showGuides();
+    fillSize();
+    drawGuides();
+  });
   store.subscribe((now, before) => {
     if (now.font !== before.font) show();
     if (now.sample !== before.sample || now.text !== before.text) {

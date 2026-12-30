@@ -170,7 +170,7 @@ const adjust = adjustPanel(covered, catalog);
 watchKeys();
 // Theme and language sit at the strip's foot; on a phone, beside the drawer's tabs, on the first screen (design S8 V5).
 const theme = themeMenu(), language = languageMenu(store, mine, () => welcome.open());
-// The start screen covers all but the strip, so the page under it takes no keys; a tab of the strip leaves it.
+// On desktop the strip stays visible beside Start. On phones Start covers it too.
 const shelf = footShelf(live.button, storeButton()), column = h("div", { class: "drawer-column" });
 const welcome = startScreen({
   // With the keyboard, on into the search; a finger or a mouse gets no keyboard or cursor it did not ask for.
@@ -197,7 +197,10 @@ const welcome = startScreen({
   else if (tool === "scripts") unfoldPanel(), void adjust.openScripts().then((why) => { if (why) opener.tell(font.local!.fileName, t(`scripts.${why}`)); });
   else dl.openAt(tool);
   // The toolbar is in another place on a phone, and the window may change its size meanwhile.
-}), (on) => { for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .toolbar, .workspace > :not(.strip, .welcome)")) el.inert = on; });
+}), (on) => {
+  syncStrip();
+  for (const el of document.querySelectorAll<HTMLElement>(".skip-link, .toolbar, .workspace > :not(.strip, .welcome)")) el.inert = on;
+});
 tabs.bar.addEventListener("click", (e) => {
   const tab = (e.target as Element).closest(".drawer-tab");
   if (!tab || !welcome.open()) return;
@@ -213,6 +216,9 @@ dropFiles(welcome.el, (file) => {
 const foot = h("div", { class: "drawer-foot" }, welcome.button, helpMenu(), theme, language), tools = h("div", { class: "drawer-tools" });
 // The narrowest phones need Theme's room for the open tab's word, so it stays at the foot there.
 const phone = matchMedia("(max-width: 760px)"), small = matchMedia("(max-width: 380px)");
+const strip = h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot);
+const syncStrip = () => { strip.inert = welcome.open() && phone.matches; };
+phone.addEventListener("change", syncStrip);
 const place = () => {
   (phone.matches && !small.matches ? tools : foot).append(theme);
   (phone.matches ? tools : foot).append(language);
@@ -251,7 +257,7 @@ column.append(h("div", { class: "drawer-title" }, tabs.title), mine.view, fonts,
 document.getElementById("app")!.replaceChildren(
   skipLink(() => { unfoldPanel(); adjust.focusSliders(); }),
   h("div", { class: "workspace" },
-    h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
+    strip,
     column,
     bar, h("footer", { class: "status-bar" }, status, rightsSign(store)), canvas, adjust.el, panel, welcome.el),
   dl.panel,

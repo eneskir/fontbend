@@ -818,8 +818,12 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .guide.is-near { border-top: 1px solid var(--ink); }
 .is-main-row.is-on-line, .is-main-row.is-on-line > .line { cursor: ns-resize; }
 .guide-name { position: absolute; right: 0; color: var(--ink-muted); font-family: var(--mono); font-variation-settings: normal; font-feature-settings: normal; letter-spacing: normal; line-height: 16px; white-space: nowrap; padding-left: 6px; background: var(--paper); } /* over the lines, under the text */
-/* Words stay whole, as the font draws them; a word wider than the stage scrolls it sideways.
-   Stated outright: an editable line breaks words by default. */
+/* Keep the measuring line out of the scroll area and the keyboard selection. */
+.word-probe { position: absolute; inset: 0 0 auto; height: 0; visibility: hidden; overflow: clip; user-select: none; }
+.measure-word { display: block; width: min-content; white-space: pre-wrap; }
+@media (max-width: 1024px) {
+  .sample > .row > .line, .sample > .row .paragraph { overflow-wrap: anywhere; }
+}
 /* Spacing in em is set on each line, so it follows that line's size rather than the sample's. */
 .line, .paragraph { letter-spacing: var(--tracking, normal); word-spacing: var(--word-spacing, normal); }
 .line { line-height: var(--leading, 1.2); overflow-wrap: normal; }
@@ -1330,7 +1334,7 @@ label.file:has(:disabled) { cursor: default; }
   .rights-sign { height: var(--control); }
   /* The first line whole, down to its descenders, in what is left beside the open list or settings. */
   #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .stage { padding-top: 4px; }
-  #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .line.is-main { font-size: min(var(--size), 14vw, calc((var(--peek) - 72px) / var(--leading, 1.1))); }
+  #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .line.is-main.is-fitted { font-size: min(var(--size), 14vw, calc((var(--peek) - 72px) / var(--leading, 1.1))); }
   .slider-more[aria-expanded="true"] { color: var(--ink); background: var(--paper); }
   .foot-button { min-width: var(--control); justify-content: center; }
   /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */

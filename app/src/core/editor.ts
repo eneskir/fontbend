@@ -102,8 +102,8 @@ export function setMix(state: EditorState, char: string, from: string | null, fo
   if (!MIXABLE.test(char) || (state.settings.mix[char] ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
   const { [char]: _old, ...rest } = state.settings.mix;
   const mix = from === null ? rest : { ...rest, [char]: from };
-  const { [char]: _missing, ...missingMix } = state.settings.missingMix ?? {};
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings), settings: { ...state.settings, mix, missingMix } };
+  const { missingMix: before = {}, ...settings } = state.settings, { [char]: _missing, ...missingMix } = before;
+  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings), settings: { ...settings, mix, ...(Object.keys(missingMix).length && { missingMix }) } };
 }
 
 /** The font's own italic on or off, its mixed letters kept; nothing for a font without an italic file. */

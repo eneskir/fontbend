@@ -30,9 +30,10 @@ const UNPACKED_MAX = 30 * 1024 * 1024;
 /**
  * "ofl": SIL OFL 1.1, so the license travels with the made font. "reserved": OFL 1.1 with a
  * Reserved Font Name, which a changed font may not carry. "own": drawn in Fontbend from nothing, so it has
- * no other maker. "free": MIT-0, as Fontbend's own fonts have, so anyone may change it and sell it. "unknown": anything else.
+ * no other maker. "free": MIT-0, as Fontbend's own fonts have, so anyone may change it and sell it. "personal": its file
+ * says personal use only. "unknown": anything else.
  */
-export type License = "ofl" | "reserved" | "own" | "free" | "unknown";
+export type License = "ofl" | "reserved" | "own" | "free" | "personal" | "unknown";
 
 export type OpenedFile = {
   /** The font as a plain TrueType file: unpacked from WOFF or WOFF2, PostScript outlines turned into TrueType ones (core/cff). */
@@ -171,7 +172,7 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
         glyphs: view(tables.get("maxp")!).getUint16(4),
         axes,
         weight: weightAxis(bytes),
-        license: licenseOf(copyright, `${nameText(names, 13)} ${nameText(names, 14)}`),
+        license: licenseOf(copyright, `${nameText(names, 13)} ${nameText(names, 14)}`, nameText(names, 10)),
         bold: (selection & 0x20) !== 0,
         italic: (selection & 0x01) !== 0,
       },
@@ -181,12 +182,19 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
   }
 }
 
-/** The license a font declares in its copyright (name 0) and license description and URL (names 13, 14). */
-export function licenseOf(copyright: string, license: string): License {
+const PERSONAL = /\bpersonal[\s-]+(use|usage|purposes?|projects?)\b|\bnon[\s-]?commercial\b|\bnot (free )?for commercial\b|\bby-nc\b/i;
+/** Allows both, so the word "personal" sets no limit. */
+const BOTH = /\bpersonal(\s+use)?\s*(and|or|&|\/|,|as well as)\s*(for\s+)?commercial\b|\bcommercial(\s+use)?\s*(and|or|&|\/|,|as well as)\s*(for\s+)?personal\b/i;
+
+/** The license a font declares in its copyright (name 0) and license description and URL (names 13, 14); a limit to personal use is often only in its description (name 10). */
+export function licenseOf(copyright: string, license: string, description = ""): License {
   const ofl = /SIL Open Font License,?\s*(Version\s*|v\.?\s*)?1\.1/i.test(license) || /openfontlicense\.org|scripts\.sil\.org\/OFL/i.test(license);
   const reserved = /reserved\s+font\s+names?/i.test(`${copyright} ${license}`);
   if (!ofl && !license.trim() && MADE_LINE.test(copyright)) return "own";
-  return ofl ? (reserved ? "reserved" : "ofl") : FREE.test(license) ? "free" : "unknown";
+  if (ofl) return reserved ? "reserved" : "ofl";
+  if (FREE.test(license)) return "free";
+  const said = `${copyright} ${license} ${description}`;
+  return PERSONAL.test(said) && !BOTH.test(said) ? "personal" : "unknown";
 }
 
 /** A name in English where the font has one, else in any language it has. */

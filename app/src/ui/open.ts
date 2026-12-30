@@ -63,7 +63,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     const open = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => finish(read, then) }, t("open.open"));
     say(read.fileName, true,
       h("div", { class: "open-question" }, h("p", { class: "label" }, t("open.question")),
-        h("p", { class: "meta" }, t("open.questionBody", { file: read.fileName }))),
+        h("p", { class: "meta" }, t(read.file.license === "personal" ? "open.questionPersonal" : "open.questionBody", { file: read.fileName }))),
       h("label", { class: "open-allowed" }, allowed, t("open.allowed")),
       open, chooseButton(t("open.chooseAnother"), false));
   };
@@ -99,7 +99,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     const read = await readFile(file);
     if (id !== job) return;
     if (!read.ok) failed(read.problem, read.fileName);
-    else if (read.file.license === "unknown") ask(read, then);
+    else if (["unknown", "personal"].includes(read.file.license)) ask(read, then);
     else finish(read, then);
   };
   const openFolder = async (folder: FileSystemDirectoryEntry) => {

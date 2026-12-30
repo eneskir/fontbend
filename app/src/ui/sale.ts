@@ -1,10 +1,11 @@
 import type { Catalog, CatalogFont } from "../core/catalog";
-import { saleOf } from "../core/download";
+import { rightsOf, saleOf, type Rights } from "../core/download";
 import { sellable } from "../core/twins";
 import { t } from "../i18n";
 import type { Store } from "../store";
 import { h } from "./dom";
 import { cellLetters } from "./fontList";
+import { menuButton } from "./menu";
 
 /** The outline of an own font's "Ag": the first of them have it in the list, the rest in a file of their own. */
 const cellOf = async (font: CatalogFont): Promise<SVGElement> => {
@@ -13,12 +14,21 @@ const cellOf = async (font: CatalogFont): Promise<SVGElement> => {
   return cellLetters(width, path);
 };
 
-const kindOf = (font: CatalogFont) => { const sale = saleOf(font); return sale.may ? "yes" : sale.why === "ofl" ? "no" : "ask"; };
+const kindOf = (font: CatalogFont) => { const sale = saleOf(font); return sale.may ? "yes" : sale.why === "ofl" || sale.why === "personal" ? "no" : "ask"; };
 
-/** The same in a few words beside the status line, from the moment a font is chosen; it opens Download, which says why. */
-export function saleSign(store: Store, open: () => void): HTMLElement {
-  const word = h("span", {}), el = h("button", { class: "sale-sign", type: "button", onclick: open }, h("span", { class: "icon icon-money", "aria-hidden": "true" }), word);
-  const show = () => { const kind = kindOf(store.get().font); el.dataset.sale = kind; word.textContent = t(kind === "ask" ? "sale.askShort" : `sale.${kind}`); };
+const RIGHTS: readonly Rights[] = ["yours", "free", "personal", "ask"];
+const rightsIcon = (rights: Rights) => h("span", { class: `icon ${rights === "ask" ? "icon-question" : "icon-scales"}`, "data-rights": rights, "aria-hidden": "true" });
+
+/** What the font may be used for, beside the status line from the moment it is chosen. It opens a small window that says what each sign means. */
+export function rightsSign(store: Store): HTMLElement {
+  const face = h("span", { class: "rights-face" });
+  const rows = RIGHTS.map((r) => h("li", { class: "rights-row" }, rightsIcon(r), h("div", {}, h("p", { class: "label" }, t(`rights.${r}`)), h("p", { class: "meta" }, t(`rights.${r}Text`)))));
+  const el = menuButton("rights-menu", t("rights.title"), [face], [h("p", { class: "meta menu-legend" }, t("rights.title")), h("ul", { class: "rights-list" }, ...rows)], "rights-sign");
+  const show = () => {
+    const now = rightsOf(store.get().font);
+    face.replaceChildren(rightsIcon(now), h("span", {}, t(`rights.${now}`)));
+    rows.forEach((row, i) => { if (RIGHTS[i] === now) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current"); });
+  };
   show();
   store.subscribe((now, before) => { if (now.font !== before.font) show(); });
   return el;

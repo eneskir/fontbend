@@ -1231,10 +1231,20 @@ label.file:has(:disabled) { cursor: default; }
 .progress-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--ink); animation: progress 1.6s ease-in-out infinite alternate; }
 @keyframes progress { to { transform: translateX(150%); } }
 /* Whether the font may be sold (ui/sale): a banknote in green or red over the Download button, and a font like it that may. */
-.sale-sign { display: inline-flex; flex: none; align-items: center; gap: 8px; height: var(--small); margin-right: -8px; padding: 0 8px; border-radius: var(--radius); color: var(--ink-muted); font-size: 12px; line-height: 18px; }
-.sale-sign:is(:hover, :focus-visible) { background: var(--hover); color: var(--ink); }
-.sale-sign[data-sale="yes"] > .icon { background: var(--green); }
-.sale-sign[data-sale="no"] > .icon { background: var(--red); }
+.rights-sign { display: inline-flex; flex: none; align-items: center; height: var(--small); margin-right: -8px; padding: 0 8px; border-radius: var(--radius); color: var(--ink-muted); font-size: 12px; line-height: 18px; }
+.rights-sign:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--hover); color: var(--ink); }
+.rights-face { display: inline-flex; align-items: center; gap: 8px; }
+.icon[data-rights] { background: var(--ink-muted); }
+.icon[data-rights="yours"] { background: var(--green); }
+.icon[data-rights="personal"] { background: var(--red); }
+#rights-menu { width: min(320px, calc(100vw - 16px)); overflow-y: auto; }
+.rights-list { margin: 0; padding: 0; list-style: none; }
+.rights-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; padding: 8px; border-radius: var(--radius); }
+.rights-row > .icon { margin-top: 2px; }
+.rights-row .meta { text-wrap: balance; }
+.rights-row[aria-current] { background: var(--hover); }
+.icon-scales { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5v12 M4.5 13.75h7 M2.5 4h11 M3.75 4L1.6 9.25h4.3z M12.25 4L10.1 9.25h4.3z' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.icon-question { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M6 6.5a2 2 0 1 1 2.9 1.75c-.6.3-.9.65-.9 1.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='11.5' r='.9' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat; }
 .sale { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; }
 .sale > .icon { margin-top: 2px; background: var(--ink-muted); }
 .sale[data-sale="yes"] > .icon { background: var(--green); }
@@ -1309,7 +1319,7 @@ label.file:has(:disabled) { cursor: default; }
   #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .banner:not(.is-damaged) { display: none; }
   /* The sign first, at the right; where it leaves the hint no room, the hint drops out of sight. A warning takes a line of its own. */
   .status-bar { flex-flow: row-reverse wrap; height: var(--control); overflow: hidden; }
-  .status-bar > .sale-sign { order: -1; }
+  .rights-sign { order: -1; }
   .status-bar:has(.is-warning), #app:has(.canvas.is-failed) .status-bar { height: auto; }
   .status-bar .status-row { flex-basis: 96px; }
   .status-bar .status-row:has(.is-warning) { flex-basis: 180px; }
@@ -1317,7 +1327,7 @@ label.file:has(:disabled) { cursor: default; }
   /* What is wrong is read whole; the hint gives way to it. */
   .status.is-warning > .status-result { display: none; }
   #app:has(.canvas.is-failed) .status-bar .status { white-space: normal; }
-  .sale-sign { height: var(--control); }
+  .rights-sign { height: var(--control); }
   /* The first line whole, down to its descenders, in what is left beside the open list or settings. */
   #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .stage { padding-top: 4px; }
   #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .line.is-main { font-size: min(var(--size), 14vw, calc((var(--peek) - 72px) / var(--leading, 1.1))); }

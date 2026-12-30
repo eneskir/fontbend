@@ -162,7 +162,9 @@ export function joined(text: string, own: (c: string) => Own | null): Drawn | nu
         return minus(mid(a.b, a.t), mid(b.b, b.t));
       };
       // Slashes lean past each other's box, so theirs is a share of the cell; the others keep half the room between them, and never less than a stroke.
-      const slashes = text === "//", stroke = times(minus(reach(own("-")!.drawn).t, reach(own("-")!.drawn).b), 0.8);
+      const slashes = text === "//", bar = own("-");
+      const bounds = bar?.drawn.length ? reach(bar.drawn) : null;
+      const stroke = bounds ? times(minus(bounds.t, bounds.b), 0.8) : times(wide, 0.096);
       const closer = chars.slice(1).map((_, i): V => (slashes ? times(wide, 0.24) : every((a, b, s) => { const room = b - a; return Math.max(0, room - Math.max(room * 0.45, s)); }, right(i), left(i + 1), stroke)));
       const total = closer.reduce((a, b) => plus(a, b), zero);
       let gone = times(total, 0.5);

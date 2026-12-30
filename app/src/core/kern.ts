@@ -6,7 +6,8 @@
  * variations, so the pair moves by the same amount at every axis value.
  */
 import { glyphMap } from "./cmap";
-import { addLookup, EMPTY, readGsub, substitutes, writeGsub } from "./gsub";
+import { addLookup, EMPTY, readGsub, readLigatures, substitutes, writeGsub } from "./gsub";
+import { marks } from "./spacing";
 import { addStore, type Moves } from "./seed";
 import { readTables, view, writeFont } from "./sfnt";
 
@@ -134,6 +135,7 @@ export function pairSubtables(pairs: ReadonlyMap<number, ReadonlyMap<number, num
 
 /** `font` with the pairs in `kerns` moved; pairs with a character the font lacks are left out. */
 export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
+  if (!Object.keys(kerns).length) return font;
   const tables = readTables(font);
   const cmap = tables.get("cmap"), head = tables.get("head");
   if (!cmap || !head) throw new Error("kernLetters: no cmap or head table");
@@ -147,15 +149,35 @@ export function kernLetters(font: Uint8Array, kerns: Kerns): Uint8Array {
     seen.set(c, all);
     return all;
   };
-  const pairs = new Map<number, Map<number, number>>();
+  const starts = new Map<number, number[]>(), ends = new Map<number, number[]>();
+  if (gsub) {
+    const v = view(gsub.bytes);
+    for (const i of new Set(gsub.features.filter((f) => f.tag === "liga" || f.tag === "clig").flatMap((f) => f.lookups))) {
+      const l = gsub.lookups[i];
+      if (l?.type !== 4 || !("at" in l)) continue;
+      for (const at of l.at) for (const { parts, glyph } of readLigatures(v, at)) {
+        const first = parts[0]!, last = parts.at(-1)!;
+        starts.set(first, [...(starts.get(first) ?? []), glyph]);
+        ends.set(last, [...(ends.get(last) ?? []), glyph]);
+      }
+    }
+  }
+  const edge = (ids: readonly number[], joins: Map<number, number[]>) => [...ids, ...ids.flatMap((id) => joins.get(id) ?? [])];
+  const mark = marks(tables.get("GDEF"));
+  const pairs = new Map<number, Map<number, number>>(), explicit = new Map<number, Map<number, number>>();
   for (const [pair, room] of Object.entries(kerns)) {
     const [a, b] = pairChars(pair) ?? [];
     const units = Math.round((room * em) / 1000);
     if (!a || !b || !units) continue;
-    const seconds = forms(b);
-    for (const first of forms(a)) for (const second of seconds) pairs.set(first, (pairs.get(first) ?? new Map()).set(second, units));
+    const left = forms(a), right = forms(b), seconds = edge(right, starts);
+    for (const first of edge(left, ends)) for (const second of seconds) {
+      const into = mark.has(first) || mark.has(second) ? explicit : pairs;
+      if (into.get(first)?.has(second) && (!left.includes(first) || !right.includes(second))) continue;
+      into.set(first, (into.get(first) ?? new Map()).set(second, units));
+    }
   }
-  return pairs.size ? addPairs(font, pairSubtables(pairs)) : font;
+  const withMarks = explicit.size ? addPairs(font, pairSubtables(explicit)) : font;
+  return pairs.size ? addPairs(withMarks, pairSubtables(pairs), null, mark.size > 0) : withMarks;
 }
 
 /** The pairs of a font that keeps them in a kern table alone, as old TrueType fonts do: first glyph, second glyph, room. Of its tables, the plain lists. */
@@ -186,13 +208,13 @@ export function hasPairs(font: Uint8Array): boolean {
 }
 
 /** `font` with `data` (PairPos subtables) as one more lookup of its kern feature. `moves`: how those pairs move with its axes. */
-export function addPairs(font: Uint8Array, data: readonly Uint8Array[], moves: Moves | null = null): Uint8Array {
+export function addPairs(font: Uint8Array, data: readonly Uint8Array[], moves: Moves | null = null, ignoreMarks = false): Uint8Array {
   const tables = readTables(font), old = tables.get("GPOS");
   const from = old ? readGsub(old, GPOS_EXTENSION) : EMPTY, before = oldPairs(tables);
   // Programs leave a kern table unread once GPOS has pairs, so the old ones come along.
   const g = before.size ? addLookup(from, "kern", { type: PAIR, flag: 0, markSet: null, data: pairSubtables(before) }) : from;
   const out = new Map(tables);
-  out.set("GPOS", writeGsub(addLookup(g, "kern", { type: PAIR, flag: 0, markSet: null, data }), GPOS_EXTENSION));
+  out.set("GPOS", writeGsub(addLookup(g, "kern", { type: PAIR, flag: ignoreMarks ? 8 : 0, markSet: null, data }), GPOS_EXTENSION));
   addStore(out, moves);
   return writeFont(font, out);
 }

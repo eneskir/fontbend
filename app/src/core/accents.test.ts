@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { accentOf, followAccents } from "./accents";
 import { drawLetters } from "./draw";
+import { lettersOf } from "./letters";
 import { catalogFiles, checksumOk, inter } from "./fixtures";
 import type { Glyph } from "./glyf";
 import { readTables, view } from "./sfnt";
@@ -23,6 +24,15 @@ const wghtMax = (font: Uint8Array) => {
 };
 
 describe("Accented letters", () => {
+  it("widens ấ with a but leaves my ầ alone", () => {
+    const font = drawLetters(inter, { a: { ...RING, advance: 1200 }, "ầ": RING });
+    const made = followAccents(font, new Set(["a", "ầ"]), undefined, inter);
+    const letter = lettersOf(made);
+    expect(letter("ấ", {})!.advance).toBeCloseTo(1200, 0);
+    expect(top(at(made, "ấ").points)).toBeGreaterThan(top(at(made, "â").points));
+    expect(at(made, "ầ")).toEqual(at(font, "ầ"));
+  });
+
   it("decompose into a letter and one accent, an accent above i on the dotless i", () => {
     expect(accentOf("ç")).toEqual({ base: "c", mark: 0x327 });
     expect(accentOf("İ")).toEqual({ base: "I", mark: 0x307 });

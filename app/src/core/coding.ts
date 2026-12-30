@@ -10,7 +10,7 @@ import { writeCmap } from "./draw";
 import { every, masters, reach, type Drawn, type Own, type V } from "./everywhere";
 import { outline } from "./glyf";
 import { glyphNames } from "./glyphNames";
-import { addLookup, coverage, EMPTY, readGsub, writeGsub, writeSingles, type Gsub, type Lookup } from "./gsub";
+import { addLookup, coverage, EMPTY, filterJoins, readGsub, writeGsub, writeSingles, type Gsub, type Lookup } from "./gsub";
 import { widenGvar, type Written } from "./gvar";
 import { moreGlyphs } from "./moreGlyphs";
 import { advanceOffset, fvarTags, writeGlyphs } from "./newaxes";
@@ -55,7 +55,8 @@ export function codingOffers(font: Uint8Array): { readonly zero: boolean; readon
 export function codingFont(font: Uint8Array, coding: Coding): Uint8Array {
   const { tables, map } = tablesOf(font), gvar = tables.get("gvar"), names = glyphNames(tables);
   const gidOf = (c: string) => map.get(codeOf(c));
-  const { read, same, written } = masters(tables, [...`${DRAWN_FROM}0`].flatMap((c) => gidOf(c) ?? []));
+  const fallback = coding.terminal && gidOf("=") === undefined && gidOf("-") === undefined ? "iW" : "";
+  const { read, same, written } = masters(tables, [...`${DRAWN_FROM}0${fallback}`].flatMap((c) => gidOf(c) ?? []));
   const known = new Map<string, Own | null>();
   const own = (c: string): Own | null => {
     if (!known.has(c)) { const g = gidOf(c); known.set(c, g === undefined ? null : read(g)); }
@@ -75,7 +76,7 @@ export function codingFont(font: Uint8Array, coding: Coding): Uint8Array {
     signs.push({ text, gid: add(`${names[gidOf(last)!]!}.join${signs.length + 1}`, drawn, own(last)!.advance) });
   }
   if (coding.terminal) {
-    const hhea = view(tables.get("hhea")!), gap = hhea.getInt16(8) / 2, bar = own("-"), about = bar?.drawn.length ? reach(bar.drawn) : null, wide = own("=")?.advance ?? bar?.advance;
+    const hhea = view(tables.get("hhea")!), gap = hhea.getInt16(8) / 2, bar = own("-"), about = bar?.drawn.length ? reach(bar.drawn) : null, wide = own("=")?.advance ?? bar?.advance ?? own("i")?.advance ?? own("W")?.advance;
     if (wide) {
       const cell = { wide, foot: same(hhea.getInt16(6) - gap), top: same(hhea.getInt16(4) + gap), thick: about ? every((t, b) => t - b, about.t, about.b) : every((w) => w * 0.12, wide) };
       for (const code of TERMINAL_CODES) {
@@ -126,8 +127,17 @@ const JOINING = new Set(["calt", "liga", "clig"]);
 /** `g` with the rule that joins `signs`, and without the font's own. */
 function joining(g: Gsub, signs: readonly { readonly text: string; readonly gid: number }[], blanks: ReadonlyMap<string, number>, gid: (c: string) => number, map: ReadonlyMap<number, number>): Gsub {
   const marks = new Set([...map].flatMap(([c, to]) => (c > 0x20 && c < 0x7f && !/[\p{L}\p{N}]/u.test(String.fromCodePoint(c)) ? [to] : []))), v = view(g.bytes);
-  const code = new Set(g.lookups.flatMap((l, i) => (first(v, l).some((x) => marks.has(x)) ? [i] : [])));
-  const rest: Gsub = { ...g, features: g.features.map((f) => (JOINING.has(f.tag) ? { ...f, lookups: f.lookups.filter((l) => !code.has(l)) } : f)) };
+  const lookups = [...g.lookups], shared = new Set(g.features.filter((f) => !JOINING.has(f.tag)).flatMap((f) => f.lookups));
+  const code = new Map<number, number[]>();
+  for (const i of new Set(g.features.filter((f) => JOINING.has(f.tag)).flatMap((f) => f.lookups))) {
+    const l = g.lookups[i]!;
+    if (!first(v, l).some((x) => marks.has(x))) continue;
+    const kept = l.type === 4 ? filterJoins(v, l, (parts) => !parts.every((id) => marks.has(id))) : null;
+    if (!kept) code.set(i, []);
+    else if (kept !== l && shared.has(i)) code.set(i, [lookups.push(kept) - 1]);
+    else lookups[i] = kept;
+  }
+  const rest: Gsub = { ...g, lookups, features: g.features.map((f) => JOINING.has(f.tag) ? { ...f, lookups: f.lookups.flatMap((i) => code.get(i) ?? [i]) } : f) };
   if (!signs.length) return rest;
 
   // The swaps the rule calls: characters into blanks, and the last ones into the joined signs, as few lookups as the signs that end alike need.

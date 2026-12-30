@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { glyphMap } from "./cmap";
 import { blankFont } from "./blank";
 import { drawLetters, withXHeight, writeCmap, drawingsKey, drawingsText, readDrawings } from "./draw";
-import { catalogFiles } from "./fixtures";
+import { catalogFiles, inter, recursive, shaper } from "./fixtures";
 import { glyphData } from "./glyf";
+import { addLookup, readGsub, swapped, writeGsub, writeSingles } from "./gsub";
 import { KITS } from "./kit";
 import { wholeAlphabet } from "./kitExtras";
 import { advanceOffset } from "./newaxes";
@@ -29,6 +30,37 @@ function boxes(bytes: Uint8Array): { said: number[]; real: number[] } {
 }
 
 describe("the user's drawings as letters", () => {
+  it("moves the acute with my q", async () => {
+    const acute = async (font: Uint8Array) => {
+      const row = (await shaper(font))("q\u0301", "en").split(" ");
+      return Number(row[0]!.split("@")[1]!.split(",")[0]) + Number(row[1]!.split(",")[1]);
+    };
+    const t = readTables(inter), q = view(glyphData(t, glyphMap(t.get("cmap")!).get(113)!)!);
+    const center = (q.getInt16(2) + q.getInt16(6)) / 2, old = await acute(inter);
+    for (const x of [Math.round(center * 1000 / 2048), 900]) {
+      const font = drawLetters(inter, { q: { d: `M${x - 100} 0L${x - 100} 700L${x + 100} 700L${x + 100} 0Z`, advance: 1200 } });
+      expect(Math.abs((await acute(font)) - old - (x * 2.048 - center))).toBeLessThan(2);
+    }
+  });
+
+  it("draws my q in a font whose accent places are damaged", () => {
+    const t = readTables(inter), g = readGsub(t.get("GPOS")!, 9), gpos = t.get("GPOS")!.slice();
+    for (const l of g.lookups) if (l.type === 4 && "at" in l) for (const at of l.at) view(gpos).setUint16(at, 9);
+    t.set("GPOS", gpos);
+    const made = readTables(drawLetters(writeFont(inter, t), { q: { ...star, advance: 1200 } }));
+    expect(made.get("GPOS")).toEqual(gpos);
+  });
+
+  it("keeps my a when slanted and still offers the other a", async () => {
+    const t = readTables(recursive), g = readGsub(t.get("GSUB")!), a = glyphMap(t.get("cmap")!).get(97)!;
+    const target = swapped(g).get(a)![0]!;
+    t.set("GSUB", writeGsub(addLookup(g, "ss20", { type: 1, flag: 0, markSet: null, data: [writeSingles([[a, target]])] })));
+    const original = writeFont(recursive, t), font = drawLetters(original, { a: { ...star, advance: 1200 } });
+    const plain = await shaper(font), slanted = await shaper(font, { slnt: -15 });
+    expect(slanted("a", "en")).toBe(plain("a", "en"));
+    expect(plain("a", "en", ["ss20"])).toBe((await shaper(original))("a", "en", ["ss20"]));
+  });
+
   // Chrome leaves a line out of the parts of a page that box does not reach: g and y of a drawn alphabet lost their tails.
   it("stay inside the box the font gives for all its letters", () => {
     for (const font of [drawLetters(blankFont(), wholeAlphabet(KITS.narrow)), drawLetters(file("inter"), { g: { advance: 600, d: "M-900 -900L-900 1800L4000 1800L4000 -900Z" } })]) {

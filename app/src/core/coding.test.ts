@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { glyphMap } from "./cmap";
 import { codingChars, codingFont, codingOffers, codingText, readCoding, type Coding } from "./coding";
+import { drawLetters } from "./draw";
 import { catalogFiles, checksumOk, inter, only, places, recursive, shaper } from "./fixtures";
 import { outline } from "./glyf";
 import { advanceOffset } from "./newaxes";
@@ -43,6 +44,20 @@ describe("what a font can be given for code", () => {
 });
 
 describe("signs that join", () => {
+  it("joins two colons without a hyphen", async () => {
+    const font = only(file("evenly-mono"), (c) => "iW:".includes(String.fromCodePoint(c)));
+    const shape = await shaper(codingFont(font, joins("::")));
+    expect(spots(shape("::", "en")).map((g) => g.gid)).not.toContain(mapOf(font).get(58));
+  });
+
+  it("keeps my ab when I replace !! with an arrow", async () => {
+    const bar = { d: "M0 0L0 700L100 700L100 0Z", advance: 600 };
+    const font = drawLetters(file("evenly-mono"), { ab: bar, "!!": bar });
+    const shape = await shaper(codingFont(font, joins("->")));
+    expect(spots(shape("ab", "en"))).toHaveLength(1);
+    expect(spots(shape("!!", "en"))).toHaveLength(2);
+  });
+
   it("joins each into one drawing over blanks, at any slider value, every character as wide as it was", async () => {
     for (const font of [recursive, jetbrains]) {
       const made = codingFont(font, joins(...ALL)), count = view(readTables(font).get("maxp")!).getUint16(4);
@@ -103,6 +118,13 @@ describe("a zero told from an O", () => {
 
 describe("the lines and marks of a terminal", () => {
   const lone = only(jetbrains, (c) => c < 0x7f), made = codingFont(lone, { signs: null, zero: null, terminal: true });
+
+  it("fills the terminal cell with only i, W and a colon left", () => {
+    const font = only(file("evenly-mono"), (c) => "iW:".includes(String.fromCodePoint(c)));
+    const filled = codingFont(font, { signs: null, zero: null, terminal: true });
+    expect(codingOffers(filled)?.lacks).toBe(0);
+    expect(box(filled, mapOf(filled).get(0x2588)!)).toMatchObject({ l: 0, r: 600 });
+  });
 
   it("gives every one as wide as the letters", () => {
     const map = mapOf(made), tables = readTables(made), wide = (g: number) => view(tables.get("hmtx")!).getUint16(advanceOffset(tables.get("hhea")!, g));

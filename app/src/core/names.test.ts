@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { inter } from "./fixtures";
-import { menuFamily, readNames, writeNames } from "./names";
+import { inter, recursive } from "./fixtures";
+import { menuFamily, pruneStat, readNames, writeNames } from "./names";
 import { readTables } from "./sfnt";
 
 const old = readTables(inter).get("name")!;
@@ -8,6 +8,11 @@ const names = { family: "Marrow Lane", style: "Regular" as const, code: "wght654
 const texts = (table: Uint8Array) => Object.fromEntries(readNames(table).filter((r) => r.platform === 3).map((r) => [r.id, r.text]));
 
 describe("the names of a made font", () => {
+  it("keeps Upright and Italic when all Recursive sliders stay", () => {
+    const tables = readTables(recursive), stat = tables.get("STAT")!;
+    expect(pruneStat(stat, tables.get("fvar"))).toEqual(stat);
+  });
+
   it("keep the original's copyright and say the font was modified", () => {
     const said = texts(writeNames(old, { ...names, info: { designer: "A Studio", year: 2026 } }))[0]!.split("\n");
     expect(said[0]).toMatch(/^Copyright .*Inter/);

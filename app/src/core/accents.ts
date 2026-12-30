@@ -35,6 +35,14 @@ export function accentOf(c: string): { base: string; mark: number } | null {
   return { base, mark };
 }
 
+/** Two marks above a letter, the first already on its base. */
+function stackedAccent(c: string): ReturnType<typeof accentOf> {
+  const parts = [...c.normalize("NFD")];
+  if (parts.length !== 3 || parts.slice(1).some((p) => !COMBINING.test(p) || BELOW.has(p.codePointAt(0)!) || JOINED.has(p.codePointAt(0)!))) return null;
+  const base = parts.slice(0, 2).join("").normalize("NFC");
+  return [...base].length === 1 ? { base, mark: parts[2]!.codePointAt(0)! } : null;
+}
+
 /** The glyphs a composite glyph uses, at any depth. */
 function uses(tables: Map<string, Uint8Array>, gid: number, depth = 0, out = new Set<number>()): Set<number> {
   const data = glyphData(tables, gid);
@@ -88,6 +96,10 @@ const signOf = (c: string, mark: number): number => (TICKED.includes(c) ? TICK :
  * accent the user drew alone (´) stands on every letter that wears it.
  */
 export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, kept: ReadonlySet<string> = changed, before: Uint8Array | null = null): Uint8Array {
+  return rebuild(font, changed, kept, before, false);
+}
+
+function rebuild(font: Uint8Array, changed: ReadonlySet<string>, kept: ReadonlySet<string>, before: Uint8Array | null, stacked: boolean): Uint8Array {
   if (!changed.size) return font;
   const tables = readTables(font);
   const gvar = tables.get("gvar"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), cmap = tables.get("cmap"), os2 = tables.get("OS/2");
@@ -109,7 +121,7 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
   let highest = 0, lowest = 0;
 
   for (const code of map.keys()) {
-    const c = String.fromCodePoint(code), a = accentOf(c), sign = a && !OTHER_SIGN.includes(c) ? SIGN[a.mark] : undefined, own = sign !== undefined && changed.has(sign);
+    const c = String.fromCodePoint(code), a = stacked ? stackedAccent(c) : accentOf(c), sign = a && !OTHER_SIGN.includes(c) ? SIGN[a.mark] : undefined, own = !stacked && sign !== undefined && changed.has(sign);
     if (!a || kept.has(c) || !(changed.has(a.base) || own)) continue;
     const g = gid(c), b = gid(a.base), m = own ? gid(sign) : map.get(signOf(c, a.mark)), ticked = TICKED.includes(c);
     if (g === undefined || b === undefined || m === undefined || replaced.has(g)) continue;
@@ -162,5 +174,8 @@ export function followAccents(font: Uint8Array, changed: ReadonlySet<string>, ke
   out.set("gvar", widenGvar(gvar, 0, new Map(), tuples));
   for (const tag of ["HVAR", "VVAR"]) out.delete(tag);
   roomInLine(out, highest, lowest);
-  return writeFont(font, out);
+  const result = writeFont(font, out);
+  if (stacked) return result;
+  const rebuilt = new Set([...map].flatMap(([code, id]) => replaced.has(id) ? [String.fromCodePoint(code)] : []));
+  return rebuild(result, rebuilt, new Set([...kept, ...changed]), font, true);
 }

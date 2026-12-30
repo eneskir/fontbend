@@ -113,6 +113,8 @@ export type LayoutMap = {
   format(f: number): number;
   /** A ligature caret, a point on the baseline; null leaves carets as they are. */
   caret: ((x: number, r: VarRef | null) => { x: number; r: VarRef | null }) | null;
+  /** Where an accent now holds on to a letter that was drawn anew. */
+  replacement?(gid: number, x: number, y: number): { x: number; y: number } | undefined;
   /** The new y variation of a letter's anchor for an accent. */
   base?(gid: number, y: number, yr: VarRef | null): VarRef | null;
 };
@@ -245,6 +247,8 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
     if (at === null) return null;
     const format = u16(at), ax = i16(at + 2), ay = i16(at + 4);
     if (format < 1 || format > 3) fail(`unknown anchor format ${format}`);
+    const fixed = gid === undefined ? undefined : m.replacement?.(gid, ax, ay);
+    if (fixed) return intern(new Node().u16(1).i16(fixed.x).i16(fixed.y));
     const xr = format === 3 ? deviceAt(at, u16(at + 6)) : null, had = format === 3 ? deviceAt(at, u16(at + 8)) : null;
     const yr = gid === undefined || !m.base ? had : m.base(gid, ay, had), p = m.point(ax, ay, xr, yr);
     const n = new Node();
@@ -356,7 +360,7 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
         const classes = u16(at + 6);
         n.off(coverage(at + u16(at + 2))).off(some(at + u16(at + 4))).u16(classes).off(marks(at + u16(at + 8)));
         const second = at + u16(at + 10);
-        if (type !== 5) n.off(anchors(second, classes, from, to, type === 4 && m.base ? glyphsOf(v, at + u16(at + 4)) : undefined));
+        if (type !== 5) n.off(anchors(second, classes, from, to, type === 4 && (m.base || m.replacement) ? glyphsOf(v, at + u16(at + 4)) : undefined));
         else {
           const ligs = new Node().u16(to - from);
           const glyphs = m.base ? glyphsOf(v, at + u16(at + 4)) : null;
@@ -384,14 +388,15 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
 
   // Every lookup again, each of its subtables an Extension to where that one's bytes are: new ones behind the old
   // table, or, for a type that holds no positions of its own (contexts), in it.
+  const reuse = (type: number) => m.replacement ? type !== 4 : type > 6;
   type Sub = { readonly type: number; readonly made: readonly Uint8Array[]; readonly old: number };
   const list = u16(8), lookups = Array.from({ length: u16(list) }, (_, i) => {
     const at = list + u16(list + 2 + i * 2), type = u16(at), flag = u16(at + 2), count = u16(at + 4);
     const subs = Array.from({ length: count }, (_, k): Sub => {
       const sub = at + u16(at + 6 + k * 2), extended = type === EXTENSION, inner = extended ? u16(sub + 2) : type, old = extended ? sub + v.getUint32(sub + 4) : sub;
-      return { type: inner, old, made: inner >= 1 && inner <= 6 ? pieces(inner, old) : [] };
+      return { type: inner, old, made: inner >= 1 && !reuse(inner) ? pieces(inner, old) : [] };
     });
-    return { type, flag, subs, stubs: subs.reduce((n, x) => n + (x.made.length || Number(x.type > 6)), 0), markSet: flag & MARK_SET ? u16(at + 6 + count * 2) : null };
+    return { type, flag, subs, stubs: subs.reduce((n, x) => n + (x.made.length || Number(reuse(x.type))), 0), markSet: flag & MARK_SET ? u16(at + 6 + count * 2) : null };
   });
   const header = u16(2) >= 1 ? 14 : 10, sizes = lookups.map((l) => 6 + l.stubs * 10 + (l.markSet === null ? 0 : 2));
   const front = header + 2 + lookups.length * 2 + sizes.reduce((n, x) => n + x, 0), behind = front + gpos.length + (gpos.length & 1);
@@ -418,7 +423,7 @@ function mapGpos(gpos: Uint8Array, m: LayoutMap): Uint8Array {
       k++;
     };
     for (const x of l.subs) {
-      if (x.type > 6) point(x.type, x.old + front);
+      if (reuse(x.type)) point(x.type, x.old + front);
       for (const bytes of x.made) { full.set(bytes, tail); point(x.type, tail); tail += bytes.length + (bytes.length & 1); }
     }
     at += sizes[i]!;

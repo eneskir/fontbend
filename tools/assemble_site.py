@@ -27,6 +27,9 @@ def main() -> int:
         if not (layer / HEADERS).is_file():
             print(f"ERROR: no {HEADERS} in {layer}")
             return 2
+    if out.exists() and not out.is_dir():
+        print(f"ERROR: {out} is not a folder")
+        return 2
     if out.exists() and any(out.iterdir()):
         print(f"ERROR: {out} is not empty")
         return 2
@@ -41,6 +44,11 @@ def main() -> int:
             if name in files:
                 both.append(name)
             files[name] = path
+    for name in files:
+        for parent in Path(name).parents:
+            if parent.as_posix() in files:
+                print(f"FOUND {parent} is both a file and a folder")
+                return 1
     for name in both:
         print(f"FOUND {name} is in both dist/ and site/")
     if both:

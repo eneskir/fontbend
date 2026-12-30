@@ -34,8 +34,7 @@
   "versions.ok": "Enregistrer",
   "versions.rename": "Renommer {name}",
 
-  "fonts.search": "Parmi {n} polices",
-  "fonts.searchLabel": "Chercher des polices",
+  "fonts.search": "Rechercher des polices",
   "fonts.opened": "Fichiers ouverts",
   "fonts.noMatch": "Aucune police nommée « {query} »",
   "fonts.filter": "Filtrer les polices",

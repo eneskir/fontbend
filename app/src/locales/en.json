@@ -34,8 +34,7 @@
   "versions.ok": "Save",
   "versions.rename": "Rename {name}",
 
-  "fonts.search": "Search {n} fonts",
-  "fonts.searchLabel": "Search fonts",
+  "fonts.search": "Search fonts",
   "fonts.opened": "Opened files",
   "fonts.noMatch": "No font named “{query}”",
   "fonts.filter": "Filter fonts",

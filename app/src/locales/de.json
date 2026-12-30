@@ -34,8 +34,7 @@
   "versions.ok": "Speichern",
   "versions.rename": "{name} umbenennen",
 
-  "fonts.search": "Schrift suchen ({n})",
-  "fonts.searchLabel": "Schriften durchsuchen",
+  "fonts.search": "Schriften suchen",
   "fonts.opened": "Geöffnete Dateien",
   "fonts.noMatch": "Keine Schrift namens „{query}“",
   "fonts.filter": "Schriften filtern",

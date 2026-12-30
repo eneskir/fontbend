@@ -34,8 +34,7 @@
   "versions.ok": "Simpan",
   "versions.rename": "Ganti nama {name}",
 
-  "fonts.search": "Cari di {n} font",
-  "fonts.searchLabel": "Cari font",
+  "fonts.search": "Cari font",
   "fonts.opened": "File yang dibuka",
   "fonts.noMatch": "Tidak ada font bernama “{query}”",
   "fonts.filter": "Filter font",

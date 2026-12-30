@@ -232,7 +232,7 @@ export function pruneStat(stat: Uint8Array, fvar: Uint8Array | undefined): Uint8
   const axisTag = (i: number) => tag(out, axesAt + i * axisSize);
   const kept = Array.from({ length: count }, (_, i) => v.getUint16(valuesAt + i * 2)).filter((offset) => {
     const at = valuesAt + offset;
-    const axes = v.getUint16(at) === 4 ? Array.from({ length: v.getUint16(at + 2) }, (_, k) => v.getUint16(at + 4 + k * 6)) : [v.getUint16(at + 2)];
+    const axes = v.getUint16(at) === 4 ? Array.from({ length: v.getUint16(at + 2) }, (_, k) => v.getUint16(at + 8 + k * 6)) : [v.getUint16(at + 2)];
     return axes.every((a) => variable.has(axisTag(a)));
   });
   // The offsets list shrinks in place; the values it no longer points to stay as unused bytes.

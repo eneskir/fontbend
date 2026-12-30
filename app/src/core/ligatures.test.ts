@@ -11,6 +11,14 @@ const bar = (advance: number) => ({ d: `M0 0L0 700L${advance - 20} 700L${advance
 const width = (row: string) => row.split(" ").map((g) => Number(/@(-?[0-9]+)/.exec(g)![1]));
 
 describe("letters that join", () => {
+  it("show a redrawn f in fi unless I draw fi too", async () => {
+    const font = catalogFiles.find(([name]) => name.startsWith("nunito."))![1];
+    const f = bar(1200), plain = await shaper(drawLetters(font, { f }));
+    expect(width(plain("fi", "en"))).toEqual([1200, ...width(plain("i", "en"))]);
+    const custom = await shaper(drawLetters(font, { f, fi: bar(810) }));
+    expect(width(custom("fi", "en"))).toEqual([810]);
+  });
+
   it("are two to four characters", () => {
     expect(["fi", "ffi", "Th", "ffft", "f", "fffff", "f i", "", "f\u{E000}"].map(joins)).toEqual([true, true, true, true, false, false, false, false, false]);
     expect(["fi", "a", "\u{E000}", " "].map(drawable)).toEqual([true, true, true, false]);

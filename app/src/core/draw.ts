@@ -7,6 +7,9 @@
  * HVAR goes, as the drawings change its advances.
  */
 import { glyphMap } from "./cmap";
+import { glyphData } from "./glyf";
+import { rewriteLayout } from "./layout";
+import { forDrawings } from "./gsub";
 import type { Written } from "./gvar";
 import { widenGvar } from "./gvar";
 import { moreGlyphs } from "./moreGlyphs";
@@ -142,6 +145,22 @@ const glyphName = (key: string): string => formOf(key) ? `${glyphName([...key][0
 /** `font` with each drawing as its character's glyph; the same bytes when there are none. */
 export const drawLetters = (font: Uint8Array, drawings: Drawings): Uint8Array => drawnFont(font, drawings).font;
 
+/** GPOS with the places where accents hold on to the `taken` letters moved as far as the ink did. */
+function anchored(tables: Map<string, Uint8Array>, taken: ReadonlySet<number>, drawn: ReadonlyMap<number, { readonly data: Uint8Array }>): Uint8Array {
+  let moved = false;
+  const layout = rewriteLayout(tables, () => ({
+    point: (x, _, xr) => ({ x, xr }), move: (x, _, xr) => ({ x, xr }), format: (f) => f, caret: null,
+    replacement(gid, x, y) {
+      const old = taken.has(gid) ? glyphData(tables, gid) : null;
+      if (!old || old.length < 10) return;
+      const was = view(old), now = view(drawn.get(gid)!.data), by = (i: number) => now.getInt16(i) - was.getInt16(i);
+      moved = true;
+      return { x: x + Math.round((by(2) + by(6)) / 2), y: y + by(y > (was.getInt16(4) + was.getInt16(8)) / 2 ? 8 : 4) };
+    },
+  }));
+  return (moved ? layout : tables).get("GPOS")!;
+}
+
 /** The same, with the glyph each drawing became. */
 export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font: Uint8Array; readonly gids: ReadonlyMap<string, number> } {
   if (!Object.keys(drawings).length) return { font, gids: new Map() };
@@ -163,6 +182,10 @@ export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font
   const total = count + added.length;
   const place = new Map(added.map((c, i) => [c, count + i])), gids = new Map(chars.map((c) => [c, place.get(c) ?? glyphOf(c)!]));
 
+  // A letter drawn anew is not swapped for one the font had joined or slanted before.
+  const sub = tables.get("GSUB");
+  const latin = new Set(single.filter((c) => /\p{Script=Latin}/u.test(c)).map((c) => gids.get(c)!));
+  if (sub && taken.size) tables.set("GSUB", forDrawings(sub, taken, latin));
   // The tables that count glyphs, grown first, so the glyphs below are written into them.
   let grown = new Map(tables), out = new Map(tables);
   if (added.length) {
@@ -198,6 +221,10 @@ export function drawnFont(font: Uint8Array, drawings: Drawings): { readonly font
     advances.set(g, Math.round((drawings[c]!.advance * em) / 1000));
   }
   writeGlyphs(grown, out, replaced);
+  if (taken.size && tables.has("GPOS")) {
+    // Accents of a font whose table cannot be read stay where they were.
+    try { out.set("GPOS", anchored(tables, taken, replaced)); } catch { /* the letter is still drawn */ }
+  }
   const hmtxOut = out.get("hmtx")!, hheaOut = grown.get("hhea")!.slice();
   let widest = view(hheaOut).getUint16(10);
   for (const [g, adv] of advances) { view(hmtxOut).setUint16(advanceOffset(hheaOut, g), adv); widest = Math.max(widest, adv); }

@@ -252,6 +252,45 @@ export function writeLigatures(ligs: readonly Lig[]): Uint8Array {
   return Uint8Array.from(out);
 }
 
+/** The same lookup without the unwanted joins, or null if none remain. */
+export function filterJoins(v: DataView, l: Lookup, keep: (parts: readonly number[]) => boolean): Lookup | null {
+  if (l.type !== 4 || !("at" in l)) return l;
+  const rules = l.at.map((at) => readLigatures(v, at));
+  const kept = rules.map((set) => set.filter((r) => keep(r.parts)));
+  if (kept.every((set, k) => set.length === rules[k]!.length)) return l;
+  const data = kept.filter((set) => set.length).map(writeLigatures);
+  return data.length ? { type: l.type, flag: l.flag, markSet: l.markSet, data } : null;
+}
+
+/** Leave required and shared lookups intact. Filter the input, since optional styles can use the same output. */
+export function forDrawings(bytes: Uint8Array, drawn: ReadonlySet<number>, latin: ReadonlySet<number>): Uint8Array {
+  const g = readGsub(bytes), v = view(bytes), standard = new Set<number>(), automatic = new Set<number>(), shared = new Set<number>();
+  const required = new Set(g.scripts.flatMap((s) => [s.base, ...s.langs.map((l) => l.sys)].map((sys) => sys?.required)));
+  g.features.forEach((f, i) => {
+    const set = f.tag === "liga" && !required.has(i) ? standard : shared;
+    for (const id of f.lookups) set.add(id);
+  });
+  for (const a of featureAlternates(v, g.variations)) {
+    const set = g.features[a.feature]?.tag === "rvrn" ? automatic : shared;
+    for (const id of a.lookups) set.add(id);
+  }
+  for (const l of g.lookups) if (l.type === CONTEXT_SUB || l.type === CONTEXT_SUB + 1) for (const id of called(v, l)) shared.add(id);
+  const lookups = g.lookups.map((l, i) => {
+    if (shared.has(i) || !("at" in l)) return l;
+    const header = { type: l.type, flag: l.flag, markSet: l.markSet };
+    if (l.type === SINGLE && automatic.has(i) && !standard.has(i)) {
+      const sets = l.at.map((at) => coverage(v, at + v.getUint16(at + 2)));
+      if (!sets.some((ids) => ids.some((id) => drawn.has(id)))) return l;
+      const data = sets.map((ids, j) => writeSingles(ids.flatMap((id, k) =>
+        drawn.has(id) ? [] : [[id, singleTarget(v, l.at[j]!, id, k)] as const])));
+      return { ...header, data };
+    }
+    if (l.type !== 4 || !standard.has(i) || automatic.has(i) || !latin.size) return l;
+    return filterJoins(v, l, (parts) => !parts.some((id) => latin.has(id))) ?? { ...header, data: [writeLigatures([])] };
+  });
+  return lookups.some((l, i) => l !== g.lookups[i]) ? writeGsub({ ...g, lookups }) : bytes;
+}
+
 /** The glyphs the font puts in a glyph's place at some axis values (an s for large sizes), before any other rule runs. */
 export function swapped(g: Gsub): ReadonlyMap<number, readonly number[]> {
   const v = view(g.bytes), out = new Map<number, number[]>();

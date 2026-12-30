@@ -145,15 +145,17 @@ export function evenPairs(letters: Readonly<Record<string, Outline>>, kin: Kin =
     if (!C || !under) continue;
     // Only the accent is looked at: the ink above and below the letter's own.
     const bands = [...C.left.keys()].filter((i) => C.left[i] !== Infinity && (i < under.from || i > under.to));
-    for (const [x, X] of all) {
+    for (const [x, X] of sides) {
+      if (yours[c] && yours[x]) continue;
+      const plain = kin.get(x) ?? x;
       let before = Infinity, after = Infinity;
       for (const i of bands) for (let j = Math.max(X.from, i - 2); j <= Math.min(X.to, i + 2); j++) {
         before = Math.min(before, X.right[j]! + C.left[i]!);
         after = Math.min(after, C.right[i]! + X.left[j]!);
       }
-      for (const [pair, shared, near] of [[x + c, x + base, before], [c + x, base + x, after]] as const) {
+      for (const [pair, shared, near] of [[x + c, plain + base, before], [c + x, base + plain, after]] as const) {
         const move = Math.round(usual.least * CLEAR - near);
-        if (move - (out[shared] ?? 0) >= SEEN) out[pair] = move;
+        if (move - (out[shared] ?? 0) >= SEEN) out[pair] = Math.max(move, out[pair] ?? -Infinity);
       }
     }
   }

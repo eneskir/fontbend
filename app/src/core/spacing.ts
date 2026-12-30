@@ -49,7 +49,7 @@ export function fontLeading(tables: ReadonlyMap<string, Uint8Array>): number | n
 }
 
 /** Glyphs GDEF classes as marks (class 3). */
-function marks(gdef: Uint8Array | undefined): Set<number> {
+export function marks(gdef: Uint8Array | undefined): Set<number> {
   const out = new Set<number>();
   if (!gdef) return out;
   const v = view(gdef), at = v.getUint16(4);

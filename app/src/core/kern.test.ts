@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogFiles, checksumOk, shaper } from "./fixtures";
+import { catalogFiles, checksumOk, inter, shaper } from "./fixtures";
 import { kernLetters, kernText, oldPairs, pairAsk, pairSubtables, readKerns, SUBTABLE_MAX } from "./kern";
 import { drawnTags, withSynthetic } from "./axis";
 import { blankFont } from "./blank";
@@ -17,6 +17,18 @@ const em = (font: Uint8Array) => view(readTables(font).get("head")!).getUint16(1
 const advance = (shape: (t: string, l: string) => string, text: string) => Number(/@(-?\d+)/.exec(shape(text, "en"))![1]);
 
 describe("Pair spacing", () => {
+  it("keeps both outside spaces of AfiV when fi joins", async () => {
+    const font = catalogFiles.find(([n]) => n.startsWith("nunito."))![1];
+    const widths = async (bytes: Uint8Array) => (await shaper(bytes))("AfiV", "en").split(" ").map((g) => Number(/@(\d+)/.exec(g)![1]));
+    const [a, fi, v] = await widths(font);
+    expect(await widths(kernLetters(font, { Af: 100, fi: 80, iV: 50 }))).toEqual([a! + 100, fi! + 50, v]);
+  });
+
+  it("keeps qV spacing across an acute", async () => {
+    const before = await shaper(inter), after = await shaper(kernLetters(inter, { qV: 100 }));
+    expect(advance(after, "q\u0301V") - advance(before, "q\u0301V")).toBe(Math.round(em(inter) / 10));
+  });
+
   it("leaves a pair of capitals alone where the small letters have one", async () => {
     const font = catalogFiles.find(([n]) => n.startsWith("fraunces"))![1], plain = advance(await shaper(font), "AV");
     const of = async (kerns: Record<string, number>) => advance(await shaper(kernLetters(font, kerns)), "AV");

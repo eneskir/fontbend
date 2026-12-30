@@ -61,6 +61,14 @@ test("a dash between figures keeps the same room on both sides, one between lett
   expect(pairRoom(kitPairs(KITS.plain, {}), {}, "T", "-")).toBeLessThan(-10);
 });
 
+test("two umlauts stay apart when aa closes up", () => {
+  const H = { d: box(40, 0, 460, 700), advance: 500 }, a = { d: box(120, 0, 380, 500), advance: 500 };
+  const ä = { d: a.d + box(8, 600, 160, 680) + box(340, 600, 492, 680), advance: 500 };
+  const kin = new Map([["ä", "a"]]), pairs = evenPairs({ H, a, ä }, kin);
+  expect(pairs.aa).toBeLessThan(-16);
+  expect(16 + pairRoom({ pairs, kin }, {}, "ä", "ä")).toBeGreaterThan(0);
+});
+
 test("accented letters share their letter's pairs in the font, but an accent stays clear of its neighbour", () => {
   const letters = kitDrawings(KIT), made = kitPairs(KIT, {}), font = withKitPairs(drawLetters(blankFont(), letters), made), tables = readTables(font), map = glyphMap(tables.get("cmap")!);
   const rows = kernRows(tables.get("GPOS"), advances(tables).length), gid = (c: string) => map.get(c.codePointAt(0)!)!, room = (p: string) => rows.get(gid(p[0]!))?.[gid(p[1]!)] ?? 0;

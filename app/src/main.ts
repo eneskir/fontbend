@@ -153,7 +153,7 @@ gapNote(line.parentElement!, line, store, desk);
 guides.prepend(loupe(covered));
 // An AI on this computer can work on the font along with the user.
 const live = liveLink(store, catalog, { mine, restored, blank: () => opener.addBlank(), apart: steps.apart, undo: () => steps.undo.click(), opened: () => { opened.mark(); tabs.select("fonts"); }, desk, openLetter });
-canvas.append(live.note, live.ask);
+canvas.append(live.note, live.ask, live.heard);
 dropFiles(canvas, (file) => void opener.openFile(file), (folder) => void opener.openFolder(folder));
 // One handle at the canvas's edge folds the drawer and brings it back; it stays where it is either way (design 19.12).
 const grip = h("button", { class: "drawer-grip", type: "button", onclick: () => (tabs.bar.dataset.open === "false" ? tabs.unfold() : tabs.fold()) });

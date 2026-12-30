@@ -46,6 +46,25 @@ export function listStep(key: string, i: number, n: number): number | null {
   return null;
 }
 
+/**
+ * Where a key takes the focus in a grid of `cols` columns, from item `i` of `n`: left and right one cell,
+ * up and down one row, stopping at the ends; null for any other key.
+ */
+export function gridStep(key: string, i: number, n: number, cols: number): number | null {
+  const c = Math.max(1, cols);
+  if (key === "ArrowRight") return Math.min(i + 1, n - 1);
+  if (key === "ArrowLeft") return Math.max(i - 1, 0);
+  if (key === "ArrowDown") return Math.min(i + c, n - 1);
+  if (key === "ArrowUp") return Math.max(i - c, 0);
+  return null;
+}
+
+/** How many columns a grid shows now, from its computed tracks. */
+export function gridCols(grid: Element | null): number {
+  if (!grid) return 1;
+  return Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length);
+}
+
 /** The text of an editable line: a line break the browser wrote as an element is one in the text too. */
 export function typedText(el: Node): string {
   if (!el.textContent) return "";

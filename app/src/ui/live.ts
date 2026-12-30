@@ -75,9 +75,11 @@ export type LiveParts = {
   openLetter(char: string): void;
 };
 
-export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement; readonly ask: HTMLElement; readonly open: (() => void) | null } {
+export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, undo, opened, desk, restored, openLetter }: LiveParts): { readonly button: Node; readonly note: HTMLElement; readonly ask: HTMLElement; readonly heard: HTMLElement; readonly open: (() => void) | null } {
   const note = h("div", { class: "live-note", hidden: true }), ask = h("form", { class: "live-ask", hidden: true });
-  if (!CAN) return { button: document.createComment("no AI here"), note, ask, open: null };
+  // Always on the page, so the first AI update is heard: a live region inside a hidden note is not.
+  const heard = h("div", { class: "visually-hidden", role: "status" });
+  if (!CAN) return { button: document.createComment("no AI here"), note, ask, heard, open: null };
 
   let joined: Joined | null = null, who = "", ours = false, down = false, seen = 0;
   const waiting: (() => void)[] = [];
@@ -94,7 +96,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     return box;
   };
   const cells = h("div", { class: "live-letters" }), rows = h("div", { class: "live-rows" });
-  const said = h("span", { class: "live-did", role: "status" }), line = h("div", { class: "live-line" });
+  const said = h("span", { class: "live-did" }), line = h("div", { class: "live-line" });
   note.append(cells, rows, line);
   const showLetters = () => {
     cells.hidden = !!ai || !!choice || !changed.length;
@@ -162,6 +164,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     showLetters();
     showSides();
     said.textContent = t("live.did", { who, what: did(before, now) });
+    heard.textContent = said.textContent;
     line.replaceChildren(said, button(t("adjust.undo"), undo));
     note.hidden = false;
     clearTimeout(seen);
@@ -175,12 +178,14 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     showSides();
     if (choice) {
       said.textContent = t("live.versions", { who, n: choice.versions.length });
+      heard.textContent = said.textContent;
       line.replaceChildren(said, button(t("adjust.undo"), () => { const of = choice; if (of) mineToo((s) => chooseNone(s, of)); if (of) ai = revised(ai, store.get(), of.char); choice = null; tell(); }), keep);
     } else if (ai) {
       const now = ai.last;
       // Locks are the person's own, and a note that is gone belongs to its letter.
       const rest = stepChange(withMarks({ ...ai.first, settings: { ...ai.first.settings, drawings: now.settings.drawings } }, marksOf(now)), now);
       said.textContent = [tn("live.letters", ai.letters.size, { who }), ...(rest === t("history.other") ? [] : [rest])].join(", ");
+      heard.textContent = said.textContent;
       line.replaceChildren(said, button(t("live.undoAll"), () => { if (ai) mineToo((s) => undoAll(s, ai!)); close(); }), button(t("live.done"), close));
     }
     note.hidden = false;
@@ -302,6 +307,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     look();
     void navigator.clipboard.writeText(phrase()).then(() => {
       sign.className = "icon icon-check";
+      heard.textContent = t("download.copied");
       clearTimeout(rest);
       rest = window.setTimeout(() => { sign.className = "icon icon-copy"; }, COPIED_FOR);
     }, () => { /* the browser refused the clipboard: the sign stays as it was */ });
@@ -357,5 +363,5 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
     body.replaceChildren(...(who ? [leave] : [steps]));
   }
   show();
-  return { button: item, note, ask, open: () => item.querySelector<HTMLElement>(".menu")!.showPopover() };
+  return { button: item, note, ask, heard, open: () => item.querySelector<HTMLElement>(".menu")!.showPopover() };
 }

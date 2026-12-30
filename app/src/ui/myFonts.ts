@@ -336,7 +336,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     const name = nameOf(e, s);
     if (asking === e.id) {
       const keep = h("button", { class: "text-button", type: "button", onclick: () => ask(null, i) }, t("mine.keep"));
-      return h("div", { class: "mine-row mine-confirm", role: "group", "aria-label": t("mine.delete", { name }), onkeydown: (k) => { if ((k as KeyboardEvent).key === "Escape") ask(null, i); } },
+      return h("div", { class: "mine-row mine-confirm", role: "group", "aria-label": t("mine.delete", { name }), onkeydown: (k) => { if ((k as KeyboardEvent).key === "Escape") { k.preventDefault(); ask(null, i); } } },
         h("p", { class: "label" }, t("mine.deleteQuestion", { name })),
         h("p", { class: "meta" }, t("mine.deleteBody")),
         h("div", { class: "notice-actions" }, keep, h("button", { class: "text-button", type: "button", onclick: () => remove(e, i) }, t("mine.deleteYes"))));

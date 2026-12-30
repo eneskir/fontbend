@@ -615,6 +615,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
 
   panel.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || !panel.classList.contains("is-sheet")) return;
+    e.preventDefault();
     sheet(false);
     more.focus();
   });

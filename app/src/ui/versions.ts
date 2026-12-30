@@ -38,7 +38,7 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
     const input = h("input", { class: "input", type: "text", value, maxlength: String(LABEL_MAX), "aria-label": t("versions.name"), autocomplete: "off", spellcheck: "false" }) as HTMLInputElement;
     const end = () => { naming = null; };
     return h("form", { class: "version-form", onsubmit: (e: Event) => { e.preventDefault(); end(); done(input.value.trim().replace(/\s+/g, " ") || value); },
-      onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Escape") { e.stopPropagation(); end(); render(); back(); } } },
+      onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Escape") { e.preventDefault(); e.stopPropagation(); end(); render(); back(); } } },
       input, h("button", { class: "primary-button", type: "submit" }, t("versions.ok")));
   };
   const name = (which: Version | "new") => { naming = which; asking = null; of = kept.currentId(); draw(); rows.querySelector("input")?.select(); };
@@ -47,7 +47,7 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
     if (same(naming, v)) return form(v.label, (label) => { kept.setVersions(kept.versions().map((x) => (same(v, x) ? { ...x, label } : x))); render(); focusRow(i); }, () => focusRow(i));
     if (same(asking, v)) {
       const back = () => { asking = null; render(); focusRow(i); };
-      return h("div", { class: "version mine-confirm", role: "group", "aria-label": t("mine.delete", { name: v.label }), onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Escape") back(); } },
+      return h("div", { class: "version mine-confirm", role: "group", "aria-label": t("mine.delete", { name: v.label }), onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === "Escape") { e.preventDefault(); back(); } } },
         h("p", { class: "label" }, t("mine.deleteQuestion", { name: v.label })),
         h("p", { class: "meta" }, t("mine.deleteBody")),
         h("div", { class: "notice-actions" }, h("button", { class: "text-button", type: "button", onclick: back }, t("mine.keep")),

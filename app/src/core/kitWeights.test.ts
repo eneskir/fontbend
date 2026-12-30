@@ -112,3 +112,9 @@ it("cuts nothing from a letter of the user's where the alphabet's sign lies on i
     for (let i = 0; i < plain!.length; i += 2) expect(signed!.some((x, k) => k % 2 === 0 && x <= plain![i]! + 1.5 && signed![k + 1]! >= plain![i + 1]! - 1.5), `${wght} ${y} ${plain} ${signed}`).toBe(true);
   }
 });
+
+it("keeps Bold lighter than Black where both strokes are as thick as they go", () => {
+  const kit = { ...KIT, stem: 260, bar: 220, second: 20 };
+  expect(kitAt(kit, 900)).toEqual(kit);
+  expect(kitAt(kit, 700).stem).toBeLessThan(260);
+});

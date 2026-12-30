@@ -32,6 +32,8 @@ const WEIGHT_STROKES: Readonly<Record<number, readonly [number, number]>> = { 10
 
 /** The weight an alphabet made from numbers (core/kit) is nearest to, by how heavy its two uprights are together. */
 export function kitWeight(kit: Kit): number {
+  // With no room left to grow, nothing is heavier.
+  if (kit.stem === KIT_RANGE.stem.max && kit.bar === KIT_RANGE.bar.max) return 900;
   const heavy = kit.stem * (1 + kit.second / 100) / 2, far = (w: number) => Math.abs(Math.log(heavy / WEIGHT_STROKES[w]![0]));
   return FAMILY_WEIGHTS.reduce((a, b) => (far(b) < far(a) ? b : a));
 }

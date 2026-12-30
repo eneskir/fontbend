@@ -103,7 +103,11 @@ export function kitLatin(p: KitParts, table: Readonly<Record<string, () => Lette
   /** A short upright beside a tall letter, the form ď, ľ and ť take their caron in. */
   const tick = (x: number, head: number) => { const w = Math.min(S * 0.8, 104); return poly("add", [x + w * 0.1, head - 178], [x + w * 0.22, head], [x + w * 1.22, head], [x + w * 0.62, head - 178]); };
   const beside = Math.max(26, inside * 0.16);
-  const crossed = (w: number, foot: number, head: number) => slant(w * 0.14, foot - 34, w * 0.86, head + 34, lean(w * 0.72, head - foot + 68, slash));
+  /** The slash of ø. Where little is open it is thinner and nearer the middle of that, so both sides of it stay open. */
+  const crossed = (w: number, foot: number, head: number) => {
+    const open = w - S - S2, by = Math.max(0, (S - S2) / 2 - open * 0.28);
+    return slant(w * 0.14 + by, foot - 34, w * 0.86 + by, head + 34, Math.min(open * 0.6, lean(w * 0.72, head - foot + 68, slash)));
+  };
   const cut = (l: number, r: number, y: number, rise: number, t: number) => poly("add", [l, y - t / 2], [l, y + t / 2], [r, y + rise + t / 2], [r, y + rise - t / 2]);
 
   return {
@@ -149,7 +153,7 @@ export function kitLatin(p: KitParts, table: Readonly<Record<string, () => Lette
     ŧ: () => { const l = inside * 0.24, t = Math.min(H * 0.8, X * 0.16); return letter([...of("t"), box(0, X * 0.42, l + (S + inside * 0.52) * 0.95, X * 0.42 + t)], "open"); },
     Ŋ: () => { const w = C * 0.96, r = w - S2 / 2, t = Math.min(H, 120); return letter([stroke([[S / 2, CAP * 0.45], [S / 2, ct - H / 2], [r, ct - H / 2], [r, LOW * 0.75 + t / 2], [r - S2 / 2 - hook, LOW * 0.75 + t / 2]], { mid: w / 2, join: [1] }), ...notch(S, ct - H, 1, 1, S), box(0, 0, S, CAP)], "flat"); },
     ŋ: () => { const r = N - S2 / 2; return letter([stroke([[S / 2, X * 0.45], [S / 2, top - H / 2], [r, top - H / 2], [r, LOW + H / 2], [r - S2 / 2 - hook, LOW + H / 2]], { mid: N / 2, join: [1] }), ...notch(S, top - H, 1, 1, S), box(0, 0, S, X)], "flat"); },
-    Ĳ: () => { const at = S + inside * 0.52; return letter([...of("I"), ...moved(of("J"), at, 0)], "flat"); },
+    Ĳ: () => { const at = S + Math.max(inside * 0.52, (S - S2) / 2 + 24); return letter([...of("I"), ...moved(of("J"), at, 0)], "flat"); },
     ĳ: () => { const at = S + inside * 0.42; return letter([...of("i"), ...moved(of("j"), Math.max(at, at - hook + inside * 0.3), 0)], "flat"); },
     ĸ: () => letter(kay(S + inside * 1.02 + S2 * 0.5, X, X), "flat", "slant"),
     ŉ: () => { const w = Math.min(S, 104); return letter([poly("add", [w * 0.1, CAP - 190], [w * 0.3, CAP], [w * 1.2, CAP], [w * 0.62, CAP - 190]), ...moved(of("n"), w * 0.7 + inside * 0.24, 0)], "open", "flat"); },

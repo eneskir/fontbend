@@ -129,6 +129,16 @@ describe("a PDF of them", () => {
     expect(outline(kept, gid)).toEqual(outline(was, gid));
   });
 
+  it("copies x́ x x̀ as it was typed", async () => {
+    const line = "x\u0301 x x\u0300", { pages, fonts } = sheet("fraunces", "pangram", { parts: ["sizes"], line });
+    const objects = await read(await pdfOf({ ...PAPERS.a4, title: "x", lang: "en", fonts, pages })), page = latin(objects[4 + fonts.length * 5 + 1]!.stream!);
+    const copied = [...page.matchAll(/ActualText <FEFF([0-9A-F]+)> >> BDC\n.* BT .*\nEMC/g)].map((m) => spelled(m[1]!));
+// The other lines are left letter by letter, so a part of one can still be selected.
+    const sizes = pages[0]!.runs.filter((r) => r.text.startsWith(line)).length;
+    expect(copied).toHaveLength(sizes);
+    expect(copied.every((t) => t.startsWith(line)) && sizes > 0).toBe(true);
+  });
+
   it("puts each letter where the shaper set it", async () => {
     const { pages, fonts } = sheet("inter", "pangram", { parts: ["sizes"], line: "AVAVA To" }), objects = await read(await pdfOf({ ...PAPERS.a4, title: "x", lang: "en", fonts, pages }));
     const wide = new Map([...objects[5]!.head.matchAll(/(\d+) \[([\d.]+)\]/g)].map((m) => [Number(m[1]), Number(m[2])])), { em } = { em: view(readTables(fonts[0]!).get("head")!).getUint16(18) };

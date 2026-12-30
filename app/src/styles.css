@@ -1334,7 +1334,7 @@ label.file:has(:disabled) { cursor: default; }
   .rights-sign { height: var(--control); }
   /* The first line whole, down to its descenders, in what is left beside the open list or settings. */
   #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .stage { padding-top: 4px; }
-  #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .line.is-main.is-fitted { font-size: min(var(--size), 14vw, calc((var(--peek) - 72px) / var(--leading, 1.1))); }
+  #app:is(:has(.panel.is-sheet), :has(.drawer-tabs:not([data-open="false"]))) .line.is-main { font-size: min(var(--size), 14vw, calc((var(--peek) - 72px) / var(--leading, 1.1))); }
   .slider-more[aria-expanded="true"] { color: var(--ink); background: var(--paper); }
   .foot-button { min-width: var(--control); justify-content: center; }
   /* Every control a finger reaches is 44 px tall: the bar holds its buttons whole, the Download window's fields too. */

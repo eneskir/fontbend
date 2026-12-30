@@ -42,10 +42,10 @@ export function licenseText(font: CatalogFont): string {
   const license = licenseKind(font);
   const taken = takenFrom(font);
   if (license === "free") return taken.length ? t("download.takenText", { families: taken.join(", ") }) : t("download.freeText");
-  if (license === "unknown" || license === "own") {
+  if (license === "unknown" || license === "personal" || license === "own") {
     const theirs = taken.length ? t("download.takenText", { families: taken.join(", ") }) : "";
     // Drawn from nothing here, it is the user's to sell, until a letter comes from an open font.
-    const text = license === "unknown" ? t("download.unknownText") : baseFont(font).local?.sha256 !== BLANK_SHA256 ? t("download.ownText") : isOfl(font) ? "" : t("download.yoursText");
+    const text = license === "unknown" ? t("download.unknownText") : license === "personal" ? t("download.personalText") : baseFont(font).local?.sha256 !== BLANK_SHA256 ? t("download.ownText") : isOfl(font) ? "" : t("download.yoursText");
     return [text, theirs].filter(Boolean).join(" ");
   }
   if (license === "reserved") return `${t("download.oflText")} ${t("download.reservedText")}`;
@@ -59,12 +59,21 @@ const takenFrom = (font: CatalogFont) => Object.entries(font.mixed?.families ?? 
  * Whether the made font may be sold by itself, and if not, why: it is an open font or holds letters of `families`, it
  * was drawn here by someone else, or its license can't be told.
  */
-export type Sale = { readonly may: true } | { readonly may: false; readonly why: "ofl"; readonly families: readonly string[] } | { readonly may: false; readonly why: "maker" | "unknown" };
+export type Sale = { readonly may: true } | { readonly may: false; readonly why: "ofl"; readonly families: readonly string[] } | { readonly may: false; readonly why: "maker" | "personal" | "unknown" };
 export function saleOf(font: CatalogFont): Sale {
   const license = licenseKind(font), base = baseFont(font);
   if (isOfl(font)) return { may: false, why: "ofl", families: [...new Set([...(licensed(font) ? [base.family] : []), ...takenFrom(font)])] };
-  if (license === "unknown") return { may: false, why: "unknown" };
+  if (license === "unknown" || license === "personal") return { may: false, why: license };
   return license === "own" && base.local?.sha256 !== BLANK_SHA256 ? { may: false, why: "maker" } : { may: true };
+}
+
+/** What someone may do with the font, by the strictest of its parts: open letters in a font of an unknown license leave it unknown. */
+export type Rights = "yours" | "free" | "personal" | "ask";
+export function rightsOf(font: CatalogFont): Rights {
+  const license = licenseKind(font);
+  if (license === "personal") return "personal";
+  if (license === "unknown" || (license === "own" && baseFont(font).local?.sha256 !== BLANK_SHA256)) return "ask";
+  return isOfl(font) ? "free" : "yours";
 }
 
 /** The text that goes with a font whose maker holds its rights: one drawn here, or made from one of Fontbend's own. */
@@ -82,6 +91,7 @@ ${SIGNATURE}
 export function licenseTitle(font: CatalogFont): string {
   const license = licenseKind(font);
   if (license === "unknown") return t("download.licenseUnknown");
+  if (license === "personal") return t("rights.personal");
   return t(isOfl(font) ? "download.licenseOfl" : license === "own" ? "download.licenseOwn" : "download.licenseFree");
 }
 

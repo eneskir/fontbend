@@ -3,7 +3,7 @@ import { withSynthetic } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
-import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, saleOf, madeNames, menuName, nameHint, titled, ownTerms } from "./download";
+import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, rightsOf, saleOf, madeNames, menuName, nameHint, titled, ownTerms } from "./download";
 import { isSloped, settingsCode } from "./settingsCode";
 import { crc32, makeZip } from "./zip";
 
@@ -85,6 +85,17 @@ describe("a font file the user opened", () => {
     // A font made here that someone sent: it is its maker's.
     expect(licenseText({ ...drawn, local: { ...drawn.local!, sha256: "ab".repeat(32) } })).toBe("Drawn in Fontbend. Its maker decides how it may be used.");
   });
+  it("tells what it may be used for by its strictest part", () => {
+    const local = (license: string, sha256 = "ab".repeat(32)) => ({ ...font, local: { sha256, fileName: "Sample.ttf", license } }) as CatalogFont;
+    const withInter = (f: CatalogFont) => ({ ...f, mixed: { base: f, families: { inter: "Inter" }, credits: { inter: "Copyright 2016 The Inter Project Authors" } } }) as unknown as CatalogFont;
+    const ours = { ...font, own: true } as CatalogFont, drawn = local("own", BLANK_SHA256);
+    expect([drawn, ours, local("free")].map(rightsOf)).toEqual(["yours", "yours", "yours"]);
+    expect([font, local("ofl"), local("reserved"), withInter(ours), withInter(drawn)].map(rightsOf)).toEqual(["free", "free", "free", "free", "free"]);
+    expect([local("personal"), withInter(local("personal"))].map(rightsOf)).toEqual(["personal", "personal"]);
+    expect([local("unknown"), local("own"), withInter(local("unknown")), withInter(local("own"))].map(rightsOf)).toEqual(["ask", "ask", "ask", "ask"]);
+    expect([saleOf(local("personal")), licenseTitle(local("personal"))]).toEqual([{ may: false, why: "personal" }, "Personal use only"]);
+  });
+
   it("tells whether it may be sold, and why not", () => {
     const drawn = { ...font, local: { sha256: BLANK_SHA256, fileName: "Blank.ttf", license: "own" } } as CatalogFont, ours = { ...font, own: true } as CatalogFont;
     const withInter = (f: CatalogFont) => ({ ...f, mixed: { base: f, families: { inter: "Inter", "moonrind-sans": "Moonrind Sans" }, credits: { inter: "Copyright 2016 The Inter Project Authors", "moonrind-sans": "" } } }) as unknown as CatalogFont;

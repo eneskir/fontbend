@@ -16,7 +16,7 @@ import { docName } from "./ui/docName";
 import { download } from "./ui/download";
 import { drawerTabs } from "./ui/drawer";
 import { fontList } from "./ui/fontList";
-import { saleSign } from "./ui/sale";
+import { rightsSign } from "./ui/sale";
 import { myFonts, storedLinks } from "./ui/myFonts";
 import { dropFiles, fileOpener } from "./ui/open";
 import { allFonts, fileOf, restoreFonts } from "./ui/opened";
@@ -253,7 +253,7 @@ document.getElementById("app")!.replaceChildren(
   h("div", { class: "workspace" },
     h("nav", { class: "strip", "aria-label": t("drawer.tabs") }, h("div", { class: "drawer-head" }, tabs.bar, tools), foot),
     column,
-    bar, h("footer", { class: "status-bar" }, status, saleSign(store, dl.openFont)), canvas, adjust.el, panel, welcome.el),
+    bar, h("footer", { class: "status-bar" }, status, rightsSign(store)), canvas, adjust.el, panel, welcome.el),
   dl.panel,
 );
 fields();

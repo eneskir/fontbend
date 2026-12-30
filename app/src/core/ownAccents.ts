@@ -18,9 +18,9 @@ type Mark = { readonly shapes: readonly Shape[]; readonly middle: number };
 
 /** Where an accent is held: the middle of its ink, or of its top edge where it hangs from the letter. */
 function middleOf(shapes: readonly Shape[], hangs: boolean): number {
-  const box = boxOf(shapes)!;
-  if (!hangs) return (box.l + box.r) / 2;
-  const top = shapes.flatMap((s) => s.nodes).filter((p) => p.y > box.t - 6).map((p) => p.x);
+  if (!hangs) { const box = boxOf(shapes)!; return (box.l + box.r) / 2; }
+  // A curve may rise past the points it is drawn with.
+  const nodes = shapes.flatMap((s) => s.nodes), high = Math.max(...nodes.map((p) => p.y)), top = nodes.filter((p) => p.y > high - 6).map((p) => p.x);
   return (Math.min(...top) + Math.max(...top)) / 2;
 }
 

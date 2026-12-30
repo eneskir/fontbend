@@ -216,6 +216,6 @@ export function fontList(store: Store, catalog: Catalog, open: () => void): { re
 
   // Under the list, a font of the user's own (design 19.12): the same as New font › From a file in My fonts.
   const openOwn = h("button", { class: "secondary-button open-own", type: "button", onclick: open }, h("span", { class: "icon icon-file", "aria-hidden": "true" }), t("fonts.openFile"));
-  const el = h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, h("div", { class: "font-search" }, search, filters), match.button, match.box, keys, list, empty, openOwn);
+  const el = h("nav", { class: "drawer", id: "drawer-fonts", role: "tabpanel", "aria-label": t("drawer.fonts") }, h("div", { class: "font-search" }, search, filters, match.button), match.box, keys, list, empty, openOwn);
   return { el, byPicture: match.start };
 }

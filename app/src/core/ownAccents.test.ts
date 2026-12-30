@@ -49,6 +49,13 @@ describe("letters that follow the ones drawn by hand", () => {
     expect((accent.l + accent.r) / 2).toBeCloseTo(175, -1);
   });
 
+  it("hangs the user's own hook under ą when its top is round", () => {
+    // The curve between the two upper points rises far above both.
+    const hook: Shape = { ink: "add", nodes: [{ x: 20, y: -200 }, { x: 20, y: -20, out: { x: 20, y: 60 } }, { x: 120, y: -20, in: { x: 120, y: 60 } }, { x: 120, y: -200 }] };
+    const ink = boxOf(kitLetters(KIT, { "˛": { ...drawnOutline({ shapes: [hook], advance: 140 })!, shapes: [hook] } }, "ą").get("ą")!.shapes)!;
+    expect(ink.b).toBe(-200);
+  });
+
   it("puts the strokes and signs of đ, ł, ø and the like on the user's letter", () => {
     const pairs = { ď: "d", ľ: "l", Ľ: "L", ť: "t", đ: "d", Đ: "D", Ð: "D", Ł: "L", ł: "l", Ŀ: "L", ŀ: "l", ø: "o", Ø: "O", Ħ: "H", ħ: "h", Ŧ: "T", ŧ: "t" };
     const shape: Shape = { ink: "add", nodes: [{ x: 50, y: 0 }, { x: 50, y: 700 }, { x: 350, y: 700 }, { x: 350, y: 0 }] }, mine = { ...drawnOutline({ shapes: [shape], advance: 400 })!, shapes: [shape] };

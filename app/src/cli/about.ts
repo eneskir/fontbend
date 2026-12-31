@@ -31,4 +31,7 @@ export const infoOf = ({ designer, url, version, license }: About): FontInfo => 
 export const openLicense = (copyrights: readonly (string | undefined)[]): string => `${copyrights.filter(Boolean).join("\n")}\n\n${ofl}`;
 
 /** The license's text, which has to go wherever the font goes. */
-export const licenseText = ({ designer, url }: About, year = new Date().getFullYear()): string => `Copyright ${year} ${designer!.trim()}${url ? ` (${url.trim()})` : ""}\n\n${ofl}`;
+export const licenseText = ({ designer, url }: About, credits: readonly string[]): string =>
+  openLicense([...credits, `Copyright ${new Date().getFullYear()} ${designer!.trim()}${url ? ` (${url.trim()})` : ""}`]);
+
+export const hasOfl = (text: string) => text.endsWith(`\n\n${ofl}`);

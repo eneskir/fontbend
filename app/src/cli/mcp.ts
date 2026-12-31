@@ -91,7 +91,7 @@ async function called(tool: Tool, a: Args, around: Around): Promise<Content[]> {
 
 /** Answers one line of the protocol; null where it asks for no answer. */
 export function server(around: Around, version: string, listen?: Listen): (line: string) => Promise<string | null> {
-  const about = { name: "fontbend", version }, kept: Around = { ...around, read: async (p) => around.read(inside(p)), write: async (p, data) => around.write(inside(p), data), exists: async (p) => around.exists(inside(p)) };
+  const about = { name: "fontbend", version }, kept: Around = { ...around, read: async (p) => around.read(inside(p)), write: async (p, data) => around.write(inside(p), data), archive: async (from, to) => around.archive(inside(from), inside(to)), exists: async (p) => around.exists(inside(p)) };
   const page = listen ? live(kept, listen) : null, tools = page ? [...TOOLS, CONNECT] : TOOLS, list = listed(tools);
   let who = "AI";
   const answered = async (tool: Tool, given: Args): Promise<Content[]> => {

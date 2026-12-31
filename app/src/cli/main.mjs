@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** The `fontbend` command: the commands (run.ts) with this computer's files, and the site's fonts kept once they were asked for. */
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, realpath, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, realpath, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -52,6 +52,14 @@ function around(folder, root) {
   return {
     read: async (path) => { const at = await place(path); try { return new Uint8Array(await readFile(at)); } catch { throw new Error(`${path} can't be read`); } },
     write: async (path, data) => save(await place(path), data),
+    archive: async (from, to) => {
+      const source = resolve(folder, from), target = resolve(folder, to);
+      await place(from);
+      await place(to);
+      if (!(await lstat(source)).isFile()) throw new Error(`${from} is not a regular file`);
+      if (await lstat(target).catch((e) => { if (e.code !== "ENOENT") throw e; })) throw new Error(`${to} already exists`);
+      await rename(source, target);
+    },
     exists: async (path) => stat(await place(path)).then(() => true, (e) => { if (e.code === "ENOENT") return false; throw e; }),
     font,
     deflate: (bytes) => deflateSync(bytes),

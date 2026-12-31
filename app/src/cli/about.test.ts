@@ -53,3 +53,38 @@ describe("who made a font", () => {
     expect(bad({ designer: "x", license: "OFL" }, { font: "inter" })).toContain("keeps its license");
   });
 });
+
+describe("license files on export", () => {
+  it.each(["mix=inter.g", "add=greek.inter", "add=cyrillic.inter"])("keeps the credits for %s with the designer's OFL", async (settings) => {
+    const f = folder();
+    await f.put("trial.json", file({ designer: "Test Studio", license: "OFL" }, { alphabet: "none", settings }));
+    await f.run("make", "trial.json");
+    const text = f.text("trial-OFL.txt");
+    expect(text).toContain("Test Studio");
+    expect(text.match(/Inter Project Authors/g)).toHaveLength(1);
+    expect(text.match(/PERMISSION & CONDITIONS/g)).toHaveLength(1);
+  });
+
+  it("keeps one current license and backs up each earlier kind without replacing a backup", async () => {
+    const f = folder();
+    for (const settings of ["", "mix=inter.g", "", "mix=inter.g"]) {
+      await f.put("trial.json", file(undefined, { alphabet: "none", settings }));
+      await f.run("make", "trial.json");
+      expect(f.files.has("trial-OFL.txt")).toBe(!!settings);
+      expect(f.files.has("trial-License.txt")).toBe(!settings);
+    }
+    expect(f.text("trial-License.txt.bak")).toContain("Fontbend claims no rights");
+    expect(f.text("trial-License.txt.2.bak")).toBe(f.text("trial-License.txt.bak"));
+    expect(f.text("trial-OFL.txt.bak")).toContain("Inter Project Authors");
+  });
+
+  it.each(["trial-OFL.txt", "trial-License.txt"])("leaves unrelated %s and the old font untouched", async (path) => {
+    const f = folder();
+    await f.put("trial.json", file(undefined, { alphabet: "none" }));
+    await f.put(path, "Personal notes");
+    await f.put("trial.ttf", "Previous font");
+    await expect(f.run("make", "trial.json")).rejects.toThrow(path);
+    expect(f.text(path)).toBe("Personal notes");
+    expect(f.text("trial.ttf")).toBe("Previous font");
+  });
+});

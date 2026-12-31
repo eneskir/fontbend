@@ -53,6 +53,8 @@ export function withNewAxes(tables: ReadonlyMap<string, Uint8Array>, axes: reado
   out.set("fvar", writeFvar(fvar, axes));
   out.set("avar", writeAvar(tables.get("avar") ?? null, view(fvar).getUint16(8), maps));
   for (const tag of ["HVAR", "VVAR", "MVAR"]) out.delete(tag);
+  // Each hint variation stores one coordinate per axis. Its old tuples no longer fit.
+  if (axes.length) out.delete("cvar");
   return out;
 }
 

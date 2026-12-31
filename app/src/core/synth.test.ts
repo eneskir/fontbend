@@ -67,6 +67,13 @@ async function worst(synth: Uint8Array, plain: Uint8Array, loc: Record<string, n
 }
 
 describe("added axes", () => {
+  it("drops hint variations encoded for the old axis count", () => {
+    const font = file("ironquill.");
+    expect(readTables(font).has("cvar")).toBe(true);
+    expect(readTables(addAxes(font, [WDTH])).has("cvar")).toBe(false);
+    expect(addAxes(font, [])).toBe(font);
+  });
+
   // Fraunces flattens its squashed accents, JetBrains Mono its mirrored arrows; Instrument Sans has its own wdth.
   for (const prefix of ["fraunces.", "jetbrains-mono.", "instrument-sans."]) {
     it(`give ${prefix.slice(0, -1)} every instance of the mapped font, within em/250`, async () => {

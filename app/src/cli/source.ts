@@ -234,9 +234,12 @@ function readLetters(data: unknown): Record<string, LetterText> {
 /** The farthest a point may lie and the widest a letter may be, in thousandths of an em: a font file holds no more in every size of em. */
 const FAR = 5000;
 function near(c: string, drawn: Drawn): Drawn {
-  const p = drawn.shapes.flatMap((s) => s.nodes).find((p) => Math.max(Math.abs(p.x), Math.abs(p.y)) > FAR);
-  if (p) throw new Error(`${c}: the point ${p.x},${p.y} is too far away; a letter goes from -${FAR} to ${FAR}`);
-  if (drawn.advance > FAR) throw new Error(`${c}: its width comes to ${drawn.advance}; the widest is ${FAR}`);
+  for (const shape of drawn.shapes) for (const node of shape.nodes) {
+    for (const p of [node, node.in, node.out]) {
+      if (p && !(Math.max(Math.abs(p.x), Math.abs(p.y)) <= FAR)) throw new Error(`${c}: the point ${p.x},${p.y} is too far away; a letter goes from -${FAR} to ${FAR}`);
+    }
+  }
+  if (!(drawn.advance <= FAR)) throw new Error(`${c}: its width comes to ${drawn.advance}; the widest is ${FAR}`);
   return drawn;
 }
 
@@ -244,7 +247,7 @@ const moved = (shapes: readonly Shape[], to: (p: { x: number; y: number }) => { 
   shapes.map((s) => ({ ...s, nodes: s.nodes.map((p): Node => ({ ...p, ...to(p), ...(p.in && { in: to(p.in) }), ...(p.out && { out: to(p.out) }) })) }));
 
 /** A part made smaller or larger, and one turned against the clock. */
-const SCALED = /^([0-9.]+)%(?:,([0-9.]+)%)?$/, TURNED = /^(-?[0-9.]+)deg$/;
+const SCALED = /^(\d*\.?\d+)%(?:,(\d*\.?\d+)%)?$/, TURNED = /^(-?\d*\.?\d+)deg$/;
 
 /** What `make` gives; an error says where it is. */
 function placed<T>(at: string, make: () => T): T {
@@ -268,7 +271,7 @@ function shapesIn(source: Source, where: string, texts: readonly string[], withi
     }
     for (const word of rest.trim().split(/ +/).filter(Boolean)) {
       // Turned over where its ink stands, whatever came before; how far a cut reaches past the ink moves nothing.
-      const by = /^(-?[0-9.]+),(-?[0-9.]+)$/.exec(word), box = inkBoxOf(shapes) ?? boxOf(shapes);
+      const by = /^(-?\d*\.?\d+),(-?\d*\.?\d+)$/.exec(word), box = inkBoxOf(shapes) ?? boxOf(shapes);
       if (by) shapes = moved(shapes, (p) => ({ x: Math.round(p.x + Number(by[1])), y: Math.round(p.y + Number(by[2])) }));
       else if (word === "mirror" && box) shapes = moved(shapes, (p) => ({ x: box.l + box.r - p.x, y: p.y }));
       else if (word === "flip" && box) shapes = moved(shapes, (p) => ({ x: p.x, y: box.b + box.t - p.y }));

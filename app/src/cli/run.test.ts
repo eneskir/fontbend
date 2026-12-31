@@ -6,7 +6,7 @@ import { lettersOf } from "../core/letters";
 import { readTables } from "../core/sfnt";
 import { axisRanges } from "../core/variation";
 import { variantKey } from "../core/variants";
-import { charsOf } from "./engine";
+import { charsOf, pathIn } from "./engine";
 import { folder } from "./folder.fixture";
 import { HELP, LOOKS } from "./run";
 
@@ -312,5 +312,60 @@ describe("what would be lost without a word", () => {
     await expect(f.run("change", "a.json", '{"axes": {"wght": 300}, "settings": "wght=850"}')).rejects.toThrow('"axes" too');
     await expect(f.run("change", "a.json", '{"notes": {"R": ["99999,0 far"]}}')).rejects.toThrow("notes: R");
     expect(JSON.parse(f.text("a.json")).notes).toEqual({ R: ["1,2 older"] });
+  });
+});
+
+describe("drawing and project integrity", () => {
+  const bar = { advance: 220, shapes: ["0,0 0,700 100,700 100,0"] };
+  const wide = { advance: 220, shapes: ["0,0 0,700 160,700 160,0"] };
+  const base = { name: "Trial", alphabet: "none", parts: { stem: bar.shapes }, letters: { I: bar } };
+  const file = (rest: object = {}) => JSON.stringify({ ...base, ...rest });
+
+  it.each(["@stem 2..2,0", "@stem 200,0 9..0%", "@stem 200,0 3..0deg", "M0 0 C0 50000 100 50000 100 0 L100 -20 L0 -20Z", "stroke 80 0,0 100,500 (200,400 200,100)"])("rejects %s before replacing the source", async (line) => {
+    const f = folder();
+    await f.put("a.json", file());
+    await expect(f.run("change", "a.json", JSON.stringify({ letters: { I: { ...bar, shapes: line.startsWith("@") ? ["@stem", line] : [line] } } }))).rejects.toThrow("I");
+    expect(f.text("a.json")).toBe(file());
+  });
+
+  it("keeps a locked accent drawn from a blank alphabet when its base changes", async () => {
+    const f = folder();
+    await f.put("a.json", file({ locked: ["Í"] }));
+    await f.run("make", "a.json");
+    const before = pathIn(f.files.get("a.ttf")!, "Í");
+    expect(before).toBeTruthy();
+    await f.run("change", "a.json", JSON.stringify({ letters: { I: wide } }));
+    await f.run("make", "a.json");
+    expect(pathIn(f.files.get("a.ttf")!, "Í")).toBe(before);
+    expect(JSON.parse(f.text("a.json")).letters.I).toEqual(wide);
+  });
+
+  it("keeps the imported drawing even with spaces before a reference", async () => {
+    const f = folder();
+    await f.put("a.json", file({ letters: { I: wide, J: bar } }));
+    await f.run("make", "a.json");
+    await f.put("a.json", file({ letters: { I: bar, J: { ...bar, shapes: ["  @I"] } } }));
+    await f.run("take", "a.json", "a.fontbend");
+    expect(JSON.parse(f.text("a.json")).letters.J).toEqual(bar);
+  });
+
+  it.each(["mix=inter.g", "add=greek.inter"])("takes a first borrowed source with %s", async (settings) => {
+    const f = folder();
+    await f.put("a.json", file({ settings }));
+    await f.run("make", "a.json");
+    await f.put("a.json", file());
+    await f.run("take", "a.json", "a.fontbend");
+    expect(JSON.parse(f.text("a.json")).settings).toBe(settings);
+  });
+
+  it("counts duplicate notes on both sides of an import", async () => {
+    const f = folder(), a = "1,2 first", b = "3,4 second";
+    await f.put("a.json", file({ notes: { I: [a, b, b] } }));
+    await f.run("make", "a.json");
+    await f.put("a.json", file({ notes: { I: [a, a, b] } }));
+    const { say } = await f.run("take", "a.json", "a.fontbend");
+    expect(say).toContain("note taken back: I at 1,2 first");
+    expect(say).toContain("note on I at 3,4 second");
+    expect(JSON.parse(f.text("a.json")).notes.I).toEqual([a, b, b]);
   });
 });

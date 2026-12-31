@@ -75,6 +75,7 @@ export function readShapes(text: string, less?: Less): Shape[] {
     return ringOf(cornerNodes(corners, bends, false, less, exact), pen, corners).map((s) => ({ ...s, nodes: finished(s.nodes) }));
   }
   const closed = corners.length > 2 && same(first, end);
+  if (bends.at(-1)) throw new Error("a stroke needs a point after its last curve");
   if (closed && last) throw new Error('only a stroke with two ends gets thinner: leave "to" out');
   if (cut && closed) throw new Error("only a stroke with two ends can be cut out");
   if (first.before || first.after || end.before || end.after) throw new Error("the ends of a stroke take no radius (what follows a / is one; half of x is x*.5); for round ends write 'round' after the thickness");

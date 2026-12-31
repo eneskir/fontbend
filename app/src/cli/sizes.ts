@@ -13,7 +13,7 @@ const SUM = /^[A-Za-z0-9_.+*-]+$/;
 /** Words of a shape that are no numbers. */
 const WORDS: readonly string[] = ["cut", "stroke", "ring", "arch", "bowl", ...SIDES, "round", "mirror", "flip"];
 /** Words that may be a size's name too: right after the word for a stroke, or after "to", they are its thickness. */
-const ENDINGS: readonly string[] = [...ENDS.filter((w) => w !== "round"), "to"], THICKNESS = /^(stroke|ring|arch|bowl|to)$/;
+const ENDINGS: readonly string[] = [...ENDS.filter((w) => w !== "round"), "to"];
 
 /** The value of a number or a sum. */
 export function sizeOf(text: number | string, sizes: Sizes): number {
@@ -57,5 +57,11 @@ export function sized(line: string, sizes: Sizes): string {
   if (/^(cut +)?m *-?[0-9.]/i.test(line.trim())) return line;
   const half = /(?:^|[ ,(])([^ ,(]*[A-Za-z_][^ ,(/]*)[/]([2-4])(?=[ ,]|$)/.exec(line);
   if (half) throw new Error(`"${half[1]}/${half[2]}" is a corner at ${half[1]} with a radius of ${half[2]}; a part of ${half[1]} is ${half[1]}*${{ 2: ".5", 3: ".333", 4: ".25" }[half[2] as "2" | "3" | "4"]}`);
-  return line.trim().split(/ +/).map((word, i, all) => (WORDS.includes(word) || (ENDINGS.includes(word) && !THICKNESS.test(all[i - 1] ?? "")) || /^@|^-?[0-9.]+deg$/.test(word) ? word : word.replace(/[^,/~()]+/g, (part) => (/^-?[0-9.]+$/.test(part) || !SUM.test(part) ? part : String(Math.round(sizeOf(part, sizes) * 1000) / 1000))))).join(" ");
+  const words = line.trim().split(/ +/);
+  const start = words[0] === "cut" ? 1 : 0;
+  let thickness = /^(stroke|ring|arch|bowl)$/.test(words[start] ?? "") ? start + 1 : -1;
+  return words.map((word, i) => {
+    if (word === "to" && i !== thickness) thickness = i + 1;
+    return (WORDS.includes(word) || (ENDINGS.includes(word) && i !== thickness) || /^@|^-?[0-9.]+deg$/.test(word) ? word : word.replace(/[^,/~()]+/g, (part) => (/^-?[0-9.]+$/.test(part) || !SUM.test(part) ? part : String(Math.round(sizeOf(part, sizes) * 1000) / 1000))));
+  }).join(" ");
 }

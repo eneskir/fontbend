@@ -279,7 +279,7 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     return { say: [`${letters.length} letters from ${pages} page${pages > 1 ? "s" : ""} are in ${path}`, ...notes].join("\n"), data: { file: path, letters, notes } };
   }
 
-  const source = await open(path), app = await engineOf(around, source.font === undefined && source.settings === undefined);
+  const source = await open(path), app = await engineOf(around, command !== "take" && source.font === undefined && source.settings === undefined);
   if (command === "letter") {
     if (!rest.join("")) throw new Error(`which letter? fontbend letter ${path} R`);
     const asked = [...rest.join("")], found = await Promise.all(asked.map((c) => app.letter(source, c))), lost = asked.filter((_, i) => !found[i]);

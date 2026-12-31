@@ -756,7 +756,7 @@
   "open.reading": "Lettura delle tabelle del font",
   "open.question": "Puoi modificare questo font?",
   "open.questionPersonal": "{file} è solo per uso personale. Hai il permesso di modificarlo?",
-  "open.questionBody": "{file} non indica la sua licenza. Hai il permesso di modificarlo?",
+  "open.questionBody": "Controlla la licenza di {file}.",
   "open.allowed": "Ho il permesso di modificarlo",
   "open.open": "Apri",
   "open.drop": "Rilascia per aprire",

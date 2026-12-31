@@ -756,7 +756,7 @@
   "open.reading": "フォントテーブルを読み取っています",
   "open.question": "変更してもよいフォントですか？",
   "open.questionPersonal": "{file}は個人利用のみです。変更する許可がありますか？",
-  "open.questionBody": "{file}にはライセンスの記載がありません。変更する許可がありますか？",
+  "open.questionBody": "{file} のライセンスを確認してください。",
   "open.allowed": "変更する許可があります",
   "open.open": "開く",
   "open.drop": "ドロップして開く",

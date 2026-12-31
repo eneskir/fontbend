@@ -766,7 +766,7 @@
   "open.reading": "Lendo as tabelas da fonte",
   "open.question": "Você tem permissão para alterar esta fonte?",
   "open.questionPersonal": "{file} é só para uso pessoal. Você tem permissão para alterá-la?",
-  "open.questionBody": "{file} não informa a licença. Você tem permissão para alterá-la?",
+  "open.questionBody": "Confira a licença de {file}.",
   "open.allowed": "Tenho permissão para alterá-la",
   "open.open": "Abrir",
   "open.drop": "Solte para abrir",

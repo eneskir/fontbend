@@ -766,7 +766,7 @@
   "open.reading": "Membaca tabel font",
   "open.question": "Bolehkah kamu mengubah font ini?",
   "open.questionPersonal": "{file} hanya untuk pribadi. Apakah kamu boleh mengubahnya?",
-  "open.questionBody": "{file} tidak menyebut lisensinya. Bolehkah kamu mengubahnya?",
+  "open.questionBody": "Periksa lisensi {file}.",
   "open.allowed": "Saya boleh mengubahnya",
   "open.open": "Buka",
   "open.drop": "Lepaskan untuk membuka",

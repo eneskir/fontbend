@@ -766,7 +766,7 @@
   "open.reading": "Lecture des tables de la police",
   "open.question": "As-tu le droit de modifier cette police ?",
   "open.questionPersonal": "{file} est réservée à l’usage personnel. As-tu le droit de la modifier ?",
-  "open.questionBody": "{file} n’indique pas sa licence. As-tu le droit de la modifier ?",
+  "open.questionBody": "Vérifie la licence de {file}.",
   "open.allowed": "J’ai le droit de la modifier",
   "open.open": "Ouvrir",
   "open.drop": "Dépose pour ouvrir",

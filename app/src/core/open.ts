@@ -186,6 +186,9 @@ const PERSONAL = /\bpersonal[\s-]+(use|usage|purposes?|projects?)\b|\bnon[\s-]?c
 /** Allows both, so the word "personal" sets no limit. */
 const BOTH = /\bpersonal(\s+use)?\s*(and|or|&|\/|,|as well as)\s*(for\s+)?commercial\b|\bcommercial(\s+use)?\s*(and|or|&|\/|,|as well as)\s*(for\s+)?personal\b/i;
 
+// An explicit grant elsewhere rules out "personal only" without establishing a known license.
+const COMMERCIAL = /(?:^|[.!?;:\n])\s*(?:(?:also\s+)?free\s+for\s+commercial\s+use|commercial\s+use\s+(?:is\s+)?(?:also\s+)?(?:free|allowed|permitted))(?=\s*(?:[.!?;]|$))|,\s*including\s+commercial\s+projects?\b/i;
+
 /** The license a font declares in its copyright (name 0) and license description and URL (names 13, 14); a limit to personal use is often only in its description (name 10). */
 export function licenseOf(copyright: string, license: string, description = ""): License {
   const ofl = /SIL Open Font License,?\s*(Version\s*|v\.?\s*)?1\.1/i.test(license) || /openfontlicense\.org|scripts\.sil\.org\/OFL/i.test(license);
@@ -194,7 +197,7 @@ export function licenseOf(copyright: string, license: string, description = ""):
   if (ofl) return reserved ? "reserved" : "ofl";
   if (FREE.test(license)) return "free";
   const said = `${copyright} ${license} ${description}`;
-  return PERSONAL.test(said) && !BOTH.test(said) ? "personal" : "unknown";
+  return PERSONAL.test(said) && !BOTH.test(said) && ![copyright, license, description].some((field) => COMMERCIAL.test(field)) ? "personal" : "unknown";
 }
 
 /** A name in English where the font has one, else in any language it has. */

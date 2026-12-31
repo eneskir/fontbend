@@ -766,7 +766,7 @@
   "open.reading": "Reading the font tables",
   "open.question": "Can you change this font?",
   "open.questionPersonal": "{file} is for personal use only. Are you allowed to change it?",
-  "open.questionBody": "{file} doesn't name its license. Are you allowed to change it?",
+  "open.questionBody": "Check the license for {file}.",
   "open.allowed": "I'm allowed to change it",
   "open.open": "Open",
   "open.drop": "Drop to open",

@@ -30,9 +30,10 @@ export function menuButton(id: string, label: string, buttonContent: readonly (N
     if (open) (menu.querySelector<HTMLElement>("input:checked") ?? menu.querySelector<HTMLElement>("input, button, a"))?.focus({ preventScroll: true });
   });
   // Going on with Tab leaves the menu, so it doesn't stay open over what has the keyboard then.
-  menu.addEventListener("focusout", (e) => {
+  const group = h("div", { class: "foot-item" }, button, menu);
+  group.addEventListener("focusout", (e) => {
     const to = e.relatedTarget as Node | null;
-    if (to && !menu.contains(to) && !button.contains(to)) menu.hidePopover();
+    if (to && !group.contains(to) && menu.matches(":popover-open")) menu.hidePopover();
   });
-  return h("div", { class: "foot-item" }, button, menu);
+  return group;
 }

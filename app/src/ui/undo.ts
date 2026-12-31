@@ -52,11 +52,14 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
     versions?.render();
     const current = store.get(), { list: entries, here } = history.entries(current);
     const states = entries.map((e) => ({ ...current, ...e.step }));
+    // Restore the selected step after both the immediate and the queued redraw.
+    const focused = list.contains(document.activeElement);
     list.replaceChildren(...entries.map((e, i) => {
       const what = i === 0 ? t("history.start", { family: e.step.font.family }) : stepChange(states[i - 1]!, states[i]!);
       return h("li", {}, h("button", { class: `history-item${i > here ? " is-undone" : ""}`, type: "button", "aria-current": i === here ? "step" : "false", onclick: () => go((s) => history.goTo(i, s)) },
         h("span", { class: "history-what" }, what), h("span", { class: "history-time" }, when(e.at))));
     }).reverse());
+    if (focused) list.querySelector<HTMLButtonElement>('[aria-current="step"]')?.focus({ preventScroll: true });
   };
   let queued = false;
   const show = () => {

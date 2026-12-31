@@ -12,7 +12,14 @@ type Fake = { onclick?: () => void; kids: Fake[]; [key: string]: unknown };
 vi.mock("./dom", () => ({
   listStep: () => null,
   h: (tag: string, props: object, ...kids: Fake[]): Fake => {
-    const el: Fake = { tag, ...props, kids, replaceChildren(...k: Fake[]) { el.kids = k; }, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, click() { el.onclick?.(); } };
+    const el: Fake = {
+      tag, ...props, kids, replaceChildren(...k: Fake[]) { el.kids = k; },
+      focus() { Object.assign(document, { activeElement: el }); },
+      contains: (node: unknown) => el.kids.some((li) => li.kids?.[0] === node),
+      querySelectorAll: () => [],
+      querySelector: (selector: string) => selector === '[aria-current="step"]' ? el.kids.find((li) => li.kids[0]?.["aria-current"] === "step")?.kids[0] : null,
+      addEventListener() {}, click() { el.onclick?.(); },
+    };
     return el;
   },
 }));
@@ -63,6 +70,19 @@ beforeEach(() => {
 });
 
 describe("work kept in My fonts", () => {
+  it("keeps keyboard focus on the restored step across both history renders", () => {
+    const a = tab();
+    a.space(10); rest();
+    const view = a.steps.view as unknown as Fake;
+    view.hidden = false; a.steps.render();
+    const step = () => view.kids[1]!.kids[1]!.kids[1]!.kids[0]!;
+    Object.assign(document, { activeElement: step() });
+    step().onclick!();
+    expect(a.at).toBe(0);
+    a.steps.render();
+    expect(document.activeElement === (step() as unknown)).toBe(true);
+  });
+
   /** Two fonts made from the same one, the first opened again. */
   const two = () => {
     const a = tab();
@@ -231,6 +251,22 @@ describe("work kept in My fonts", () => {
 });
 
 describe("History and versions", () => {
+  it("keeps the saved version focused after restoring it", async () => {
+    const a = tab();
+    a.space(10); rest();
+    a.mine.setVersions([versionOf(a.store.get(), "Draft", 1)]);
+    a.space(20); rest();
+    const view = a.steps.view as unknown as Fake;
+    view.hidden = false; a.steps.render();
+    const version = () => view.kids[0]!.kids[1]!.kids[1]!.kids[0]!;
+    Object.assign(document, { activeElement: version() });
+    version().onclick!();
+    await vi.advanceTimersByTimeAsync(1);
+    a.steps.render();
+    expect(a.at).toBe(10);
+    expect(document.activeElement === (version() as unknown)).toBe(true);
+  });
+
   it("takes a version back as one step, the sample left as it is", async () => {
     const a = tab();
     a.space(10); rest();

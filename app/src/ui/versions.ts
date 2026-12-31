@@ -59,20 +59,26 @@ export function versionList(kept: VersionsOf, now: () => EditorState, open: (ste
       if (step && mine === turn && id === kept.currentId() && before.settings === now().settings && before.name === now().name && !isVersion(v, now())) open(step);
     };
     const act = (label: string, icon: string, press: () => void) => h("button", { class: "icon-button", type: "button", title: label, "aria-label": label, onclick: press }, h("span", { class: `icon ${icon}`, "aria-hidden": "true" }));
-    return h("div", { class: "version" },
-      h("button", { class: "history-item", type: "button", "aria-current": isVersion(v, now()) ? "true" : "false", onclick: () => void go() },
-        h("span", { class: "history-what" }, v.label), h("span", { class: "history-time" }, when(v.at))),
+    const button = h("button", { class: "history-item", type: "button", "aria-current": isVersion(v, now()) ? "true" : "false", onclick: () => void go() },
+      h("span", { class: "history-what" }, v.label), h("span", { class: "history-time" }, when(v.at)));
+    shown.set(button, v);
+    return h("div", { class: "version" }, button,
       h("span", { class: "version-acts" }, act(t("versions.rename", { name: v.label }), "icon-draw", () => name(v)), act(t("mine.delete", { name: v.label }), "icon-close", () => { asking = v; render(); focusRow(i); })));
   };
 
+  const shown = new Map<HTMLButtonElement, Version>();
   const draw = () => {
     const list = kept.versions();
+    // A version can move down while its fonts load. Follow the version, not its old position.
+    const focused = [...shown].find(([el]) => el === document.activeElement)?.[1];
+    shown.clear();
     rows.replaceChildren(
       ...(kept.full() ? [h("p", { class: "meta version-full", role: "alert" }, t("mine.full"))] : []),
       naming === "new"
         ? form(nextLabel(list, (n) => t("versions.numbered", { n: String(n) })), (label) => { kept.setVersions([versionOf(now(), label, Date.now()), ...kept.versions()]); render(); focusRow(0); }, () => button()?.focus())
         : h("button", { class: "text-button new-font", type: "button", onclick: () => name("new") }, h("span", { class: "icon icon-plus", "aria-hidden": "true" }), t("versions.save")),
       ...list.map((v, i) => row(v, i)));
+    if (focused) [...shown].find(([, v]) => same(focused, v))?.[0].focus({ preventScroll: true });
   };
   function render() {
     el.hidden = !kept.on;

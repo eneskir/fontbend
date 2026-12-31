@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gridStep } from "./dom";
+import menu from "./menu.ts?raw";
 import main from "../main.ts?raw";
 import preview from "./preview.ts?raw";
 import letterList from "./letterList.ts?raw";
@@ -22,6 +23,10 @@ describe("keyboard and screen reader reach", () => {
   it("blocks the sidebar only behind the full-screen phone welcome", () => {
     expect(main).toContain("strip.inert = welcome.open() && phone.matches");
     expect(main).toContain('phone.addEventListener("change", syncStrip)');
+  });
+
+  it("listens for focus leaving either the menu or its trigger, even for a text-only popup", () => {
+    expect(menu).toMatch(/(\w+) = h\("div", \{ class: "foot-item" \}, button, menu\);[\s\S]*\1\.addEventListener\("focusout"/);
   });
 
   it("puts the preview text in the Tab order", () => {

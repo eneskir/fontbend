@@ -5,7 +5,7 @@ import ownFonts from "../own.json";
 import twins from "../twins.json";
 import { parseCatalog } from "./catalog";
 import { saleOf } from "./download";
-import { setAxis, setDrawing, setItalic, setMix, setTracking, startEditing } from "./editor";
+import { setAxis, setDrawing, setItalic, setMix, setScript, setTracking, startEditing } from "./editor";
 import { parseLibrary, withOwnFonts } from "./library";
 import { sellable } from "./twins";
 
@@ -37,6 +37,16 @@ describe("a font like it that may be sold", () => {
   it("leans where the font was italic", () => {
     const { state } = sellable(setItalic(startEditing(font("inter")), true), catalog.fonts)!;
     expect([state.settings.italic, state.settings.axes.slnt]).toEqual([false, -10]);
+  });
+
+  it("does not offer replacement letters that would remove an added alphabet", () => {
+    for (const script of ["greek", "cyrillic"] as const) {
+      const added = setScript(startEditing(font("moonrind-sans")), script, "inter", catalog.fonts);
+      expect(sellable(added, catalog.fonts)).toBeNull();
+      const mixed = setMix(added, "g", "fraunces", catalog.fonts);
+      expect(sellable(mixed, catalog.fonts)).toBeNull();
+      expect(sellable(setScript(mixed, script, null, catalog.fonts), catalog.fonts)?.letters).toBe(true);
+    }
   });
 
   it("lends its letters to a font that took some from an open one", () => {

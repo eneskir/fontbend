@@ -29,6 +29,8 @@ export function sellable(state: EditorState, fonts: readonly CatalogFont[]): Sel
   const sale = saleOf(state.font), base = uprightFont(baseFont(state.font)), old = state.settings;
   if (sale.may || sale.why !== "ofl") return null;
   const credits = state.font.mixed?.credits ?? {}, open = saleOf(base).may === false;
+  // The replacement fonts have no Greek or Cyrillic. Swapping donors would drop the entire alphabet.
+  if (!open && Object.keys(old.scripts).length) return null;
   const donor = (id: string) => (credits[id] ? twinOf({ id } as CatalogFont, fonts)?.id : id);
   const to = open ? twinOf(base, fonts) : fonts.find((f) => f.id === Object.keys(credits).filter((id) => credits[id]).map(donor)[0]);
   if (!to) return null;

@@ -30,3 +30,9 @@ it("may be called level, upright or to, though a stroke has these words too", ()
   expect(sized("stroke upright,level level to to,to 0,upright 300,level", sizes)).toBe("stroke 90,70 level to 30,30 0,90 300,70");
   expect(sized("stroke upright upright 0,0 300,300", sizes)).toBe("stroke 90 upright 0,0 300,300");
 });
+
+it("distinguishes a thickness named to from the taper command after it", () => {
+  const sizes = sizesIn({ to: 80 });
+  expect(sized("stroke to level 0,0 100,500", sizes)).toBe("stroke 80 level 0,0 100,500");
+  expect(sized("stroke to to 40 0,0 100,500", sizes)).toBe("stroke 80 to 40 0,0 100,500");
+});

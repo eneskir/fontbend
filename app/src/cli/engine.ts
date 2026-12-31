@@ -17,6 +17,7 @@ import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
 import { keptVariable, slidingFont } from "../core/family";
 import type { Instancer } from "../core/harfbuzz";
+import { withAccented } from "../core/fromBlank";
 import { drawnOf, KIT_PARTS, kitLetters } from "../core/kit";
 import { lettersOf } from "../core/letters";
 import { keyText, readKey } from "../core/ligatures";
@@ -232,10 +233,17 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     const a = await stateOf(was), b = await stateOf(next), from = (s: EditorState, c: string) => `${s.settings.mix[c] ?? baseFont(s.font).id} ${!!s.settings.kit}`;
     const moved = bare.filter((c) => from(a, c) !== from(b, c));
     if (moved.length) throw new Error(`${moved.join(" ")}: locked, so it stays the letter of the font it is from. Only the person unlocks it, on the page`);
-    const kit = b.settings.kit;
-    if (!kit) return { source: next, kept: [] };
-    const old = kitLetters(kit, a.settings.drawings, bare), now = kitLetters(kit, b.settings.drawings, bare), kept = bare.filter((c) => old.has(c) && JSON.stringify(old.get(c)) !== JSON.stringify(now.get(c)));
-    return { source: kept.length ? { ...next, letters: { ...next.letters, ...Object.fromEntries(kept.map((c) => [c, letterText(old.get(c)!, true)])) } } : next, kept };
+    if (next.font !== undefined) return { source: next, kept: [] };
+    const generated = ({ settings: { kit, drawings } }: EditorState) => {
+      if (kit) return kitLetters(kit, drawings, bare);
+      const all = withAccented(drawings);
+      return new Map(bare.flatMap((c) => {
+        const letter = all[c] && drawnOf(all[c]);
+        return letter ? [[c, letter] as const] : [];
+      }));
+    };
+    const old = generated(a), now = generated(b), kept = bare.filter((c) => old.has(c) && JSON.stringify(old.get(c)) !== JSON.stringify(now.get(c)));
+    return { source: kept.length ? { ...next, letters: { ...next.letters, ...Object.fromEntries(kept.map((c) => [c, letterText(old.get(c)!, !!a.settings.kit)])) } } : next, kept };
   }
 
   return { lockedStill, stateOf, make, projectOf, openProject, sourceOf, homed, letter, take, write, capOf };
@@ -260,7 +268,7 @@ function apart(source: Source, made: Source, mine: EditorState, theirs: EditorSt
   const letters: Record<string, LetterText> = { ...made.letters };
   for (const [c, text] of Object.entries(letters)) {
     const is = theirs.settings.drawings[c], own = is && drawnOf(is), was = mine.settings.drawings[c], before = was && drawnOf(was);
-    if (!own?.shapes.length || !text.shapes.some((line) => /^(cut +)?@/.test(line))) continue;
+    if (!own?.shapes.length || !text.shapes.some((line) => /^(cut +)?@/.test(line.trimStart()))) continue;
     const read = (from: Source, lines: readonly string[]) => { try { return drawnLetter({ ...from, letters: { ...from.letters, [c]: { advance: 0, shapes: lines } } }, c)!.shapes; } catch { return null; } };
     // Lines of a letter with room at its sides stand where they were written.
     const by = text.sides && before ? before.shapes[0]!.nodes[0]!.x - read(source, source.letters[c]!.shapes)![0]!.nodes[0]!.x : 0;
@@ -274,6 +282,17 @@ function apart(source: Source, made: Source, mine: EditorState, theirs: EditorSt
     changes.push(`${c}: written out as it stands, for a letter it was made of has changed`);
   }
   return { ...made, letters };
+}
+
+/** Match each occurrence just once, including repeated notes at the same point. */
+function unmatched(notes: readonly string[], other: readonly string[]): string[] {
+  const left = [...other];
+  return notes.filter((note) => {
+    const i = left.indexOf(note);
+    if (i < 0) return true;
+    left.splice(i, 1);
+    return false;
+  });
 }
 
 /** A project that began from another font than the file, or is of another font by now. */
@@ -336,9 +355,8 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
     if (b.pairing.accents) settings.delete("kg"); else settings.set("kg", "n");
   }
   // Notes and locks are theirs, but for a note that is done.
-  const marks = marksText(marksOf(theirs)), noted = (s: Pick<Source, "notes">) => Object.entries(s.notes ?? {}).flatMap(([c, all]) => all.map((n) => `${c} at ${n}`)), old = noted(source), now = noted(marks), fresh = now.filter((n) => !old.includes(n));
-  changes.push(...fresh.map((n) => `note on ${n}`), ...old.filter((n) => !now.includes(n)).map((n) => `note taken back: ${n}`));
-  if (old.length !== now.length && !fresh.length && old.every((n) => now.includes(n))) changes.push("one of two notes alike taken back");
+  const marks = marksText(marksOf(theirs)), noted = (s: Pick<Source, "notes">) => Object.entries(s.notes ?? {}).flatMap(([c, all]) => all.map((n) => `${c} at ${n}`)), old = noted(source), now = noted(marks), fresh = unmatched(now, old);
+  changes.push(...fresh.map((n) => `note on ${n}`), ...unmatched(old, now).map((n) => `note taken back: ${n}`));
   const locks = JSON.stringify(source.locked ?? []) !== JSON.stringify(marks.locked ?? []);
   if (locks && !marks.locked) changes.push("locked: none now");
   const about = marksSaid({ ...(fresh.length > 0 && { notes: marks.notes! }), ...(locks && marks.locked && { locked: marks.locked }) });

@@ -11,6 +11,7 @@ export function folder() {
   const around: Around = {
     read: async (path) => { const b = files.get(path); if (!b) throw new Error(`${path} can't be read`); return b; },
     write: async (path, data) => void files.set(path, typeof data === "string" ? new TextEncoder().encode(data) : data),
+    archive: async (from, to) => { files.set(to, files.get(from)!); files.delete(from); },
     exists: async (path) => files.has(path),
     font: async (file) => catalogFiles.find(([name]) => file.path.endsWith(`/${name}`))![1],
     deflate: (bytes) => bytes,

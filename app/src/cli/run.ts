@@ -19,7 +19,7 @@ import type { Shaper } from "../core/shaper";
 import { shapesFrom, type Shape } from "../core/shapes";
 import type { Outline } from "../core/svg";
 import { variantOf } from "../core/variants";
-import { infoOf, licenseText, openLicense } from "./about";
+import { hasOfl, infoOf, licenseText, openLicense } from "./about";
 import { check, measures } from "./check";
 import { charsOf, engine, savedByHand, type Engine, type Own, homesOf } from "./engine";
 import { look } from "./look";
@@ -30,6 +30,7 @@ import { changed, drawnLetter, keepLocked, readSource, writeSource, type LetterT
 export type Around = {
   readonly read: (path: string) => Promise<Uint8Array>;
   readonly write: (path: string, data: Uint8Array | string) => Promise<void>;
+  readonly archive: (from: string, to: string) => Promise<void>;
   readonly exists: (path: string) => Promise<boolean>;
   /** A font file of the catalog or the library. */
   readonly font: (file: FontFile) => Promise<Uint8Array>;
@@ -192,6 +193,21 @@ const locksIn = (text: string): { readonly was: Source; readonly whole: boolean 
 };
 const stays = (letters: readonly string[]) => `${letters.join(" ")}: locked, so drawn as before`;
 
+/** A change of license must not leave two different sets of terms beside the same font. */
+async function checkTerms(around: Around, path: string, own: boolean): Promise<boolean> {
+  if (!(await around.exists(path))) return false;
+  const old = new TextDecoder().decode(await around.read(path));
+  if (!(own ? old.endsWith(ownTerms("")) : hasOfl(old))) throw new Error(`${path} may belong to another project. Move it before exporting.`);
+  return true;
+}
+
+async function archiveTerms(around: Around, path: string): Promise<string> {
+  let backup = `${path}.bak`;
+  for (let i = 2; await around.exists(backup); i++) backup = `${path}.${i}.bak`;
+  await around.archive(path, backup);
+  return backup;
+}
+
 const pictureOf = (path: string, options: Options) => options.o ?? `${stemOf(path)}.png`;
 
 async function answer({ words, options }: ReturnType<typeof parted>, around: Around): Promise<Answer> {
@@ -330,18 +346,27 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
       await around.write(kept, old);
     }
   }
-  await around.write(files[0], bytes);
-  await around.write(files[1], await app.projectOf(state));
   // The text of its rights goes wherever the font goes: the license its maker chose, the one an open font came with, or that they are its maker's.
-  const text = source.about?.license ? licenseText(source.about) : isOfl(state.font) ? openLicense([state.font.copyright, ...creditsOf(state.font)]) : null;
+  const text = source.about?.license ? licenseText(source.about, creditsOf(state.font)) : isOfl(state.font) ? openLicense([state.font.copyright, ...creditsOf(state.font)]) : null;
   const own = !text && saleOf(state.font).may ? ownTerms(state.name ?? stem, infoOf(source.about ?? {})) : null, terms = text ? `${stem}-OFL.txt` : own && `${stem}-License.txt`;
+  const project = await app.projectOf(state);
+  const other = text ? `${stem}-License.txt` : `${stem}-OFL.txt`;
+  if (terms) await checkTerms(around, terms, !text);
+  const previous = terms && await checkTerms(around, other, !!text) ? await archiveTerms(around, other) : null;
+  try {
+    await around.write(files[0], bytes);
+  } catch (error) {
+    if (previous) await around.archive(previous, other);
+    throw error;
+  }
   if (terms) await around.write(terms, (text ?? own)!);
+  await around.write(files[1], project);
   // The plain letters and signs say it for the rest.
   const plain = Object.fromEntries(Object.entries(state.settings.drawings).filter(([c]) => /^[A-Za-z0-9.,:;!?&@#$%-]$/.test(c)));
   const short = options.weights && source.alphabet ? stopShort(source.alphabet, plain) : { light: [], heavy: [] };
   const stops = [...(short.light.length ? [`${short.light.join(" ")}: stopped before Thin`] : []), ...(short.heavy.length ? [`${short.heavy.join(" ")}: stopped before Black`] : [])].map((l) => `${l}, where strokes would part or run together; wider gaps and thicker joins let them go on`);
-  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [text ? `${terms}, the license; it goes wherever the font goes` : `${terms}, which says that the font's rights are its maker's`] : []), ...stops, ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
-  return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }) } };
+  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [text ? `${terms}, the license; it goes wherever the font goes` : `${terms}, which says that the font's rights are its maker's`] : []), ...stops, ...(previous ? [`Previous license saved as ${previous}`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
+  return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }), ...(previous && { previous }) } };
 }
 
 /** What the help says of one command; the letters' own lines come with the two that take them. */

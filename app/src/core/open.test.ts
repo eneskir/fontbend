@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { compress, decompress } from "woff2-encoder";
 import { glyphMap } from "./cmap";
 import { inter } from "./fixtures";
+import { writeNames } from "./names";
 import { licenseOf, oflText, OPEN_MAX, openedFont, readFontFile } from "./open";
 import { readTables, view, writeFont } from "./sfnt";
 import { variableGlyph } from "./variation";
@@ -140,6 +141,14 @@ describe("opening a font file", () => {
     expect(licenseOf("Copyright 2010 Example Foundry", "Licensed under the Apache License, Version 2.0")).toBe("unknown");
     expect(licenseOf("", "")).toBe("unknown");
     expect(licenseOf("Copyright 2026 The Fontbend Project Authors", "MIT No Attribution: anyone may use, change and sell this font. https://opensource.org/license/mit-0")).toBe("free");
+  });
+
+  it("reads the last sentence of the license separately from its URL", async () => {
+    const tables = readTables(inter);
+    const info = { license: "Free for personal use. Commercial use is permitted", licenseUrl: "https://example.org/terms" };
+    tables.set("name", writeNames(tables.get("name")!, { family: "Sample", style: "Regular", variable: true, info }));
+    const result = await read(writeFont(inter, tables));
+    expect(result.ok && result.file.license).toBe("unknown");
   });
 
   it("checks the license when commercial permission is in a separate sentence", () => {

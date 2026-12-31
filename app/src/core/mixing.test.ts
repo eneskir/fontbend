@@ -3,7 +3,8 @@ import data from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { followAccents, takenChars } from "./accents";
 import { codePoints, glyphMap } from "./cmap";
-import { resetAxes, setMix, setTweak, startEditing } from "./editor";
+import { saleOf } from "./download";
+import { resetAxes, setLiving, setMix, setScript, setTweak, startEditing } from "./editor";
 import { catalogFiles, fraunces, inter } from "./fixtures";
 import { outline } from "./glyf";
 import { linkText, openLink } from "./link";
@@ -33,6 +34,19 @@ describe("the copyright of letters from another font", () => {
     expect(creditsOf(s.font)).toEqual([line("fraunces"), line("playfair")]);
     expect(creditsOf(setTweak(s, "b", { ...NO_TWEAK, size: 120 }).font)).toEqual([line("fraunces"), line("playfair")]);
     expect(creditsOf(font("inter"))).toEqual([]);
+  });
+
+  it("keeps library credits when a script changes with only the built-in catalog available", () => {
+    const base = { ...font("inter"), id: "sample-original", own: true };
+    const catalog = fonts.filter((f) => f.id !== "fraunces" && f.id !== "playfair");
+    const added = setScript(startEditing(base), "greek", "inter", catalog);
+    const mixed = setMix(added, "g", "fraunces", fonts);
+    const varied = setLiving(mixed, { kind: "font", from: "playfair", every: 3 }, fonts);
+    const removed = setScript(varied, "greek", null, catalog);
+    expect(creditsOf(removed.font)).toEqual([line("fraunces"), line("playfair")]);
+    expect(saleOf(removed.font)).toEqual({ may: false, why: "ofl", families: ["Fraunces", font("playfair").family] });
+    const back = setScript(removed, "greek", "commissioner", catalog);
+    expect(creditsOf(back.font)).toEqual([line("fraunces"), line("playfair"), line("commissioner")]);
   });
 
   it("stands in the made font under the font's own", () => {

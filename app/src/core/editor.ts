@@ -259,8 +259,9 @@ export const setOneWidth = (state: EditorState, oneWidth: boolean): EditorState 
 export function setScript(state: EditorState, script: Script, from: string | null, fonts: readonly CatalogFont[]): EditorState {
   const { [script]: old, ...rest } = state.settings.scripts;
   if ((old ?? null) === from || from === uprightFont(baseFont(state.font)).id) return state;
-  const { mix, kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth } = state.settings, scripts = from ? { ...rest, [script]: from } : rest;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, scripts } };
+  const scripts = from ? { ...rest, [script]: from } : rest;
+  // The script picker knows only the built-in catalog. Keep credits for letters borrowed from the library.
+  return { ...state, font: withOwn(state.font, { scripts }, fonts), settings: { ...state.settings, scripts } };
 }
 
 /** Lines as tall on every system, with text in their middle (core/spacing), or as the font has them. */

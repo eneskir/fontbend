@@ -84,8 +84,8 @@ export function withBase(font: CatalogFont, base: CatalogFont): CatalogFont {
 }
 
 /** `font` with the user's letters in `own` in place of its own, the rest kept. */
-export const withOwn = (font: CatalogFont, own: Partial<Own>): CatalogFont =>
-  mixedFont(baseFont(font), font.mixed?.mix ?? {}, donorsOf(font), {
+export const withOwn = (font: CatalogFont, own: Partial<Own>, sources: readonly CatalogFont[] = []): CatalogFont =>
+  mixedFont(baseFont(font), font.mixed?.mix ?? {}, [...sources, ...donorsOf(font)], {
     kit: own.kit === undefined ? font.mixed?.kit ?? null : own.kit, tweaks: own.tweaks ?? font.mixed?.tweaks ?? {}, drawings: own.drawings ?? font.mixed?.drawings ?? {}, homes: own.homes ?? font.mixed?.homes ?? {}, kerns: own.kerns ?? font.mixed?.kerns ?? {}, pairing: own.pairing ?? font.mixed?.pairing ?? PAIRING, living: own.living === undefined ? font.mixed?.living ?? null : own.living, coding: own.coding === undefined ? font.mixed?.coding ?? null : own.coding, fill: own.fill ?? font.mixed?.fill ?? false, figures: own.figures ?? font.mixed?.figures ?? false, oneWidth: own.oneWidth ?? font.mixed?.oneWidth ?? false, scripts: own.scripts ?? font.mixed?.scripts ?? {}, weights: own.weights ?? font.mixed?.weights ?? false,
   });
 

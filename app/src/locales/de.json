@@ -766,7 +766,7 @@
   "open.reading": "Tabellen der Schrift werden gelesen",
   "open.question": "Darfst du diese Schrift ändern?",
   "open.questionPersonal": "{file} ist nur für private Nutzung. Darfst du die Schrift ändern?",
-  "open.questionBody": "{file} nennt keine Lizenz. Darfst du sie ändern?",
+  "open.questionBody": "Prüfe die Lizenz von {file}.",
   "open.allowed": "Ich darf sie ändern",
   "open.open": "Öffnen",
   "open.drop": "Zum Öffnen loslassen",

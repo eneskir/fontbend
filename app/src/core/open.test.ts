@@ -142,6 +142,13 @@ describe("opening a font file", () => {
     expect(licenseOf("Copyright 2026 The Fontbend Project Authors", "MIT No Attribution: anyone may use, change and sell this font. https://opensource.org/license/mit-0")).toBe("free");
   });
 
+  it("checks the license when commercial permission is in a separate sentence", () => {
+    for (const text of ["Free for personal use. Free for commercial use.", "Free for personal use. Commercial use is also free.", "Commercial use is permitted. Free for personal use.", "Free for personal use, including commercial projects."])
+      expect(licenseOf("", text), text).toBe("unknown");
+    for (const text of ["Personal use only. Not free for commercial use.", "Free for personal use. Commercial use is not permitted.", "Personal use only. Contact us for commercial use.", "Personal use only. Commercial use is allowed with a paid license."])
+      expect(licenseOf("", text), text).toBe("personal");
+  });
+
   it("tells a font for personal use only, wherever its file says so", () => {
     for (const [copyright, license, description] of [["", "Free for personal use. For commercial use, contact the maker.", ""], ["Copyright 2015 A Studio. PERSONAL USE ONLY", "", ""], ["", "", "This demo font is for personal use only"], ["", "https://creativecommons.org/licenses/by-nc/4.0/", ""], ["", "Non-commercial", ""]] as const)
       expect(licenseOf(copyright, license, description), license + copyright + description).toBe("personal");

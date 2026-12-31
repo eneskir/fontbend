@@ -756,7 +756,7 @@
   "open.reading": "正在读取字体表",
   "open.question": "你可以修改这款字体吗？",
   "open.questionPersonal": "{file} 仅限个人使用。你有权修改它吗？",
-  "open.questionBody": "{file} 没有注明许可证。你有权修改它吗？",
+  "open.questionBody": "请查看 {file} 的许可证。",
   "open.allowed": "我有权修改",
   "open.open": "打开",
   "open.drop": "松开即可打开",

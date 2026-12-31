@@ -766,7 +766,7 @@
   "open.reading": "Leyendo las tablas de la fuente",
   "open.question": "¿Tienes permiso para modificar esta fuente?",
   "open.questionPersonal": "{file} es solo para uso personal. ¿Tienes permiso para cambiarla?",
-  "open.questionBody": "{file} no indica su licencia. ¿Tienes permiso para modificarla?",
+  "open.questionBody": "Revisa la licencia de {file}.",
   "open.allowed": "Tengo permiso para modificarla",
   "open.open": "Abrir",
   "open.drop": "Suelta para abrir",

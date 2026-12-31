@@ -766,7 +766,7 @@
   "open.reading": "Font tabloları okunuyor",
   "open.question": "Bu fontu değiştirebilir misin?",
   "open.questionPersonal": "{file} yalnız kişisel kullanım için. Değiştirmene izin var mı?",
-  "open.questionBody": "{file} lisansını belirtmiyor. Değiştirmene izin var mı?",
+  "open.questionBody": "{file} dosyasının lisansını kontrol et.",
   "open.allowed": "Değiştirmeme izin var",
   "open.open": "Aç",
   "open.drop": "Açmak için bırak",

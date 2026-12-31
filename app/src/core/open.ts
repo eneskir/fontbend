@@ -172,7 +172,7 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
         glyphs: view(tables.get("maxp")!).getUint16(4),
         axes,
         weight: weightAxis(bytes),
-        license: licenseOf(copyright, `${nameText(names, 13)} ${nameText(names, 14)}`, nameText(names, 10)),
+        license: licenseOf(copyright, `${nameText(names, 13)}\n${nameText(names, 14)}`, nameText(names, 10)),
         bold: (selection & 0x20) !== 0,
         italic: (selection & 0x01) !== 0,
       },
@@ -187,7 +187,7 @@ const PERSONAL = /\bpersonal[\s-]+(use|usage|purposes?|projects?)\b|\bnon[\s-]?c
 const BOTH = /\bpersonal(\s+use)?\s*(and|or|&|\/|,|as well as)\s*(for\s+)?commercial\b|\bcommercial(\s+use)?\s*(and|or|&|\/|,|as well as)\s*(for\s+)?personal\b/i;
 
 // An explicit grant elsewhere rules out "personal only" without establishing a known license.
-const COMMERCIAL = /(?:^|[.!?;:\n])\s*(?:(?:also\s+)?free\s+for\s+commercial\s+use|commercial\s+use\s+(?:is\s+)?(?:also\s+)?(?:free|allowed|permitted))(?=\s*(?:[.!?;]|$))|,\s*including\s+commercial\s+projects?\b/i;
+const COMMERCIAL = /(?:^|[.!?;:\n])\s*(?:(?:also\s+)?free\s+for\s+commercial\s+use|commercial\s+use\s+(?:is\s+)?(?:also\s+)?(?:free|allowed|permitted))(?=\s*(?:[.!?;\n]|$))|,\s*including\s+commercial\s+projects?\b/i;
 
 /** The license a font declares in its copyright (name 0) and license description and URL (names 13, 14); a limit to personal use is often only in its description (name 10). */
 export function licenseOf(copyright: string, license: string, description = ""): License {

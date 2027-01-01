@@ -88,3 +88,16 @@ describe("license files on export", () => {
     expect(f.text("trial.ttf")).toBe("Previous font");
   });
 });
+
+it("backs up a different attribution even when the OFL body matches", async () => {
+  const f = folder(), about = { designer: "Test Studio", license: "OFL" };
+  await f.put("trial.json", file(about, { alphabet: "none" }));
+  await f.run("make", "trial.json");
+  const other = f.text("trial-OFL.txt").replace("Test Studio", "Other Studio");
+  await f.put("trial-OFL.txt", other);
+  await f.run("make", "trial.json");
+  expect(f.text("trial-OFL.txt.bak")).toBe(other);
+  expect(f.text("trial-OFL.txt")).toContain("Test Studio");
+  await f.run("make", "trial.json");
+  expect(f.files.has("trial-OFL.txt.2.bak")).toBe(false);
+});

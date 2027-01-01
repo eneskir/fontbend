@@ -194,9 +194,10 @@ const locksIn = (text: string): { readonly was: Source; readonly whole: boolean 
 const stays = (letters: readonly string[]) => `${letters.join(" ")}: locked, so drawn as before`;
 
 /** A change of license must not leave two different sets of terms beside the same font. */
-async function checkTerms(around: Around, path: string, own: boolean): Promise<boolean> {
+async function checkTerms(around: Around, path: string, own: boolean, replacement?: string): Promise<boolean> {
   if (!(await around.exists(path))) return false;
   const old = new TextDecoder().decode(await around.read(path));
+  if (old === replacement) return false;
   if (!(own ? old.endsWith(ownTerms("")) : hasOfl(old))) throw new Error(`${path} may belong to another project. Move it before exporting.`);
   return true;
 }
@@ -351,12 +352,15 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   const own = !text && saleOf(state.font).may ? ownTerms(state.name ?? stem, infoOf(source.about ?? {})) : null, terms = text ? `${stem}-OFL.txt` : own && `${stem}-License.txt`;
   const project = await app.projectOf(state);
   const other = text ? `${stem}-License.txt` : `${stem}-OFL.txt`;
-  if (terms) await checkTerms(around, terms, !text);
-  const previous = terms && await checkTerms(around, other, !!text) ? await archiveTerms(around, other) : null;
+  const superseded: string[] = [];
+  if (terms && await checkTerms(around, terms, !text, (text ?? own)!)) superseded.push(terms);
+  if (terms && await checkTerms(around, other, !!text)) superseded.push(other);
+  const previous: string[] = [];
   try {
+    for (const path of superseded) previous.push(await archiveTerms(around, path));
     await around.write(files[0], bytes);
   } catch (error) {
-    if (previous) await around.archive(previous, other);
+    for (const [i, backup] of previous.entries()) await around.archive(backup, superseded[i]!);
     throw error;
   }
   if (terms) await around.write(terms, (text ?? own)!);
@@ -365,8 +369,8 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
   const plain = Object.fromEntries(Object.entries(state.settings.drawings).filter(([c]) => /^[A-Za-z0-9.,:;!?&@#$%-]$/.test(c)));
   const short = options.weights && source.alphabet ? stopShort(source.alphabet, plain) : { light: [], heavy: [] };
   const stops = [...(short.light.length ? [`${short.light.join(" ")}: stopped before Thin`] : []), ...(short.heavy.length ? [`${short.heavy.join(" ")}: stopped before Black`] : [])].map((l) => `${l}, where strokes would part or run together; wider gaps and thicker joins let them go on`);
-  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [text ? `${terms}, the license; it goes wherever the font goes` : `${terms}, which says that the font's rights are its maker's`] : []), ...stops, ...(previous ? [`Previous license saved as ${previous}`] : []), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
-  return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }), ...(previous && { previous }) } };
+  const say = [`${files[0]}, ${Math.round(bytes.length / 1024)} KB${menu === state.name ? "" : `, listed in programs as "${menu}"`}`, `${files[1]}, which a person opens on fontbend.com to change it`, ...(terms ? [text ? `${terms}, the license; it goes wherever the font goes` : `${terms}, which says that the font's rights are its maker's`] : []), ...stops, ...previous.map((path) => `Previous license saved as ${path}`), ...(kept ? [`${kept}, the project that was there: someone had saved it on fontbend.com; fontbend take ${path} ${kept} brings in what they changed`] : [])];
+  return { say: say.join("\n"), data: { files: [...files, ...(terms ? [terms] : [])], bytes: bytes.length, name: menu, ...(kept && { kept }), ...(previous.length && { previous }) } };
 }
 
 /** What the help says of one command; the letters' own lines come with the two that take them. */

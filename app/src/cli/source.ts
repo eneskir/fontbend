@@ -247,7 +247,9 @@ const moved = (shapes: readonly Shape[], to: (p: { x: number; y: number }) => { 
   shapes.map((s) => ({ ...s, nodes: s.nodes.map((p): Node => ({ ...p, ...to(p), ...(p.in && { in: to(p.in) }), ...(p.out && { out: to(p.out) }) })) }));
 
 /** A part made smaller or larger, and one turned against the clock. */
-const SCALED = /^(\d*\.?\d+)%(?:,(\d*\.?\d+)%)?$/, TURNED = /^(-?\d*\.?\d+)deg$/;
+const DECIMAL = String.raw`(?:\d+(?:\.\d*)?|\.\d+)`;
+const MOVED = new RegExp(`^(-?${DECIMAL}),(-?${DECIMAL})$`);
+const SCALED = new RegExp(`^(${DECIMAL})%(?:,(${DECIMAL})%)?$`), TURNED = new RegExp(`^(-?${DECIMAL})deg$`);
 
 /** What `make` gives; an error says where it is. */
 function placed<T>(at: string, make: () => T): T {
@@ -255,7 +257,7 @@ function placed<T>(at: string, make: () => T): T {
 }
 
 /** The shapes in some lines of text, the parts they name put in their place. `within`: the parts being read, for one that names itself; `less`: told of radii without room. */
-function shapesIn(source: Source, where: string, texts: readonly string[], within: readonly string[] = [], less?: Less): Shape[] {
+export function shapesIn(source: Source, where: string, texts: readonly string[], within: readonly string[] = [], less?: Less): Shape[] {
   const sizes = sizesIn(source.sizes);
   return each(texts, (written, i): Shape[] => {
     const at = `${where}${texts.length > 1 ? `, shape ${i + 1}` : ""}`, text = placed(at, () => sized(written, sizes)), use = /^(cut +)?@(\S+)(.*)$/.exec(text.trim());
@@ -271,7 +273,7 @@ function shapesIn(source: Source, where: string, texts: readonly string[], withi
     }
     for (const word of rest.trim().split(/ +/).filter(Boolean)) {
       // Turned over where its ink stands, whatever came before; how far a cut reaches past the ink moves nothing.
-      const by = /^(-?\d*\.?\d+),(-?\d*\.?\d+)$/.exec(word), box = inkBoxOf(shapes) ?? boxOf(shapes);
+      const by = MOVED.exec(word), box = inkBoxOf(shapes) ?? boxOf(shapes);
       if (by) shapes = moved(shapes, (p) => ({ x: Math.round(p.x + Number(by[1])), y: Math.round(p.y + Number(by[2])) }));
       else if (word === "mirror" && box) shapes = moved(shapes, (p) => ({ x: box.l + box.r - p.x, y: p.y }));
       else if (word === "flip" && box) shapes = moved(shapes, (p) => ({ x: p.x, y: box.b + box.t - p.y }));

@@ -349,6 +349,17 @@ describe("drawing and project integrity", () => {
     expect(JSON.parse(f.text("a.json")).letters.J).toEqual(bar);
   });
 
+  it("takes an offset reference after its side bearings bring it into range", async () => {
+    const f = folder(), sides = [20, 20];
+    await f.put("a.json", file({ letters: { I: wide, J: { sides, shapes: bar.shapes } } }));
+    await f.run("make", "a.json");
+    const expected = pathIn(f.files.get("a.ttf")!, "J");
+    await f.put("a.json", file({ letters: { I: bar, J: { sides, shapes: ["  @I 4950,0"] } } }));
+    await f.run("take", "a.json", "a.fontbend");
+    await f.run("make", "a.json");
+    expect(pathIn(f.files.get("a.ttf")!, "J")).toBe(expected);
+  });
+
   it.each(["mix=inter.g", "add=greek.inter"])("takes a first borrowed source with %s", async (settings) => {
     const f = folder();
     await f.put("a.json", file({ settings }));

@@ -36,3 +36,11 @@ it("distinguishes a thickness named to from the taper command after it", () => {
   expect(sized("stroke to level 0,0 100,500", sizes)).toBe("stroke 80 level 0,0 100,500");
   expect(sized("stroke to to 40 0,0 100,500", sizes)).toBe("stroke 80 to 40 0,0 100,500");
 });
+
+it("keeps previously readable trailing decimal points on part transforms", () => {
+  const read = (transform: string) => drawnLetter(readSource(JSON.stringify({
+    parts: { stem: "0,0 0,700 100,700 100,0" },
+    letters: { I: { advance: 440, shapes: ["@stem " + transform] } },
+  })), "I");
+  expect(read("220.,.5 90.%,110.% -30.deg")).toEqual(read("220,0.5 90%,110% -30deg"));
+});

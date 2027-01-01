@@ -35,7 +35,7 @@ import { inColumns, ONE_WIDTH, WORD_SPACING, wordShare } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
 import type { Outline } from "../core/svg";
 import { infoOf, type About } from "./about";
-import { drawnLetter, each, letterText, type LetterText, type Source, marksOfSource, marksSaid, marksText } from "./source";
+import { drawnLetter, each, letterText, type LetterText, type Source, marksOfSource, marksSaid, marksText, shapesIn } from "./source";
 import { sized, sizeOf, sizesIn } from "./sizes";
 import { writeShape } from "./shapeText";
 
@@ -269,8 +269,8 @@ function apart(source: Source, made: Source, mine: EditorState, theirs: EditorSt
   for (const [c, text] of Object.entries(letters)) {
     const is = theirs.settings.drawings[c], own = is && drawnOf(is), was = mine.settings.drawings[c], before = was && drawnOf(was);
     if (!own?.shapes.length || !text.shapes.some((line) => /^(cut +)?@/.test(line.trimStart()))) continue;
-    const read = (from: Source, lines: readonly string[]) => { try { return drawnLetter({ ...from, letters: { ...from.letters, [c]: { advance: 0, shapes: lines } } }, c)!.shapes; } catch { return null; } };
-    // Lines of a letter with room at its sides stand where they were written.
+    const read = (from: Source, lines: readonly string[]) => { try { return shapesIn(from, c, lines, [c]); } catch { return null; } };
+    // Compare raw parts before side bearings bring the finished letter into range.
     const by = text.sides && before ? before.shapes[0]!.nodes[0]!.x - read(source, source.letters[c]!.shapes)![0]!.nodes[0]!.x : 0;
     let from = 0;
     const lines = text.shapes.flatMap((line) => {
@@ -397,7 +397,7 @@ function changed(before: Drawn, after: Drawn): string[] {
  * how many lines lost their strokes or the sizes they named, which a point moved by hand can't keep.
  */
 function again(source: Source, c: string, before: Drawn, after: Drawn): { readonly text: LetterText; readonly parted: readonly string[]; readonly plain: number } {
-  const text = source.letters[c]!, plain = (shapes: readonly string[]) => drawnLetter({ ...source, letters: { ...source.letters, [c]: { advance: 0, shapes } } }, c)!.shapes;
+  const text = source.letters[c]!, plain = (shapes: readonly string[]) => shapesIn(source, c, shapes, [c]);
   // Lines of a letter with room at its sides stand where they were written, so its ink moves back there.
   const box = text.sides && inkBoxOf(after.shapes), by = box ? before.shapes[0]!.nodes[0]!.x - plain(text.shapes)[0]!.nodes[0]!.x : 0;
   const back = (s: Shape): string => writeShape(shifted(s, -by));

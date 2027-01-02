@@ -11,6 +11,7 @@ import { accentKin, evenPairs, followed, kitPairs, pairRoom, STEMS } from "../co
 import { FAR, NOTE_MAX, NOTES, type Note } from "../core/marks";
 import { inkOf, outlineOf, type Drawn, type Node, type Shape } from "../core/shapes";
 import { variantOf } from "../core/variants";
+import { isMark, standing } from "../core/lineOrder";
 import { oneLine, SAMPLES } from "../core/samples";
 import type { Pt } from "../core/svg";
 import type { Part, Place } from "../core/trace";
@@ -335,7 +336,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const s = store.get(), { paragraph } = SAMPLES[s.sample], out: string[] = [];
     const { kit, drawings, kerns, pairing } = s.settings, room = wordsAdded(s, standsInColumns(s.font)), { joined, char: open } = desk, other = variantOf(open);
     // The user's own text; else the sample's line, with the letter in it more often where it lacks it.
-    const text = oneLine(s), more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
+    // An accent typed apart, as from a Mac's files, is the accented letter where the font has it.
+    const text = oneLine(s).replace(/\P{M}\p{M}+/gu, (typed) => { const one = typed.normalize("NFC"); return [...one].every((c) => isMark(c) || desk.look(c)?.d) ? one : typed; }), more = paragraph.split(/(?<=[.!?])\s/)[0] ?? paragraph;
     const rows: [string, number, number, string][] = height > 420 && words.clientHeight >= 104 ? [[text, 52, 62, ""], [more, 24, 104, " is-small"]] : [[text, 36, 46, ""]];
     // The letters that show are enough to know how the pairs reach and how even they are.
     const drawn = (c: string) => { const o = desk.look(c); return o?.d && !o.empty ? o : null; };
@@ -345,21 +347,36 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const beside = typed.offsetTop < words.clientHeight ? typed.offsetLeft - 16 : width - 16;
     for (const [row, size, y, cls] of rows) {
       const k = size / 1000, end = cls ? width - 16 : beside;
-      let x = 32, last = "", whole = out.length;
-      const start = whole;
+      const lookOf = (c: string) => desk.look(c === other?.char ? open : c), between = (a: string, b: string) => (pairs ? pairRoom(pairs, own, a, b) : desk.pairRoom(a, b) + (own[a + b] ?? 0)) * k;
+      const step = (c: string) => (isMark(c) ? 0 : ((lookOf(c)?.advance ?? 250) + s.settings.tracking + (c === " " || c === "\u{A0}" ? room : 0)) * k);
+      // As it is written first, for how much of it fits; then as it stands.
+      const line: string[] = [];
+      let x = 32, last = "", whole = 0;
       for (let i = 0; i < row.length;) {
-        const c = joined.find((j) => row.startsWith(j, i) && !(other && j.includes(other.char))) ?? String.fromCodePoint(row.codePointAt(i)!), look = desk.look(c === other?.char ? open : c);
+        const c = joined.find((j) => row.startsWith(j, i) && !(other && j.includes(other.char))) ?? String.fromCodePoint(row.codePointAt(i)!);
         i += c.length;
-        x += (pairs ? pairRoom(pairs, own, last, c) : desk.pairRoom(last, c) + (own[last + c] ?? 0)) * k;
+        if (!isMark(c)) x += between(last, c);
         // The line that stops before the field ends with a whole word.
-        if (end < width && c === " ") whole = out.length;
-        if (x > width || (end < width && x + (look?.advance ?? 0) * k > end)) {
-          if (end < width && whole > start) out.length = whole;
+        if (end < width && c === " ") whole = line.length;
+        if (x > width || (end < width && !isMark(c) && x + (lookOf(c)?.advance ?? 0) * k > end)) {
+          if (end < width && whole) line.length = whole;
           break;
         }
-        if (look?.d) out.push(glyph(look.d, x, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
-        x += ((look?.advance ?? 250) + s.settings.tracking + (c === " " || c === "\u{A0}" ? room : 0)) * k;
-        last = c;
+        line.push(c);
+        x += step(c);
+        if (!isMark(c)) last = c;
+      }
+      let from = 32;
+      x = 32;
+      last = "";
+      for (const { c, back } of standing(line)) {
+        const look = lookOf(c), on = isMark(c);
+        if (!on) from = x += back ? between(c, last) : between(last, c);
+        // A mark with room of its own stands over the middle of its letter.
+        const at = on && look?.advance ? from + ((lookOf(last)?.advance ?? 0) - look.advance) * k / 2 : x;
+        if (look?.d) out.push(glyph(look.d, at, y, k, `draw-word${cls}${look.empty ? " is-empty" : ""}`));
+        x += step(c);
+        if (!on) last = c;
       }
     }
     words.innerHTML = out.join("");

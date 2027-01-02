@@ -113,8 +113,8 @@ const dl = download(store, catalog, mine.keep, mine.versions);
 
 const list = fontList(store, catalog, () => opener.choose()), fonts = list.el;
 // A first visit starts in the font list, as choosing a font comes first; once My fonts holds one, there.
-// Below 900 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
-const narrow = matchMedia("(max-width: 900px)");
+// Below 1020 px the drawer covers the sample (styles.css): it starts folded there, and folds again once a font is picked.
+const narrow = matchMedia("(max-width: 1020px)");
 // The Draw view: its canvas in the sample's place, its letters in the drawer, its panel in Adjust's. The parts it covers
 // hear of the drawing once it closes, so the font is not made again at every step.
 opened.mark();
@@ -225,7 +225,7 @@ const place = () => {
 };
 for (const q of [phone, small]) q.addEventListener("change", place);
 place();
-// Where the list covers the sample (a phone, a window under 900 px), picking a font folds it and the sample shows.
+// Where the list covers the sample (a phone, a window under 1020 px), picking a font folds it and the sample shows.
 for (const list of [fonts, mine.view]) list.addEventListener("click", (e) => {
   if (narrow.matches && !phone.matches && (e.target as Element).closest(".font-item, .mine-item, .match-font")) tabs.fold();
 });

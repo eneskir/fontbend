@@ -117,6 +117,8 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     const letter = blank(s) ? null : own?.letters(char, values());
     return letter ? shapesFrom(letter) : began.shapes.length ? began : null;
   };
+  /** The letter left without ink, by the settings it left: they hold no drawing, as the font's own letter stands in the font, but a step back or forward to them shows it empty again. */
+  const bared = new WeakMap<object, { readonly char: string; readonly drawn: Drawn }>();
   const aside = new Map<string, { readonly drawing: NonNullable<ReturnType<typeof drawingOf>>; readonly font: ReturnType<typeof baseFont>; readonly home: number | undefined; readonly work: object }>();
   const reopen = (keep: boolean) => {
     kept = drawingOf(char) ?? null;
@@ -196,8 +198,10 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     if (now.settings.axes !== before.settings.axes) make();
     if (same && now.settings.axes !== before.settings.axes) return settle();
     // Letters open side by side, or a letter's other shape, follow the letters they start from.
-    if (same && ((now.settings.drawings[char] ?? null) !== kept || (changed && !kept && (joins(char) || variantOf(char))))) {
+    if (same && ((now.settings.drawings[char] ?? null) !== kept || (changed && !kept && (joins(char) || variantOf(char) || bared.has(before.settings))))) {
       reopen(true);
+      const empty = bared.get(now.settings);
+      if (empty?.char === char && !kept) { drawn = settled = empty.drawn; selection = NOTHING; }
       tell("letter");
     }
     if (changed) tell("letters");
@@ -216,6 +220,7 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     kept = drawing;
     if (!drawing && !had) emptied = drawn;
     if (drawing || had) store.update((s) => setTweak(setDrawing(s, c, drawing), c, null));
+    if (!drawing && had) bared.set(store.get().settings, { char: c, drawn });
     tell("shapes");
   };
 
@@ -359,6 +364,12 @@ export function createDesk(store: Store, opened: Opened = asOpened(store)) {
     },
     /** Whether the open letter differs from the drawing it was opened with, which Reset brings back first. */
     get changedSinceOpened() { const was = opened.get().settings.drawings[char], now = drawingOf(char); return !!was && was !== now && (!now || !alike(was, now) || JSON.stringify(was.shapes) !== JSON.stringify(now.shapes)); },
+    /** Whether there is a letter to go back to without the user's drawing; one that is still read may be there. */
+    get hasOwn() {
+      if (joins(char) || variantOf(char)) return true;
+      const { kit } = store.get().settings;
+      return kit ? kitLetters(kit, {}, [char]).has(char) : !blank() && (!own || own.letters(char, values()) !== null);
+    },
     /** The drawing Reset last gave up for the font's own letter, which it brings back next. */
     get laidAside() { const a = aside.get(char); return a && !drawingOf(char) && a.font === baseFont(store.get().font) && a.work === store.get().work ? a.drawing : null; },
     /** The letter back as it was when the font was opened, or, as it was then, as the font draws it, and from there as it was drawn. */

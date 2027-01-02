@@ -3,7 +3,7 @@ import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
 import { buttonFamily, fileStem, madeNames, menuName } from "./download";
 import type { Axis } from "./axis";
-import { familyMembers, familyOffers, familySettings, keptVariable, offersWeights, slidingFont, ownRegular, variableOffers, weightsOf } from "./family";
+import { familyMembers, familyOffers, familySettings, keptVariable, offersWeights, slidingFont, ownRegular, typedRange, variableOffers, weightsOf } from "./family";
 import { FAMILY_WEIGHTS, kitAt, kitWeight } from "./kitWeights";
 import { BLANK_SHA256, blankFont } from "./blank";
 import { setKit, startEditing } from "./editor";
@@ -36,6 +36,14 @@ describe("keptVariable", () => {
     expect(keptVariable(axes, {}, kept, { wght: [700, 300] })).toEqual({ wght: [300, 700] });
     expect(keptVariable(axes, {}, kept, { wght: [0, 2000] })).toEqual({ wght: [100, 900] });
     expect(keptVariable(axes, {}, kept, { wght: [500, 500] })).toEqual({ wght: [100, 900] });
+  });
+
+  it("takes a typed end of the range only as one the file can have", () => {
+    const wght = { tag: "wght", min: 300, max: 800, default: 400 } as Axis, typed = (now: [number, number], end: 0 | 1, text: string) => typedRange(wght, now, end, text);
+    expect([typed([300, 800], 0, "350"), typed([300, 800], 1, "700")]).toEqual([[350, 800], [300, 700]]);
+    expect([typed([300, 800], 0, "20"), typed([300, 700], 1, "5000")]).toEqual([[300, 800], [300, 800]]);
+    expect([typed([300, 500], 0, "600"), typed([500, 800], 1, "400")]).toEqual([[600, 800], [300, 400]]);
+    for (const text of ["", "x", "800", "5000"]) expect(typed([350, 700], 0, text)).toEqual([350, 700]);
   });
 });
 

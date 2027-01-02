@@ -97,6 +97,13 @@ export function keptVariable(axes: readonly Axis[], settings: Readonly<Record<st
   return offered.length ? { ...settings, ...Object.fromEntries(offered.map((a) => [a.tag, rangeOf(a)])) } : settings;
 }
 
+/** The range of a kept axis once `typed` is set as its start (`end` 0) or its end (1): inside the axis, and an end it passed goes to the axis's own. What can't be one leaves it as it was. */
+export function typedRange(a: Axis, now: readonly [number, number], end: 0 | 1, typed: string): readonly [number, number] {
+  const n = Number(typed), v = Math.max(a.min, Math.min(a.max, n));
+  if (!typed.trim() || !Number.isFinite(n) || v === (end ? a.min : a.max)) return now;
+  return end ? [now[0] < v ? now[0] : a.min, v] : [v, now[1] > v ? now[1] : a.max];
+}
+
 /**
  * The settings with every kept slider back at one value, the user's own or the axis's default: what an OTF
  * or a UFO, which hold no sliders, is made at.

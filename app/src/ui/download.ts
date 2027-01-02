@@ -2,7 +2,7 @@ import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
 import { aboutGiven, type About } from "../core/about";
 import { FAMILY_MAX, buttonFamily, choseOfl, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, lineNames, lineSettings, madeNames, makerInfo, makerLine, menuName, nameHint, ownTerms, saleOf, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
-import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, ownRegular, weightsOf, type FamilyChoice } from "../core/family";
+import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, typedRange, variableOffers, ownRegular, weightsOf, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import type { LineFiles } from "../core/lines";
 import { PARTS_FOLDER, partFile, specimenHtml, standIns, webCss, webFormat, type StandIn, type WebFace } from "../core/webcode";
@@ -13,6 +13,7 @@ import { PROJECT_EXTENSION, writeProject } from "../core/project";
 import type { Version } from "../core/versions";
 import { linkText } from "../core/link";
 import { baseFont, creditsOf } from "../core/mixing";
+import { begunEmpty, lackedLetters } from "../core/fromBlank";
 import { scriptChars } from "../core/scripts";
 import { isItalic, uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
@@ -34,7 +35,7 @@ import { picturePanel } from "./picture";
 import { sheetPanel } from "./sheet";
 import { characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
-import { fetchBytes, fontBytes, fontChars, forgetFont, glyphCount, loadPreview, loadStretched, sampleFamilies } from "./faces";
+import { fetchBytes, fontBytes, fontChars, forgetFont, glyphCount, loadPreview, loadStretched, previewFamily, sampleFamilies } from "./faces";
 import { MakeError, convertFont, cutFont, lineFiles, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -201,18 +202,17 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
         span.hidden = !box.checked;
         remake();
       } }) as HTMLInputElement;
-      // The two ends of the range, held inside the axis by core/family when the file is made.
       const end = (k: 0 | 1, label: string) => {
         const input = h("input", { class: "input range-end", type: "number", min: a.min, max: a.max, step: "any", "aria-label": label, value: String((ranges[a.tag] ?? [a.min, a.max])[k]), onchange: () => {
-          const v = Number(input.value), now = ranges[a.tag] ?? [a.min, a.max];
-          if (!Number.isFinite(v)) { input.value = String(now[k]); return; }
-          ranges[a.tag] = k === 0 ? [v, now[1]] : [now[0], v];
-          remake();
+          const now = ranges[a.tag] ?? [a.min, a.max], next = ranges[a.tag] = typedRange(a, now, k, input.value);
+          ends.forEach((el, i) => { el.value = String(next[i]); });
+          if (next !== now) remake();
         } }) as HTMLInputElement;
         return input;
       };
+      const ends = [end(0, t("download.rangeFrom", { axis: axisLabel(a.tag) })), end(1, t("download.rangeTo", { axis: axisLabel(a.tag) }))];
       const span = h("span", { class: "range-ends", hidden: !kept.has(a.tag) },
-        end(0, t("download.rangeFrom", { axis: axisLabel(a.tag) })), h("span", { class: "meta", "aria-hidden": "true" }, "–"), end(1, t("download.rangeTo", { axis: axisLabel(a.tag) })));
+        ends[0]!, h("span", { class: "meta", "aria-hidden": "true" }, "–"), ends[1]!);
       return h("div", { class: "variable-row" }, h("label", { class: "option-row" }, box, h("span", { class: "option-name" }, axisLabel(a.tag))), span);
     }));
   };
@@ -379,7 +379,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     family: () => names?.family ?? "",
     stem: () => { const s = store.get(); return fileStem(madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes, lookOf(s.settings))); },
     failText: (e: unknown) => failText(e instanceof MakeError ? e : new MakeError("INSTANCE_FAILED", String(e)), store.get().font.family),
-    missing: (words: string) => { const set = charsOf(store.get().font); return set ? [...new Set(words)].filter((c) => /\S/u.test(c) && !set.has(c.codePointAt(0)!)) : []; },
+    missing: (words: string) => { const s = store.get(), set = charsOf(s.font); return set ? lackedLetters(s, words, set) : []; },
+    boxes: () => { const s = store.get(); return begunEmpty(s) ? previewFamily(s.font) : null; },
     save: (blob: Blob, name: string) => saveBlob(blob, name),
     svg: makeSvg,
     label: async () => {
@@ -395,15 +396,15 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     ...shared,
     hasMembers: () => everyMember().length > 1,
     members: async (text) => {
-      const s = store.get(), look = lookOf(s.settings), out: { name: string; font: Uint8Array }[] = [];
-      // The font as it is comes first in the list and has pages of its own.
-      for (const m of everyMember().slice(1)) {
+      const s = store.get(), look = lookOf(s.settings), out: { name: string; weight: number; font: Uint8Array }[] = [];
+      for (const m of everyMember()) {
         const weight = m.settings.wght ?? m.weight ?? m.font.axes.find((a) => a.tag === "wght")?.default, names = madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, undefined, m.weight, m.linked);
-        const style = [typeof weight === "number" ? WEIGHT_NAMES[m.weight ?? weight] : null, leans(names.style) ? "Italic" : null].filter(Boolean).join(" ") || "Regular";
-        out.push({ name: `${style}${typeof weight === "number" ? ` ${Math.round(weight)}` : ""}`, font: (await makeFont(m.font, m.settings, look, names, "text", text)).bytes });
+        const style = [typeof weight === "number" ? WEIGHT_NAMES[m.weight ?? weight] : null, leans(names.style) ? "Italic" : null].filter(Boolean).join(" ") || (typeof weight === "number" ? "" : "Regular");
+        out.push({ name: `${style}${typeof weight === "number" ? ` ${Math.round(weight)}` : ""}`.trim(), weight: typeof weight === "number" ? weight : 0, font: (await makeFont(m.font, m.settings, look, names, "text", text)).bytes });
         if (m.font !== s.font) forgetFont(m.font);
       }
-      return out;
+      // From the lightest to the boldest, the font as it is in its place among them.
+      return out.sort((a, b) => a.weight - b.weight);
     },
     chars: () => charsOf(store.get().font),
     size,

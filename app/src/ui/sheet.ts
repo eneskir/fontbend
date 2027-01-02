@@ -24,7 +24,7 @@ const PASSAGES = (Object.keys(SAMPLES) as SampleId[]).filter((id) => SAMPLES[id]
 type Maker = {
   /** The user's font as a file with every axis at the slider's value, and every letter the font has. */
   readonly make: () => Promise<Uint8Array>;
-  /** The family's other weights and italics, each holding the letters of `text`. */
+  /** The font as it is among the other weights and italics of its family, each holding the letters of `text`. */
   readonly members: (text: string) => Promise<{ name: string; font: Uint8Array }[]>;
   readonly hasMembers: () => boolean;
   readonly label: () => Promise<Uint8Array | null>;

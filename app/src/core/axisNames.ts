@@ -9,6 +9,12 @@ import { view } from "./sfnt";
 export const WEIGHT_NAMES: Readonly<Record<number, string>> = { 100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black" };
 export const WEIGHTS: readonly number[] = Object.keys(WEIGHT_NAMES).map(Number);
 
+/** What a style of this weight is called: "Thin", "Italic", "Black Italic"; undefined between the named weights. */
+export const styleName = (weight: number, lean: boolean): string | undefined => {
+  const name = WEIGHT_NAMES[weight];
+  return !lean || !name ? name : weight === 400 ? "Italic" : `${name} Italic`;
+};
+
 const AXIS_NAMES: Readonly<Record<string, string>> = { wght: "Weight", SERF: "Serifs", SOFT: "Softness", YTUC: "Uppercase Height", YTLC: "Lowercase Height", YTAS: "Ascender Height", YTDE: "Descender Depth" };
 const ONE = 65536;
 
@@ -26,8 +32,7 @@ export function nameAxes(tables: Map<string, Uint8Array>, added: readonly string
   if (!own.length) return;
   const wght = v.getUint16(12) === 0 ? own.find((a) => a.tag === "wght") : undefined;
   const stops = wght ? weights.filter((w) => w >= wght.min && w <= wght.max) : [];
-  const styled = (w: number) => (!lean ? WEIGHT_NAMES[w]! : w === 400 ? "Italic" : `${WEIGHT_NAMES[w]!} Italic`);
-  const { name, ids } = addNames(tables.get("name")!, [...own.map((a) => AXIS_NAMES[a.tag]!), ...stops.map(styled)]);
+  const { name, ids } = addNames(tables.get("name")!, [...own.map((a) => AXIS_NAMES[a.tag]!), ...stops.map((w) => styleName(w, lean)!)]);
   const styles = ids.slice(own.length);
   tables.set("name", name);
 

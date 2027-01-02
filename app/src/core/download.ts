@@ -114,8 +114,11 @@ export function licenseTitle(font: CatalogFont, about: About = {}): string {
 export const isOfl = (font: CatalogFont): boolean => licensed(font) || takenFrom(font).length > 0;
 const licensed = (font: CatalogFont) => ["ofl", "reserved"].includes(licenseKind(font));
 
-/** The line under the name field: the font's name is a trademark the license doesn't cover. None where the name can't be kept or the license is unknown. */
-export const nameHint = (font: CatalogFont): string | null => (coversTrademark(font) ? t("download.trademarkHint", { family: font.family }) : null);
+/** The line under the name field: the name that is a trademark the license doesn't cover. None where the name can't be kept, the license is unknown or the notice claims no name. */
+export const nameHint = (font: CatalogFont): string | null => {
+  const mark = font.mark === undefined ? font.family : font.mark;
+  return mark && coversTrademark(font) ? t("download.trademarkHint", { family: mark }) : null;
+};
 
 /** The longest family name; Windows shows at most 31 characters in font menus. */
 export const FAMILY_MAX = 31;

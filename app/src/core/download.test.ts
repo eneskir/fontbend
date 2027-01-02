@@ -134,6 +134,9 @@ describe("a font file the user opened", () => {
     const marked = (f: CatalogFont) => ({ ...f, trademark: true });
     expect(nameHint(marked(font))).toBe("Roboto Flex is a trademark, so give your font another name.");
     expect(nameHint(font)).toBeNull();
+    // A renamed file still carries the notice of the font it came from.
+    expect(nameHint({ ...marked(opened("ofl")), family: "My Sans", mark: "Roboto" })).toBe("Roboto is a trademark, so give your font another name.");
+    expect(nameHint({ ...marked(opened("ofl")), mark: null })).toBeNull();
     expect(nameHint(marked(opened("reserved")))).toBeNull();
     expect(nameHint(marked(opened("unknown")))).toBeNull();
   });

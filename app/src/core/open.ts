@@ -42,6 +42,8 @@ export type OpenedFile = {
   readonly version: string;
   readonly copyright: string;
   readonly trademark: boolean;
+  /** The name its trademark notice claims, which a renamed font no longer goes by; null where the notice claims none. */
+  readonly mark: string | null;
   readonly glyphs: number;
   /** The font's own axes, as its fvar table declares them. */
   readonly axes: readonly Axis[];
@@ -169,6 +171,7 @@ async function readBinary(input: Uint8Array, woff2: (bytes: Uint8Array) => Promi
         version: nameText(names, 5),
         copyright,
         trademark: nameText(names, 7) !== "",
+        mark: claimedName(nameText(names, 7), nameText(names, 16) || nameText(names, 1)),
         glyphs: view(tables.get("maxp")!).getUint16(4),
         axes,
         weight: weightAxis(bytes),
@@ -192,6 +195,13 @@ const COMMERCIAL = /^(?:(?:also\s+)?(?:free|permitted|allowed)\s+for\s+commercia
 const allowsCommercial = (field: string) => field.split(/[.!;]/).some((sentence) => COMMERCIAL.test(sentence.trim()));
 
 /** The license a font declares in its copyright (name 0) and license description and URL (names 13, 14); a limit to personal use is often only in its description (name 10). */
+/** The name a trademark notice claims: the family's where it stands there, else the words before "is a trademark" or "™ Trademark of". */
+export function claimedName(notice: string, family: string): string | null {
+  if (family && notice.toLowerCase().includes(family.toLowerCase())) return family;
+  const claim = /(?:^|[.;]\s+)([^.;]{1,60}?)\s*[®™]?\s*(?:(?:is|are) an? (?:registered )?|[-–—®™] ?(?:registered )?)trademark/iu.exec(notice);
+  return claim?.[1]!.replace(/[®™"“”]/gu, "").trim() || null;
+}
+
 export function licenseOf(copyright: string, license: string, description = ""): License {
   const ofl = /SIL Open Font License,?\s*(Version\s*|v\.?\s*)?1\.1/i.test(license) || /openfontlicense\.org|scripts\.sil\.org\/OFL/i.test(license);
   const reserved = /reserved\s+font\s+names?/i.test(`${copyright} ${license}`);
@@ -269,6 +279,7 @@ export function openedFont(file: OpenedFile, origin: { readonly sha256: string; 
     version: file.version,
     copyright: file.copyright,
     trademark: file.trademark,
+    mark: file.mark,
     glyphs: file.glyphs,
     axes: withSynthetic(file.weight ? [...file.axes, file.weight] : file.axes, false),
     files: { upright: { path: origin.url, source: origin.fileName, bytes: file.bytes.length } },

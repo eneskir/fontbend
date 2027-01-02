@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { setAxis, setDrawing, setMix, setTweak, startEditing, withShapes } from "./editor";
+import { withAbout, setAxis, setDrawing, setMix, setTweak, startEditing, withShapes } from "./editor";
 import { linkText, openLink } from "./link";
 import { readProject, withLocalFont, writeProject } from "./project";
 import { drawnOutline, type Shape } from "./shapes";
@@ -46,6 +46,20 @@ describe("project files", () => {
     const versions = [versionOf(state, "Heavy", 2000), versionOf(before, "Light", 1000)];
     expect(readProject(writeProject(state, linkText(state), null, versions))!.versions).toEqual(versions);
     expect(readProject(writeProject(state, linkText(state), null))!.versions).toEqual([]);
+  });
+
+  it("carry who made the font and its license, and nothing malformed", () => {
+    const state = startEditing(fonts[0]!), about = { designer: "Firstname Lastname", url: "https://example.com", version: "2.5", license: "OFL" } as const;
+    const text = writeProject(withAbout(state, about), linkText(state), null), plain = writeProject(state, linkText(state), null);
+    expect(readProject(text)!.about).toEqual(about);
+    expect(JSON.parse(text).link).not.toContain("Firstname");
+    // A project saved before says nothing, and a live link says that there is nothing.
+    expect("about" in readProject(plain)!).toBe(false);
+    expect(readProject(writeProject(state, linkText(state), null, [], true))!.about).toBeNull();
+    const read = (said: unknown) => readProject(JSON.stringify({ ...JSON.parse(plain), about: said }))!.about;
+    expect(read({ designer: "Two\nlines", url: "nowhere", version: "one", license: "OFL" })).toEqual({});
+    expect(read({ designer: " Firstname ", version: 2, license: "MIT" })).toEqual({ designer: "Firstname" });
+    expect(read("me")).toBeUndefined();
   });
 
   it("open after an editor put its mark before the text", () => {

@@ -191,7 +191,7 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     setCurrent(goesOn());
     if (now.settings === before.settings && now.name === before.name) return;
     // Fonts as designed aren't listed; Reset all keeps the entry as it was.
-    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || (sameWork(now, before) && before.settings.marks) || now.name !== null) return add(now);
+    if (hasChanges(now) || now.settings.options.length || now.settings.italic || now.settings.marks || now.settings.about || (sameWork(now, before) && before.settings.marks) || now.name !== null) return add(now);
     const saved = entry();
     if (!saved || !sameWork(now, before)) return;
     if (now.settings === before.settings && now.name !== before.name) return queue(now, { ...saved, name: now.name });
@@ -213,8 +213,8 @@ export function myFonts(store: Store, catalog: Catalog, browse: () => void, choo
     current ??= crypto.randomUUID();
     const { drawings } = now.settings;
     if (written?.of !== drawings) written = { of: drawings, text: shapesText(drawings) };
-    const file = now.font.local?.fileName, { marks } = now.settings, shapes = written.text;
-    queue(now, { id: current, link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(marks && { marks }), ...(versions && { versions }) });
+    const file = now.font.local?.fileName, { marks, about } = now.settings, shapes = written.text;
+    queue(now, { id: current, link: linkText(now), name: now.name, ...(file && { file }), ...(shapes && { shapes }), ...(marks && { marks }), ...(about && { about }), ...(versions && { versions }) });
   };
   const queue = (now: EditorState, e: Omit<RecentEntry, "at">) => {
     owners.set(now.settings, e.id);

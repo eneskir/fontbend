@@ -11,7 +11,9 @@ import { KERN_RANGE, pairChars } from "../core/kern";
 import { KIT, KIT_PARTS, KIT_RANGE, kitLetters, type Kit } from "../core/kit";
 import { boxOf, inkBoxOf } from "../core/shapeEdit";
 import type { Drawn, Node, Shape } from "../core/shapes";
-import { readAbout, type About } from "./about";
+import type { About } from "../core/about";
+import ownFonts from "../own.json";
+import { readAbout } from "./about";
 import { readShapes, writeShape, type Less } from "./shapeText";
 import { sized, sizeOf, sizesIn } from "./sizes";
 
@@ -49,6 +51,10 @@ const isSize = (v: unknown): v is Size => isNumber(v) || (typeof v === "string" 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v), isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const list = (words: readonly string[]) => words.join(", ");
 
+const OWN: ReadonlySet<string> = new Set(ownFonts.fonts.map((f) => f.id));
+/** Whether a font started from `font` is under the OFL for good: one of others is, while one of Fontbend's own becomes its maker's. */
+export const startsOpen = (font: string | undefined): boolean => font !== undefined && !OWN.has(font);
+
 /** What stands in the file's text, not read as a font yet. */
 function dataOf(text: string): Record<string, unknown> {
   let data: unknown;
@@ -81,7 +87,7 @@ export function readSource(text: string): Source {
     ...(evenPairs !== undefined && { evenPairs }),
     ...(settings !== undefined && { settings }),
     ...marksText(marksIn(notes, locked)),
-    ...(about !== undefined && { about: readAbout(about, font !== undefined) }),
+    ...(about !== undefined && { about: readAbout(about, startsOpen(font)) }),
   };
   for (const [pair, room] of Object.entries(source.pairs ?? {})) {
     if (!pairChars(pair)) throw new Error(`pairs: "${pair}" is not two characters`);

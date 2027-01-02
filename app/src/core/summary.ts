@@ -142,7 +142,8 @@ export function stepChange(before: EditorState, now: EditorState): string {
   const name = (s: EditorState) => s.name ?? s.font.family, named = name(before) === name(now) ? [] : [`${t("download.fontName")} ${name(before)} → ${name(now)}`];
   const a = before.settings.marks, b = now.settings.marks;
   const marks = [...(same(a?.notes ?? {}, b?.notes ?? {}) ? [] : [t("history.notes")]), ...(same(a?.locked ?? [], b?.locked ?? []) ? [] : [t("history.locks")])];
-  return [...changed, ...back, ...named, ...marks].join(", ") || t("history.other");
+  const about = same(before.settings.about ?? {}, now.settings.about ?? {}) ? [] : [t("download.info")];
+  return [...changed, ...back, ...named, ...marks, ...about].join(", ") || t("history.other");
 }
 
 /** How many axes a My fonts card names before it counts the rest. */

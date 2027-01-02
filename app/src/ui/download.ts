@@ -1,6 +1,7 @@
 import { withDrawings } from "../core/colour";
 import { lookOf } from "../core/settings";
-import { FAMILY_MAX, buttonFamily, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, lineNames, lineSettings, madeNames, menuName, nameHint, ownTerms, saleOf, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
+import { aboutGiven, type About } from "../core/about";
+import { FAMILY_MAX, buttonFamily, choseOfl, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, lineNames, lineSettings, madeNames, makerInfo, makerLine, menuName, nameHint, ownTerms, saleOf, titled, type FixedFile, type MadeFile, type MadeNames } from "../core/download";
 import { familyMembers, familyOffers, fixedSettings, offersWeights, slidingFont, keptVariable, variableOffers, ownRegular, weightsOf, type FamilyChoice } from "../core/family";
 import { axisLabel } from "../core/sliders";
 import type { LineFiles } from "../core/lines";
@@ -16,8 +17,8 @@ import { scriptChars } from "../core/scripts";
 import { isItalic, uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
 import type { Catalog, CatalogFont } from "../core/catalog";
-import { featureSettings, followsWeight, movesDrawn, setAxis, setFormat, setSubset, setSubsetText, type Format } from "../core/editor";
-import { ADDRESS, VERSION, leans, type FontInfo } from "../core/names";
+import { featureSettings, followsWeight, movesDrawn, setAxis, setFormat, setSubset, setSubsetText, withAbout, type Format } from "../core/editor";
+import { ADDRESS, VERSION, leans } from "../core/names";
 import { oflText } from "../core/open";
 import { saleRow } from "./sale";
 import { drawnSettings } from "./drawn";
@@ -87,16 +88,17 @@ function droppedText(language: Key, letters: readonly string[]): string {
 
 /**
  * The text of the font's rights. OFL.txt: the catalog's own, or its copyright lines over the same license text for an
- * opened OFL file or a font with letters of others. License.txt for a font its maker may sell; none for any other.
+ * opened OFL file or a font with letters of others, or its maker's line where they chose the OFL. License.txt for a font its maker may sell; none for any other.
  */
-async function licenseFor(font: CatalogFont, family: string, info: FontInfo): Promise<ZipEntry | null> {
-  if (saleOf(font).may) return { name: "License.txt", bytes: new TextEncoder().encode(ownTerms(family, info)) };
-  if (!isOfl(font)) return null;
-  const bytes = await fetchBytes(font.licenseFile), credits = creditsOf(font);
-  return { name: "OFL.txt", bytes: font.local || credits.length ? new TextEncoder().encode(oflText([font.copyright, ...credits].filter(Boolean).join("\n"), new TextDecoder().decode(bytes))) : bytes };
+async function licenseFor(font: CatalogFont, family: string, about: About): Promise<ZipEntry | null> {
+  const info = makerInfo(font, about), chosen = choseOfl(font, about);
+  if (saleOf(font).may && !chosen) return { name: "License.txt", bytes: new TextEncoder().encode(ownTerms(family, info)) };
+  if (!isOfl(font) && !chosen) return null;
+  const bytes = await fetchBytes(font.licenseFile), credits = chosen ? [...creditsOf(font), makerLine(info)!] : creditsOf(font);
+  return { name: "OFL.txt", bytes: font.local || credits.length ? new TextEncoder().encode(oflText([chosen && saleOf(baseFont(font)).may ? "" : font.copyright, ...credits].filter(Boolean).join("\n"), new TextDecoder().decode(bytes))) : bytes };
 }
 
-// The maker's details, kept in this browser for every font they make; nothing leaves the device.
+// The maker's details, kept in this browser for every font that has none of its own (core/about); nothing leaves the device.
 const INFO_KEY = "fontbend.info";
 type InfoText = { designer: string; url: string; version: string };
 const savedInfo = (): InfoText => {
@@ -106,13 +108,6 @@ const savedInfo = (): InfoText => {
     return { designer: text(v.designer), url: text(v.url), version: text(v.version) };
   } catch { return { designer: "", url: "", version: "" }; }
 };
-/** The details that go into the font: empty and malformed fields are left out. */
-const fontInfo = (t: InfoText): FontInfo => ({
-  ...(t.designer.trim() ? { designer: t.designer.trim() } : {}),
-  ...(ADDRESS.test(t.url.trim()) ? { url: t.url.trim() } : {}),
-  ...(VERSION.test(t.version.trim()) ? { version: t.version.trim() } : {}),
-});
-
 /** The interface's own cut of Recursive (scripts/build-site-font.py), at the weight the picture's font name is set in. */
 const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
 
@@ -229,23 +224,30 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   const ownAxes = () => { const s = store.get(), from = source(); return from === s.font ? s.settings.axes : { wght: from.axes[0]!.default, ...s.settings.axes }; };
   /** Each font the download holds, the user's own first. */
   const members = () => familyMembers(source(), downloadAxes(), family);
-  let info = savedInfo();
+  let browserInfo = savedInfo();
+  /** The details of the font on show: its own, which came with its project, else the ones this browser keeps. */
+  const about = (): About => store.get().settings.about ?? browserInfo;
+  const maker = () => makerInfo(store.get().font, about());
+  const fillInfo: (() => void)[] = [];
   const infoField = (key: keyof InfoText, label: Key, attrs: Record<string, string>, bad?: { test: RegExp; text: Key }) => {
     const id = `font-${key}`;
     const input = h("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", ...attrs }) as HTMLInputElement;
     const error = h("p", { class: "meta field-error", id: `${id}-error`, hidden: true }, bad ? t(bad.text) : "");
-    input.value = info[key];
     const check = () => {
       const wrong = !!bad && input.value.trim() !== "" && !bad.test.test(input.value.trim());
       error.hidden = !wrong;
       if (wrong) { input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", error.id); }
       else { input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); }
     };
-    check();
-    input.addEventListener("input", () => {
-      info = { ...info, [key]: input.value };
-      try { localStorage.setItem(INFO_KEY, JSON.stringify(info)); } catch { /* kept until the page closes */ }
+    fillInfo.push(() => {
+      if (document.activeElement !== input) input.value = about()[key] ?? "";
       check();
+    });
+    input.addEventListener("input", () => {
+      // A font with details of its own keeps them to itself; the change is heard below, like any other of the font.
+      if (store.get().settings.about) return store.update((s) => withAbout(s, { ...s.settings.about, [key]: input.value }));
+      browserInfo = { ...browserInfo, [key]: input.value };
+      try { localStorage.setItem(INFO_KEY, JSON.stringify(browserInfo)); } catch { /* kept until the page closes */ }
       show();
       if (panel.matches(":popover-open")) again();
     });
@@ -299,7 +301,8 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   const saveProject = h("button", { class: "secondary-button", type: "button", onclick: async () => {
     const s = store.get(), base = uprightFont(baseFont(s.font));
     const font = base.local ? { fileName: base.local.fileName, bytes: await fontBytes(base.files.upright) } : null;
-    const text = writeProject(s, linkText(s), font, versions());
+    const said = aboutGiven(about());
+    const text = writeProject(withAbout(s, s.settings.about || Object.keys(said).length ? said : undefined), linkText(s), font, versions());
     saveBlob(new Blob([text], { type: "application/json" }), `${fileStem(names ?? madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes))}${PROJECT_EXTENSION}`, saveProject);
   } }, t("download.saveProject"));
   const licenseSize = h("span", { class: "file-size" });
@@ -480,7 +483,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   };
   const inParts = () => split && formats().includes("woff2") && splits();
   /** The faces the web code names: an OTF's hold no sliders. */
-  const lineNamesOf = (font: CatalogFont, settings: Readonly<Record<string, number>>) => { const s = store.get(); return lineNames(font, s.name ?? "", font.axes, settings, lookOf(s.settings), fontInfo(info)); };
+  const lineNamesOf = (font: CatalogFont, settings: Readonly<Record<string, number>>) => { const s = store.get(); return lineNames(font, s.name ?? "", font.axes, settings, lookOf(s.settings), maker()); };
   const webFaces = (web: string): readonly WebFace[] => made!.fonts.map((f) => (web === "otf" ? f.fixed : { names: f.names, settings: f.settings, ...(web === "woff2" && f.parts && inParts() ? { parts: f.parts } : {}) }));
   const cssNow = (web: NonNullable<ReturnType<typeof webFormat>>) => webCss(webFaces(web), source().axes, store.get().font.category, web, made!.stands);
 
@@ -502,7 +505,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     variableList.hidden = !!s.settings.effect;
     variableNote.hidden = !s.settings.effect;
     const all = members(), { weight, linked } = all[0]!;
-    const said = madeNames(s.font, s.name ?? "", source().axes, downloadAxes(), lookOf(s.settings), fontInfo(info), weight, linked), alone = all.length === 1 && !!s.name;
+    const said = madeNames(s.font, s.name ?? "", source().axes, downloadAxes(), lookOf(s.settings), maker(), weight, linked), alone = all.length === 1 && !!s.name;
     names = alone ? titled(said) : said;
     if (document.activeElement !== nameInput) nameInput.value = s.name ?? defaultFamily(s.font);
     nameInput.placeholder = defaultFamily(s.font);
@@ -516,7 +519,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     splitField.hidden = !s.settings.formats.includes("woff2") || !splits();
     woff2Row.name.textContent = inParts() ? `${PARTS_FOLDER}/${stem}-*.woff2` : `${stem}.woff2`;
     showSplit();
-    const fixedStem = fileStem(madeNames(s.font, s.name ?? "", source().axes, fixedSettings(downloadAxes(), ownAxes()), lookOf(s.settings), fontInfo(info), weight, linked));
+    const fixedStem = fileStem(madeNames(s.font, s.name ?? "", source().axes, fixedSettings(downloadAxes(), ownAxes()), lookOf(s.settings), maker(), weight, linked));
     otfRow.name.textContent = `${fixedStem}.otf`;
     ufoRow.name.textContent = `${fixedStem}.ufo`;
     lineRow.name.textContent = `${fileStem(lineNamesOf(source(), fixedSettings(downloadAxes(), ownAxes())))}.ttf, .svg`;
@@ -543,15 +546,16 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     subsetSelect.value = s.settings.subset;
     subsetTextField.hidden = s.settings.subset !== "text";
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
-    const ofl = isOfl(s.font);
+    const ofl = isOfl(s.font) || choseOfl(s.font, about());
+    for (const fill of fillInfo) fill();
     licenseRow.hidden = !ofl && !saleOf(s.font).may;
     licenseName.textContent = ofl ? "OFL.txt" : "License.txt";
     licenseNeed.hidden = !ofl;
-    fullLicense.hidden = !isOfl(s.font);
+    fullLicense.hidden = !ofl;
     const hint = nameHint(s.font);
     nameHintLine.textContent = hint ?? "";
     nameHintLine.hidden = !hint;
-    licenseSummary.textContent = licenseTitle(s.font);
+    licenseSummary.textContent = licenseTitle(s.font, about());
     licenseBody.textContent = licenseText(s.font);
     if (s.settings.formats.some((f) => f === "otf" || f === "ufo" || f === "line")) moreFormats.open = true;
     for (const [r, f] of [[ttfRow, "ttf"], [woff2Row, "woff2"], [otfRow, "otf"], [ufoRow, "ufo"], [lineRow, "line"]] as const) {
@@ -570,7 +574,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     const inList = t("download.weightNames").split("|");
     weightsRow.name.textContent = t("download.familyWeights", { names: listText(weightsOf(source(), downloadAxes()).map((w) => inList[w / 100 - 1] ?? String(w))) });
     // The user's own weight may stand in Word's list under a name of its own, beside the family that has the bold.
-    const linkedNow = fonts === 1 ? null : buttonFamily(all.map((m) => madeNames(s.font, s.name ?? "", source().axes, m.settings, lookOf(s.settings), fontInfo(info), m.weight, m.linked)));
+    const linkedNow = fonts === 1 ? null : buttonFamily(all.map((m) => madeNames(s.font, s.name ?? "", source().axes, m.settings, lookOf(s.settings), maker(), m.weight, m.linked)));
     familyLinked.hidden = !linkedNow;
     if (linkedNow) familyLinked.textContent = [family.weights && !weightsRow.el.hidden && ownRegular(source().axes, downloadAxes()) !== null ? t("download.ownRegular") : "", t(linkedNow.bold && linkedNow.lean ? "download.familyLinked" : linkedNow.bold ? "download.linkedBold" : "download.linkedItalic", { name: linkedNow.name })].filter(Boolean).join(" ");
     wordHelp.textContent = t("download.use.word", { name: menuName(names) });
@@ -628,12 +632,12 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     made = zip = null;
     state("making");
     try {
-      const licensed = licenseFor(s.font, own.family, fontInfo(info)).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); });
+      const licensed = licenseFor(s.font, own.family, about()).catch(() => { throw new MakeError("LICENSE_FAILED", "the license file didn't load"); });
       const fonts: Made["fonts"] = [];
       // One at a time: each build holds the whole font in the worker, and the first file is the one the check reads.
       for (const [i, m] of all.entries()) {
         if (all.length > 1) progressText.textContent = t("download.makingFamily", { n: i + 1, total: all.length });
-        const n = i === 0 ? own : madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, fontInfo(info), m.weight, m.linked);
+        const n = i === 0 ? own : madeNames(m.font, s.name ?? "", m.font.axes, m.settings, look, maker(), m.weight, m.linked);
         const { bytes, turkishFix } = await makeFont(m.font, m.settings, look, n, s.settings.subset, s.settings.subsetText);
         // Another weight's letters are needed only here.
         if ((m.weight || m.font.mixed?.weights) && m.font !== s.font) forgetFont(m.font);
@@ -641,7 +645,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
         // Made with the font, so the names and values are the ones this download was asked for.
         const fixed = hasSliders(m.settings) ? fixedSettings(m.settings, values) : null;
         fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, file: withDrawings(bytes), fixed: fixed
-          ? { names: ((said) => (n.menu === undefined ? said : titled(said)))(madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, fontInfo(info), m.weight, m.linked)), settings: fixed, files: {} }
+          ? { names: ((said) => (n.menu === undefined ? said : titled(said)))(madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, maker(), m.weight, m.linked)), settings: fixed, files: {} }
           : { names: n, settings: m.settings as Readonly<Record<string, number>>, ttf: bytes, files: {} } });
         if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
       }
@@ -816,7 +820,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   }).observe(panel);
 
   store.subscribe((now, before) => {
-    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.wordSpacing !== before.settings.wordSpacing || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.name !== before.name;
+    const remake = now.font !== before.font || now.settings.axes !== before.settings.axes || now.settings.options !== before.settings.options || now.settings.tracking !== before.settings.tracking || now.settings.wordSpacing !== before.settings.wordSpacing || now.settings.leading !== before.settings.leading || now.settings.level !== before.settings.level || now.settings.subset !== before.settings.subset || now.settings.subsetText !== before.settings.subsetText || now.settings.about !== before.settings.about || now.name !== before.name;
     const repack = now.settings.formats !== before.settings.formats;
     const other = side();
     // Closed, it is brought up to date as it opens.

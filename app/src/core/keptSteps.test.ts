@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import catalog from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { setDrawing, selectFont, setAxis, withMarks, startEditing, type EditorState } from "./editor";
+import { withAbout, setDrawing, selectFont, setAxis, withMarks, startEditing, type EditorState } from "./editor";
 import { packSteps, readSteps, stepsFrom } from "./keptSteps";
 import { createHistory } from "./undo";
 
@@ -31,6 +31,14 @@ describe("kept steps", () => {
     const { history, state } = made([(s) => setAxis(s, "wght", 700), (s) => ({ ...s, name: "Harbor" })]), { list, here } = history.entries(state);
     const kept = readSteps(packSteps(list, here));
     expect(stepsFrom(fonts, kept, state)!.list.map((e) => e.step.name)).toEqual([null, null, "Harbor"]);
+  });
+
+  it("bring back each font's own maker and license, and no other's", () => {
+    const about = { designer: "Firstname Lastname", license: "OFL" } as const;
+    const { history, state } = made([(s) => withAbout(setAxis(s, "wght", 700), about), (s) => selectFont(s, font("fraunces"))]), { list, here } = history.entries(state);
+    const kept = readSteps(packSteps(list, here));
+    expect(stepsFrom(fonts, kept, state)!.list.map((e) => e.step.settings.about)).toEqual([undefined, about, undefined]);
+    expect(stepsFrom(fonts, kept, withAbout(state, about))).toBeNull();
   });
 
   it("stand before what was done meanwhile", () => {

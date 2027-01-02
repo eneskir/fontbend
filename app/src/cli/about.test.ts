@@ -52,6 +52,51 @@ describe("who made a font", () => {
     expect(bad({ license: "OFL" })).toContain('needs the "designer"');
     expect(bad({ designer: "x", license: "OFL" }, { font: "inter" })).toContain("keeps its license");
   });
+
+  it("goes with the project, and comes back from it into a file that lacks it", async () => {
+    const about = { designer: "Firstname Lastname", url: "https://example.com", version: "2.5", license: "OFL" }, f = folder();
+    await f.put("trial.json", file(about));
+    await f.run("make", "trial.json");
+    await f.put("bare.json", JSON.stringify({ name: "Trial", letters: L }));
+    expect((await f.run("take", "bare.json", "trial.fontbend")).say).toContain("designer: none -> Firstname Lastname");
+    expect(JSON.parse(f.text("bare.json")).about).toEqual(about);
+    // A project that says nothing of its maker takes nothing away.
+    const { about: _, ...silent } = JSON.parse(f.text("trial.fontbend")) as Record<string, unknown>;
+    await f.put("silent.fontbend", JSON.stringify(silent));
+    expect((await f.run("take", "trial.json", "silent.fontbend")).say).toBe("nothing changed");
+    await f.put("emptied.fontbend", JSON.stringify({ ...silent, about: {} }));
+    await f.run("take", "trial.json", "emptied.fontbend");
+    expect(JSON.parse(f.text("trial.json")).about).toBeUndefined();
+  }, 60000);
+
+  it("may put a font made from one of Fontbend's own under the OFL, as its maker's alone", async () => {
+    const f = folder();
+    await f.put("trial.json", file({ designer: "Firstname Lastname", license: "OFL" }, { font: "moonrind-sans", letters: {} }));
+    await f.run("make", "trial.json");
+    const names = says(f.files.get("trial.ttf")!);
+    expect(names[0]).toMatch(/^Copyright \d{4} Firstname Lastname\nMade with Fontbend/);
+    expect(names[13]).toContain("SIL Open Font License, Version 1.1");
+    expect(f.text("trial-OFL.txt")).toMatch(/^Copyright \d{4} Firstname Lastname\n\nThis Font Software is licensed/);
+    expect(f.files.has("trial-License.txt")).toBe(false);
+  }, 60000);
+
+  it.each([["an open font", { font: "inter", letters: {} }], ["Fontbend's own with open letters", { font: "moonrind-sans", letters: {}, settings: "mix=inter.g" }]])("leaves %s under the OFL, whatever its maker says", async (_, rest) => {
+    const f = folder();
+    await f.put("trial.json", file({ designer: "Firstname Lastname" }, rest));
+    await f.run("make", "trial.json");
+    expect(says(f.files.get("trial.ttf")!)[13]).toContain("SIL Open Font License");
+    expect(f.text("trial-OFL.txt")).toContain("Inter Project Authors");
+    expect(f.files.has("trial-License.txt")).toBe(false);
+  }, 60000);
+
+  it("gives no open font a license from a changed project", async () => {
+    const f = folder();
+    await f.put("trial.json", file({ designer: "Firstname Lastname" }, { font: "inter", letters: {} }));
+    await f.run("make", "trial.json");
+    await f.put("theirs.fontbend", f.text("trial.fontbend").replace('"designer": "Firstname Lastname"', '"designer": "Firstname Lastname", "license": "OFL"'));
+    await f.run("take", "trial.json", "theirs.fontbend");
+    expect(JSON.parse(f.text("trial.json")).about).toEqual({ designer: "Firstname Lastname" });
+  }, 60000);
 });
 
 describe("license files on export", () => {

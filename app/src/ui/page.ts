@@ -3,7 +3,8 @@
  * opens, and at once after a language change, which loads the page again (ui/language).
  */
 import type { Catalog } from "../core/catalog";
-import { marksOf, withMarks, withShapes } from "../core/editor";
+import { readTyped, type About } from "../core/about";
+import { marksOf, withAbout, withMarks, withShapes } from "../core/editor";
 import { readMarks, type Marks } from "../core/marks";
 import { linkText, openLink } from "../core/link";
 import { LANG_SAMPLE, SAMPLE_IDS, SIZES, type SampleId } from "../core/samples";
@@ -26,6 +27,8 @@ type Page = {
   readonly versions?: string;
   /** Notes and locks for an AI, which the link leaves out too (core/marks). */
   readonly marks?: Marks;
+  /** And its maker's details (core/about). */
+  readonly about?: About | undefined;
   /** And when: another tab may change the same entry while the page loads. */
   readonly at?: number;
 };
@@ -58,7 +61,7 @@ export function carryPage(store: Store, mine: Pick<MyFonts, "currentId" | "save"
   try {
     sessionStorage.setItem(CARRY, JSON.stringify({
       ...page, ...more, versions: packVersions(mine.versions()),
-      shapes: shapesText(store.get().settings.drawings), marks: marksOf(store.get()),
+      shapes: shapesText(store.get().settings.drawings), marks: marksOf(store.get()), about: store.get().settings.about,
       at: page.entry ? mine.changedAt(page.entry) : Date.now(),
     } satisfies Page));
     return true;
@@ -91,13 +94,14 @@ export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "op
     (apart && restoreVersions && carried.versions !== packVersions(mine.versions())) ||
     linkText(now) !== page.link || now.name !== (page.name ?? null) ||
     (typeof page.shapes === "string" && shapesText(now.settings.drawings) !== page.shapes) ||
-    JSON.stringify(marksOf(now)) !== JSON.stringify(readMarks(page.marks))
+    JSON.stringify(marksOf(now)) !== JSON.stringify(readMarks(page.marks)) ||
+    JSON.stringify(now.settings.about) !== JSON.stringify(readTyped(page.about))
   ))) {
     const { state, opened } = openLink(allFonts(catalog), page.link);
     // A changed font without its entry was deleted from My fonts: the next visit doesn't bring it back there.
     const good = carried ? opened.kind === "shared" || opened.kind === "older"
       : opened.kind === "shared" && opened.changes === 0 && page.entry == null && page.name == null;
-    const { font, settings } = carried && typeof page.shapes === "string" ? withMarks(withShapes(state, page.shapes), readMarks(page.marks)) : state;
+    const { font, settings } = carried && typeof page.shapes === "string" ? withAbout(withMarks(withShapes(state, page.shapes), readMarks(page.marks)), readTyped(page.about)) : state;
     if (!good) restoreVersions = null;
     there ||= good;
     // Changed in another tab since, the entry keeps that and this goes on in one of its own.

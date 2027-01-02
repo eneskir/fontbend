@@ -2,6 +2,7 @@
  * The page's engine for a program without a page: a font file (cli/source) made into a font, the same as the page's
  * download of the same settings, into a project a person opens there, and back.
  */
+import { aboutGiven, infoOf, type About } from "../core/about";
 import { assemble, inPlace } from "../core/assemble";
 import { reach } from "../core/axis";
 import { blankFont, BLANK_FAMILY, BLANK_HEIGHTS, BLANK_SHA256 } from "../core/blank";
@@ -12,7 +13,7 @@ import { withDrawings } from "../core/colour";
 import { homesText } from "../core/drawnWeight";
 import { defaultFamily, fileStem, madeNames, menuName } from "../core/download";
 import { NO_MARKS } from "../core/marks";
-import { followsWeight, marksOf, ownWeight, setAxis, setDrawings, setHandwriting, setKerns, setKit, setPairing, setWordSpacing, startEditing, withMarks, withShapes, type EditorState } from "../core/editor";
+import { followsWeight, marksOf, ownWeight, setAxis, setDrawings, setHandwriting, setKerns, setKit, setPairing, setWordSpacing, startEditing, withAbout, withMarks, withShapes, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
 import { keptVariable, slidingFont } from "../core/family";
@@ -34,8 +35,7 @@ import { axisField, decodeSettings, lookOf } from "../core/settings";
 import { inColumns, ONE_WIDTH, WORD_SPACING, wordShare } from "../core/spacing";
 import { inkBoxOf } from "../core/shapeEdit";
 import type { Outline } from "../core/svg";
-import { infoOf, type About } from "./about";
-import { drawnLetter, each, letterText, type LetterText, type Source, marksOfSource, marksSaid, marksText, shapesIn } from "./source";
+import { drawnLetter, each, letterText, type LetterText, type Source, marksOfSource, marksSaid, marksText, shapesIn, startsOpen } from "./source";
 import { sized, sizeOf, sizesIn } from "./sizes";
 import { writeShape } from "./shapeText";
 
@@ -145,7 +145,7 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
       if (asked < least || asked > most) throw new Error(`space: it is ${asked}; in this font it goes from ${least} to ${most}`);
       state = setWordSpacing(state, share && Math.round((asked - own) / share));
     }
-    return { ...withMarks(state, marksOfSource(source)), name: source.name };
+    return { ...withAbout(withMarks(state, marksOfSource(source)), source.about), name: source.name };
   }
 
   /** How wide the made font's space is with no word spacing, in thousandths of an em. */
@@ -179,7 +179,7 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     if (!p) throw new Error("this is not a project saved in Fontbend");
     const { state, opened } = openLink([...fonts, (await blankOf()).font], p.link);
     if (opened.kind !== "shared") throw new Error(opened.kind === "noFile" ? "the project is of a font opened from a file; only those started from an alphabet or an open font can be taken back" : "the project can't be read; it may come from a newer Fontbend");
-    return { ...withMarks(withShapes(state, p.shapes), p.marks ?? NO_MARKS), name: p.name };
+    return { ...withAbout(withMarks(withShapes(state, p.shapes), p.marks ?? NO_MARKS), p.about ?? undefined), name: p.name };
   }
 
   /** A letter as it stands in the font, to draw on from. */
@@ -382,9 +382,13 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
   changes.push(...fresh.map((n) => `note on ${n}`), ...unmatched(old, now).map((n) => `note taken back: ${n}`));
   const locks = JSON.stringify(source.locked ?? []) !== JSON.stringify(marks.locked ?? []);
   if (locks && !marks.locked) changes.push("locked: none now");
-  const about = marksSaid({ ...(fresh.length > 0 && { notes: marks.notes! }), ...(locks && marks.locked && { locked: marks.locked }) });
-  if (about) changes.push(about);
-  const { alphabet: _a, axes: _x, notes: _t, locked: _k, pairs: _p, evenPairs: _e, settings: _s, letters: _l, space: _w, name: _n, ...kept } = source;
+  const told = marksSaid({ ...(fresh.length > 0 && { notes: marks.notes! }), ...(locks && marks.locked && { locked: marks.locked }) });
+  if (told) changes.push(told);
+  // A project that says nothing of its maker leaves what the file says; an open font keeps its own license.
+  const { license: given, ...details } = aboutGiven(b.about ?? source.about ?? {}), made: About = { ...details, ...(given && !startsOpen(source.font) && { license: given }) }, was = aboutGiven(source.about ?? {});
+  const facts = (["designer", "url", "version", "license"] as const).filter((k) => was[k] !== made[k]);
+  for (const k of facts) said(k, was[k], made[k]);
+  const { alphabet: _a, axes: _x, notes: _t, locked: _k, pairs: _p, evenPairs: _e, settings: _s, letters: _l, space: _w, name: _n, about: _b, ...kept } = source, about = facts.length ? made : source.about;
   return { changes, source: apart(source, {
     ...kept, name,
     ...(alphabet && { alphabet }),
@@ -395,6 +399,7 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
     ...((source.evenPairs !== undefined || b.pairing.even !== evenByDefault(source)) && { evenPairs: b.pairing.even }),
     ...(settings.size > 0 && { settings: settings.toString() }),
     ...marks,
+    ...(about && Object.keys(about).length > 0 && { about }),
   }, mine, theirs, changes) };
 }
 

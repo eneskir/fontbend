@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import data from "../catalog.json";
 import { parseCatalog } from "../core/catalog";
-import { resetSettings, setMix, setOption, setSubset, setSubsetText, setTracking, startEditing } from "../core/editor";
+import { resetSettings, setMix, setOption, setSubset, setSubsetText, setTracking, startEditing, withAbout } from "../core/editor";
 import { readSteps, stepsFrom } from "../core/keptSteps";
 import { linkText, openLink } from "../core/link";
 import { entryState } from "../core/recent";
@@ -70,6 +70,15 @@ beforeEach(() => {
 });
 
 describe("work kept in My fonts", () => {
+  it("keeps the maker and license that came with a project, also of a font as it was designed", () => {
+    const about = { designer: "Firstname Lastname", version: "2.5", license: "OFL" } as const, a = tab();
+    a.store.update((s) => withAbout(s, about)); rest();
+    const b = tab();
+    expect(b.mine.openLatest()).toBe(true);
+    expect(b.store.get().settings.about).toEqual(about);
+    expect(kept()[0]!.link).not.toContain("Firstname");
+  });
+
   it("keeps keyboard focus on the restored step across both history renders", () => {
     const a = tab();
     a.space(10); rest();

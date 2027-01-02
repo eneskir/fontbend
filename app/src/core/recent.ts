@@ -3,9 +3,10 @@
  * entry holds its settings as share-link text (core/link), so one reader checks both; the user's own
  * font files are kept beside the list (ui/keptFiles).
  */
+import { readTyped, type About } from "./about";
 import type { CatalogFont } from "./catalog";
 import { readMarks, type Marks } from "./marks";
-import { withMarks, withShapes, type EditorState } from "./editor";
+import { withAbout, withMarks, withShapes, type EditorState } from "./editor";
 import { cutTo } from "./names";
 import { openLink } from "./link";
 import { t } from "../i18n";
@@ -25,6 +26,8 @@ export type RecentEntry = {
   readonly shapes?: string;
   /** Notes and locks for an AI (core/marks). */
   readonly marks?: Marks;
+  /** Who made it and how it may be used (core/about), where the font says so itself. */
+  readonly about?: About;
   /** The name the user gave the font; null keeps the suggestion. */
   readonly name: string | null;
   /** For a font file the user opened, its file name, to ask for it again where the browser no longer has it. */
@@ -58,7 +61,7 @@ const isEntry = (x: unknown): x is RecentEntry => {
  */
 export function entryState(fonts: readonly CatalogFont[], e: RecentEntry): EditorState | null {
   const { state, opened } = openLink(fonts, e.link);
-  return opened.kind === "shared" || opened.kind === "older" ? { ...withMarks(withShapes(state, e.shapes), readMarks(e.marks)), name: e.name } : null;
+  return opened.kind === "shared" || opened.kind === "older" ? { ...withAbout(withMarks(withShapes(state, e.shapes), readMarks(e.marks)), readTyped(e.about)), name: e.name } : null;
 }
 
 /** A time no calendar has is an unknown one, so that the font itself stays. */

@@ -13,7 +13,7 @@ import { withDrawings } from "../core/colour";
 import { homesText } from "../core/drawnWeight";
 import { defaultFamily, fileStem, madeNames, menuName } from "../core/download";
 import { NO_MARKS } from "../core/marks";
-import { followsWeight, marksOf, ownWeight, setAxis, setDrawings, setHandwriting, setKerns, setKit, setPairing, setWordSpacing, startEditing, withAbout, withMarks, withShapes, type EditorState } from "../core/editor";
+import { followsWeight, marksOf, ownWeight, setAxis, setDrawings, setHandwriting, setKerns, setKit, setPairing, setWordSpacing, startEditing, withAbout, withMarks, withShapes, withWeight, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
 import { keptVariable, slidingFont } from "../core/family";
@@ -117,7 +117,8 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
       if (!made) throw new Error(`${c}: its shapes leave no ink`);
       return [c, { ...made, shapes: drawn.shapes }];
     })));
-    // An alphabet made from numbers has a Weight slider only once a letter is drawn in it.
+    // An alphabet made from numbers gets its Weight slider with a letter drawn in it, or with a Weight asked for.
+    if (source.axes?.wght !== undefined) state = withWeight(state);
     for (const [tag, value] of Object.entries(source.axes ?? {})) state = setAxis(state, tag, value);
     state = setKerns(state, source.pairs ?? {});
     state = setPairing(state, { even: source.evenPairs ?? evenByDefault(source) });
@@ -365,7 +366,8 @@ function taken(source: Source, mine: EditorState, theirs: EditorState, spaces: r
   const p = new URLSearchParams(linkText(mine)), q = new URLSearchParams(linkText(theirs)), axes: Record<string, number> = { ...source.axes }, settings = new URLSearchParams(source.settings);
   for (const k of new Set([...p.keys(), ...q.keys()])) {
     if (PLACED.includes(k) || k === "dw" || p.get(k) === q.get(k)) continue;
-    const slider = theirs.font.axes.find((x) => axisField(x.tag) === k)?.tag, value = slider && b.axes[slider];
+    // Put back to its default, a Weight may leave their alphabet without the slider.
+    const slider = [...theirs.font.axes, ...mine.font.axes].find((x) => axisField(x.tag) === k)?.tag, value = slider && b.axes[slider];
     said(slider ? `slider ${k}` : `setting ${k}`, p.get(k), q.get(k));
     const follow = k === "wght" ? Object.keys(theirs.settings.homes) : [];
     if (follow.length) changes.push(`${follow.join(" ")} follow${follow.length > 1 ? "" : "s"} the Weight by ${follow.length > 1 ? "themselves" : "itself"}: no need to draw again`);

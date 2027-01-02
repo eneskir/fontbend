@@ -104,8 +104,14 @@ export function setMix(state: EditorState, char: string, from: string | null, fo
   const { [char]: _old, ...rest } = state.settings.mix;
   const mix = from === null ? rest : { ...rest, [char]: from };
   const { missingMix: before = {}, ...settings } = state.settings, { [char]: _missing, ...missingMix } = before;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings), settings: { ...settings, mix, ...(Object.keys(missingMix).length && { missingMix }) } };
+  return keepWeight({ ...state, font: mixedFont(baseFont(state.font), mix, fonts, state.settings), settings: { ...settings, mix, ...(Object.keys(missingMix).length && { missingMix }) } });
 }
+
+/** An alphabet made from numbers has a Weight slider once a letter is drawn in it; one whose Weight was moved has it without one too, so the Weight is never lost. */
+export const keepWeight = (state: EditorState): EditorState => (state.settings.axes.wght === undefined ? state : withWeight(state));
+/** An alphabet made from numbers with its Weight slider, whether a letter is drawn in it or not. */
+export const withWeight = (state: EditorState): EditorState =>
+  !state.settings.kit || state.font.axes.some((a) => a.tag === "wght") ? state : { ...state, font: withOwn(state.font, { weight: true }) };
 
 /** The font's own italic on or off, its mixed letters kept; nothing for a font without an italic file. */
 export function setItalic(state: EditorState, on: boolean): EditorState {
@@ -173,12 +179,12 @@ export function setFollows(state: EditorState, char: string, on: boolean): Edito
 export function setKit(state: EditorState, kit: Kit | null): EditorState {
   const { kit: old } = state.settings;
   if ((old && kitText(old)) === (kit && kitText(kit)) || baseFont(state.font).local?.sha256 !== BLANK_SHA256) return state;
-  return { ...state, font: withOwn(state.font, { kit }), settings: { ...state.settings, kit } };
+  return keepWeight({ ...state, font: withOwn(state.font, { kit }), settings: { ...state.settings, kit } });
 }
 
 const withDrawings = (state: EditorState, drawings: FontSettings["drawings"], homes = state.settings.homes): EditorState => {
   const kept = inOrder(drawings);
-  return { ...state, font: withOwn(state.font, { drawings: kept, homes }), settings: { ...state.settings, drawings: kept, homes } };
+  return keepWeight({ ...state, font: withOwn(state.font, { drawings: kept, homes }), settings: { ...state.settings, drawings: kept, homes } });
 };
 
 const shapesOf = lastRead(readShapes);
@@ -233,7 +239,7 @@ export function setLiving(state: EditorState, living: Living | null, fonts: read
   const { living: old, mix } = state.settings;
   if ((old && livingText(old)) === (living && livingText(living)) || (living?.kind === "font" && living.from === uprightFont(baseFont(state.font)).id)) return state;
   const { kit, tweaks, drawings, homes, kerns, pairing, coding, fill, figures, oneWidth, scripts } = state.settings;
-  return { ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, living } };
+  return keepWeight({ ...state, font: mixedFont(baseFont(state.font), mix, fonts, { kit, tweaks, drawings, homes, kerns, pairing, living, coding, fill, figures, oneWidth, scripts }), settings: { ...state.settings, living } });
 }
 
 /** Written letters in their places, and the signs that follow from them (core/fromBlank). Where some were written more than once, the letters go through their shapes as they repeat (core/living), each only a little changed. */

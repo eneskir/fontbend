@@ -290,10 +290,10 @@ async function answer({ words, options }: ReturnType<typeof parted>, around: Aro
     if (barred.length) notes.push(stays(barred));
     const letters = Object.keys(written);
     if (!letters.length) throw new Error(notes.join("\n"));
-    const { source: next, kept } = keepLocked(source, (await app.write(source, written)).source);
+    const { source: held, kept: drawn } = keepLocked(source, (await app.write(source, written)).source), { source: next, kept: still } = await app.lockedStill(source, held), kept = [...drawn, ...still];
     if (kept.length) notes.push(stays(kept));
     await around.write(path, writeSource(next));
-    return { say: [`${letters.length} letters from ${pages} page${pages > 1 ? "s" : ""} are in ${path}`, ...notes].join("\n"), data: { file: path, letters, notes } };
+    return { say: [`${letters.length} letter${letters.length > 1 ? "s" : ""} from ${pages} page${pages > 1 ? "s" : ""} ${letters.length > 1 ? "are" : "is"} in ${path}`, ...notes].join("\n"), data: { file: path, letters, notes } };
   }
 
   const source = await open(path), app = await engineOf(around, command !== "take" && source.font === undefined && source.settings === undefined);

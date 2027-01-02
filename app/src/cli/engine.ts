@@ -12,7 +12,7 @@ import { withDrawings } from "../core/colour";
 import { homesText } from "../core/drawnWeight";
 import { defaultFamily, fileStem, madeNames, menuName } from "../core/download";
 import { NO_MARKS } from "../core/marks";
-import { marksOf, setAxis, setDrawings, setHandwriting, setKerns, setKit, setPairing, setWordSpacing, startEditing, withMarks, withShapes, type EditorState } from "../core/editor";
+import { followsWeight, marksOf, ownWeight, setAxis, setDrawings, setHandwriting, setKerns, setKit, setPairing, setWordSpacing, startEditing, withMarks, withShapes, type EditorState } from "../core/editor";
 import { glyphMap } from "../core/cmap";
 import { glyphPath } from "../core/glyphPath";
 import { keptVariable, slidingFont } from "../core/family";
@@ -68,10 +68,12 @@ const PLACED = ["v", "f", "kit", "dr", "kn", "kg", "wsp"];
 type Homes = Readonly<Record<string, number | null>>;
 export const homesOf = ({ settings: { drawings, homes } }: EditorState): Homes => Object.fromEntries(Object.keys(drawings).map((c) => [c, homes[c] ?? null]));
 function homesIn(state: EditorState, dw: string): string {
-  const homes = { ...state.settings.homes };
+  const homes = { ...state.settings.homes }, given = new Set<string>();
   for (const part of dw.split(",")) {
-    const [key = "", weight = ""] = part.split("."), c = readKey(key);
-    if (!c || !/^[0-9]{1,4}$/.test(weight)) throw new Error(`settings: "${part}" in dw is no letter and weight`);
+    const [key = "", weight = "", ...more] = part.split("."), c = readKey(key);
+    if (!c || more.length || !/^[0-9]{1,4}$/.test(weight) || Number(weight) > 1000) throw new Error(`settings: "${part}" in dw is no letter and weight`);
+    if (given.has(c)) throw new Error(`settings: "${c}" is in dw twice`);
+    given.add(c);
     if (Number(weight)) homes[c] = Number(weight); else delete homes[c];
   }
   return homesText(homes, state.settings.drawings);
@@ -115,6 +117,8 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
       if (!made) throw new Error(`${c}: its shapes leave no ink`);
       return [c, { ...made, shapes: drawn.shapes }];
     })));
+    // An alphabet made from numbers has a Weight slider only once a letter is drawn in it.
+    for (const [tag, value] of Object.entries(source.axes ?? {})) state = setAxis(state, tag, value);
     state = setKerns(state, source.pairs ?? {});
     state = setPairing(state, { even: source.evenPairs ?? evenByDefault(source) });
     if (source.settings) {
@@ -233,7 +237,7 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     const a = await stateOf(was), b = await stateOf(next), from = (s: EditorState, c: string) => `${s.settings.mix[c] ?? baseFont(s.font).id} ${!!s.settings.kit}`;
     const moved = bare.filter((c) => from(a, c) !== from(b, c));
     if (moved.length) throw new Error(`${moved.join(" ")}: locked, so it stays the letter of the font it is from. Only the person unlocks it, on the page`);
-    if (next.font !== undefined) return { source: next, kept: [] };
+    if (next.font !== undefined) return accentsStill(next, a, b, bare);
     const generated = ({ settings: { kit, drawings } }: EditorState) => {
       if (kit) return kitLetters(kit, drawings, bare);
       const all = withAccented(drawings);
@@ -244,6 +248,25 @@ export function engine({ fonts: listed, read, instancer, own = [] }: Around) {
     };
     const old = generated(a), now = generated(b), kept = bare.filter((c) => old.has(c) && JSON.stringify(old.get(c)) !== JSON.stringify(now.get(c)));
     return { source: kept.length ? { ...next, letters: { ...next.letters, ...Object.fromEntries(kept.map((c) => [c, letterText(old.get(c)!, !!a.settings.kit)])) } } : next, kept };
+  }
+
+  /** The same in an open font, whose accented letters are put together from the drawn ones as it is made: `a` before the change, `b` after it. */
+  async function accentsStill(next: Source, a: EditorState, b: EditorState, bare: readonly string[]): Promise<{ readonly source: Source; readonly kept: readonly string[] }> {
+    const was = a.settings.drawings, is = b.settings.drawings, same = (c: string) => was[c]?.d === is[c]?.d && was[c]?.advance === is[c]?.advance;
+    const redrawn = [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((c) => !same(c));
+    if (!redrawn.length) return { source: next, kept: [] };
+    // Only what the drawings change: a slider or a setting reaches a locked letter as it does the others.
+    const after = setDrawings(a, Object.fromEntries(redrawn.map((c) => [c, is[c] ?? null]))), at = numbersOf(a);
+    const [old, now] = (await Promise.all([a, after].map(assembled))).map((font) => lettersOf(font)), homes: Record<string, number | null> = { ...homesOf(b) }, letters = { ...next.letters }, kept: string[] = [];
+    for (const c of bare) {
+      const letter = old!(c, at);
+      if (!letter?.ink.length || JSON.stringify(letter) === JSON.stringify(now!(c, at))) continue;
+      kept.push(c);
+      letters[c] = letterText(shapesFrom(letter), true);
+      // It goes on through the weights as the letter it stood on did.
+      homes[c] = followsWeight(a, [...c.normalize("NFD")][0]!) === false ? null : ownWeight(a);
+    }
+    return { source: kept.length ? await homed({ ...next, letters }, homes) : next, kept };
   }
 
   return { lockedStill, stateOf, make, projectOf, openProject, sourceOf, homed, letter, take, write, capOf };

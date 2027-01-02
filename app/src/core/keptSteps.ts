@@ -3,6 +3,7 @@
  * a font; of all but the latest only what differs from the one after it is written, as a drawn alphabet's text is long
  * and a step changes one letter of it.
  */
+import { readTyped, type About } from "./about";
 import type { CatalogFont } from "./catalog";
 import { linkText } from "./link";
 import { entryState } from "./recent";
@@ -14,7 +15,7 @@ import type { EditorState } from "./editor";
 /** The most text kept; the oldest steps go first. */
 export const TEXT_KEPT = 400_000;
 
-type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number; readonly work: number; readonly entry: string | null; readonly marks?: Marks };
+type Kept = { readonly link: string; readonly shapes: string; readonly name: string | null; readonly at: number; readonly work: number; readonly entry: string | null; readonly marks?: Marks; readonly about?: About };
 /** How much of the next text's start and end this one shares, and what stands between. */
 export type Part = readonly [number, string, number];
 
@@ -48,7 +49,7 @@ export function packSteps(list: readonly Entry[], here: number, most = TEXT_KEPT
   const steps: string[] = [], works = [...new Set(list.map((e) => e.step.work))];
   let next = { link: "", shapes: "" }, size = 0, from = list.length;
   while (from > 0) {
-    const { step, at } = list[from - 1]!, text = textOf(step), line = JSON.stringify([part(text.link, next.link), part(text.shapes, next.shapes), step.name, at, works.indexOf(step.work), ownerOf(step.settings), ...(step.settings.marks ? [step.settings.marks] : [])]);
+    const { step, at } = list[from - 1]!, text = textOf(step), line = JSON.stringify([part(text.link, next.link), part(text.shapes, next.shapes), step.name, at, works.indexOf(step.work), ownerOf(step.settings), ...(step.settings.marks || step.settings.about ? [step.settings.marks ?? null] : []), ...(step.settings.about ? [step.settings.about] : [])]);
     if ((size += line.length + 1) > most) break;
     steps.push(line);
     next = text;
@@ -69,10 +70,10 @@ export function readSteps(text: string | null): { readonly list: readonly Kept[]
   const list: Kept[] = [];
   for (const step of steps as unknown[]) {
     if (!Array.isArray(step)) return null;
-    const [link, shapes, name, at, work, entry, marks] = step as unknown[], next = list[0] ?? { link: "", shapes: "" };
+    const [link, shapes, name, at, work, entry, marks, said] = step as unknown[], about = readTyped(said), next = list[0] ?? { link: "", shapes: "" };
     if (!isPart(link) || !isPart(shapes) || !(name === null || typeof name === "string") || typeof at !== "number") return null;
     if (!fitsPart(link, next.link) || !fitsPart(shapes, next.shapes)) return null;
-    list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at, work: typeof work === "number" ? work : 0, entry: typeof entry === "string" ? entry : null, ...(marks !== undefined && { marks: readMarks(marks) }) });
+    list.unshift({ link: whole(link, next.link), shapes: whole(shapes, next.shapes), name, at, work: typeof work === "number" ? work : 0, entry: typeof entry === "string" ? entry : null, ...(marks !== undefined && { marks: readMarks(marks) }), ...(about && { about }) });
   }
   return list[here as number] ? { list, here: here as number } : null;
 }
@@ -80,7 +81,7 @@ export function readSteps(text: string | null): { readonly list: readonly Kept[]
 /** The kept states as steps again, if `now` is the one the page was left in; a state whose font is not here is left out. `keeps` hears which font of My fonts keeps each. */
 export function stepsFrom(fonts: readonly CatalogFont[], kept: ReturnType<typeof readSteps>, now: Step, keeps: (settings: Step["settings"], entry: string) => void = () => {}): { readonly list: readonly Entry[]; readonly here: number } | null {
   const left = kept?.list[kept.here], own = textOf(now);
-  if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes || left.name !== now.name || JSON.stringify(left.marks ?? NO_MARKS) !== JSON.stringify(now.settings.marks ?? NO_MARKS)) return null;
+  if (!kept || !left || left.link !== own.link || left.shapes !== own.shapes || left.name !== now.name || JSON.stringify(left.marks ?? NO_MARKS) !== JSON.stringify(now.settings.marks ?? NO_MARKS) || JSON.stringify(left.about) !== JSON.stringify(now.settings.about)) return null;
   const works = new Map([[left.work, now.work]]);
   const steps = kept.list.map((e, i): Entry | null => {
     if (i === kept.here) return { step: now, at: e.at };

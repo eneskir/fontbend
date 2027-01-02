@@ -9,6 +9,7 @@ import type { CatalogFont, Category } from "./catalog";
 import { isItalic } from "./italic";
 import { baseFont } from "./mixing";
 import type { License } from "./open";
+import { aboutGiven, infoOf, type About } from "./about";
 import { SIGNATURE, cutTo, menuFamily, stemOf, type FontInfo, type Style } from "./names";
 import type { AxisSetting, Look } from "./settings";
 import { isSloped, settingsCode } from "./settingsCode";
@@ -76,10 +77,24 @@ export function rightsOf(font: CatalogFont): Rights {
   return isOfl(font) ? "free" : "yours";
 }
 
+/** Whether its maker put the font under the OFL: theirs to do with a font of their own, and nothing new for one that is under it already; a font of someone else's terms keeps those. */
+export const choseOfl = (font: CatalogFont, about: About): boolean => aboutGiven(about).license === "OFL" && ["yours", "free"].includes(rightsOf(font));
+
+/** What `font`'s file says of its maker. */
+export function makerInfo(font: CatalogFont, about: About): FontInfo {
+  const { license, ...rest } = aboutGiven(about);
+  return infoOf(license && choseOfl(font, about) ? { ...rest, license } : rest);
+}
+
+/** The maker's line of copyright; none without a name. */
+export function makerLine(info: FontInfo): string | null {
+  const by = info.designer?.trim(), url = info.url?.trim();
+  return by ? `Copyright ${info.year ?? new Date().getFullYear()} ${by}${url ? ` (${url})` : ""}` : null;
+}
+
 /** The text that goes with a font whose maker holds its rights: one drawn here, or made from one of Fontbend's own. */
 export function ownTerms(family: string, info: FontInfo = {}): string {
-  const by = info.designer?.trim(), url = info.url?.trim();
-  return `${[family, ...(by ? [`Copyright ${info.year ?? new Date().getFullYear()} ${by}${url ? ` (${url})` : ""}`] : [])].join("\n")}
+  return `${[family, makerLine(info)].filter(Boolean).join("\n")}
 
 The maker of this font decides how it may be used, changed, shared and sold. Fontbend claims no rights to it.
 
@@ -87,12 +102,12 @@ ${SIGNATURE}
 `;
 }
 
-/** The title over that text: the OFL's wherever letters of an open font are, whoever drew the rest. */
-export function licenseTitle(font: CatalogFont): string {
+/** The title over that text: the OFL's wherever letters of an open font are, whoever drew the rest, and where its maker chose it. */
+export function licenseTitle(font: CatalogFont, about: About = {}): string {
   const license = licenseKind(font);
   if (license === "unknown") return t("download.licenseUnknown");
   if (license === "personal") return t("rights.personal");
-  return t(isOfl(font) ? "download.licenseOfl" : license === "own" ? "download.licenseOwn" : "download.licenseFree");
+  return t(isOfl(font) || choseOfl(font, about) ? "download.licenseOfl" : license === "own" ? "download.licenseOwn" : "download.licenseFree");
 }
 
 /** Whether OFL.txt goes with the font: its own license is the OFL, or letters in it come from a font that has it. */

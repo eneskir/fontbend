@@ -7,7 +7,7 @@
 import { afterAi, afterUser, choiceOf, choose, chooseNone, chosen, keepLocked, pick, redrawn, revised, sideOf, undoAll, type AiLetters, type Choice, type Side } from "../core/aiLetters";
 import { BLANK_SHA256 } from "../core/blank";
 import type { Catalog } from "../core/catalog";
-import { marksOf, withMarks, withShapes, type EditorState } from "../core/editor";
+import { marksOf, withAbout, withMarks, withShapes, type EditorState } from "../core/editor";
 import { linkText, openLink } from "../core/link";
 import { newCode, readCode, shownCode } from "../core/liveCode";
 import { ASK_MAX, tryJoin, type Asks, type Joined, type Now, type Socket, type Versions } from "../core/livePage";
@@ -267,7 +267,7 @@ export function liveLink(store: Store, catalog: Catalog, { mine, blank, apart, u
       const before = store.get();
       // An older program knows of no notes, and only the person locks and unlocks.
       const mark = marksOf(before);
-      const next = open ? withMarks(made, p.marks ?? NO_MARKS) : keepLocked(before, withMarks(made, { notes: p.marks?.notes ?? mark.notes, locked: mark.locked }));
+      const next = withAbout(open ? withMarks(made, p.marks ?? NO_MARKS) : keepLocked(before, withMarks(made, { notes: p.marks?.notes ?? mark.notes, locked: mark.locked })), p.about === undefined && !open ? before.settings.about : p.about ?? undefined);
       if (!open) keepBefore(before);
       ours = true;
       try {

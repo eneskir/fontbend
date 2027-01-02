@@ -3,6 +3,7 @@
  * settings as a share link's text, the name, sample, typed text and size, and for a font file the user
  * opened, that file itself, which a link can't carry. JSON, so a person can read what is in it.
  */
+import { aboutGiven, readTyped, type About } from "./about";
 import { marksOf, type EditorState } from "./editor";
 import { isMarked, readMarks, type Marks } from "./marks";
 import { SAMPLE_IDS, type SampleId } from "./samples";
@@ -17,6 +18,8 @@ export type Project = {
   readonly shapes?: string;
   /** Notes and locks for an AI (core/marks); undefined where the file says nothing of them. */
   readonly marks?: Marks;
+  /** Who made it and how it may be used; null where a live link says that the font has no details of its own, undefined where the file says nothing. */
+  readonly about?: About | null;
   /** The versions of the font saved under a name, latest first. */
   readonly versions: readonly Version[];
   readonly name: string | null;
@@ -34,11 +37,11 @@ const toBase64 = (bytes: Uint8Array): string => {
 };
 const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
-/** The project file's text for `state` and its settings as `link`; `font` for a font file the user opened. `all`: says so too where there are no notes or locks, for the live link. */
+/** The project file's text for `state` and its settings as `link`; `font` for a font file the user opened. `all`: says so too where there are no notes, locks or details, for the live link. */
 export function writeProject(state: EditorState, link: string, font: Project["font"], versions: readonly Version[] = [], all = false): string {
-  const shapes = shapesText(state.settings.drawings), kept = packVersions(versions), marks = marksOf(state);
+  const shapes = shapesText(state.settings.drawings), kept = packVersions(versions), marks = marksOf(state), { about } = state.settings;
   return JSON.stringify({
-    fontbend: 1, link, ...(shapes && { shapes }), ...(kept && { versions: kept }), ...((all || isMarked(marks)) && { marks }), name: state.name, sample: state.sample, text: state.text, size: state.size,
+    fontbend: 1, link, ...(shapes && { shapes }), ...(kept && { versions: kept }), ...((all || isMarked(marks)) && { marks }), ...(about ? { about: aboutGiven(about) } : all && { about: null }), name: state.name, sample: state.sample, text: state.text, size: state.size,
     font: font && { file: font.fileName, base64: toBase64(font.bytes) },
   }, null, 2) + "\n";
 }
@@ -63,7 +66,8 @@ export function readProject(text: string): Project | null {
     if (!isObject(data.font) || !isString(data.font.file) || !isString(data.font.base64)) return null;
     try { font = { fileName: data.font.file, bytes: fromBase64(data.font.base64) }; } catch { return null; }
   }
-  return { link: data.link, ...shapes, ...(data.marks !== undefined && { marks: readMarks(data.marks) }), versions: isString(data.versions) ? readVersions(data.versions) : [], name, sample, text: typed, size, font };
+  const said = data.about === null ? null : readTyped(data.about), about = said && aboutGiven(said);
+  return { link: data.link, ...shapes, ...(data.marks !== undefined && { marks: readMarks(data.marks) }), ...(about !== undefined && { about }), versions: isString(data.versions) ? readVersions(data.versions) : [], name, sample, text: typed, size, font };
 }
 
 /** `link` naming `sha256` as its font file: a font reopened from a project may hash differently from the file first opened (a WOFF2 is kept as TTF). */

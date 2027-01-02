@@ -1,3 +1,4 @@
+import type { About } from "./about";
 import { lastRead } from "./lastRead";
 import { drawnTags, clampToReach } from "./axis";
 import { BLANK_SHA256 } from "./blank";
@@ -192,6 +193,12 @@ export const marksOf = (state: EditorState): Marks => state.settings.marks ?? NO
 export function withMarks(state: EditorState, marks: Marks): EditorState {
   const { marks: old, ...settings } = state.settings;
   return JSON.stringify(old ?? NO_MARKS) === JSON.stringify(marks) ? state : { ...state, settings: isMarked(marks) ? { ...settings, marks } : settings };
+}
+
+/** The font with its maker's details (core/about); undefined for a font that says nothing of them itself. */
+export function withAbout(state: EditorState, about: About | undefined): EditorState {
+  const { about: old, ...settings } = state.settings;
+  return JSON.stringify(old) === JSON.stringify(about) ? state : { ...state, settings: about ? { ...settings, about } : settings };
 }
 
 /** The room between the two characters of `pair` (core/kern), held inside its range; null gives the font's own back, and so does 0 unless the pair would follow another. */

@@ -3,7 +3,8 @@ import { withSynthetic } from "./axis";
 import { BLANK_SHA256 } from "./blank";
 import type { CatalogFont } from "./catalog";
 import { useLang } from "../i18n";
-import { defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, rightsOf, saleOf, madeNames, menuName, nameHint, titled, ownTerms } from "./download";
+import { OFL_TERMS } from "./names";
+import { choseOfl, defaultFamily, downloadFiles, fileStem, isOfl, licenseText, licenseTitle, makerInfo, rightsOf, saleOf, madeNames, menuName, nameHint, titled, ownTerms } from "./download";
 import { isSloped, settingsCode } from "./settingsCode";
 import { crc32, makeZip } from "./zip";
 
@@ -107,7 +108,18 @@ describe("a font file the user opened", () => {
     const line = "Copyright 2016 The Inter Project Authors", same = { ...withInter(ours), copyright: line } as CatalogFont;
     expect([saleOf(same), isOfl(same)]).toEqual([{ may: false, why: "ofl", families: ["Inter"] }, true]);
     expect(saleOf(withInter(opened("unknown")))).toEqual({ may: false, why: "ofl", families: ["Inter"] });
-    expect([ours, withInter(ours)].map(licenseTitle)).toEqual(["Free to sell", "Free for commercial work (SIL OFL 1.1)"]);
+    expect([ours, withInter(ours)].map((f) => licenseTitle(f))).toEqual(["Free to sell", "Free for commercial work (SIL OFL 1.1)"]);
+  });
+  it("lets its maker put a font of their own under the OFL, and no one change the terms of another's", () => {
+    const about = { designer: "Firstname Lastname", url: "https://example.com", license: "OFL" } as const;
+    const ours = { ...font, own: true } as CatalogFont, mixed = { ...ours, mixed: { base: ours, families: { inter: "Inter" }, credits: { inter: "Copyright 2016 The Inter Project Authors" } } } as unknown as CatalogFont;
+    expect([ours, mixed, font, opened("unknown")].map((f) => choseOfl(f, about))).toEqual([true, true, true, false]);
+    expect(makerInfo(ours, about)).toMatchObject({ designer: "Firstname Lastname", ...OFL_TERMS });
+    expect(makerInfo(opened("unknown"), about)).toEqual({ designer: "Firstname Lastname", url: "https://example.com" });
+    expect(licenseTitle(ours, about)).toBe("Free for commercial work (SIL OFL 1.1)");
+    // Without their choice, or with no one to give it, an open font and a mix with one are under the OFL all the same.
+    expect([font, mixed, ours].map(isOfl)).toEqual([true, true, false]);
+    expect(choseOfl(ours, { license: "OFL" })).toBe(false);
   });
   it("says when the made font needs a name of its own; a trademark is said at the name field instead", () => {
     const rights = "Free for any project. Keep the copyright lines in the font and never sell the file alone.";

@@ -9,11 +9,13 @@ import { PARTS_FOLDER, partFile, specimenHtml, standIns, webCss, webFormat, type
 import { webParts } from "../core/webparts";
 
 const WEB_CSS = "fonts.css";
-import { PROJECT_EXTENSION, writeProject } from "../core/project";
+import { codePoints } from "../core/cmap";
+import { readTables } from "../core/sfnt";
+import { PROJECT_EXTENSION, writeProject, type DownloadChoices } from "../core/project";
 import type { Version } from "../core/versions";
 import { linkText } from "../core/link";
 import { baseFont, creditsOf } from "../core/mixing";
-import { begunEmpty, lackedLetters } from "../core/fromBlank";
+import { begunEmpty, lackedLetters, nothingDrawn } from "../core/fromBlank";
 import { scriptChars } from "../core/scripts";
 import { isItalic, uprightFont } from "../core/italic";
 import type { AxisSetting } from "../core/settings";
@@ -113,7 +115,7 @@ const savedInfo = (): InfoText => {
 const LABEL = { CASL: 0.25, MONO: 0.3, CRSV: 0.5, slnt: 0, wght: 500 };
 
 /** The Download button in the app bar and the panel it opens: name, files, license, then the ZIP. */
-export function download(store: Store, catalog: Catalog, saved: () => void, versions: () => readonly Version[]): { button: HTMLElement; panel: HTMLElement; openFont: () => void; openFaults: () => void; openAt: (at: "convert" | "specimen" | "css") => void } {
+export function download(store: Store, catalog: Catalog, saved: () => void, versions: () => readonly Version[]): { button: HTMLElement; panel: HTMLElement; openFont: () => void; openFaults: () => void; openAt: (at: "convert" | "specimen" | "css") => void; choose: (choices: DownloadChoices) => void } {
   const button = h("button", { class: "primary-button has-caret", type: "button", popovertarget: "download", "aria-haspopup": "dialog", title: t("app.download") }, h("span", { class: "icon icon-download", "aria-hidden": "true" }), h("span", { class: "bar-word is-last" }, t("app.download")));
 
   const preview = h("p", { class: "download-name" });
@@ -303,7 +305,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     const s = store.get(), base = uprightFont(baseFont(s.font));
     const font = base.local ? { fileName: base.local.fileName, bytes: await fontBytes(base.files.upright) } : null;
     const said = aboutGiven(about());
-    const text = writeProject(withAbout(s, s.settings.about || Object.keys(said).length ? said : undefined), linkText(s), font, versions());
+    const text = writeProject(withAbout(s, s.settings.about || Object.keys(said).length ? said : undefined), linkText(s), font, versions(), false, { family, sliders: [...kept] });
     saveBlob(new Blob([text], { type: "application/json" }), `${fileStem(names ?? madeNames(s.font, s.name ?? "", s.font.axes, s.settings.axes))}${PROJECT_EXTENSION}`, saveProject);
   } }, t("download.saveProject"));
   const licenseSize = h("span", { class: "file-size" });
@@ -333,6 +335,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     // The block hides with this button and the ZIP button waits for the new file, so the title takes the focus.
     title.focus();
   } }, t("download.holdValue"));
+  const bareLine = h("p", { class: "meta" }, t("download.nothingDrawn"));
   const droppedLines = h("div", {});
   let addTo: Subset = "all";
   const addButton = h("button", { class: "text-button", type: "button", onclick: () => {
@@ -340,7 +343,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     title.focus();
   } });
   const problems = h("div", { class: "download-field download-problems", hidden: true },
-    h("p", { class: "label notice-title" }, t("download.beforeTitle")), breakLine, droppedLines, h("div", { class: "notice-actions" }, holdButton, addButton));
+    h("p", { class: "label notice-title" }, t("download.beforeTitle")), bareLine, breakLine, droppedLines, h("div", { class: "notice-actions" }, holdButton, addButton));
 
   // The fields scroll when the window is short; what the user has to see before saving, and the button, stay put.
   const body = h("div", { class: "download-body" },
@@ -541,7 +544,9 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     addTo = keepingSubset(dropped.flatMap((d) => d.letters));
     addButton.hidden = dropped.length === 0;
     addButton.textContent = dropped.length === 1 ? t("download.addLetters", { language: t(dropped[0]!.name) }) : t("check.addMissing");
-    const count = (broken ? 1 : 0) + dropped.length;
+    const bare = nothingDrawn(s);
+    bareLine.hidden = !bare;
+    const count = (broken ? 1 : 0) + (bare ? 1 : 0) + dropped.length;
     problems.hidden = count === 0;
     saveText.textContent = count > 0 ? tn("download.zipProblems", count) : t("download.zip");
     subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, glyphCount(s.font)); });
@@ -757,7 +762,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     const kit = web ? [
       ...(cut ? m.fonts.flatMap((f) => f.parts!.map((p) => ({ name: partFile(f.names, p.id), bytes: p.woff2 }))) : []),
       { name: WEB_CSS, bytes: encoder.encode(cssNow(web)) },
-      { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), source().axes, WEB_CSS, s.text ?? SAMPLES[s.sample].line, axisLabel)) },
+      { name: "specimen.html", bytes: encoder.encode(specimenHtml(webFaces(web), source().axes, WEB_CSS, s.settings.subset === "text" ? s.settings.subsetText : s.text ?? SAMPLES[s.sample].line, codePoints(readTables(m.fonts[0]!.ttf).get("cmap")!), axisLabel)) },
     ] : [];
     const bytes = await makeZip([...downloadFiles(files, m.license, singles.map(({ fixed: { files: f } }) => ({ ...(otf && f.otf ? { otf: f.otf } : {}), ...(ufo && f.ufo ? { ufo: f.ufo } : {}) })), [...lines.values()].flatMap((l) => l.files)), ...kit]);
     if (id !== job) return;
@@ -853,5 +858,14 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     stopLooking = () => seen.disconnect();
     seen.observe(part);
   };
-  return { button, panel, openFont, openFaults, openAt };
+  /** The choices an opened project was saved with, for the font on show. */
+  const choose = ({ family: whole, sliders: tags }: DownloadChoices) => {
+    const id = uprightFont(baseFont(store.get().font)).id;
+    families.set(id, whole);
+    sliders.set(id, tags);
+    choicesFor = "";
+    variableFor = null;
+    remake();
+  };
+  return { button, panel, openFont, openFaults, openAt, choose };
 }

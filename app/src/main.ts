@@ -76,6 +76,7 @@ const opener = fileOpener(catalog, fileOpened, () => {
   if (how.kind !== "shared" && how.kind !== "older") { const name = p.name ?? linkFonts(p.link)[0] ?? "Fontbend"; return opener.tell(name, t("build.fontFailed", { family: name })); }
   mine.detach();
   store.update(() => ({ ...withAbout(withMarks(withShapes(state, p.shapes), p.marks ?? NO_MARKS), p.about ?? undefined), name: p.name, sample: p.sample, text: p.text, size: p.size }));
+  if (p.download) dl.choose(p.download);
   if (p.versions.length) mine.setVersions(p.versions.map((v) => ({ ...v, link: font?.local ? withLocalFont(v.link, font.local.sha256) : v.link })));
   opened.mark();
   // What it lost is said where its file was named.

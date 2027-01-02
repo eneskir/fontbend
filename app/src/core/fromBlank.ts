@@ -66,6 +66,9 @@ export function withAccented(own: Drawings): Drawings {
 /** Whether `font` is an alphabet of the user's own begun empty, with a box for every letter still to draw. */
 export const begunEmpty = (s: EditorState): boolean => !s.settings.kit && isOwnAlphabet(s);
 
+/** Whether an alphabet begun empty has no letter yet, so its file holds only empty boxes (core/build). */
+export const nothingDrawn = (s: EditorState): boolean => begunEmpty(s) && !Object.keys(s.settings.drawings).length;
+
 /** The letters of `text` the font has no shape for, `chars` being those of its file: in an alphabet begun empty, also those still to draw. */
 export function lackedLetters(s: EditorState, text: string, chars: ReadonlySet<number>): string[] {
   const own = begunEmpty(s) ? withAccented(s.settings.drawings) : null;

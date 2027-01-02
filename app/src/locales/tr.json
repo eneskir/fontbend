@@ -629,6 +629,7 @@
   "download.zipProblems.one": "ZIP indir, {n} sorunla",
   "download.zipProblems.other": "ZIP indir, {n} sorunla",
   "download.beforeTitle": "İndirmeden önce",
+  "download.nothingDrawn": "Henüz harf çizilmedi; dosyadaki her harf boş bir kutu.",
   "download.holdValue": "Bozulmayan değere al",
   "download.dropped.one": "{n} {language} harf eksik: {letters}.",
   "download.dropped.other": "{n} {language} harf eksik: {letters}.",

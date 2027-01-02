@@ -629,6 +629,7 @@
   "download.zipProblems.one": "Unduh ZIP dengan {n} masalah",
   "download.zipProblems.other": "Unduh ZIP dengan {n} masalah",
   "download.beforeTitle": "Sebelum mengunduh",
+  "download.nothingDrawn": "Belum ada huruf yang digambar, jadi semua huruf di file berupa kotak kosong.",
   "download.holdValue": "Pakai nilai yang aman",
   "download.dropped.one": "Kurang {n} huruf {language}: {letters}.",
   "download.dropped.other": "Kurang {n} huruf {language}: {letters}.",

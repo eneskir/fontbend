@@ -82,16 +82,26 @@ describe("web code for a page that loads fast", () => {
 });
 
 describe("specimen page", () => {
+  const latin = new Set(Array.from({ length: 95 }, (_, i) => 0x20 + i));
+
+  it("shows only what the files hold, and their own characters where the words need more", () => {
+    const shown = (words: string, chars: string) => specimenHtml(faces("inter", { wght: 640 }), font("inter").axes, "fonts.css", words, new Set([...chars].map((c) => c.codePointAt(0)!)));
+    const digits = shown("Sphinx of black quartz", " 123");
+    expect([...digits.matchAll(/<p[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual(["123", "123", "123", "123", "123", "123"]);
+    expect(shown("3 21", " 123")).toContain("72px\">3 21</p>");
+    expect(shown("Hi", "אב ")).not.toContain('class="chars"');
+  });
+
   it("gives a slider to each axis the file keeps, and none to a font without any", () => {
-    const { axes } = font("inter"), page = specimenHtml(faces("inter", { wght: [300, 700], slnt: 0 }), axes, "fonts.css", "Hi", (tag) => (tag === "wght" ? "Weight" : tag));
+    const { axes } = font("inter"), page = specimenHtml(faces("inter", { wght: [300, 700], slnt: 0 }), axes, "fonts.css", "Hi", latin, (tag) => (tag === "wght" ? "Weight" : tag));
     expect([...page.matchAll(/<label>(\w+) <input type="range" name="(\w+)" min="(\d+)" max="(\d+)" value="(\d+)"/g)].map((m) => m.slice(1))).toEqual([["Weight", "wght", "300", "700", "400"]]);
-    expect(specimenHtml(faces("inter", { wght: 640 }), axes, "fonts.css", "Hi")).not.toContain("<script>");
+    expect(specimenHtml(faces("inter", { wght: 640 }), axes, "fonts.css", "Hi", latin)).not.toContain("<script>");
     // The slider sets the weight, so the faces are named without one.
-    expect([...specimenHtml(faces("inter", { wght: [300, 700] }, { weights: false, italics: true }), axes, "fonts.css", "Hi").matchAll(/<small>([^<]+)</g)].map((m) => m[1])).toEqual(["Regular", "Italic"]);
+    expect([...specimenHtml(faces("inter", { wght: [300, 700] }, { weights: false, italics: true }), axes, "fonts.css", "Hi", latin).matchAll(/<small>([^<]+)</g)].map((m) => m[1])).toEqual(["Regular", "Italic"]);
   });
 
   it("links the CSS beside it, shows the words at five sizes, and escapes what HTML would read", () => {
-    const page = specimenHtml(faces("inter", { wght: 640 }), font("inter").axes, "Firstname.css", `<b>"Tom & Jerry"</b>`);
+    const page = specimenHtml(faces("inter", { wght: 640 }), font("inter").axes, "Firstname.css", `<b>"Tom & Jerry"</b>`, latin);
     expect(page).toContain(`<link rel="stylesheet" href="Firstname.css">`);
     expect(page.match(/&#60;b&#62;&#34;Tom &#38; Jerry&#34;&#60;\/b&#62;/g)).toHaveLength(5);
     expect(page).not.toContain("<b>");
@@ -99,7 +109,7 @@ describe("specimen page", () => {
   });
 
   it("shows every face of a family by the weight and style its @font-face answers to", () => {
-    const page = specimenHtml(faces("inter", {}, { weights: true, italics: true }), font("inter").axes, "Firstname.css", "Hi");
+    const page = specimenHtml(faces("inter", {}, { weights: true, italics: true }), font("inter").axes, "Firstname.css", "Hi", latin);
     expect([...page.matchAll(/class="face" style="font-weight: (\d+); font-style: (\w+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toContain("700 italic");
   });
   it("loads the smallest file a page can read, and none from a drawing source", () => {

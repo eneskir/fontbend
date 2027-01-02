@@ -12,6 +12,13 @@ describe("the text of a picture", () => {
     expect(set.lines.map((l) => l.text)).toEqual(["abcd"]);
   });
 
+  it("keeps as many spaces between words as were typed", () => {
+    expect(fitText("a   b", box, plain, null)!.lines.map((l) => l.text)).toEqual(["a   b"]);
+    expect(fitText("one two   three", box, plain, null)!.lines.map((l) => l.text)).toEqual(["one", "two   three"]);
+    // Words too many for one line are set as any others.
+    expect(fitText("ab   ".repeat(100), box, plain, null)!.lines.every((l) => !l.text.includes("  "))).toBe(true);
+  });
+
   it("keeps every word and stays inside the box", () => {
     for (const text of ["a", "Pijamalı hasta yağız şoföre çabucak güvendi.", "bir\niki üç\n\ndört", "x".repeat(120), "ab ".repeat(100)]) {
       const set = fitText(text, box, plain, null)!;

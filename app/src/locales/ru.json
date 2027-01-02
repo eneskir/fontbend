@@ -629,6 +629,7 @@
   "download.zipProblems.one": "Скачать ZIP, {n} проблема",
   "download.zipProblems.other": "Скачать ZIP, проблем: {n}",
   "download.beforeTitle": "Перед скачиванием",
+  "download.nothingDrawn": "Буквы ещё не нарисованы, поэтому в файле вместо них пустые рамки.",
   "download.holdValue": "Вернуть к значению без поломок",
   "download.dropped.one": "Не хватает {n} буквы ({language}): {letters}.",
   "download.dropped.other": "Не хватает {n} букв ({language}): {letters}.",

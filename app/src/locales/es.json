@@ -629,6 +629,7 @@
   "download.zipProblems.one": "Descargar ZIP con {n} problema",
   "download.zipProblems.other": "Descargar ZIP con {n} problemas",
   "download.beforeTitle": "Antes de descargar",
+  "download.nothingDrawn": "Aún no hay letras dibujadas: todas las del archivo son cajas vacías.",
   "download.holdValue": "Usar un valor que funcione",
   "download.dropped.one": "Falta {n} letra ({language}): {letters}.",
   "download.dropped.other": "Faltan {n} letras ({language}): {letters}.",

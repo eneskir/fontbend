@@ -138,11 +138,15 @@ const SIZES = [72, 48, 32, 20, 14] as const;
 /**
  * A page that shows the download in a browser from the ZIP's own folder: the user's words at five sizes,
  * then every face of a family with its weight and style, and a slider for each axis the file keeps, with the CSS for
- * the place it stands at. It links the CSS beside it and loads nothing else.
+ * the place it stands at. It links the CSS beside it and loads nothing else. `has`: the characters in the files; nothing
+ * else is shown, as it would come in another font, and words that need more give way to the characters themselves.
  */
-export function specimenHtml(faces: readonly WebFace[], axes: readonly Axis[], cssName: string, words: string, nameOf: (tag: string) => string = (tag) => tag): string {
+export function specimenHtml(faces: readonly WebFace[], axes: readonly Axis[], cssName: string, words: string, has: ReadonlySet<number>, nameOf: (tag: string) => string = (tag) => tag): string {
   const family = faces[0]?.names.family ?? "";
-  const text = html(words.trim() || "Hamburgefonstiv");
+  const known = (c: string) => has.has(c.codePointAt(0)!), all = (s: string) => [...s].every((c) => /\s/u.test(c) || known(c));
+  const own = [...has].map((c) => String.fromCodePoint(c)).filter((c) => /^[\p{L}\p{N}\p{P}\p{S}]$/u.test(c));
+  const text = html([words.trim(), "Hamburgefonstiv"].find((w) => w && all(w)) ?? own.slice(0, 26).join(""));
+  const rows = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123456789 .,:;!?&@()"].map((row) => html([...row].filter((c) => c === " " || known(c)).join("").trim())).filter(Boolean);
   const lines = SIZES.map((s) => `<p style="font-size: ${s}px">${text}</p>`);
   const shown = faces.length > 1 ? faces.map((f) => {
     const [weight, last] = weightOf(axes, f).split(" "), style = leans(f.names.style) ? "italic" : "normal";
@@ -189,8 +193,7 @@ code { display: block; margin-top: 8px; user-select: all; }
 <body>
 <h1>${html(family)}</h1>${sliders}
 ${lines.join("\n")}
-<p class="chars">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 .,:;!?&amp;@()</p>
-${shown.join("\n")}
+${rows.length ? `<p class="chars">${rows.join("<br>")}</p>\n` : ""}${shown.join("\n")}
 </body>
 </html>
 `;

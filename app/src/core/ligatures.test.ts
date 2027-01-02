@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankFont } from "./blank";
-import { charOfFile, drawable, drawingsText, drawLetters, readDrawings, type Drawings } from "./draw";
+import { charOfFile, composed, drawable, drawingsText, drawLetters, readDrawings, type Drawings } from "./draw";
 import { catalogFiles, shaper } from "./fixtures";
 import { lettersOf } from "./letters";
 import { joins, keyText, readKey } from "./ligatures";
@@ -28,6 +28,14 @@ describe("letters that join", () => {
 
   it("name an SVG file", () => {
     expect(["f_i.svg", "f_f_i.svg", "a.svg", "_.svg", "fi.svg", "f_.svg"].map(charOfFile)).toEqual(["fi", "ffi", "a", "_", "", ""]);
+    // As a Mac can write the names, each mark behind its letter.
+    expect(["ş.svg", "Ç.svg", "ế.svg", "ş_i.svg"].map((name) => charOfFile(name.normalize("NFD")))).toEqual(["ş", "Ç", "ế", "şi"]);
+    expect(["U+2126.svg", "\u2126.svg"].map(charOfFile)).toEqual(["\u2126", "\u2126"]);
+  });
+
+  it("are typed or pasted with each accent in its letter", () => {
+    expect(["Şa", "aş", "ế", "i\u0307x"].map((text) => composed(text.normalize("NFD")))).toEqual(["Şa", "aş", "ế", "i\u0307x"]);
+    expect(composed("a\ufe00\u2126")).toBe("a\ufe00\u2126");
   });
 
   it("stay in links and saved shapes", () => {

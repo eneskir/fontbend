@@ -8,7 +8,7 @@ import { exploreMenu } from "./explore";
 import { handwritingRow } from "./handwriting";
 import { menuButton } from "./menu";
 import { axisValue, isOwnAlphabet, keepFontOptions, resetSettings, sameWork, setAxis, setItalic, setLeading, setDrawing, setEffect, setFigures, setKern, setOneWidth, setMix, setOption, setPairing, setTracking, setTweak, setWordSpacing, featureSettings, pictured, spacingStyle, wordSpacingShare, type EditorState } from "../core/editor";
-import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, type Drawings } from "../core/draw";
+import { drawable, PRIVATE_USE, PRIVATE_USE_END, charName, charOfFile, composed, type Drawings } from "../core/draw";
 import { BLANK_CHARS, BLANK_SHA256 } from "../core/blank";
 import { TEXT } from "../core/colour";
 import { type Effect, EFFECT_IDS, type EffectId, EFFECTS, inColours, leastOf, STARTING_COLOURS, startingEffect } from "../core/effects";
@@ -279,7 +279,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const mixLetters = h("input", { class: "input mix-letters", id: "mix-letters", type: "text", maxlength: 24, autocomplete: "off", spellcheck: "false", placeholder: t("mix.letters"), "aria-label": t("mix.letters") }) as HTMLInputElement;
   const mixFrom = h("select", { class: "input", id: "mix-from", "aria-label": t("mix.from") }) as HTMLSelectElement;
   const take = () => {
-    const chars = [...new Set([...mixLetters.value].filter((c) => MIXABLE.test(c)))];
+    const chars = [...new Set([...composed(mixLetters.value)].filter((c) => MIXABLE.test(c)))];
     if (!chars.length || !mixFrom.value) return;
     store.update((s) => chars.reduce((st, c) => setMix(st, c, mixFrom.value, donorFonts(catalog)), s));
     mixLetters.value = "";
@@ -289,7 +289,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   // The typed letters as the chosen font draws them, before they are taken.
   const mixSeen = h("p", { class: "mix-seen", hidden: true });
   const seeMix = () => {
-    const chars = [...new Set([...mixLetters.value].filter((c) => MIXABLE.test(c)))], donor = donorFonts(catalog).find((f) => f.id === mixFrom.value);
+    const chars = [...new Set([...composed(mixLetters.value)].filter((c) => MIXABLE.test(c)))], donor = donorFonts(catalog).find((f) => f.id === mixFrom.value);
     mixSeen.textContent = chars.join(" ");
     mixSeen.hidden = !chars.length || !donor;
     if (mixSeen.hidden || !donor) return;
@@ -306,7 +306,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     h("div", { class: "mix-add" }, mixLetters, h("span", { class: "select-field" }, mixFrom), h("button", { class: "text-button", type: "button", onclick: take }, t("mix.take"))),
     mixSeen, mixList);
   // Single letters made bigger, wider, moved or spaced (core/tweak): a letter, five rulers, and the letters changed so far.
-  const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 2, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
+  const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
   const tweakRulers = h("div", { class: "axis-list", hidden: true });
   const tweakList = h("div", { class: "mix-list" });
   let tweakChar = "", tweakDraft: Tweak = NO_TWEAK;
@@ -331,7 +331,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     tweakRulers.hidden = !tweakChar;
     if (tweakLetter.value !== tweakChar) tweakLetter.value = tweakChar;
   };
-  tweakLetter.addEventListener("input", () => pickTweak([...tweakLetter.value].filter((c) => TWEAKABLE.test(c)).pop() ?? ""));
+  tweakLetter.addEventListener("input", () => pickTweak([...composed(tweakLetter.value)].filter((c) => TWEAKABLE.test(c)).pop() ?? ""));
   const buildTweaks = () => {
     const tweaks = store.get().settings.tweaks;
     tweakList.replaceChildren(...Object.keys(tweaks).map((c) => h("div", { class: "mix-row" },
@@ -343,7 +343,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("tweak.title"))),
     h("div", { class: "mix-add" }, tweakLetter), tweakRulers, tweakList);
   // Pair spacing (core/kern): two characters and the room between them; the preview sets it too, with Alt and the arrows.
-  const kernPair = h("input", { class: "input tweak-letter", id: "kern-pair", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("kern.pair"), "aria-label": t("kern.pair") }) as HTMLInputElement;
+  const kernPair = h("input", { class: "input tweak-letter", id: "kern-pair", type: "text", maxlength: 8, autocomplete: "off", spellcheck: "false", placeholder: t("kern.pair"), "aria-label": t("kern.pair") }) as HTMLInputElement;
   const kernList = h("div", { class: "mix-list kern-list" });
   let kernNow = "";
   const kerning = afterPause(store, 200);
@@ -362,7 +362,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
     kernRuler.hidden = !kernNow;
     if (kernNow && kernPair.value !== kernNow) kernPair.value = kernNow;
   };
-  kernPair.addEventListener("input", () => pickKern([...kernPair.value].slice(-2).join("")));
+  kernPair.addEventListener("input", () => pickKern([...composed(kernPair.value)].slice(-2).join("")));
   const buildKerns = () => {
     const kerns = store.get().settings.kerns;
     kernList.replaceChildren(...Object.entries(kerns).map(([pair, room]) => h("div", { class: "mix-row" },
@@ -406,7 +406,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
   const drawNote = h("p", { class: "meta", role: "status", hidden: true });
   const drawList = h("div", { class: "mix-list" });
-  const drawTarget = () => { const typed = drawChar.value.trim(); return drawable(typed) ? typed : [...typed].find(drawable) ?? ""; };
+  const drawTarget = () => { const typed = composed(drawChar.value.trim()); return drawable(typed) ? typed : [...typed].find(drawable) ?? ""; };
   const freeSlot = h("button", { class: "text-button", type: "button", onclick: () => {
     const used = store.get().settings.drawings;
     let code = PRIVATE_USE;

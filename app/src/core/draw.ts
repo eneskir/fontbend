@@ -46,9 +46,12 @@ export const charName = (c: string): string => {
   return code >= PRIVATE_USE && code <= PRIVATE_USE_END ? `U+${code.toString(16).toUpperCase()}` : c;
 };
 
+/** Text with each letter and the marks behind it as one character, where there is one: a Mac can write ş as s and a cedilla. Signs without marks stay as they are. */
+export const composed = (text: string): string => text.replace(/\P{M}\p{M}+/gu, (letter) => letter.normalize("NFC"));
+
 /** The character an SVG file is named after: "A.svg", "U+0061.svg" or "uni0061.svg", or the letters that join in it: "f_i.svg"; "" for any other name. */
 export function charOfFile(name: string): string {
-  const stem = name.replace(/\.svg$/i, "");
+  const stem = composed(name.replace(/\.svg$/i, ""));
   const code = /^(?:U\+|uni)([0-9A-F]{4,6})$/i.exec(stem);
   const c = code ? (parseInt(code[1]!, 16) <= 0x10ffff ? String.fromCodePoint(parseInt(code[1]!, 16)) : "") : stem;
   const parts = c.split("_"), together = parts.join("");

@@ -208,6 +208,10 @@ test("only the blank alphabet takes the numbers; a share link brings them back, 
   expect(resetSettings(own).settings.drawings).toEqual({});
   // Weight moves the drawn letters, so the font has it once there is one.
   expect([made.font, drawn.font].map((f) => f.axes.some((a) => a.tag === "wght"))).toEqual([false, true]);
+  // A Weight that was moved stays with the alphabet when the last letter drawn in it goes, and when its link is opened.
+  const heavy = setAxis(drawn, "wght", 800), bare = setDrawing(heavy, "a", null), slider = (s: typeof made) => [s.settings.axes.wght, s.font.axes.some((a) => a.tag === "wght")];
+  expect([bare, openLink([inter.font, made.font.mixed!.base], linkText(bare)).state].map(slider)).toEqual([[800, true], [800, true]]);
+  expect(setAxis(bare, "wght", 400).settings.axes).toEqual({});
 });
 
 test("a letter drawn again leaves the rest of the alphabet as it was, and is in it at once", () => {

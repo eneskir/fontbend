@@ -416,6 +416,24 @@ describe("drawing and project integrity", () => {
     expect((await f.run("take", "a.json", "a.fontbend")).say).toBe("nothing changed");
   });
 
+  it.each([["axes", { axes: { wght: 800 } }], ["settings", { settings: "wght=800" }], ["a figure drawn", { axes: { wght: 800 }, letters: { 1: { advance: 300, shapes: ["100,0 100,700 200,700 200,0"] } } }]])("makes an alphabet from numbers at the Weight asked for, without a letter drawn in it: %s", async (_how, more) => {
+    const f = folder(), wide = (c: string) => { const xs = lettersOf(f.files.get("a.ttf")!)(c, {})!.ink[0]!.map((s) => s.x1); return Math.max(...xs) - Math.min(...xs); };
+    const made = async (set: object) => { await f.put("a.json", file({ alphabet: { stem: 90 }, letters: {}, ...set })); await f.run("make", "a.json"); return wide("l"); };
+    const plain = await made({});
+    expect(await made(more)).toBeGreaterThan(plain * 1.4);
+    expect(readTables(f.files.get("a.ttf")!).get("OS/2")!.slice(4, 6)).toEqual(new Uint8Array([800 >> 8, 800 & 255]));
+    expect((await f.run("take", "a.json", "a.fontbend")).say).toBe("nothing changed");
+  });
+
+  it("takes a Weight the person put back out of an alphabet made from numbers", async () => {
+    const f = folder(), app = await engineOf(f.around);
+    await f.put("a.json", file({ alphabet: { stem: 90 }, letters: {} }));
+    await f.put("theirs.fontbend", await app.projectOf(await app.stateOf(readSource(f.text("a.json")))));
+    await f.put("a.json", file({ alphabet: { stem: 90 }, letters: {}, axes: { wght: 800 } }));
+    await f.run("take", "a.json", "theirs.fontbend");
+    expect(JSON.parse(f.text("a.json")).axes?.wght).toBeUndefined();
+  });
+
   it.each(["dw=49.400.900", "dw=49.400,49.700", "dw=49.1001", "dw=49.400,", "dw=52.1001"])("refuses the drawing weights %s", async (settings) => {
     const f = folder(), was = file({ alphabet: undefined, font: "inter" });
     await f.put("a.json", was);

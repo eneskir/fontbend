@@ -3,7 +3,7 @@ import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { axisValue, drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
-import { guideNames, previewSize } from "./previewLayout";
+import { guideNames, lineReach, previewSize } from "./previewLayout";
 import { afterPause } from "./pause";
 import { begunEmpty, lackedLetters } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
@@ -21,7 +21,7 @@ import { compareMenu, fieldMenu, type Compare } from "./compare";
 import { dragGuides, type Drawn } from "./dragGuides";
 import { caretPair } from "./gapNote";
 import { outlineFilter } from "./loupe";
-import { byTouch, gridCols, gridStep, h, typedText } from "./dom";
+import { byTouch, gridCols, gridStep, h, firstLine, typedText } from "./dom";
 import { drawnSettings, drawnValues, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
@@ -72,6 +72,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   // Chrome leaves a plaintext-only field out of the Tab order unless it is given a tab stop.
   main.tabIndex = 0;
   main.addEventListener("input", () => store.update((s) => ({ ...s, text: typedText(main) })));
+  // Emptied and left, the line has nothing to show: the sample comes back.
+  main.addEventListener("blur", () => { if (store.get().text?.trim() === "") store.update((s) => ({ ...s, text: null })); });
   // Alt with ← or → at the caret between two characters: their room 10 units narrower or wider, 50 with Shift (core/kern).
   let kernDraft: { pair: string; room: number } | null = null;
   const kerning = afterPause(store, 150);
@@ -415,7 +417,20 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const NAME = 16;
   showGuides();
   let drawnGuides: Drawn | null = null, heldLine: { readonly key: string | null; readonly held: boolean } = { key: null, held: false };
+  const pen = document.createElement("canvas").getContext("2d");
+  /** Room over the main line for letters that reach past it (made bigger, raised, heightened), which the top of the page would cut off. */
+  const makeRoom = () => {
+    if (!pen || view !== "sample") return;
+    const s = store.get(), at = heights.get(s.font.id), style = getComputedStyle(main), px = parseFloat(style.fontSize);
+    pen.font = `${px}px ${style.fontFamily}`;
+    // The canvas draws the font at its own heights; the sliders' come on top.
+    const line = firstLine(main), values = drawnValues(s), ascender = [at?.({}).ascender ?? 0, at?.(values).ascender ?? 0] as const;
+    const reach = lineReach(pen.measureText(line).actualBoundingBoxAscent, line, px, ascender, values);
+    const over = reach - (baselineMark.getBoundingClientRect().bottom - mainRow.getBoundingClientRect().top);
+    mainRow.style.marginTop = over > 0 ? `${Math.ceil(over)}px` : "";
+  };
   const drawGuides = () => {
+    makeRoom();
     const s = store.get(), at = heights.get(s.font.id);
     guides.hidden = opacity === 0 || !at || view !== "sample";
     drawnGuides = null;
@@ -476,7 +491,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     source.hidden = !SAMPLES[s.sample].source;
     // The language picks the font's own Turkish rules (dotted i, fi without the ligature).
     sample.lang = SAMPLES[s.sample].lang;
-    if (s.text !== null) ownText = s.text;
+    if (s.text) ownText = s.text;
     sampleSelect.value = s.text === null ? s.sample : OWN;
     if (view === "usage") fillUsage();
     fillCompare();

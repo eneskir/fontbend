@@ -77,5 +77,21 @@ export function typedText(el: Node): string {
   return text;
 }
 
+/** The characters of an element's text on the first line it is laid out in. */
+export function firstLine(el: HTMLElement): string {
+  const text = el.firstChild, all = el.textContent ?? "";
+  if (text?.nodeType !== 3) return all;
+  const range = document.createRange(), length = text.nodeValue!.length;
+  let first: DOMRect | null = null;
+  for (let i = 0; i < length; i++) {
+    range.setStart(text, i); range.setEnd(text, i + 1);
+    const box = range.getBoundingClientRect();
+    if (!box.width) continue;
+    first ??= box;
+    if (box.top > first.top + first.height / 2) return text.nodeValue!.slice(0, i);
+  }
+  return text.nodeValue!;
+}
+
 /** Whether the screen is touched, so a hint says tap and names no key. */
 export const byTouch = (): boolean => matchMedia("(pointer: coarse)").matches;

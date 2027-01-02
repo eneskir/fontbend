@@ -282,6 +282,7 @@
   "mix.letters": "Letters",
   "mix.from": "Source font",
   "mix.take": "Add",
+  "mix.lacks": "Not in {family}: {letters}",
   "mix.row": "{chars} from {family}",
   "mix.remove": "Stop taking {chars} from {family}",
   "mix.count.one": "{n} letter",
@@ -785,6 +786,8 @@
   "open.collection": "It holds several fonts. Save one of them as a TTF or OTF and open that.",
   "open.outlines": "{file} uses CFF2 outlines",
   "open.outlinesBody": "Fontbend can't open CFF2. Try its TTF.",
+  "open.also": "Also opened: {files}",
+  "open.apart": "Open on their own: {files}",
   "open.picked": "Opened {name}, one of {n} fonts in the file.",
   "open.unpaired": "For its kerning, open the AFM or PFM file with it.",
   "open.noFeatures": "Its ligatures and other OpenType features are left out."

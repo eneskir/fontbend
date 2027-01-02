@@ -277,6 +277,7 @@
   "mix.letters": "文字",
   "mix.from": "文字を取り込むフォント",
   "mix.take": "追加",
+  "mix.lacks": "{family}にない文字：{letters}",
   "mix.row": "{family}の{chars}",
   "mix.remove": "{family}の{chars}を取り込むのをやめる",
   "mix.count.one": "{n}文字",
@@ -775,6 +776,8 @@
   "open.collection": "複数のフォントが入っています。1つをTTFかOTFで保存して開いてください。",
   "open.outlines": "{file}はCFF2アウトラインを使っています",
   "open.outlinesBody": "FontbendはCFF2を開けません。TTF版をお試しください。",
+  "open.also": "ほかに開いたファイル：{files}",
+  "open.apart": "1つずつ開いてください：{files}",
   "open.picked": "ファイル内の{n}個のフォントから{name}を開きました。",
   "open.unpaired": "カーニングも使うには、AFMまたはPFMファイルを一緒に開いてください。",
   "open.noFeatures": "合字などのOpenType機能は含まれません。"

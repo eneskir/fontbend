@@ -282,6 +282,7 @@
   "mix.letters": "Буквы",
   "mix.from": "Исходный шрифт",
   "mix.take": "Добавить",
+  "mix.lacks": "Нет в {family}: {letters}",
   "mix.row": "{chars} из {family}",
   "mix.remove": "Больше не брать {chars} из {family}",
   "mix.count.one": "Букв: {n}",
@@ -785,6 +786,8 @@
   "open.collection": "В нём несколько шрифтов. Сохраните один из них как TTF или OTF и откройте.",
   "open.outlines": "{file} использует контуры CFF2",
   "open.outlinesBody": "Fontbend не открывает CFF2. Попробуйте TTF.",
+  "open.also": "Также открыты: {files}",
+  "open.apart": "Откройте по отдельности: {files}",
   "open.picked": "Открыт {name}. Всего шрифтов в файле: {n}.",
   "open.unpaired": "Чтобы сохранить кернинг, откройте вместе с файлом AFM или PFM.",
   "open.noFeatures": "Лигатуры и другие функции OpenType не перенесены."

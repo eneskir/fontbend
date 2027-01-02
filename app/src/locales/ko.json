@@ -277,6 +277,7 @@
   "mix.letters": "글자",
   "mix.from": "가져올 글꼴",
   "mix.take": "추가",
+  "mix.lacks": "{family}에 없음: {letters}",
   "mix.row": "{family}에서 가져온 {chars}",
   "mix.remove": "{family}에서 {chars} 가져오지 않기",
   "mix.count.one": "글자 {n}개",
@@ -775,6 +776,8 @@
   "open.collection": "글꼴이 여러 개 들어 있습니다. 하나를 TTF나 OTF로 저장해서 열어 주세요.",
   "open.outlines": "{file}: CFF2 윤곽선을 사용합니다",
   "open.outlinesBody": "Fontbend는 CFF2를 열 수 없습니다. TTF를 써 보세요.",
+  "open.also": "함께 연 파일: {files}",
+  "open.apart": "하나씩 여세요: {files}",
   "open.picked": "파일의 글꼴 {n}개 중 {name} 글꼴을 열었습니다.",
   "open.unpaired": "커닝을 쓰려면 AFM이나 PFM 파일을 함께 여세요.",
   "open.noFeatures": "합자와 다른 OpenType 기능은 빠집니다."

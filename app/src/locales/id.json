@@ -282,6 +282,7 @@
   "mix.letters": "Huruf",
   "mix.from": "Font sumber",
   "mix.take": "Tambah",
+  "mix.lacks": "Tidak ada di {family}: {letters}",
   "mix.row": "{chars} dari {family}",
   "mix.remove": "Berhenti mengambil {chars} dari {family}",
   "mix.count.one": "{n} huruf",
@@ -785,6 +786,8 @@
   "open.collection": "Isinya beberapa font. Simpan salah satunya sebagai TTF atau OTF, lalu buka.",
   "open.outlines": "{file} memakai kontur CFF2",
   "open.outlinesBody": "Fontbend tidak bisa membuka CFF2. Coba TTF-nya.",
+  "open.also": "Juga dibuka: {files}",
+  "open.apart": "Buka satu per satu: {files}",
   "open.picked": "{name} dibuka, satu dari {n} font di file.",
   "open.unpaired": "Untuk kerning, buka juga file AFM atau PFM.",
   "open.noFeatures": "Tanpa ligatur dan fitur OpenType lainnya."

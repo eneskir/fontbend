@@ -282,6 +282,7 @@
   "mix.letters": "Harfler",
   "mix.from": "Kaynak font",
   "mix.take": "Ekle",
+  "mix.lacks": "{family} fontunda yok: {letters}",
   "mix.row": "{chars}, {family} fontundan",
   "mix.remove": "{chars} harfini artık {family} fontundan alma",
   "mix.count.one": "{n} harf",
@@ -785,6 +786,8 @@
   "open.collection": "İçinde birden çok font var. Birini TTF ya da OTF olarak kaydedip onu aç.",
   "open.outlines": "Bu font CFF2 konturları kullanıyor",
   "open.outlinesBody": "Fontbend CFF2 açamıyor. TTF'sini dene.",
+  "open.also": "Bunlar da açıldı: {files}",
+  "open.apart": "Tek tek aç: {files}",
   "open.picked": "Dosyadaki {n} fonttan {name} açıldı.",
   "open.unpaired": "Kerning için AFM ya da PFM dosyasını da birlikte aç.",
   "open.noFeatures": "Bitişik harfleri ve öteki OpenType özellikleri alınmadı."

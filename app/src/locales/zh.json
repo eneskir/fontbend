@@ -277,6 +277,7 @@
   "mix.letters": "字母",
   "mix.from": "来源字体",
   "mix.take": "添加",
+  "mix.lacks": "{family} 中没有：{letters}",
   "mix.row": "{chars}，来自 {family}",
   "mix.remove": "不再从 {family} 取用 {chars}",
   "mix.count.one": "{n} 个字母",
@@ -775,6 +776,8 @@
   "open.collection": "其中包含多个字体。请将其中一个另存为 TTF 或 OTF 再打开。",
   "open.outlines": "{file} 使用 CFF2 轮廓",
   "open.outlinesBody": "Fontbend 无法打开 CFF2。请试试它的 TTF。",
+  "open.also": "也已打开：{files}",
+  "open.apart": "请逐个打开：{files}",
   "open.picked": "已打开 {name}，文件中共有 {n} 款字体。",
   "open.unpaired": "如需字偶间距，请同时打开它的 AFM 或 PFM 文件。",
   "open.noFeatures": "不包含它的连字和其他 OpenType 功能。"

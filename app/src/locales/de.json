@@ -629,6 +629,7 @@
   "download.zipProblems.one": "ZIP herunterladen, {n} Problem",
   "download.zipProblems.other": "ZIP herunterladen, {n} Probleme",
   "download.beforeTitle": "Vor dem Herunterladen",
+  "download.nothingDrawn": "Noch ist kein Buchstabe gezeichnet, darum ist jeder in der Datei ein leerer Kasten.",
   "download.holdValue": "Wert ohne Buchstabenfehler wählen",
   "download.dropped.one": "{n} Buchstabe für {language} fehlt: {letters}.",
   "download.dropped.other": "{n} Buchstaben für {language} fehlen: {letters}.",

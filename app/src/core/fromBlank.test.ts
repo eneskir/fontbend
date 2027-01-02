@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BLANK_CHARS } from "./blank";
+import { BLANK_CHARS, BLANK_SHA256, blankFont } from "./blank";
 import type { Drawing, Drawings } from "./draw";
-import { guideKit, guideLetters, nearLetters, signsFrom, withAccented, withWritten } from "./fromBlank";
+import { setDrawing, startEditing } from "./editor";
+import { guideKit, guideLetters, nearLetters, nothingDrawn, signsFrom, withAccented, withWritten } from "./fromBlank";
 import { KIT, kitLetters } from "./kit";
+import { openedFont, readFontFile } from "./open";
 import { boxOf, inkBoxOf, oval, rectangle } from "./shapeEdit";
 import { drawnOutline, shapesOf, type Shape } from "./shapes";
 
@@ -14,6 +16,16 @@ const o = letter([oval("add", { x: 50, y: -10 }, { x: 550, y: 510 }), oval("cut"
 const ink = (d: Drawing) => inkBoxOf(shapesOf(d)!.shapes)!;
 const pieces = (d: Drawing) => shapesOf(d)!.shapes.filter((s) => s.ink === "add").map((s) => boxOf([s])!).sort((a, b) => a.l - b.l || a.b - b.b);
 const poly = (...points: readonly (readonly [number, number])[]): Shape => ({ ink: "add", nodes: points.map(([x, y]) => ({ x, y })) });
+
+describe("an alphabet begun empty", () => {
+  it("is said to hold nothing until its first letter is drawn", async () => {
+    const opened = await readFontFile(blankFont() as Uint8Array<ArrayBuffer>, async (b) => b);
+    if (!opened.ok) throw new Error(opened.problem.kind);
+    const start = startEditing(openedFont(opened.file, { sha256: BLANK_SHA256, fileName: "Blank.ttf", url: "blank:", oflTemplate: "" }));
+    expect(nothingDrawn(start)).toBe(true);
+    expect(nothingDrawn(setDrawing(start, "o", o))).toBe(false);
+  });
+});
 
 describe("the signs a handwriting sheet leaves out", () => {
   const line = (l: number, b: number, r: number, t: number, advance = r + 60) => letter([rectangle("add", { x: l, y: b }, { x: r, y: t })], advance);

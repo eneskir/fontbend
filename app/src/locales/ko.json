@@ -623,6 +623,7 @@
   "download.zipProblems.one": "ZIP 다운로드 (문제 {n}개)",
   "download.zipProblems.other": "ZIP 다운로드 (문제 {n}개)",
   "download.beforeTitle": "다운로드하기 전에",
+  "download.nothingDrawn": "아직 그린 글자가 없어 파일의 모든 글자가 빈 상자로 나옵니다.",
   "download.holdValue": "일그러지지 않는 값으로 바꾸기",
   "download.dropped.one": "{language} 글자 {n}개 없음: {letters}.",
   "download.dropped.other": "{language} 글자 {n}개 없음: {letters}.",

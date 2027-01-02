@@ -32,6 +32,10 @@ describe("the font check", () => {
     expect(kinds(evenFont(bare))).toBe("");
   });
 
+  it("finds no pairs to even out where a font has figures and no letters", () => {
+    expect(kinds(changed(only(inter, (c) => c === 0x20 || (c >= 0x30 && c < 0x3a)), (t) => { t.delete("GPOS"); t.delete("kern"); }))).not.toContain("pairs");
+  });
+
   it("finds text off the middle of a line and lines that differ by system, and neither once they are evened", () => {
     const low = changed(inter, (t) => { const h = view(t.get("hhea")!); h.setInt16(4, h.getInt16(4) + 400); view(t.get("OS/2")!).setUint16(62, view(t.get("OS/2")!).getUint16(62) & ~0x80); });
     expect(examine(low)).toEqual([{ kind: "lines", off: 10, mac: 141, windows: expect.any(Number) as number }]);

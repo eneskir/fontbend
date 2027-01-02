@@ -623,6 +623,7 @@
   "download.zipProblems.one": "Scarica ZIP con {n} problema",
   "download.zipProblems.other": "Scarica ZIP con {n} problemi",
   "download.beforeTitle": "Prima di scaricare",
+  "download.nothingDrawn": "Nessuna lettera è ancora disegnata: nel file sono tutte riquadri vuoti.",
   "download.holdValue": "Usa un valore che funziona",
   "download.dropped.one": "{language}: manca {n} lettera ({letters}).",
   "download.dropped.other": "{language}: mancano {n} lettere ({letters}).",

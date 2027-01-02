@@ -57,7 +57,8 @@ function breakLines(text: string, width: number, measure: Measure, whole: boolea
   const wide = (line: string) => { const m = measure(line); return Math.max(m.width, m.right) > width; };
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
-    const words = paragraph.split(/\s+/u).filter(Boolean);
+    // Several spaces side by side were typed to be seen, so a line does not break there.
+    const words = paragraph.trim().split(/(?<!\s)\s(?!\s)/u).filter(Boolean).map((w) => w.replace(/\s/gu, " "));
     let line = "";
     for (const word of words) {
       if (wide(word)) return null;
@@ -102,6 +103,9 @@ export function fitText(text: string, box: { width: number; height: number }, me
     }
     return best;
   };
-  const broken = largest(false), own = broken && text.trim().includes("\n") ? largest(true) : null;
+  const broken = largest(false);
+  // Words held together by their spaces may not fit at any size; then they are only words.
+  if (!broken && /[^\S\n]{2}/u.test(text.trim())) return fitText(text.replace(/[^\S\n]+/gu, " "), box, measure, leading);
+  const own = broken && text.trim().includes("\n") ? largest(true) : null;
   return own && own.size >= broken!.size * WHOLE_FROM ? own : broken;
 }

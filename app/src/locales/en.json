@@ -629,6 +629,7 @@
   "download.zipProblems.one": "Download ZIP with {n} problem",
   "download.zipProblems.other": "Download ZIP with {n} problems",
   "download.beforeTitle": "Before you download",
+  "download.nothingDrawn": "No letter is drawn yet, so every letter in the file is an empty box.",
   "download.holdValue": "Use a value that works",
   "download.dropped.one": "{n} {language} letter missing: {letters}.",
   "download.dropped.other": "{n} {language} letters missing: {letters}.",

@@ -623,6 +623,7 @@
   "download.zipProblems.one": "ZIPをダウンロード（問題{n}件）",
   "download.zipProblems.other": "ZIPをダウンロード（問題{n}件）",
   "download.beforeTitle": "ダウンロードの前に",
+  "download.nothingDrawn": "まだ文字が描かれていないため、ファイル内の文字はすべて空の四角になります。",
   "download.holdValue": "崩れない値にする",
   "download.dropped.one": "{language}の{n}文字がありません：{letters}",
   "download.dropped.other": "{language}の{n}文字がありません：{letters}",

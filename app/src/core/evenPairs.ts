@@ -180,13 +180,18 @@ export const STEMS = [..."HIНПNnlпн1"];
 /** The letters and marks measured in one font at most: every two of them are looked at. */
 const MEASURED = 400;
 
-/** Whether every pair of the font can be evened out: it has no pair spacing of its own, and its letters are not all as wide as each other on purpose. */
+/** Letters of a script with capitals, whose pairs are evened out; digits stand evenly as they are, and a script without capitals is spaced in its own way. */
+const CASED = /^[\p{Lu}\p{Ll}]$/u;
+
+/** Whether every pair of the font can be evened out: it has two letters or more and no pair spacing of its own, and its letters are not all as wide as each other on purpose. */
 export function canEven(font: Uint8Array): boolean {
   if (hasPairs(font)) return false;
   // Asked as every font opens, so only the letters' own numbers are read.
   const tables = readTables(font), cmap = tables.get("cmap"), hhea = tables.get("hhea"), hmtx = tables.get("hmtx"), head = tables.get("head");
   if (!cmap || !hhea || !hmtx || !head) return true;
-  const map = glyphMap(cmap), em = view(head).getUint16(18), widths = [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap((c) => { const g = map.get(c.charCodeAt(0)); return g !== undefined && outline(tables, g)?.points.length ? [Math.round((view(hmtx).getUint16(advanceOffset(hhea, g)) * 1000) / em)] : []; });
+  const map = glyphMap(cmap);
+  if ([...map.keys()].filter((c) => CASED.test(String.fromCodePoint(c))).length < 2) return false;
+  const em = view(head).getUint16(18), widths = [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap((c) => { const g = map.get(c.charCodeAt(0)); return g !== undefined && outline(tables, g)?.points.length ? [Math.round((view(hmtx).getUint16(advanceOffset(hhea, g)) * 1000) / em)] : []; });
   return widths.length < 3 || new Set(widths).size > 1;
 }
 
@@ -195,7 +200,7 @@ export function evenFont(font: Uint8Array, own?: ReadonlySet<string>): Uint8Arra
   if (own ? !own.size : !canEven(font)) return font;
   const look = lettersOf(font, false), chars = [...glyphMap(readTables(font).get("cmap")!).keys()].map((c) => String.fromCodePoint(c));
   // Scripts of a case or of plain signs; in one of thousands of characters every sign has a square of its own.
-  const paired = chars.filter((c) => PAIRED.test(c) && (!own || own.has(c) || own.has(plainOf(c))) && (!/\p{L}/u.test(c) || /[\p{Lu}\p{Ll}]/u.test(c)));
+  const paired = chars.filter((c) => PAIRED.test(c) && (!own || own.has(c) || own.has(plainOf(c))) && (!/\p{L}/u.test(c) || CASED.test(c)));
   const kin = accentKin(paired), plain = paired.filter((c) => !kin.has(c)).slice(0, MEASURED), kept = new Set(plain);
   const letters = Object.fromEntries(paired.filter((c) => kept.has(kin.get(c) ?? c)).flatMap((c): [string, Outline][] => {
     const letter = look(c, {});

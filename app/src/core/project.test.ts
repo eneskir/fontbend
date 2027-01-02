@@ -48,6 +48,14 @@ describe("project files", () => {
     expect(readProject(writeProject(state, linkText(state), null))!.versions).toEqual([]);
   });
 
+  it("carry the family and the sliders of its download", () => {
+    const state = startEditing(fonts[0]!), download = { family: { weights: true, italics: false }, sliders: ["wght"] }, text = writeProject(state, linkText(state), null, [], false, download);
+    expect(readProject(text)!.download).toEqual(download);
+    // One saved before says nothing of them.
+    expect("download" in readProject(writeProject(state, linkText(state), null))!).toBe(false);
+    expect("download" in readProject(JSON.stringify({ ...JSON.parse(text), download: { family: "all" } }))!).toBe(false);
+  });
+
   it("carry who made the font and its license, and nothing malformed", () => {
     const state = startEditing(fonts[0]!), about = { designer: "Firstname Lastname", url: "https://example.com", version: "2.5", license: "OFL" } as const;
     const text = writeProject(withAbout(state, about), linkText(state), null), plain = writeProject(state, linkText(state), null);

@@ -623,6 +623,7 @@
   "download.zipProblems.one": "下载 ZIP（有 {n} 个问题）",
   "download.zipProblems.other": "下载 ZIP（有 {n} 个问题）",
   "download.beforeTitle": "下载之前",
+  "download.nothingDrawn": "还没有绘制任何字母，文件中的字母都是空方框。",
   "download.holdValue": "改为正常的数值",
   "download.dropped.one": "{language}缺少 {n} 个字母：{letters}。",
   "download.dropped.other": "{language}缺少 {n} 个字母：{letters}。",

@@ -35,6 +35,12 @@ describe("the text of a picture", () => {
     expect(fitText("a\nb", box, plain, null)!.lines.map((l) => l.text)).toEqual(["a", "b"]);
   });
 
+  it("keeps the user's lines whole, unless that makes them small", () => {
+    const lines = (text: string) => fitText(text, box, plain, null)!.lines.map((l) => l.text);
+    expect(lines("Ayşe\nve Ali ile")).toEqual(["Ayşe", "ve Ali ile"]);
+    expect(lines(`Title\n${"word ".repeat(30)}`).length).toBeGreaterThan(2);
+  });
+
   it("parts lines whose marks would meet, and takes the user's line height as it is", () => {
     const tall: Measure = (line) => ({ ...plain(line), up: 1, down: 0.4 });
     const step = (s: NonNullable<ReturnType<typeof fitText>>) => (s.lines[1]!.y - s.lines[0]!.y) / s.size;

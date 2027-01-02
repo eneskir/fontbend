@@ -3,6 +3,8 @@
  * wide as the letters already there, the drawn letters one more can start from, and its accented letters.
  */
 import { BLANK_CHARS } from "./blank";
+import { UNSEEN } from "./cellWord";
+import { isOwnAlphabet, type EditorState } from "./editor";
 import { accentsOf, CAP, KIT, KIT_CHARS, KIT_RANGE, kitLetters, rootOf, drawnOf, type Kit } from "./kit";
 import type { Drawing, Drawings } from "./draw";
 import { SIGN, withDotless, withOwnAccents } from "./ownAccents";
@@ -59,6 +61,15 @@ export function withAccented(own: Drawings): Drawings {
   if (!missing.length) return all;
   const made = [...kitLetters(guideKit(own), all, missing)].flatMap(([c, letter]): [string, Drawing][] => { const o = drawnOutline(letter); return o ? [[c, { ...o, shapes: letter.shapes }]] : []; });
   return { ...all, ...Object.fromEntries(made) };
+}
+
+/** Whether `font` is an alphabet of the user's own begun empty, with a box for every letter still to draw. */
+export const begunEmpty = (s: EditorState): boolean => !s.settings.kit && isOwnAlphabet(s);
+
+/** The letters of `text` the font has no shape for, `chars` being those of its file: in an alphabet begun empty, also those still to draw. */
+export function lackedLetters(s: EditorState, text: string, chars: ReadonlySet<number>): string[] {
+  const own = begunEmpty(s) ? withAccented(s.settings.drawings) : null;
+  return [...new Set(text)].filter((c) => /\S/u.test(c) && !UNSEEN.test(c) && !(own ? c in own : chars.has(c.codePointAt(0)!)));
 }
 
 /** What the alphabet's own rules (core/kit) make of signs drawn by hand, and what each needs. */

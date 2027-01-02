@@ -18,7 +18,7 @@ import { catalogFiles, checksumOk, drawn, fraunces as original, outlineGap } fro
 import { previewFont } from "./previewFont";
 import type { AxisSetting } from "./settings";
 import { readEffect } from "./effects";
-import { readTables, tagAt, view } from "./sfnt";
+import { readTables, tagAt, view, writeFont } from "./sfnt";
 import { sharpen } from "./sharpen";
 import { stretchFont } from "./stretch";
 import { ownWidths } from "./tell";
@@ -46,6 +46,12 @@ describe("fontMaker", () => {
     expect(t.has("gvar")).toBe(false);
     expect(view(t.get("OS/2")!).getUint16(4)).toBe(500); // usWeightClass
     expect(checksumOk(regular)).toBe(true);
+  });
+
+  it("keeps the drawings a colour font came with only while its letters are as they were", () => {
+    const colour = writeFont(original, new Map(readTables(original)).set("SVG ", new Uint8Array(10))), make = fontMaker(hb, { original: colour, category: null, axes });
+    const has = (wght: number) => readTables(make({ wght }, names).bytes).has("SVG ");
+    expect([has(900), has(500)]).toEqual([true, false]);
   });
 
   it("makes a font that lacks a slider its settings still name", () => {

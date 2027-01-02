@@ -219,6 +219,9 @@ export function fontMaker(hb: Instancer, source: BuildSource): FontMaker {
     // A variable download keeps them: points on each other at one weight may part at another.
     let tables = drawn.length && !read.has("fvar") ? mergeStacked(read) : new Map(read);
     if (look.effect) tables = readTables(attempt(() => drawEffect(writeFont(instance, tables), look.effect!)));
+    // The drawings a colour font came with (core/colour) show its letters as they were.
+    const asDesigned = font === source.original && !look.effect && !Object.keys(ranges).length && Object.entries(pins).every(([tag, v]) => v === source.axes.find((a) => a.tag === tag)!.default);
+    if (!asDesigned) tables.delete("SVG ");
     const need = (tag: string) => tables.get(tag) ?? (() => { throw new BuildError("INSTANCE_FAILED", `The new font file has no ${tag} table.`); })();
     tables.set("name", writeNames(need("name"), { ...names, variable: tables.has("fvar") }));
     const { os2, head } = writeStyleBits(need("OS/2"), need("head"), names.style);

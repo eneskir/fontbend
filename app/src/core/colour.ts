@@ -54,6 +54,12 @@ export function layersOf(tables: ReadonlyMap<string, Uint8Array>): Map<number, L
 
 const pathOf = (contours: readonly (readonly Segment[])[]) => contours.map((c) => `M${c[0]!.x0} ${-c[0]!.y0}${c.map((s) => (s.cx === null ? `L${s.x1} ${-s.y1}` : `Q${s.cx} ${-s.cy!} ${s.x1} ${-s.y1}`)).join("")}Z`).join("");
 
+/** `font` without the drawings it came with, which show its letters as they were before a change. */
+export function withoutDrawings(font: Uint8Array): Uint8Array {
+  const tables = readTables(font);
+  return tables.has("SVG ") ? writeFont(font, new Map([...tables].filter(([tag]) => tag !== "SVG "))) : font;
+}
+
 /** `font` with its coloured letters as drawings too, for programs that read only those; a font of one colour as it is. */
 export function withDrawings(font: Uint8Array): Uint8Array {
   const tables = readTables(font), letters = [...layersOf(tables)].sort((a, b) => a[0] - b[0]);

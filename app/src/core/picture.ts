@@ -52,8 +52,8 @@ const SIZE_MIN = 8;
 /** The step from line to line in em; more where a mark under one line would meet one over the next. */
 const STEP = 1.06, GAP = 0.05;
 
-/** The lines the text breaks into at a width in em, or null when a word is wider than the box. */
-function breakLines(text: string, width: number, measure: Measure): string[] | null {
+/** The lines the text breaks into at a width in em, or null when a word is wider than the box; `whole`: only where the user broke it, or null. */
+function breakLines(text: string, width: number, measure: Measure, whole: boolean): string[] | null {
   const wide = (line: string) => { const m = measure(line); return Math.max(m.width, m.right) > width; };
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
@@ -62,15 +62,15 @@ function breakLines(text: string, width: number, measure: Measure): string[] | n
     for (const word of words) {
       if (wide(word)) return null;
       const longer = line ? `${line} ${word}` : word;
-      if (line && wide(longer)) { lines.push(line); line = word; } else line = longer;
+      if (line && wide(longer)) { if (whole) return null; lines.push(line); line = word; } else line = longer;
     }
     if (line) lines.push(line);
   }
   return lines;
 }
 
-function setAt(text: string, size: number, box: { width: number; height: number }, measure: Measure, leading: number | null): SetText | null {
-  const lines = breakLines(text, box.width / size, measure);
+function setAt(text: string, size: number, box: { width: number; height: number }, measure: Measure, leading: number | null, whole: boolean): SetText | null {
+  const lines = breakLines(text, box.width / size, measure, whole);
   if (!lines || lines.length === 0) return null;
   const extents = lines.map(measure);
   // A line height the user set is the design; else the letters decide.
@@ -86,15 +86,22 @@ function setAt(text: string, size: number, box: { width: number; height: number 
   };
 }
 
-/** The text at the largest whole size it fits the box at, no word cut; null for an empty text or one that never fits. */
+/** Lines the user broke stay whole until they would be smaller than this share of the size they have when broken further. */
+const WHOLE_FROM = 0.5;
+
+/** The text at the largest whole size it fits the box at, no word cut, in the user's own lines where there is room; null for an empty text or one that never fits. */
 export function fitText(text: string, box: { width: number; height: number }, measure: Measure, leading: number | null): SetText | null {
   const known = new Map<string, Extent>();
   const once: Measure = (line) => { let m = known.get(line); if (!m) known.set(line, (m = measure(line))); return m; };
-  let low = SIZE_MIN, high = Math.ceil(box.height * 3), best = setAt(text, low, box, once, leading);
-  if (!best) return null;
-  while (high - low > 1) {
-    const mid = (low + high) >> 1, at = setAt(text, mid, box, once, leading);
-    if (at) { best = at; low = mid; } else high = mid;
-  }
-  return best;
+  const largest = (whole: boolean) => {
+    let low = SIZE_MIN, high = Math.ceil(box.height * 3), best = setAt(text, low, box, once, leading, whole);
+    if (!best) return null;
+    while (high - low > 1) {
+      const mid = (low + high) >> 1, at = setAt(text, mid, box, once, leading, whole);
+      if (at) { best = at; low = mid; } else high = mid;
+    }
+    return best;
+  };
+  const broken = largest(false), own = broken && text.trim().includes("\n") ? largest(true) : null;
+  return own && own.size >= broken!.size * WHOLE_FROM ? own : broken;
 }

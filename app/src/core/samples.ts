@@ -90,6 +90,9 @@ export const SAMPLE_IDS = Object.keys(SAMPLES) as SampleId[];
 /** The user's own text, or the sample's line, with its line breaks as spaces. */
 export const oneLine = (s: { readonly text: string | null; readonly sample: SampleId }): string => (s.text ?? SAMPLES[s.sample].line).replace(/\s*\n\s*/g, " ").trimEnd();
 
+/** The same with the lines the user broke it into. */
+export const typedLines = (s: { readonly text: string | null; readonly sample: SampleId }): string => (s.text ?? SAMPLES[s.sample].line).replace(/[^\S\n]*\n\s*/g, "\n").trim();
+
 /** The sample each interface language opens on, so its own letters show first; the fonts have no letters of Chinese, Japanese or Korean. */
 export const LANG_SAMPLE: Readonly<Record<Lang, SampleId>> = {
   en: "pangram", tr: "turkish", de: "german", es: "spanish", fr: "french", id: "indonesian", it: "italian", pt: "portuguese", ru: "russian", ja: "pangram", ko: "pangram", zh: "pangram",

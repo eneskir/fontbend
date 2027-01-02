@@ -1,4 +1,4 @@
-import { oneLine, SAMPLES } from "../core/samples";
+import { SAMPLES, typedLines } from "../core/samples";
 import { fitText, GROUNDS, INKS, SHAPES, type GroundId, type Ink, type Measure, type Shape, type ShapeId } from "../core/picture";
 import { t, type Key } from "../i18n";
 import type { Picture } from "../core/pictureSvg";
@@ -55,6 +55,8 @@ type Maker = {
   readonly failText: (error: unknown) => string;
   /** The letters of a text the font lacks. */
   readonly missing: (text: string) => readonly string[];
+  /** The family with the boxes of an alphabet begun empty, which stand for its letters still to draw; null for any other font. */
+  readonly boxes: () => string | null;
   readonly save: (blob: Blob, name: string) => void;
   readonly svg: (picture: Picture) => Promise<string | null>;
   /** The interface's font as a file, which the font's name under the text is set in; null when there is none. */
@@ -122,7 +124,7 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
       shapes, grounds, inks, nameRow),
     h("div", { class: "download-foot" }, progress, notice, h("div", { class: "picture-saves" }, save, saveSvg)));
 
-  const shownText = () => { const s = store.get(); return own ?? oneLine(s); };
+  const shownText = () => { const s = store.get(); return own ?? typedLines(s); };
 
   const fail = (error: unknown) => {
     progress.hidden = true;
@@ -132,18 +134,18 @@ export function picturePanel(store: Store, maker: Maker): { el: HTMLElement; sho
 
   function draw() {
     const s = store.get(), shape: Shape = SHAPES.find((x) => x.id === choice.shape)!, ground = GROUNDS.find((g) => g.id === choice.ground)!;
-    const words = shownText(), family = maker.family();
+    const words = shownText(), family = maker.family(), boxes = maker.boxes();
     inks.hidden = ground.color !== null;
     nameRow.hidden = !!shape.trim;
     const lacks = maker.missing(words);
     missing.hidden = lacks.length === 0;
-    missing.textContent = lacks.length ? `${t("check.missing", { letters: lacks.join(" ") })}. ${t("picture.svgMissing")}` : "";
+    missing.textContent = lacks.length ? `${t(boxes ? "preview.notDrawn" : "check.missing", { letters: lacks.join(" ") })}. ${t("picture.svgMissing")}` : "";
     canvas.setAttribute("aria-label", words);
     canvas.lang = SAMPLES[s.sample].lang;
     frame.classList.toggle("is-clear", ground.color === null);
     if (!face) return;
     const ctx = canvas.getContext("2d")!;
-    const letters = `"${face.family}", sans-serif`, label = `500 ${NAME_SIZE}px "Recursive Text", system-ui, sans-serif`;
+    const letters = `"${face.family}", ${boxes ? `"${boxes}", ` : ""}sans-serif`, label = `500 ${NAME_SIZE}px "Recursive Text", system-ui, sans-serif`;
     // Setting a canvas's size clears its font, so it is measured first and drawn after.
     ctx.font = `${MEASURED_AT}px ${letters}`;
     const measure: Measure = (line) => {

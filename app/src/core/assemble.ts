@@ -10,6 +10,7 @@ import { withAccented } from "./fromBlank";
 import { cellOf, inCells, withCells } from "./cells";
 import type { CatalogFont, FontFile } from "./catalog";
 import { codingFont } from "./coding";
+import { withoutDrawings } from "./colour";
 import { drawnFont, withSpaces, withXHeight } from "./draw";
 import { followWeight } from "./drawnWeight";
 import { evenFont, followedIn, kitPairs, withKitPairs } from "./evenPairs";
@@ -81,7 +82,7 @@ export async function assemble(font: CatalogFont, steps: Steps): Promise<Uint8Ar
   const donors = await Promise.all([...by].map(async ([from, chars]) => ({ bytes: await steps.donor(from), chars })));
   // Accented letters the font draws whole follow their changed letter (core/accents).
   const changed = new Set([...Object.keys(mix), ...Object.keys(own), ...Object.keys(tweaks)]);
-  const plain = addCopyright(await steps.base(base, !!fill, scripts && scriptsText(scripts) ? scripts : {}), creditsOf(font));
+  const came = addCopyright(await steps.base(base, !!fill, scripts && scriptsText(scripts) ? scripts : {}), creditsOf(font)), plain = changed.size || living || figures || oneWidth ? withoutDrawings(came) : came;
   const mixed = mixLetters(kit ? withXHeight(plain, kit.small) : plain, donors), { font: placed, gids } = drawnFont(mixed, drawings);
   const letters = homes && !kit ? followWeight(placed, plain, homes, gids) : placed;
   // An alphabet drew its accented letters from the user's own already, as one shape each; only a letter changed by itself moves on without them.

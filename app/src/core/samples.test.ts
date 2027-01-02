@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LANGS } from "../i18n";
 import data from "../catalog.json";
 import { parseCatalog } from "./catalog";
-import { firstLookDraws, LANG_SAMPLE, missingLetters, oneLine, SAMPLES, SAMPLE_IDS } from "./samples";
+import { firstLookDraws, LANG_SAMPLE, missingLetters, oneLine, SAMPLES, SAMPLE_IDS, typedLines } from "./samples";
 
 describe("the opening sample", () => {
   it("is written in each interface language the fonts have letters of", () => {
@@ -31,6 +31,7 @@ describe("the user's own text on one line", () => {
   it("has a space where a line ends, so two prices do not run together", () => {
     expect(oneLine({ text: "1.111,10\n4.840,75\n", sample: "pangram" })).toBe("1.111,10 4.840,75");
     expect(oneLine({ text: null, sample: "pangram" })).toBe(SAMPLES.pangram.line);
+    expect(typedLines({ text: "Ayşe \n\n ve Ali\n", sample: "pangram" })).toBe("Ayşe\nve Ali");
   });
 });
 

@@ -1,12 +1,11 @@
 import { codeName, glyphList } from "../core/glyphs";
 import { arrival } from "../core/arrival";
 import type { CatalogFont } from "../core/catalog";
-import { UNSEEN } from "../core/cellWord";
 import { drawingNote, NOT_DRAWN, stepDrawing, type Drawing } from "../core/drawing";
 import { axisValue, drawnMoved, drawnNow, featureSettings, movesDrawn, resetAxes, setKern, sizeFor, spacingStyle, type EditorState } from "../core/editor";
 import { guideNames, previewSize } from "./previewLayout";
 import { afterPause } from "./pause";
-import { withAccented } from "../core/fromBlank";
+import { begunEmpty, lackedLetters } from "../core/fromBlank";
 import { KERN_RANGE, kernRoom, pairChars } from "../core/kern";
 import { breakNotice, breakText } from "../core/summary";
 import { heightsOf, withDrawn, type Heights } from "../core/metrics";
@@ -106,12 +105,9 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   let loadMessage = "";
   // The drawn sliders of the font on show (core/drawing).
   let drawing: Drawing = NOT_DRAWN;
-  /** A blank alphabet has a box for every letter; only the drawn ones are there. */
-  const undrawn = (s: EditorState) => !s.settings.kit && baseFont(s.font).local?.sha256 === BLANK_SHA256;
   /** The letters of the user's own text the font has no shape for, which the sample shows as boxes or in another font. */
   const lostLetters = (s: EditorState): string[] => {
-    const has = chars, own = undrawn(s) ? withAccented(s.settings.drawings) : null;
-    return s.text === null || !has ? [] : [...new Set(s.text)].filter((c) => /\S/u.test(c) && !UNSEEN.test(c) && !(own ? c in own : has.has(c.codePointAt(0)!)));
+    return s.text === null || !chars ? [] : lackedLetters(s, s.text, chars);
   };
   const lostNote = h("span", { class: "status-lost" });
   const setStatus = (message = loadMessage) => {
@@ -128,7 +124,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     // Only the sample's own line can be typed into.
     result.textContent = s.text === null && view === "sample" ? t(byTouch() ? "preview.typeHint.touch" : "preview.typeHint") : "";
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
-    const lost = lostLetters(s), blank = undrawn(s);
+    const lost = lostLetters(s), blank = begunEmpty(s);
     lostNote.textContent = lost.length ? ` ${t(blank ? "preview.notDrawn" : "preview.notInFont", { letters: lost.slice(0, 12).join(" ") + (lost.length > 12 ? " …" : "") })}` : "";
     fallbackNote.textContent = fellBack ? ` ${t("preview.sampleFallback", { family: s.font.family, sample: t(`sample.${fellBack}`) })}` : "";
     status.classList.toggle("is-warning", !!broken || !!fellBack || lost.length > 0);
@@ -166,7 +162,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
   const fillGlyphs = () => {
     if (glyphBox.hidden || !chars || gridOf === chars) return;
     gridOf = chars;
-    const s = store.get(), blank = undrawn(s);
+    const s = store.get(), blank = begunEmpty(s);
     glyphGrid.replaceChildren(...glyphList(chars).map((c, i) => {
       const ch = String.fromCodePoint(c);
       return h("button", { class: blank && !(ch in s.settings.drawings) ? "glyph is-undrawn" : "glyph", type: "button", title: codeName(c), "aria-label": `${ch} ${codeName(c)}`, tabindex: i === 0 ? 0 : -1 }, ch);

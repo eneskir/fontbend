@@ -22,6 +22,8 @@ export type CatalogFont = {
   readonly copyright: string;
   /** Whether the font carries a trademark line (name 7). */
   readonly trademark: boolean;
+  /** The name the trademark is, of an opened file whose notice may speak of another; null where it names none. Undefined: the family's. */
+  readonly mark?: string | null;
   /** How many glyphs the upright file has: what "all glyphs" means for this font. */
   readonly glyphs: number;
   /** The font's own axes, then those Fontbend adds where it has none (axis.ts SYNTHETIC_AXES). */

@@ -35,9 +35,9 @@ import { h, tabArrows } from "./dom";
 import { fontChoices } from "./fontChoices";
 import { picturePanel } from "./picture";
 import { sheetPanel } from "./sheet";
-import { characterCheck, subsetLabel } from "./charcheck";
+import { allGlyphs, characterCheck, subsetLabel } from "./charcheck";
 import { fontCheck } from "./doctor";
-import { fetchBytes, fontBytes, fontChars, forgetFont, glyphCount, loadPreview, loadStretched, previewFamily, sampleFamilies } from "./faces";
+import { fetchBytes, fontBytes, fontChars, forgetFont, loadPreview, loadStretched, previewFamily, sampleFamilies } from "./faces";
 import { MakeError, convertFont, cutFont, lineFiles, makeFont, makeSheet, makeSvg, makeWoff2, stopWoff2 } from "./maker";
 
 const size = (n: number) => (n < 1024 * 1024 ? t("unit.kb", { n: Math.max(1, Math.round(n / 1024)) }) : t("unit.mb", { n: num(Number((n / 1024 / 1024).toFixed(2))) }));
@@ -501,6 +501,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     loadPreview(font).then(() => { seen(); return loadStretched(font); }).catch(seen);
   };
 
+  const nameSubsets = () => subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, allGlyphs(store.get())); });
   const show = () => {
     const s = store.get();
     readChoices();
@@ -549,7 +550,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     const count = (broken ? 1 : 0) + (bare ? 1 : 0) + dropped.length;
     problems.hidden = count === 0;
     saveText.textContent = count > 0 ? tn("download.zipProblems", count) : t("download.zip");
-    subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, glyphCount(s.font)); });
+    nameSubsets();
     subsetSelect.value = s.settings.subset;
     subsetTextField.hidden = s.settings.subset !== "text";
     const has = charsOf(s.font), lacking = has ? lackedLetters(s, s.settings.subsetText, has) : [];
@@ -657,7 +658,7 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
         fonts.push({ font: m.font, names: n, settings: m.settings, ttf: bytes, file: withDrawings(bytes), fixed: fixed
           ? { names: ((said) => (n.menu === undefined ? said : titled(said)))(madeNames(m.font, s.name ?? "", m.font.axes, fixed, look, maker(), m.weight, m.linked)), settings: fixed, files: {} }
           : { names: n, settings: m.settings as Readonly<Record<string, number>>, ttf: bytes, files: {} } });
-        if (i === 0) check.update(bytes, `${fileStem(n)}.ttf`, turkishFix);
+        if (i === 0) { check.update(bytes, `${fileStem(n)}.ttf`, turkishFix); nameSubsets(); }
       }
       const license = await licensed;
       if (id !== job) return;

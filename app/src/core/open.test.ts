@@ -3,7 +3,7 @@ import { compress, decompress } from "woff2-encoder";
 import { glyphMap } from "./cmap";
 import { inter } from "./fixtures";
 import { writeNames } from "./names";
-import { licenseOf, oflText, OPEN_MAX, openedFont, readFontFile } from "./open";
+import { claimedName, licenseOf, oflText, OPEN_MAX, openedFont, readFontFile } from "./open";
 import { readTables, view, writeFont } from "./sfnt";
 import { variableGlyph } from "./variation";
 
@@ -39,6 +39,18 @@ const without = (font: Uint8Array, ...tags: string[]) => {
   return writeFont(font, tables);
 };
 
+describe("the name a trademark notice claims", () => {
+  it("is the family's where the notice says it, else the one the notice says, else none", () => {
+    expect(claimedName("Inter UI and Inter is a trademark of rsms.", "Inter")).toBe("Inter");
+    expect(claimedName("Roboto is a trademark of Google.", "My Sans")).toBe("Roboto");
+    expect(claimedName("Book Antiqua® is a registered trademark of The Monotype Corporation.", "My Serif")).toBe("Book Antiqua");
+    expect(claimedName("Arial ® Trademark of Monotype Typography ltd", "My Sans")).toBe("Arial");
+    expect(claimedName("All rights reserved. BerlinSans is a trademark of The Font Bureau, Inc.", "My Sans")).toBe("BerlinSans");
+    expect(claimedName("The Font Bureau, Inc.", "My Sans")).toBeNull();
+    expect(claimedName("", "My Sans")).toBeNull();
+  });
+});
+
 describe("opening a font file", () => {
   it("reads a variable TrueType font: names, glyphs, axes and its OFL license", async () => {
     const r = await read(inter);
@@ -46,6 +58,7 @@ describe("opening a font file", () => {
     expect(r.file.family).toBe("Inter");
     expect(r.file.license).toBe("ofl");
     expect(r.file.trademark).toBe(true);
+    expect(r.file.mark).toBe("Inter");
     expect(r.file.glyphs).toBe(view(readTables(inter).get("maxp")!).getUint16(4));
     expect(r.file.axes.map((a) => a.tag)).toEqual(["opsz", "wght"]);
     expect(r.file.bytes).toBe(inter);

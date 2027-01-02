@@ -1,6 +1,7 @@
 import { GROUPS, SAMPLE, checkCharacters, type GroupResult } from "../core/charcheck";
 import { codePoints } from "../core/cmap";
-import { featureSettings, setSubset } from "../core/editor";
+import { featureSettings, setSubset, type EditorState } from "../core/editor";
+import { begunEmpty } from "../core/fromBlank";
 import { drawnSettings } from "./drawn";
 import { readNotdef, type Notdef } from "../core/notdef";
 import { readTables, view } from "../core/sfnt";
@@ -14,6 +15,13 @@ const SUBSET_LABEL = { "western-turkish": "check.westernTurkish", western: "chec
 export const subsetLabel = (subset: Subset, glyphs: number) =>
   subset === "all" ? t("check.all", { n: glyphs }) : t(SUBSET_LABEL[subset]);
 const groupName = (name: string) => t(`group.${name}` as Key);
+
+/** How many glyphs the made font has with every letter drawn so far, by the alphabet begun empty it was made from: letters not drawn are left out (core/build). */
+const madeCounts = new Map<string, number>();
+/** Keeps the count of a file made with all glyphs. */
+export const countMade = (s: EditorState, glyphs: number): void => { if (s.settings.subset === "all" && begunEmpty(s)) madeCounts.set(s.font.id, glyphs); };
+/** What "All glyphs" puts in the file. */
+export const allGlyphs = (s: EditorState): number => (begunEmpty(s) ? madeCounts.get(s.font.id) : undefined) ?? glyphCount(s.font);
 
 type Result = { chars: Set<number>; groups: GroupResult[]; glyphs: number; notdef: Notdef | null } | { error: string };
 
@@ -91,17 +99,19 @@ export function characterCheck(store: Store, back: () => void) {
   /** Called with the made TTF once it is ready, or null while it is being made; `turkishFix` from core/turkish. */
   const update = (ttf: Uint8Array | null, fileName: string, turkishFix: boolean) => {
     const s = store.get();
-    subtitle.textContent = t("check.subtitle", { subset: subsetLabel(s.settings.subset, glyphCount(s.font)) });
+    const title = () => { subtitle.textContent = t("check.subtitle", { subset: subsetLabel(s.settings.subset, allGlyphs(s)) }); };
+    title();
     details.disabled = !ttf;
     if (!ttf) { sample.replaceChildren(); count.textContent = ""; return; }
     const r = inspect(ttf, fileName);
     const failed = "error" in r;
+    if (!failed) { countMade(s, r.glyphs); title(); }
     notice.hidden = !failed;
     for (const el of [groups, turkishPart, useAll]) el.hidden = failed;
     if (failed) { errorBody.textContent = r.error; sample.replaceChildren(); count.textContent = t("check.failed"); return; }
 
     draw(sample, SAMPLE, r);
-    count.textContent = t("check.count", { have: r.glyphs, total: Math.max(r.glyphs, glyphCount(s.font)) });
+    count.textContent = t("check.count", { have: r.glyphs, total: Math.max(r.glyphs, allGlyphs(s)) });
     groups.replaceChildren(...r.groups.map((g) =>
       h("li", {}, h("span", { class: "label" }, groupName(g.name)), h("span", { class: g.have === g.total ? "check-count is-complete" : "check-count" }, t("check.groupCount", { have: g.have, total: g.total })),
         ...(g.name === "Turkish" && turkishFix ? [h("p", { class: "meta check-note" }, t("check.turkishFix"))] : []))));

@@ -3,6 +3,7 @@
  * named, each with the weight and style it was made at, so `font-weight: 700` picks the Bold.
  */
 import type { Axis } from "./axis";
+import { styleName } from "./axisNames";
 import type { Category } from "./catalog";
 import { glyphMap } from "./cmap";
 import { fileStem, type MadeNames } from "./download";
@@ -150,7 +151,9 @@ export function specimenHtml(faces: readonly WebFace[], axes: readonly Axis[], c
   const lines = SIZES.map((s) => `<p style="font-size: ${s}px">${text}</p>`);
   const shown = faces.length > 1 ? faces.map((f) => {
     const [weight, last] = weightOf(axes, f).split(" "), style = leans(f.names.style) ? "italic" : "normal";
-    return `<p class="face" style="font-weight: ${weight}; font-style: ${style}"><small>${html(f.names.style)}${last ? "" : ` ${weight}`}</small>${text}</p>`;
+    // The names a font file has room for are Regular and Bold; its weight says which of the nine it is.
+    const name = (!last && (f.names.weight || axes.some((a) => a.tag === "wght")) && styleName(Number(weight), style === "italic")) || f.names.style;
+    return `<p class="face" style="font-weight: ${weight}; font-style: ${style}"><small>${html(name)}${last ? "" : ` ${weight}`}</small>${text}</p>`;
   }) : [];
   const kept = Object.entries(faces[0]?.settings ?? {}).flatMap(([tag, v]) => {
     const axis = axes.find((a) => a.tag === tag);

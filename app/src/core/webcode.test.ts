@@ -111,6 +111,7 @@ describe("specimen page", () => {
   it("shows every face of a family by the weight and style its @font-face answers to", () => {
     const page = specimenHtml(faces("inter", {}, { weights: true, italics: true }), font("inter").axes, "Firstname.css", "Hi", latin);
     expect([...page.matchAll(/class="face" style="font-weight: (\d+); font-style: (\w+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toContain("700 italic");
+    expect([...page.matchAll(/<small>([^<]+)</g)].map((m) => m[1])).toEqual(expect.arrayContaining(["Thin 100", "Regular 400", "Italic 400", "Bold Italic 700", "Black 900"]));
   });
   it("loads the smallest file a page can read, and none from a drawing source", () => {
     expect(webFormat(["ttf", "woff2", "otf"])).toBe("woff2");

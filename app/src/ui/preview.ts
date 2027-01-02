@@ -22,7 +22,7 @@ import { compareMenu, fieldMenu, type Compare } from "./compare";
 import { dragGuides, type Drawn } from "./dragGuides";
 import { caretPair } from "./gapNote";
 import { outlineFilter } from "./loupe";
-import { gridCols, gridStep, h, typedText } from "./dom";
+import { byTouch, gridCols, gridStep, h, typedText } from "./dom";
 import { drawnSettings, drawnValues, loadStems } from "./drawn";
 import { stretchedFont } from "./faces";
 import { effectFace } from "./effectFace";
@@ -126,7 +126,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     if (compare === "ghost") { status.textContent = t("closeUp.note"); return; }
     const broken = breakNotice(s);
     // Only the sample's own line can be typed into.
-    result.textContent = s.text === null && view === "sample" ? t("preview.typeHint") : "";
+    result.textContent = s.text === null && view === "sample" ? t(byTouch() ? "preview.typeHint.touch" : "preview.typeHint") : "";
     breaks.textContent = broken ? ` ${breakText(broken)}` : "";
     const lost = lostLetters(s), blank = undrawn(s);
     lostNote.textContent = lost.length ? ` ${t(blank ? "preview.notDrawn" : "preview.notInFont", { letters: lost.slice(0, 12).join(" ") + (lost.length > 12 ? " …" : "") })}` : "";
@@ -157,7 +157,8 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
 
   // Glyphs: every character the font draws, in its settings, in place of the sample lines; a click copies one.
   const glyphGrid = h("div", { class: "glyph-grid" });
-  const glyphNote = h("p", { class: "meta glyph-note", role: "status" }, t("preview.glyphsHint"));
+  const glyphsHint = () => t(byTouch() ? "preview.glyphsHint.touch" : "preview.glyphsHint");
+  const glyphNote = h("p", { class: "meta glyph-note", role: "status" }, glyphsHint());
   // A dot marks each character that comes from another font (core/mixing), with the font named in its label.
   const takenNote = h("p", { class: "meta glyph-note is-taken", hidden: true }, t("preview.glyphsTaken"));
   const glyphBox = h("div", { class: "glyphs", hidden: true }, glyphNote, takenNote, glyphGrid);
@@ -207,7 +208,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     void navigator.clipboard.writeText(cell.textContent ?? "").then(() => {
       if (copied === cell) glyphNote.textContent = t("preview.glyphCopied", { char: cell.textContent ?? "", code: cell.title });
     // The browser refused the clipboard: no word that the last one was copied stays.
-    }, () => { if (copied === cell) glyphNote.textContent = t("preview.glyphsHint"); });
+    }, () => { if (copied === cell) glyphNote.textContent = glyphsHint(); });
   });
   // In use: the sample's line and paragraph set as a poster, an article and an interface, at sizes such work uses.
   const posterWord = h("p", { class: "use-poster-word" });
@@ -360,7 +361,7 @@ export function preview(store: Store, opened: Opened, banner: HTMLElement, desk:
     glyphsButton.setAttribute("aria-pressed", String(view === "glyphs"));
     usageButton.setAttribute("aria-pressed", String(view === "usage"));
     textButton.setAttribute("aria-pressed", String(view === "sample" || view === "compare"));
-    glyphNote.textContent = t("preview.glyphsHint");
+    glyphNote.textContent = glyphsHint();
     fillGlyphs();
     if (view === "usage") fillUsage();
     fillEffect();

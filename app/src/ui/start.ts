@@ -107,8 +107,8 @@ export function startScreen(tasks: Readonly<Record<Task, ((keys: boolean) => voi
     if (fades.length) void Promise.allSettled(fades.map((a) => a.finished)).then(gone); else gone();
     mark();
   };
-  /** Closed by hand: the keyboard goes to the button that brings it back. */
-  const leave = () => { hide(); button.focus(); };
+  /** Closed by hand: the keyboard goes to the button that brings it back; on a phone that stands at the page's foot, and the page stays at the sample. */
+  const leave = () => { hide(); button.focus({ preventScroll: true }); };
   document.addEventListener("keydown", (e) => { if (on && e.key === "Escape" && !e.defaultPrevented && !document.querySelector(":popover-open")) { e.preventDefault(); leave(); } });
   return { el, button, show, hide, open: () => on };
 }

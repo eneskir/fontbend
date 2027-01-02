@@ -9,7 +9,7 @@ import { valueList } from "../core/summary";
 import { t, type Key } from "../i18n";
 import type { Store } from "../store";
 import { pixelsOf } from "./backdrop";
-import { h } from "./dom";
+import { byTouch, h } from "./dom";
 import { fetchBytes } from "./faces";
 import { lettersFile, libraryFonts, loadLibrary } from "./library";
 import type { MatchJob, MatchNews, MatchReply, Near } from "./match.worker";
@@ -143,7 +143,7 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
     e.preventDefault();
     if (searching) return;
     const text = says.value.trim(), mine = turn;
-    if (left.size === boxes.length) return say(t("match.allOut"));
+    if (left.size === boxes.length) return say(t(byTouch() ? "match.allOut.touch" : "match.allOut"));
     if (!text) { say(t("match.sayFirst")); return says.focus(); }
     searching = true;
     find.disabled = true;

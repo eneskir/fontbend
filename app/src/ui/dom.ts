@@ -76,3 +76,6 @@ export function typedText(el: Node): string {
   }
   return text;
 }
+
+/** Whether the screen is touched, so a hint says tap and names no key. */
+export const byTouch = (): boolean => matchMedia("(pointer: coarse)").matches;

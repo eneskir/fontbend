@@ -863,7 +863,7 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 .stage.is-draw > .sample { display: none; }
 .draw { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .draw[hidden] { display: none; }
-.draw-board { position: relative; flex: 1; min-height: 0; container: board / inline-size; }
+.draw-board { position: relative; flex: 1; min-height: 0; container: board / size; }
 .draw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
 .draw-picture { position: absolute; top: 0; left: 0; max-width: none; transform-origin: center; pointer-events: none; }
 .draw-picture[hidden] { display: none; }
@@ -924,6 +924,17 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
   .tool-key { display: block; margin-left: auto; font: 12px var(--mono); opacity: .8; }
   .draw-zoom { flex-direction: row; justify-content: space-between; }
 }
+/* Too short for one column of tools, as a phone on its side: they stand in as many as they need, without their names. */
+@media (width > 760px) {
+  @container board (height < 380px) or ((height < 450px) and (width < 640px)) {
+    .draw-tools { display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, var(--control)); align-content: start; width: auto; min-width: 0; height: calc(100% - 24px); }
+    .draw-tools > .icon-button { display: grid; width: var(--control); padding: 0; }
+    .draw-tools :is(.tool-name, .tool-key), .draw-gap { display: none; }
+    .draw-zoom { display: contents; }
+    .draw-board > .draw-note { left: 144px; max-width: calc(100% - 160px); }
+  }
+}
+@media (width > 760px) and (max-height: 500px) { .draw-words { height: 72px; } }
 /* Notes for an AI on the letter. */
 .draw-sketch { fill: none; stroke: var(--changed); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .note-pins { position: absolute; inset: 0; pointer-events: none; }
@@ -1137,11 +1148,19 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
    scrollbar sits there. A window too short for 120 px of fields scrolls whole instead. */
 .download-main { flex: 1 1 auto; min-height: 0; }
 .download-body { display: flex; flex-direction: column; gap: 16px; flex: 1 1 auto; min-height: 120px; margin: 0 -16px; padding: 0 16px; overflow-y: auto; }
-/* A very short window gives the tabs their row from the fields. */
-@media (max-height: 500px) { .download-body { min-height: 88px; } }
 .download-foot { position: relative; display: flex; flex-direction: column; gap: 16px; flex: none; }
 .download-foot.is-over::before { content: ""; position: absolute; inset: -16px -16px auto; border-top: 1px solid var(--line); }
 .download-main[hidden], .check-view[hidden] { display: none; }
+/* A very short window, as a phone on its side: everything scrolls but the button, which stays in view with what it says. */
+@media (max-height: 500px) {
+  .download-main { flex: none; }
+  .download-body { flex: none; min-height: 0; overflow: visible; }
+  .download-foot { display: contents; }
+  .download-foot.is-over::before { content: none; }
+  .download-foot > :is(.primary-button, .picture-saves) { position: sticky; z-index: 1; bottom: 0; flex: none; box-shadow: 0 0 0 16px var(--paper); }
+  .picture-saves { background: var(--paper); }
+  .download-foot > :is(.download-progress, .notice) { position: sticky; z-index: 1; bottom: 0; background: var(--paper); box-shadow: 0 0 0 16px var(--paper); }
+}
 .field-head { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; }
 .check-sample { font-size: 24px; line-height: 32px; overflow-wrap: anywhere; }
 .notdef { display: inline-block; fill: currentColor; }

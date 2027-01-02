@@ -18,13 +18,15 @@ import { num, t, type Key } from "../i18n";
 import type { Store } from "../store";
 import type { Backdrop } from "./backdrop";
 import type { Desk, Tool } from "./desk";
-import { h } from "./dom";
+import { byTouch, h } from "./dom";
 import { CAN } from "./live";
 import { standsInColumns } from "./faces";
 import { typing } from "./undo";
 
 const TOOLS: readonly (readonly [Tool, string])[] = [["move", "V"], ["pen", "P"], ["brush", "B"], ["rectangle", "R"], ["oval", "O"], ["picture", "I"], ["note", "N"]];
 const HELP = { move: "desk.help.move", pen: "desk.help.pen", brush: "desk.help.brush", rectangle: "desk.help.box", oval: "desk.help.box", picture: "desk.help.picture", note: "desk.help.note" } as const satisfies Record<Tool, Key>;
+/** The same by touch; the brush's only hint is a key. */
+const TOUCH_HELP = { move: "desk.help.tap", pen: "desk.touch.pen", brush: null, rectangle: "desk.touch.box", oval: "desk.touch.box", picture: "desk.touch.picture", note: "desk.touch.note" } as const satisfies Record<Tool, Key | null>;
 /** The room beside a traced letter where the font has none to go by. */
 const ROOM = 50;
 /** How near the pointer has to come, in pixels; a finger needs more. */
@@ -320,9 +322,10 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     if (tool === "brush" && at && !touches.length) out.push(`<circle class="draw-nib" cx="${n1(X(at.x))}" cy="${n1(Y(at.y))}" r="${n1((desk.nib / 2) * view.k)}"/>`);
     svg.innerHTML = out.join("");
     svg.setAttribute("aria-label", t("desk.letter", { char }));
-    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : replaces === desk.drawn && tool === "picture" ? t("desk.pictureReplace", { char }) : "";
+    const text = desk.failed ? t("desk.failed") : !desk.ready ? t("desk.reading") : backdrop.state === "reading" ? t("desk.pictureReading") : backdrop.state === "failed" ? t("desk.pictureFailed") : tool === "picture" && backdrop.state === "blank" ? t("desk.pictureBlank") : nothing ? t("desk.pictureNothing") : replaces === desk.drawn && tool === "picture" ? t(byTouch() ? "desk.pictureReplace.touch" : "desk.pictureReplace", { char }) : "";
     // An empty letter has no edge to double-click.
-    line.textContent = unsaved() ? t("mine.full") : tool === "move" && !desk.drawn.shapes.length ? "" : t(tool === "move" && matchMedia("(pointer: coarse)").matches ? "desk.help.tap" : HELP[tool]);
+    const help = tool === "move" && !desk.drawn.shapes.length ? null : (byTouch() ? TOUCH_HELP : HELP)[tool];
+    line.textContent = unsaved() ? t("mine.full") : help ? t(help) : "";
     note.hidden = !text;
     note.textContent = text;
   }

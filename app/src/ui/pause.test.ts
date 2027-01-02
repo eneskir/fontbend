@@ -27,10 +27,19 @@ describe("a change that waits for a pause", () => {
     expect(store.get().settings.kerns).toEqual({ AV: -30, To: -20 });
   });
 
-  it("is let go when the font changed meanwhile", () => {
+  it("is made before another change, none of the two lost", () => {
     const store = createStore(startEditing(inter)), pause = afterPause(store, 200);
     pause.later((s) => setKern(s, "AV", -30));
+    store.update((s) => setAxis(s, "wght", 700));
+    expect([store.get().settings.kerns, store.get().settings.axes.wght]).toEqual([{ AV: -30 }, 700]);
+  });
+
+  it("goes to the font it was made in when another is opened at once", () => {
+    const store = createStore(startEditing(inter)), pause = afterPause(store, 200), left: object[] = [];
+    store.subscribe((now, before) => { if (now.font.family !== before.font.family) left.push(before.settings.kerns); });
+    pause.later((s) => setKern(s, "AV", -30));
     store.update((s) => selectFont(s, fraunces));
+    expect(left).toEqual([{ AV: -30 }]);
     expect(pause.waiting).toBe(false);
     vi.advanceTimersByTime(200);
     expect(store.get().settings.kerns).toEqual({});

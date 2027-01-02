@@ -94,7 +94,7 @@ export function sharedLinks(store: Store, catalog: Catalog, mine: Pick<MyFonts, 
     return true;
   };
   window.addEventListener("hashchange", () => void knowFonts(catalog, [location.hash.slice(1)]).then(open));
-  // The band tells about the font the link opened; another font makes it old news.
-  store.subscribe((now, before) => { if (now.font !== before.font) hide(); });
+  // The band, and its Reset all, are for the font the link opened: another one, or Undo back to the user's own, makes it old news.
+  store.subscribe((now, before) => { if (now.font !== before.font || now.work !== before.work) hide(); });
   return { banner, open };
 }

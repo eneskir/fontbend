@@ -5,6 +5,7 @@ import type { CatalogFont } from "./catalog";
 import { charName } from "./draw";
 import { num, t } from "../i18n";
 import { breakPast, brokenLetters, DOTG, DOTS, DOTZ, type Axis } from "./axis";
+import { defaultFamily } from "./download";
 import { axisValue, type EditorState } from "./editor";
 import { baseFont } from "./mixing";
 import { segments, type Glyph } from "./glyf";
@@ -139,7 +140,7 @@ export function stepChange(before: EditorState, now: EditorState): string {
     return from === null || from === "" ? `${r.label} ${r.to}`.trim() : `${r.label} ${from} → ${r.to}`;
   });
   const back = [...was].filter(([key]) => !there.has(key)).map(([, r]) => t("history.reset", { label: r.name ?? r.label }));
-  const name = (s: EditorState) => s.name ?? s.font.family, named = name(before) === name(now) ? [] : [`${t("download.fontName")} ${name(before)} → ${name(now)}`];
+  const name = (s: EditorState) => s.name ?? defaultFamily(s.font), named = before.name === now.name ? [] : [`${t("download.fontName")} ${name(before)} → ${name(now)}`];
   const a = before.settings.marks, b = now.settings.marks;
   const marks = [...(same(a?.notes ?? {}, b?.notes ?? {}) ? [] : [t("history.notes")]), ...(same(a?.locked ?? [], b?.locked ?? []) ? [] : [t("history.locks")])];
   const about = same(before.settings.about ?? {}, now.settings.about ?? {}) ? [] : [t("download.info")];

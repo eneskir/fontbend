@@ -232,6 +232,21 @@ describe("work kept in My fonts", () => {
     expect([c.at, c.steps.undo.disabled]).toEqual([44, false]);
   });
 
+  it("comes back reset after Reset all, which Undo takes back, My fonts still having the changes", async () => {
+    vi.resetModules();
+    const page = await import("./page"), a = tab();
+    page.leavePage(a.store, a.mine);
+    a.space(10); rest();
+    a.store.update(resetSettings); rest(); a.say("pagehide");
+    vi.resetModules();
+    const again = await import("./page"), b = tab();
+    expect(again.comeBack(b.store, catalog, b.mine)).toBe(true);
+    b.steps.begin(); b.steps.bring(catalog.fonts); rest();
+    expect([b.at, b.mine.currentId(), spaces()]).toEqual([0, a.mine.currentId(), [10]]);
+    b.steps.undo.click();
+    expect(b.at).toBe(10);
+  });
+
   it("is written as soon as the page is hidden", () => {
     const a = tab();
     a.space(55); a.say("visibilitychange");

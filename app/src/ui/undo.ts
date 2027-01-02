@@ -18,12 +18,16 @@ const KEY = "fontbend.history";
 /** Whether keys go into a text field, which keeps its own shortcuts. */
 export const typing = (el: Element | null) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "range", "button"].includes(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 
+/** A slider's number that holds what the font has: there is no typing to take back, so the keys undo the font's steps. */
+const settled = (el: Element | null) => el?.classList.contains("slider-number") && !el.classList.contains("is-typing");
+
 /** `first`: the letter board, whose own cleared letter Undo brings back before any step. Starts keeping steps from now: what the page opened with is the first state, not a step. `stepped` hears of each step back or forward. `kept`: the versions of the font being edited. */
 export function undoControls(store: Store, stepped: (now: EditorState, before: EditorState) => void = () => {}, first?: { readonly cleared: boolean; stepBack(): void }, kept?: VersionsOf): { readonly undo: HTMLButtonElement; readonly redo: HTMLButtonElement; readonly view: HTMLElement; readonly render: () => void; readonly show: () => void; readonly begin: () => void; readonly apart: (change: (s: EditorState) => EditorState) => void; readonly links: string[]; readonly bring: (fonts: readonly CatalogFont[]) => void } {
   let history = createHistory(Date.now());
   // `fresh`: something was done since the steps were last kept.
   let stepping = false, fresh = false;
   const go = (step: (s: EditorState) => EditorState | null) => {
+    store.settle();
     const before = store.get(), next = step(before);
     if (!next) return;
     stepping = true;
@@ -79,7 +83,7 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
     show();
   });
   document.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented || typing(document.activeElement)) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented || (typing(document.activeElement) && !settled(document.activeElement))) return;
     const key = e.key.toLowerCase();
     const undone = key === "z" && !e.shiftKey, forward = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
     if (!undone && !forward) return;
@@ -114,6 +118,6 @@ export function undoControls(store: Store, stepped: (now: EditorState, before: E
   window.addEventListener("pagehide", leave);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") leave(); });
   /** A change that is a step of its own, whatever the user does just before or after it. */
-  const apart = (change: (s: EditorState) => EditorState) => { history.split(); store.update(change); history.split(); };
+  const apart = (change: (s: EditorState) => EditorState) => { store.settle(); history.split(); store.update(change); history.split(); };
   return { undo, redo, view, render, show, begin, apart, links: left?.list.map((e) => e.link) ?? [], bring };
 }

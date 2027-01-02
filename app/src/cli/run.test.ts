@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { setAxis } from "../core/editor";
 import { readEffect } from "../core/effects";
 import { paper, photo, WRITTEN } from "../core/handPaper.fixture";
 import type { Gray } from "../core/handwriting";
 import { lettersOf } from "../core/letters";
+import { outlineOf } from "../core/shapes";
+import { inkAt } from "../core/stem";
+import { readOutline } from "../core/svg";
 import { readTables } from "../core/sfnt";
 import { axisRanges } from "../core/variation";
 import { variantKey } from "../core/variants";
 import { charsOf, pathIn } from "./engine";
 import { folder } from "./folder.fixture";
-import { HELP, LOOKS } from "./run";
+import { engineOf, HELP, LOOKS } from "./run";
+import { readSource } from "./source";
 
 describe("the commands", () => {
   it("take a font from nothing to one a person has changed", async () => {
@@ -242,6 +247,35 @@ describe("photos of the handwriting sheet", () => {
     await expect(f.run("hand", "a.json")).rejects.toThrow("which photos");
   }, 60000);
 
+  it("say how many letters came, one as one", async () => {
+    const f = folder();
+    await f.around.write("1.png", page(0, { O: WRITTEN.O! }));
+    expect((await f.run("hand", "a.json", "1.png")).say).toMatch(/^1 letter from 1 page is in a[.]json\n/);
+  }, 60000);
+
+  const box = (l: number, r: number) => ({ advance: r + l, shapes: [`${l},0 ${l},700 ${r},700 ${r},0`, `cut ${l + 100},100 ${l + 100},600 ${r - 100},600 ${r - 100},100`] });
+  it.each([
+    ["an empty alphabet", { alphabet: "none", letters: { O: box(60, 660) } }],
+    ["an alphabet made from numbers", { alphabet: {}, letters: {} }],
+    ["an open font", { font: "inter", axes: { wght: 700 }, letters: {} }],
+    ["an open font with a letter that stays as drawn", { font: "inter", axes: { wght: 700 }, letters: { O: box(60, 660) }, settings: "dw=4f.0" }],
+  ])("leave a locked accented letter of %s as it was", async (_, start) => {
+    const f = folder(), make = async () => { await f.run("make", "a.json"); return f.files.get("a.ttf")!; };
+    // Its room and where its edges are at several heights, whatever point its outline begins at.
+    const look = (font: Uint8Array, c: string) => { const { ink, advance } = lettersOf(font)(c, {})!, glyph = readOutline(outlineOf(ink), 1000)!; return [advance, ...[50, 200, 350, 500, 650, 760, 820].flatMap((y) => [y, ...inkAt(glyph, y + 0.5).flat()])]; };
+    await f.around.write("1.png", page(0, { O: WRITTEN.O! }));
+    await f.put("a.json", JSON.stringify({ name: "A", ...start, locked: ["Ó"] }));
+    const before = await make(), { say } = await f.run("hand", "a.json", "1.png"), after = await make(), was = look(before, "Ó"), now = look(after, "Ó");
+    expect(say).toContain("Ó: locked, so drawn as before");
+    expect(now.length).toBe(was.length);
+    // Drawn anew within a fraction of a unit, which comes to more across an edge that is nearly level.
+    now.forEach((v, i) => expect(Math.abs(v - was[i]!)).toBeLessThan(3));
+    expect(look(after, "O")).not.toEqual(look(before, "O"));
+    expect(look(after, "Ô")).not.toEqual(look(before, "Ô"));
+    // It goes on through the weights only where the letter it stood on did.
+    if ("settings" in start) expect(new URLSearchParams(JSON.parse(f.text("a.json")).settings).get("dw")).toBe("4f.0,d3.0");
+  }, 60000);
+
   it("leave the file as it was when a change can't be made, and take an option's value after a sign", async () => {
     const f = folder(), box = "60,0 60,740 150,740 150,0";
     await f.put("a.json", JSON.stringify({ name: "A", font: "jetbrains-mono" }));
@@ -367,6 +401,34 @@ describe("drawing and project integrity", () => {
     await f.put("a.json", file());
     await f.run("take", "a.json", "a.fontbend");
     expect(JSON.parse(f.text("a.json")).settings).toBe(settings);
+  });
+
+  it("keeps the weight of a letter drawn in an alphabet made from numbers", async () => {
+    const f = folder(), app = await engineOf(f.around), wideI = (font: Uint8Array) => { const xs = lettersOf(font)("I", {})!.ink.flat().map((s) => s.x1); return Math.max(...xs) - Math.min(...xs); };
+    await f.put("a.json", file({ alphabet: {} }));
+    const page = setAxis(await app.stateOf(readSource(f.text("a.json"))), "wght", 700), there = wideI((await app.make(page)).bytes);
+    expect(there).toBeGreaterThan(150);
+    await f.put("theirs.fontbend", await app.projectOf(page));
+    await f.run("take", "a.json", "theirs.fontbend");
+    expect(JSON.parse(f.text("a.json")).axes).toEqual({ wght: 700 });
+    await f.run("make", "a.json");
+    expect(wideI(f.files.get("a.ttf")!)).toBe(there);
+    expect((await f.run("take", "a.json", "a.fontbend")).say).toBe("nothing changed");
+  });
+
+  it.each(["dw=49.400.900", "dw=49.400,49.700", "dw=49.1001", "dw=49.400,", "dw=52.1001"])("refuses the drawing weights %s", async (settings) => {
+    const f = folder(), was = file({ alphabet: undefined, font: "inter" });
+    await f.put("a.json", was);
+    await expect(f.run("change", "a.json", JSON.stringify({ settings }))).rejects.toThrow("dw");
+    expect(f.text("a.json")).toBe(was);
+  });
+
+  it("lets a drawn letter go though the settings still name its weight", async () => {
+    const f = folder();
+    await f.put("a.json", file({ alphabet: undefined, font: "inter", settings: "dw=49.700" }));
+    await f.run("change", "a.json", '{"letters": {"I": null}}');
+    await f.run("make", "a.json");
+    expect(f.files.has("a.ttf")).toBe(true);
   });
 
   it("counts duplicate notes on both sides of an import", async () => {

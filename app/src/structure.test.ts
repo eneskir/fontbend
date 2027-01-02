@@ -29,3 +29,12 @@ test("the pointer's highlight is the same everywhere", () => {
   // The start screen's rows turn to ink whole, the line being typed in is no button, and a number lies on the highlight.
   expect(under.filter(({ of, value }) => !value.includes("--hover") && value !== "none" && !/^[.](welcome-row|line[.]is-main|slider-value:is)/.test(of))).toEqual([]);
 });
+
+test("the font list covers the sample from the width where the bar would lose Download", () => {
+  const main = new TextDecoder().decode(readFileSync(new URL("./main.ts", import.meta.url)));
+  const folds = Number(/const narrow = matchMedia\("\(max-width: (\d+)px\)"\)/.exec(main)?.[1]), pushes = Number(/@media [(]width > (\d+)px[)] [{] [.]canvas > [.]stage/.exec(css)?.[1]);
+  // At 1001 px beside the open list, Turkish and Indonesian had Download cut off at the edge.
+  expect(folds).toBeGreaterThan(1010);
+  expect(pushes).toBe(folds);
+  expect(css).toMatch(new RegExp(`@media [(]max-width: ${folds}px[)] [{]\\s*[^}]*[.](workspace|drawer)`));
+});

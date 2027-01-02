@@ -200,8 +200,8 @@ export function letterPanel(desk: Desk, backdrop: Backdrop, alphabet: (kit: Kit)
     nib.slider.set(desk.nib);
     fade.set(Math.round(backdrop.opacity * 100));
     lean.set(Math.round((backdrop.place.a * 1800) / Math.PI) / 10);
-    // In an empty alphabet there is no letter of the font's own to go back to.
-    reset.hidden = desk.blank ? !desk.changedSinceOpened : !drawn && shapes.length > 0 && !desk.laidAside;
+    // Where the font has no such letter, as in an empty alphabet, there is none of its own to go back to.
+    reset.hidden = !desk.changedSinceOpened && !desk.laidAside && (!desk.hasOwn || (!drawn && shapes.length > 0));
     reset.textContent = t(desk.changedSinceOpened ? "desk.reset" : desk.laidAside ? "desk.putBack" : "desk.resetOwn");
     another.hidden = !desk.ready || !desk.another || (desk.blank && !shapes.length);
     note.textContent = variantOf(char) ? t("desk.other") : joins(char) && !drawn && shapes.length ? t("desk.join", { char }) : !desk.blank && drawn && desk.home ? t("desk.yoursAt", { weight: num(desk.home) }) : "";

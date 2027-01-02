@@ -207,7 +207,7 @@ ul { list-style: none; }
 @media (900px < width <= 1100px) {
   .workspace { --panel: 320px; --panel-open: 320px; }
 }
-@media (width > 900px) { .canvas > .stage { align-self: flex-start; width: calc(100vw - 48px - var(--drawer) - var(--panel)); } }
+@media (width > 1020px) { .canvas > .stage { align-self: flex-start; width: calc(100vw - 48px - var(--drawer) - var(--panel)); } }
 /* The line between the strip and the drawer comes and goes with the drawer. */
 #app:has(.drawer-tabs[data-open="false"]) .strip { border-right-color: transparent; }
 /* The drawer's handle grows out of the canvas's left edge, open or folded; its arrow points the way it goes. */
@@ -1330,8 +1330,8 @@ label.file:has(:disabled) { cursor: default; }
 .loupe-edge:is(.is-e, .is-ne, .is-se) { right: -4px; }
 .loupe-baseline { display: inline-block; width: 0; height: 0; }
 .loupe-defs { position: absolute; width: 0; height: 0; }
-/* Below 900 px the drawer opens over the canvas instead of pushing it, so the bar keeps its room. */
-@media (max-width: 900px) {
+/* Below 1020 px the drawer opens over the canvas instead of pushing it, so the bar keeps room for Download. */
+@media (max-width: 1020px) {
   .workspace { position: relative; grid-template-columns: 48px 0 minmax(0, 1fr) var(--panel); }
   .drawer-column { position: absolute; z-index: 4; top: 40px; bottom: 0; left: 0; border-right: 1px solid var(--line); box-shadow: 4px 0 16px rgb(0 0 0 / 0.16); }
 }

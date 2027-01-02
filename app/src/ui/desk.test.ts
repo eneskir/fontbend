@@ -140,6 +140,31 @@ describe("the letter on the desk", () => {
     expect(desk.cleared).toBe(false);
   });
 
+  it("shows a cleared drawing empty again after a step back and forward", async () => {
+    const { store, desk } = await setUp();
+    await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));
+    const own = desk.drawn.shapes, first = store.get();
+    desk.editShapes([...own, rectangle("add", { x: 100, y: 0 }, { x: 300, y: 500 })]);
+    const drawn = store.get();
+    desk.editShapes([]);
+    const empty = store.get();
+    store.update(() => drawn);
+    expect(desk.drawn.shapes).toHaveLength(own.length + 1);
+    store.update(() => empty);
+    expect(desk.drawn.shapes).toEqual([]);
+    // Back at the start, the letter is the font's own.
+    store.update(() => first);
+    expect(desk.drawn.shapes).toEqual(own);
+  });
+
+  it("knows where the font has no letter of its own to go back to", async () => {
+    const { desk } = await setUp();
+    expect(desk.hasOwn).toBe(true);
+    desk.open("א");
+    desk.editShapes([rectangle("add", { x: 100, y: 0 }, { x: 300, y: 500 })]);
+    expect(desk.hasOwn).toBe(false);
+  });
+
   it("brings a drawing back that Reset gave up for the font's own letter", async () => {
     const { store, desk } = await setUp();
     await vi.waitFor(() => expect(desk.drawn.shapes.length).toBeGreaterThan(1));

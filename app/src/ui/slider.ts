@@ -42,7 +42,7 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
     "aria-label": t("slider.typed", { name: opts.label }),
     onfocus: () => { show(); typed.select(); },
     onmousedown: keepChosen,
-    oninput: () => { typing = true; },
+    oninput: () => setTyping(typed.value !== formatValue(current, fine)),
     onchange: () => apply(),
     onblur: () => show(),
     onkeydown: (e) => {
@@ -97,9 +97,11 @@ export function slider(opts: { label: string; tag?: string | null; axis: Axis; u
   el.style.setProperty("--own-max", at(axis.max));
 
   let current = axis.default, typing = false;
+  // Undo's keys are the field's own only while there is something typed (ui/undo).
+  function setTyping(on: boolean) { typing = on; typed.classList.toggle("is-typing", on); }
   // The number as the slider holds it, unless it is being typed.
   function show() {
-    typing = false;
+    setTyping(false);
     typed.value = formatValue(current, fine);
     typed.style.setProperty("--chars", String(typed.value.length));
   }

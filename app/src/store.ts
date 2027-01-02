@@ -3,6 +3,10 @@ import type { EditorState } from "./core/editor";
 export type Store = {
   get(): EditorState;
   update(change: (state: EditorState) => EditorState): void;
+  /** `make` makes a change that waits for a pause (ui/pause), so the next change comes after it and not in its place. */
+  waits(make: () => void): void;
+  /** Makes the changes that wait; `update` does so itself. */
+  settle(): void;
   /** Called after every change with the new and the previous state. */
   subscribe(listener: (now: EditorState, before: EditorState) => void): void;
 };
@@ -29,10 +33,14 @@ export function pausable(store: Store): Store & { pause(on: boolean): void } {
 
 export function createStore(initial: EditorState): Store {
   let state = initial;
-  const listeners: ((now: EditorState, before: EditorState) => void)[] = [];
+  const listeners: ((now: EditorState, before: EditorState) => void)[] = [], waiting: (() => void)[] = [];
+  const settle = () => { for (const make of waiting) make(); };
   return {
     get: () => state,
+    waits: (make) => void waiting.push(make),
+    settle,
     update(change) {
+      settle();
       const before = state;
       state = change(state);
       if (state !== before) for (const listener of listeners) listener(state, before);

@@ -31,6 +31,8 @@ type Page = {
   readonly about?: About | undefined;
   /** And when: another tab may change the same entry while the page loads. */
   readonly at?: number;
+  /** No letter is drawn, which the link doesn't tell. */
+  readonly undrawn?: boolean;
 };
 
 const read = (storage: () => Storage, key: string): Partial<Page> | null => {
@@ -48,9 +50,9 @@ const left = read(() => localStorage, LEFT);
 /** The link of the font the page goes on from, if any: its font has to be here first. */
 export const pageLink = (): string[] => { const link: unknown = (carried ?? left)?.link; return typeof link === "string" ? [link] : []; };
 
-const pageOf = (store: Store, mine: Pick<MyFonts, "currentId">): Page => {
-  const s = store.get();
-  return { link: linkText(s), entry: mine.currentId(), name: s.name, sample: s.sample, size: s.size, text: s.text };
+const pageOf = (store: Store, mine: Pick<MyFonts, "currentId" | "changedAt">): Page => {
+  const s = store.get(), entry = mine.currentId();
+  return { link: linkText(s), entry, name: s.name, sample: s.sample, size: s.size, text: s.text, at: entry ? mine.changedAt(entry) : Date.now(), undrawn: !Object.keys(s.settings.drawings).length };
 };
 
 /** Leaves the page for the one that a language change loads; false where the browser keeps nothing. */
@@ -62,14 +64,13 @@ export function carryPage(store: Store, mine: Pick<MyFonts, "currentId" | "save"
     sessionStorage.setItem(CARRY, JSON.stringify({
       ...page, ...more, versions: packVersions(mine.versions()),
       shapes: shapesText(store.get().settings.drawings), marks: marksOf(store.get()), about: store.get().settings.about,
-      at: page.entry ? mine.changedAt(page.entry) : Date.now(),
     } satisfies Page));
     return true;
   } catch { return false; }
 }
 
 /** Leaves the page for the next visit each time the user goes away; a phone may close it without saying so. */
-export function leavePage(store: Store, mine: Pick<MyFonts, "currentId">): void {
+export function leavePage(store: Store, mine: Pick<MyFonts, "currentId" | "changedAt">): void {
   // A tab where nothing changed since doesn't write over what another left.
   let last: ReturnType<Store["get"]> | null = null;
   const leave = () => {
@@ -90,7 +91,9 @@ export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "op
   const apart = typeof page.entry === "string" && typeof page.at === "number" && mine.changedAt(page.entry) > page.at;
   // My fonts may have had no room for the last changes, which a language change brings along.
   const now = store.get();
-  if (!there || (carried && (
+  // Reset all leaves My fonts as it was, so there the entry still has the changes this page no longer had.
+  const reset = there && !carried && page.undrawn === true && typeof page.at === "number" && !apart && (linkText(now) !== page.link || Object.keys(now.settings.drawings).length > 0);
+  if (!there || reset || (carried && (
     (apart && restoreVersions && carried.versions !== packVersions(mine.versions())) ||
     linkText(now) !== page.link || now.name !== (page.name ?? null) ||
     (typeof page.shapes === "string" && shapesText(now.settings.drawings) !== page.shapes) ||
@@ -100,7 +103,7 @@ export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "op
     const { state, opened } = openLink(allFonts(catalog), page.link);
     // A changed font without its entry was deleted from My fonts: the next visit doesn't bring it back there.
     const good = carried ? opened.kind === "shared" || opened.kind === "older"
-      : opened.kind === "shared" && opened.changes === 0 && page.entry == null && page.name == null;
+      : opened.kind === "shared" && opened.changes === 0 && (reset || (page.entry == null && page.name == null));
     const { font, settings } = carried && typeof page.shapes === "string" ? withAbout(withMarks(withShapes(state, page.shapes), readMarks(page.marks)), readTyped(page.about)) : state;
     if (!good) restoreVersions = null;
     there ||= good;

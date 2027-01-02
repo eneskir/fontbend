@@ -58,9 +58,9 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
   };
 
   // Fontbend can't tell the license: the user says they may change the font before it opens.
-  const ask = (read: Extract<ReadFile, { ok: true }>, then: (font: CatalogFont) => void) => {
+  const ask = (read: Extract<ReadFile, { ok: true }>, then: (font: CatalogFont) => void, others: readonly File[], unread: readonly string[]) => {
     const allowed = h("input", { type: "checkbox", class: "check", onchange: () => { open.disabled = !allowed.checked; } });
-    const open = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => finish(read, then) }, t("open.open"));
+    const open = h("button", { class: "primary-button is-wide", type: "button", disabled: true, onclick: () => finish(read, then, others, unread) }, t("open.open"));
     say(read.fileName, true,
       h("div", { class: "open-question" }, h("p", { class: "label" }, t("open.question")),
         h("p", { class: "meta" }, t(read.file.license === "personal" ? "open.questionPersonal" : "open.questionBody", { file: read.fileName }))),
@@ -68,22 +68,39 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
       open, chooseButton(t("open.chooseAnother"), false));
   };
 
-  const finish = (read: Extract<ReadFile, { ok: true }>, then: (font: CatalogFont) => void) => {
+  /** Puts the other files chosen with one that opened among the opened files; `apart` are those that need opening on their own, for a reason or a question of theirs. */
+  const addOthers = async (others: readonly File[], unread: readonly string[]) => {
+    const also: string[] = [], apart = [...unread];
+    for (const file of others) {
+      const read = file.name.toLowerCase().endsWith(PROJECT_EXTENSION) ? null : await readFile(file);
+      if (!read?.ok || asks(read)) { apart.push(file.name); continue; }
+      addFont(read, catalog);
+      also.push(read.fileName);
+    }
+    return [...(also.length ? [t("open.also", { files: also.join(", ") })] : []), ...(apart.length ? [t("open.apart", { files: apart.join(", ") })] : [])];
+  };
+
+  const finish = (read: Extract<ReadFile, { ok: true }>, then: (font: CatalogFont) => void, others: readonly File[] = [], unread: readonly string[] = []) => {
     clear();
     then(addFont(read, catalog));
     const { picked } = read.file;
+    let faulty = 0;
     const notes = !picked ? [] : [...(picked.of > 1 ? [t("open.picked", { name: picked.name, n: picked.of })] : []), ...(picked.features ? [t("open.noFeatures")] : []), ...(picked.unpaired ? [t("open.unpaired")] : [])];
-    const tell = (left: number) => say(read.fileName, true, h("div", { class: "notice", role: "status" },
+    const tell = (left: number) => { faulty = left; say(read.fileName, true, h("div", { class: "notice", role: "status" },
       ...notes.map((note) => h("p", { class: "meta" }, note)),
-      ...(left ? [h("p", { class: "meta" }, t("doctor.opened", { n: left })), h("button", { class: "text-button", type: "button", onclick: () => { if (notes.length) tell(0); else clear(); faults.show(); } }, t("doctor.see"))] : [])));
+      ...(left ? [h("p", { class: "meta" }, t("doctor.opened", { n: left })), h("button", { class: "text-button", type: "button", onclick: () => { if (notes.length) tell(0); else clear(); faults.show(); } }, t("doctor.see"))] : []))); };
     if (notes.length) tell(0);
     const id = job;
+    if (others.length || unread.length) void addOthers(others, unread).then((more) => { notes.push(...more); if (id === job) tell(faulty); });
     // The check runs once the font is on screen; a file opened meanwhile has a note of its own.
     setTimeout(() => void faults.left().then((left) => { if (left && id === job) tell(left); }, () => {}), 300);
   };
 
-  /** Opens a font file, then hands the font to `then`; a project file opens its own font file first, if it has one. */
-  const openFile = async (file: File, then: (font: CatalogFont) => void = opened) => {
+  /**
+   * Opens a font file, then hands the font to `then`; a project file opens its own font file first, if it has one.
+   * `others` were chosen with it: the first that can be read opens, the rest join the opened files.
+   */
+  const openFile = async (file: File, then: (font: CatalogFont) => void = opened, others: readonly File[] = [], unread: readonly string[] = []): Promise<void> => {
     const id = ++job;
     say(file.name, false, h("p", { class: "meta", role: "status" }, t("open.reading")));
     if (file.name.toLowerCase().endsWith(PROJECT_EXTENSION)) {
@@ -98,9 +115,9 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
     }
     const read = await readFile(file);
     if (id !== job) return;
-    if (!read.ok) failed(read.problem, read.fileName);
-    else if (["unknown", "personal"].includes(read.file.license)) ask(read, then);
-    else finish(read, then);
+    if (!read.ok) return others.length ? openFile(others[0]!, then, others.slice(1), [...unread, file.name]) : failed(read.problem, read.fileName);
+    if (asks(read)) ask(read, then, others, unread);
+    else finish(read, then, others, unread);
   };
   const openFolder = async (folder: FileSystemDirectoryEntry) => {
     const id = ++job;
@@ -112,7 +129,7 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
   };
   input.addEventListener("change", () => {
     const id = ++job, next = after;
-    void together([...(input.files ?? [])]).then((f) => { if (f && id === job) void openFile(f, next ? (font) => { after = null; next(font); } : opened); });
+    void together([...(input.files ?? [])]).then(([f, ...others]) => { if (f && id === job) void openFile(f, next ? (font) => { after = null; next(font); } : opened, others); });
   });
 
   /** The blank alphabet (core/blank), made and opened as a file of the user's own, so no license question. */
@@ -126,17 +143,20 @@ export function fileOpener(catalog: Catalog, opened: (font: CatalogFont) => void
   document.body.append(input);
   return {
     status, choose, addBlank,
-    openFile: (file: File) => { after = null; return openFile(file); },
+    openFile: (file: File, others: readonly File[] = []) => { after = null; return openFile(file, opened, others); },
     openFolder: (folder: FileSystemDirectoryEntry) => { after = null; return openFolder(folder); },
     /** Says something about the file just opened, where its other notes stand. */
     tell: (name: string, text: string) => { job++; say(name, true, h("div", { class: "notice", role: "status" }, h("p", { class: "meta" }, text))); },
   };
 }
 
-/** Several files opened at once: a Type 1 font keeps its pairs in a file beside it, so the two go in as one; of others, the first. */
-async function together(files: readonly File[]): Promise<File | undefined> {
+/** Whether the user has to say they may change the font before it opens. */
+const asks = (read: Extract<ReadFile, { ok: true }>) => ["unknown", "personal"].includes(read.file.license);
+
+/** Several files opened at once: a Type 1 font keeps its pairs in a file beside it, so the two go in as one. */
+export async function together(files: readonly File[]): Promise<readonly File[]> {
   const font = files.find((f) => /\.pf[ab]$/i.test(f.name));
-  return font && files.length > 1 && files.reduce((n, f) => n + f.size, 0) <= OPEN_MAX ? zipped(files.map((file) => ({ name: file.name, file })), font.name) : font ?? files[0];
+  return font && files.length > 1 && files.reduce((n, f) => n + f.size, 0) <= OPEN_MAX ? [await zipped(files.map((file) => ({ name: file.name, file })), font.name)] : font ? [font, ...files.filter((f) => f !== font)] : files;
 }
 
 async function zipped(files: { name: string; file: File }[], name: string): Promise<File> {
@@ -171,7 +191,7 @@ async function zipFolder(folder: FileSystemDirectoryEntry): Promise<File | numbe
 }
 
 /** Lets a font file or a folder be dropped on `target`, which shows "Drop to open" while one is over it. */
-export function dropFiles(target: HTMLElement, onFile: (file: File) => void, onFolder: (folder: FileSystemDirectoryEntry) => void): void {
+export function dropFiles(target: HTMLElement, onFile: (file: File, others: readonly File[]) => void, onFolder: (folder: FileSystemDirectoryEntry) => void): void {
   const hasFile = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
   let depth = 0;
   target.dataset.drop = t("open.drop");
@@ -184,7 +204,7 @@ export function dropFiles(target: HTMLElement, onFile: (file: File) => void, onF
     e.preventDefault();
     const folder = e.dataTransfer?.items[0]?.webkitGetAsEntry();
     if (folder?.isDirectory) return onFolder(folder as FileSystemDirectoryEntry);
-    void together([...(e.dataTransfer?.files ?? [])]).then((file) => { if (file) onFile(file); });
+    void together([...(e.dataTransfer?.files ?? [])]).then(([file, ...others]) => { if (file) onFile(file, others); });
   });
   // A file dropped anywhere else would make the browser leave the page to show it.
   window.addEventListener("dragover", (e) => { if (hasFile(e)) e.preventDefault(); });

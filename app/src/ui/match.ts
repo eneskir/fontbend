@@ -114,7 +114,12 @@ export function matchBox(store: Store, catalog: Catalog): { readonly button: HTM
       say(boxes.length ? "" : t("match.blank"));
       says.value = "";
       if (boxes.length) says.focus();
-    } catch { if (mine === turn) say(t("desk.pictureFailed")); }
+    } catch {
+      if (mine !== turn) return;
+      // The picture before it is gone too: its letters would be searched under this one's message.
+      canvas = null; boxes = []; picture.replaceChildren(); picture.hidden = form.hidden = true;
+      say(t("desk.pictureFailed"));
+    }
   };
 
   const fontOf = (near: Near): CatalogFont => all().find((f) => f.id === near.id)!;

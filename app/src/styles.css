@@ -826,7 +826,8 @@ hr, .rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid 
 }
 /* Spacing in em is set on each line, so it follows that line's size rather than the sample's. */
 .line, .paragraph { letter-spacing: var(--tracking, normal); word-spacing: var(--word-spacing, normal); }
-.line { line-height: var(--leading, 1.2); overflow-wrap: normal; }
+/* A word breaks only where it is longer than the line itself, so none runs out of sight. */
+.line { line-height: var(--leading, 1.2); overflow-wrap: break-word; }
 .line.is-main { white-space: pre-wrap; font-size: var(--size); line-height: var(--leading, 1.1); padding-bottom: 16px; font-variation-settings: var(--axes-moving, var(--axes)); }
 /* Compare (ui/compare.ts), only the original: the sample as the font was; the measure keeps the user's. */
 .sample.is-original:not(.is-waiting), .sample.is-original:not(.is-waiting) .line.is-main { font-family: var(--original-family), sans-serif; font-variation-settings: var(--original-axes); font-feature-settings: normal; }
@@ -1454,8 +1455,6 @@ label.file:has(:disabled) { cursor: default; }
   .effect-grid .start { flex: 1 0 104px; }
   .panel { order: 2; border-left: 0; border-top: 1px solid var(--line); }
   .row { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
-  /* A phone is narrower than one word at 96 px; the main line keeps whole words. */
-  .line.is-main { overflow-wrap: break-word; }
   .line.is-main.is-fitted { font-size: min(var(--size), 14vw); }
   .usage { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
   /* One big slider at a time, under the row of their names (ui/adjust.ts), without its ends row: the ruler still

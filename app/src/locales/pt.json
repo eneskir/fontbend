@@ -282,6 +282,7 @@
   "mix.letters": "Letras",
   "mix.from": "Fonte de origem",
   "mix.take": "Adicionar",
+  "mix.lacks": "Não existe em {family}: {letters}",
   "mix.row": "{chars} de {family}",
   "mix.remove": "Parar de pegar {chars} de {family}",
   "mix.count.one": "{n} letra",
@@ -785,6 +786,8 @@
   "open.collection": "Contém várias fontes. Salve uma delas como TTF ou OTF e abra.",
   "open.outlines": "{file} usa contornos CFF2",
   "open.outlinesBody": "O Fontbend não abre CFF2. Tente o TTF.",
+  "open.also": "Também abertos: {files}",
+  "open.apart": "Abrir um de cada vez: {files}",
   "open.picked": "{name} aberta, uma das {n} fontes do arquivo.",
   "open.unpaired": "Para manter o kerning, abra também o arquivo AFM ou PFM.",
   "open.noFeatures": "Sem as ligaduras e outros recursos OpenType."

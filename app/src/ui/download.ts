@@ -280,9 +280,10 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
   const subsetTextInput = h("input", { class: "input", id: "subset-text", type: "text", maxlength: SUBSET_TEXT_MAX, autocomplete: "off", spellcheck: "false", "aria-describedby": "subset-text-hint" }) as HTMLInputElement;
   subsetTextInput.addEventListener("input", () => store.update((s) => setSubsetText(s, subsetTextInput.value)));
   subsetTextInput.addEventListener("change", () => { subsetTextInput.value = store.get().settings.subsetText; });
+  const subsetLacks = h("p", { class: "meta", role: "status", hidden: true });
   const subsetTextField = h("div", { class: "info-field" },
     h("label", { class: "meta", for: "subset-text" }, t("download.subsetText")), subsetTextInput,
-    h("p", { class: "meta", id: "subset-text-hint" }, t("download.subsetTextHint")));
+    h("p", { class: "meta", id: "subset-text-hint" }, t("download.subsetTextHint")), subsetLacks);
   // The CSS for the files of the ZIP, copied once they are made; the button says so for a moment.
   let copiedTimer = 0;
   const copyCss = h("button", { class: "text-button", type: "button", disabled: true, onclick: () => {
@@ -546,6 +547,9 @@ export function download(store: Store, catalog: Catalog, saved: () => void, vers
     subsetOptions.forEach((o, i) => { o.textContent = subsetLabel(SUBSETS[i]!, glyphCount(s.font)); });
     subsetSelect.value = s.settings.subset;
     subsetTextField.hidden = s.settings.subset !== "text";
+    const has = charsOf(s.font), lacking = has ? lackedLetters(s, s.settings.subsetText, has) : [];
+    subsetLacks.hidden = !lacking.length;
+    subsetLacks.textContent = lacking.length ? t(begunEmpty(s) ? "preview.notDrawn" : "preview.notInFont", { letters: lacking.slice(0, 12).join(" ") + (lacking.length > 12 ? " …" : "") }) : "";
     if (document.activeElement !== subsetTextInput) subsetTextInput.value = s.settings.subsetText;
     const ofl = isOfl(s.font) || choseOfl(s.font, about());
     for (const fill of fillInfo) fill();

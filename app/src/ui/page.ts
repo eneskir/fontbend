@@ -117,7 +117,7 @@ export function comeBack(store: Store, catalog: Catalog, mine: Pick<MyFonts, "op
     // A language's own opening sample gives way to the next language's; one the user picked stays.
     sample: !sample || !SAMPLE_IDS.includes(sample) ? s.sample : carried && Object.values(LANG_SAMPLE).includes(sample) ? LANG_SAMPLE[currentLang()] : sample,
     size: typeof size === "number" && (SIZES as readonly number[]).includes(size) ? size : s.size,
-    text: typeof page.text === "string" ? page.text : null,
+    text: typeof page.text === "string" && page.text.trim() ? page.text : null,
   }));
   return there;
 }

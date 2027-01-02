@@ -15,6 +15,7 @@ import { type Effect, EFFECT_IDS, type EffectId, EFFECTS, inColours, leastOf, ST
 import { fitOutline } from "../core/svg";
 import { KERN_RANGE, kernRoom, pairChars, type Pairing } from "../core/kern";
 import { heightsOf } from "../core/metrics";
+import { begunEmpty, lackedLetters } from "../core/fromBlank";
 import { NO_TWEAK, TWEAKABLE, TWEAK_RANGE, type Tweak } from "../core/tweak";
 import { MIXABLE, baseFont, withOwn } from "../core/mixing";
 import { uprightFont } from "../core/italic";
@@ -278,19 +279,34 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   // Letters from another font of the list (core/mixing): typed letters, a font to take them from, and what is taken so far.
   const mixLetters = h("input", { class: "input mix-letters", id: "mix-letters", type: "text", maxlength: 24, autocomplete: "off", spellcheck: "false", placeholder: t("mix.letters"), "aria-label": t("mix.letters") }) as HTMLInputElement;
   const mixFrom = h("select", { class: "input", id: "mix-from", "aria-label": t("mix.from") }) as HTMLSelectElement;
-  const take = () => {
-    const chars = [...new Set([...composed(mixLetters.value)].filter((c) => MIXABLE.test(c)))];
-    if (!chars.length || !mixFrom.value) return;
-    store.update((s) => chars.reduce((st, c) => setMix(st, c, mixFrom.value, donorFonts(catalog)), s));
-    mixLetters.value = "";
+  const mixTyped = () => [...new Set([...composed(mixLetters.value)].filter((c) => MIXABLE.test(c)))];
+  const mixDonor = () => donorFonts(catalog).find((f) => f.id === mixFrom.value);
+  /** Takes the typed letters the other font has; those it lacks stay in the field, named under it. */
+  const take = async () => {
+    const donor = mixDonor(), from = mixFrom.value;
+    if (!mixTyped().length || !donor) return;
+    const has = await fontChars(donor).catch(() => null);
+    if (mixFrom.value !== from) return;
+    const chars = mixTyped(), there = (c: string) => !has || has.has(c.codePointAt(0)!);
+    store.update((s) => chars.filter(there).reduce((st, c) => setMix(st, c, from, donorFonts(catalog)), s));
+    mixLetters.value = chars.filter((c) => !there(c)).join("");
     seeMix();
   };
-  mixLetters.addEventListener("keydown", (e) => { if (e.key === "Enter") take(); });
+  mixLetters.addEventListener("keydown", (e) => { if (e.key === "Enter") void take(); });
   // The typed letters as the chosen font draws them, before they are taken.
   const mixSeen = h("p", { class: "mix-seen", hidden: true });
+  const mixLacks = h("p", { class: "meta", role: "status", hidden: true });
   const seeMix = () => {
-    const chars = [...new Set([...composed(mixLetters.value)].filter((c) => MIXABLE.test(c)))], donor = donorFonts(catalog).find((f) => f.id === mixFrom.value);
+    const chars = mixTyped(), donor = mixDonor(), typed = mixLetters.value;
     mixSeen.textContent = chars.join(" ");
+    mixLacks.hidden = true;
+    if (chars.length && donor) fontChars(donor).then((has) => {
+      const lacking = chars.filter((c) => !has.has(c.codePointAt(0)!));
+      if (!lacking.length || mixFrom.value !== donor.id || mixLetters.value !== typed) return;
+      mixSeen.textContent = chars.filter((c) => !lacking.includes(c)).join(" ");
+      mixLacks.textContent = t("mix.lacks", { family: donor.family, letters: lacking.join(" ") });
+      mixLacks.hidden = false;
+    }, () => { /* unread: nothing is known to lack */ });
     mixSeen.hidden = !chars.length || !donor;
     if (mixSeen.hidden || !donor) return;
     mixSeen.style.fontFamily = `"${previewFamily(donor)}", "fb-none"`;
@@ -303,8 +319,24 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   const mixList = h("div", { class: "mix-list" });
   const mixBox = h("div", { class: "mixing" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("mix.title"))),
-    h("div", { class: "mix-add" }, mixLetters, h("span", { class: "select-field" }, mixFrom), h("button", { class: "text-button", type: "button", onclick: take }, t("mix.take"))),
-    mixSeen, mixList);
+    h("div", { class: "mix-add" }, mixLetters, h("span", { class: "select-field" }, mixFrom), h("button", { class: "text-button", type: "button", onclick: () => void take() }, t("mix.take"))),
+    mixSeen, mixLacks, mixList);
+  /** The characters of the font on show, once read; until then every letter counts as there. */
+  let has: { readonly font: EditorState["font"]; readonly set: ReadonlySet<number> } | null = null;
+  const readChars = () => {
+    const { font } = store.get();
+    fontChars(font).then((set) => { if (store.get().font !== font) return; has = { font, set }; lackTweak(); lackKern(); }, () => { /* unread */ });
+  };
+  /** A line naming the letters of `text` the font has no shape for, over rulers that could move nothing. */
+  const lackLine = (text: () => string, rulers: HTMLElement) => {
+    const el = h("p", { class: "meta", role: "status", hidden: true });
+    return { el, show: () => {
+      const s = store.get(), lacking = has?.font === s.font ? lackedLetters(s, text(), has.set) : [];
+      el.hidden = !lacking.length;
+      el.textContent = lacking.length ? t(begunEmpty(s) ? "preview.notDrawn" : "preview.notInFont", { letters: lacking.join(" ") }) : "";
+      rulers.hidden = !text() || !!lacking.length;
+    } };
+  };
   // Single letters made bigger, wider, moved or spaced (core/tweak): a letter, five rulers, and the letters changed so far.
   const tweakLetter = h("input", { class: "input tweak-letter", id: "tweak-letter", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("tweak.letter") }) as HTMLInputElement;
   const tweakRulers = h("div", { class: "axis-list", hidden: true });
@@ -323,12 +355,13 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       } }) };
   });
   tweakRulers.append(...tweakSliders.map((x) => x.s.el));
+  const tweakLack = lackLine(() => tweakChar, tweakRulers), lackTweak = tweakLack.show;
   const pickTweak = (c: string) => {
     tweaking.now();
     tweakChar = TWEAKABLE.test(c) ? c : "";
     tweakDraft = (tweakChar && store.get().settings.tweaks[tweakChar]) || NO_TWEAK;
     for (const { key, s } of tweakSliders) s.set(tweakDraft[key]);
-    tweakRulers.hidden = !tweakChar;
+    lackTweak();
     if (tweakLetter.value !== tweakChar) tweakLetter.value = tweakChar;
   };
   tweakLetter.addEventListener("input", () => pickTweak([...composed(tweakLetter.value)].filter((c) => TWEAKABLE.test(c)).pop() ?? ""));
@@ -341,7 +374,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   const tweakBox = h("div", { class: "mixing tweaking" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("tweak.title"))),
-    h("div", { class: "mix-add" }, tweakLetter), tweakRulers, tweakList);
+    h("div", { class: "mix-add" }, tweakLetter), tweakLack.el, tweakRulers, tweakList);
   // Pair spacing (core/kern): two characters and the room between them; the preview sets it too, with Alt and the arrows.
   const kernPair = h("input", { class: "input tweak-letter", id: "kern-pair", type: "text", maxlength: 8, autocomplete: "off", spellcheck: "false", placeholder: t("kern.pair"), "aria-label": t("kern.pair") }) as HTMLInputElement;
   const kernList = h("div", { class: "mix-list kern-list" });
@@ -354,12 +387,13 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
       kerning.later((s) => setKern(s, pair, room));
     } });
   const kernRuler = h("div", { class: "axis-list", hidden: true }, kernSlider.el);
+  const kernLack = lackLine(() => kernNow, kernRuler), lackKern = kernLack.show;
   const pickKern = (pair: string) => {
     kerning.now();
     kernNow = pairChars(pair) ? pair : "";
     const { kerns, pairing } = store.get().settings;
     kernSlider.set(kernNow ? kernRoom(kerns, pairing.accents, ...pairChars(kernNow)!) : 0);
-    kernRuler.hidden = !kernNow;
+    lackKern();
     if (kernNow && kernPair.value !== kernNow) kernPair.value = kernNow;
   };
   kernPair.addEventListener("input", () => pickKern([...composed(kernPair.value)].slice(-2).join("")));
@@ -400,7 +434,7 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   };
   const kernBox = h("div", { class: "mixing kerning" },
     h("div", { class: "panel-head is-sub" }, h("h3", { class: "label" }, t("kern.title"))),
-    h("div", { class: "mix-add" }, kernPair), h("p", { class: "meta options-note kern-keys" }, t("kern.note")), kernRuler, kernAccents.row, kernList, kernEven.row, uneven.el);
+    h("div", { class: "mix-add" }, kernPair), h("p", { class: "meta options-note kern-keys" }, t("kern.note")), kernLack.el, kernRuler, kernAccents.row, kernList, kernEven.row, uneven.el);
   // The user's own drawings (core/draw): a character or a free symbol slot, then an SVG file for it.
   const drawChar = h("input", { class: "input tweak-letter", id: "draw-char", type: "text", maxlength: 4, autocomplete: "off", spellcheck: "false", placeholder: t("draw.char"), "aria-label": t("draw.char") }) as HTMLInputElement;
   const drawFile = h("input", { type: "file", accept: ".svg,image/svg+xml", multiple: true, hidden: true }) as HTMLInputElement;
@@ -763,7 +797,9 @@ export function adjustPanel(store: Store, catalog: Catalog): { el: HTMLElement; 
   sync();
   fillKept();
   showItalic();
+  readChars();
   store.subscribe((now, before) => {
+    if (now.font !== before.font) readChars();
     if (now.font !== before.font || now.settings.italic !== before.settings.italic) showItalic();
     if (now.font !== before.font) fillKept();
     if (now.font !== before.font) { build(); buildStarts(); buildOptions(); buildSpacing(); buildDots(); }

@@ -282,6 +282,7 @@
   "mix.letters": "Zeichen",
   "mix.from": "Quellschrift",
   "mix.take": "Hinzufügen",
+  "mix.lacks": "Nicht in {family}: {letters}",
   "mix.row": "{chars} aus {family}",
   "mix.remove": "{chars} nicht mehr aus {family} nehmen",
   "mix.count.one": "{n} Buchstabe",
@@ -785,6 +786,8 @@
   "open.collection": "Sie enthält mehrere Schriften. Speichere eine davon als TTF oder OTF und öffne diese.",
   "open.outlines": "{file} nutzt CFF2-Konturen",
   "open.outlinesBody": "Fontbend öffnet kein CFF2. Versuch die TTF.",
+  "open.also": "Auch geöffnet: {files}",
+  "open.apart": "Einzeln öffnen: {files}",
   "open.picked": "{name} geöffnet, eine von {n} Schriften in der Datei.",
   "open.unpaired": "Für das Kerning die Datei in AFM oder PFM mit öffnen.",
   "open.noFeatures": "Ligaturen und andere OpenType-Funktionen fehlen."

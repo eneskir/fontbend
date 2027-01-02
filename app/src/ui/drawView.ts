@@ -715,6 +715,10 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   let panning = false;
   const setPanning = (on: boolean) => { panning = on; svg.classList.toggle("is-panning", on); };
   document.addEventListener("keyup", (e) => { if (e.key === " ") setPanning(false); });
+  /** Whether the keys are the drawing's: on it, beside it, in its panel or on its own letter in the list. */
+  const atLetter = () => { const focus = document.activeElement; return focus === document.body || el.contains(focus) || !!focus?.closest('.letter-panel, .letter-cell[aria-current="true"]'); };
+  /** The shapes chosen, whole or by a point. */
+  const picked = () => { const { shape, spots } = desk.selection; return new Set(shape !== null ? [shape] : spots.map((s) => s.shape)); };
   document.addEventListener("keydown", (e) => {
     const focus = document.activeElement, here = focus === svg || focus === document.body;
     // In a menu of choices the letters pick one.
@@ -726,11 +730,9 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
     const does = (): boolean => {
       if (command && !e.altKey) {
         // Beside the drawing, its panel and its own letter in the list these keys are the page's own.
-        if (!here && !el.contains(focus) && !focus?.closest('.letter-panel, .letter-cell[aria-current="true"]')) return false;
+        if (!atLetter()) return false;
         if (key === "a") { desk.select({ shape: shapes.length === 1 ? 0 : null, spots: shapes.flatMap((_, i) => whole(i)) }); return true; }
-        const at = new Set(shape !== null ? [shape] : spots.map((s) => s.shape)), of = shapes.filter((_, i) => at.has(i));
-        if ((key === "c" || key === "x") && of.length && !getSelection()?.toString()) { copied = of; if (key === "x") desk.editShapes(shapes.filter((_, i) => !at.has(i)), { shape: null, spots: [] }); return true; }
-        if (key === "v" && copied.length) { desk.editShapes([...shapes, ...copied], { shape: shapes.length, spots: [] }); return true; }
+        const of = shapes.filter((_, i) => picked().has(i));
         if (key === "d" && of.length) { desk.editShapes([...shapes, ...moveNodes(of, of.flatMap((s, i) => s.nodes.map((_, node) => ({ shape: i, node }))), 20, 0)], { shape: shapes.length, spots: [] }); return true; }
         return false;
       }
@@ -741,8 +743,8 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
       if (key === "+" || key === "=") { zoom(1.25); return true; }
       if (key === "-") { zoom(0.8); return true; }
       if (key === "0") { own = false; fit(); return true; }
-      // Delete works from the list of shapes too.
-      if (!here && !((key === "delete" || key === "backspace") && focus?.closest(".shape-rows"))) return false;
+      // Delete works from the list of shapes and from the letter's own place in the list too.
+      if (!here && !((key === "delete" || key === "backspace") && focus?.closest('.shape-rows, .letter-cell[aria-current="true"]'))) return false;
       if (key === " ") { setPanning(true); return true; }
       if (key === "enter" && pen.length) { endPen(true); return true; }
       if (key === "enter" && desk.ready && focus === svg) {
@@ -791,7 +793,25 @@ export function drawView(store: Store, desk: Desk, backdrop: Backdrop, unsaved: 
   const pictureIn = (list: FileList | undefined) => [...(list ?? [])].find((f) => f.type.startsWith("image/"));
   el.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.items ?? [])].some((i) => i.type.startsWith("image/"))) { e.preventDefault(); e.stopPropagation(); e.dataTransfer!.dropEffect = "copy"; } });
   el.addEventListener("drop", (e) => { const f = pictureIn(e.dataTransfer?.files); if (f) { e.preventDefault(); e.stopPropagation(); lay(f); } });
-  document.addEventListener("paste", (e) => { const f = shown && !typing(document.activeElement) ? pictureIn(e.clipboardData?.files) : undefined; if (f) { e.preventDefault(); lay(f); } });
+  // Shapes are copied through the computer's clipboard, so what was copied last, a shape here or a picture elsewhere, is what is pasted.
+  const copy = (e: ClipboardEvent) => {
+    const at = picked(), { shapes } = desk.drawn, of = shapes.filter((_, i) => at.has(i));
+    if (!shown || !of.length || typing(document.activeElement) || !atLetter() || getSelection()?.toString()) return;
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", desk.char);
+    copied = of;
+    if (e.type === "cut") desk.editShapes(shapes.filter((_, i) => !at.has(i)), { shape: null, spots: [] });
+  };
+  document.addEventListener("copy", copy);
+  document.addEventListener("cut", copy);
+  document.addEventListener("paste", (e) => {
+    if (!shown || typing(document.activeElement)) return;
+    const f = pictureIn(e.clipboardData?.files), { shapes } = desk.drawn;
+    if (f) lay(f);
+    else if (copied.length && atLetter()) desk.editShapes([...shapes, ...copied], { shape: shapes.length, spots: [] });
+    else return;
+    e.preventDefault();
+  });
   backdrop.subscribe(() => { if (tool === "picture" && !backdrop.there && backdrop.state !== "reading") pick("move"); draw(); });
 
   // An empty letter has nothing to move: the brush is taken up for it, and put down again at the next drawn one.

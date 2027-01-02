@@ -282,6 +282,7 @@
   "mix.letters": "Lettres",
   "mix.from": "Police source",
   "mix.take": "Ajouter",
+  "mix.lacks": "Pas dans {family} : {letters}",
   "mix.row": "{chars} de {family}",
   "mix.remove": "Ne plus prendre {chars} de {family}",
   "mix.count.one": "{n} lettre",
@@ -785,6 +786,8 @@
   "open.collection": "Ce fichier contient plusieurs polices. Enregistre-en une en TTF ou OTF, puis ouvre-la.",
   "open.outlines": "{file} utilise des contours CFF2",
   "open.outlinesBody": "Fontbend n’ouvre pas le CFF2. Essaie son TTF.",
+  "open.also": "Aussi ouverts : {files}",
+  "open.apart": "À ouvrir un par un : {files}",
   "open.picked": "{name} ouverte, une des {n} polices du fichier.",
   "open.unpaired": "Pour conserver le crénage, ouvre aussi le fichier AFM ou PFM.",
   "open.noFeatures": "Sans ses ligatures ni ses autres fonctions OpenType."

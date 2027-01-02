@@ -158,49 +158,78 @@ const attr = (attrs: string, name: string): string | null => {
   const found = new RegExp(`(?:^|\\s)${name}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(attrs);
   return found ? (found[2] ?? found[3] ?? "") : null;
 };
-/** A style property from the element's style attribute or its own attribute. */
-const prop = (attrs: string, name: string): string | null => {
-  const style = attr(attrs, "style");
-  // The last one said holds.
-  const inStyle = style?.split(";").reverse().find((d) => d.includes(":") && d.slice(0, d.indexOf(":")).trim().toLowerCase() === name);
-  return inStyle ? inStyle.slice(inStyle.indexOf(":") + 1).trim() : attr(attrs, name)?.trim() ?? null;
+/** What a list of declarations says of a property, or null; the last one said holds. */
+const said = (style: string | null, name: string): string | null => {
+  const found = style?.split(";").reverse().find((d) => d.includes(":") && d.slice(0, d.indexOf(":")).trim().toLowerCase() === name);
+  return found ? found.slice(found.indexOf(":") + 1).replace(/!\s*important\s*$/i, "").trim() : null;
 };
+
+/** A rule of the drawing's style sheet: what an element must be, and what it then says. */
+type Rule = { readonly tag: string; readonly ids: readonly string[]; readonly classes: readonly string[]; readonly style: string };
+/** The rules for one element by its name, classes and id, as drawing programs write them, the strongest last. Rules that look at other elements are left out. */
+function rulesOf(text: string): Rule[] {
+  const css = [...text.matchAll(/<(?:svg:)?style\b[^>]*>([\s\S]*?)<\/(?:svg:)?style\s*>/g)].map(([, inner]) => inner!.replace(/<!\[CDATA\[|\]\]>/g, "")).join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "").replace(/@[^;{}]*(?:;|\{(?:[^{}]*\{[^{}]*\})*[^{}]*\})/g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, style]) => selectors!.split(",").flatMap((one): Rule[] => {
+    const found = /^(\*|[A-Za-z][\w-]*)?((?:[.#][\w-]+)*)$/.exec(one.trim());
+    if (!found?.[0]) return [];
+    const marks = found[2]!.match(/[.#][\w-]+/g) ?? [], of = (sign: string) => marks.filter((m) => m[0] === sign).map((m) => m.slice(1));
+    return [{ tag: found[1] === "*" ? "" : found[1] ?? "", ids: of("#"), classes: of("."), style: style! }];
+  }));
+  const weight = (r: Rule) => r.ids.length * 1e6 + r.classes.length * 1e3 + (r.tag ? 1 : 0);
+  return rules.sort((a, b) => weight(a) - weight(b));
+}
+/** What the style sheet says of an element, as one list of declarations. */
+function sheetOf(rules: readonly Rule[], name: string, attrs: string): string {
+  if (!rules.length) return "";
+  const id = attr(attrs, "id"), classes = (attr(attrs, "class") ?? "").split(/\s+/);
+  return rules.filter((r) => (!r.tag || r.tag === name) && r.ids.every((i) => i === id) && r.classes.every((c) => classes.includes(c))).map((r) => r.style).join(";");
+}
 const len = (attrs: string, name: string) => Number((attr(attrs, name) ?? "").trim().replace(/px$/i, "")) || 0;
 
 /** Whether an opacity lets nothing be seen. */
 const unseen = (value: string | null) => !!value && Number(value.replace(/%$/, "")) <= 0;
 
+const NO_FILL = /^(?:none|transparent|#[0-9a-f]{3}0|#[0-9a-f]{6}00)$/i;
+const WHITE = /^(?:white|#f{3,4}|#f{6}|#f{8}|rgba?\(\s*(?:255|100%)(?:[\s,]+(?:255|100%)){2}\s*(?:[,/]\s*(?:1(?:\.0*)?|100%)\s*)?\))$/i;
+
 /** Elements whose children are never drawn as they are. */
 const HIDDEN = new Set(["defs", "clipPath", "mask", "symbol", "pattern", "marker", "linearGradient", "radialGradient", "filter", "metadata", "title", "desc", "style", "script"]);
 const SHAPES = new Set(["path", "rect", "circle", "ellipse", "polygon", "polyline"]);
 
-/** The filled shapes of an SVG drawing as contours in its own units (y down), and how many elements were left out. */
+/**
+ * The filled shapes of an SVG drawing as contours in its own units (y down), and how many elements were left out.
+ * White under everything else is the paper, not ink; a drawing all in white is ink, and so is white on a colour, which cuts into it.
+ */
 export function svgContours(text: string): { contours: Contour[]; skipped: number; box: { x: number; y: number; w: number; h: number } | null } {
-  const contours: Contour[] = [];
+  const drawn: { readonly contours: Contour[]; readonly white: boolean }[] = [];
   let skipped = 0, box: { x: number; y: number; w: number; h: number } | null = null;
-  const stack: { name: string; m: Matrix; hidden: boolean; fillNone: boolean; clear: boolean }[] = [{ name: "", m: IDENTITY, hidden: false, fillNone: false, clear: false }];
-  const body = text.replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "").replace(/<\?[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[\s\S]*?>/gi, "");
+  const stack: { name: string; m: Matrix; hidden: boolean; fill: string; clear: boolean }[] = [{ name: "", m: IDENTITY, hidden: false, fill: "", clear: false }];
+  const seen = text.replace(/<!--[\s\S]*?-->/g, ""), rules = rulesOf(seen);
+  const body = seen.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "").replace(/<\?[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[\s\S]*?>/gi, "");
   for (const [, close, rawName, attrs, selfClose] of body.matchAll(/<(\/?)([A-Za-z][\w:.-]*)([^>]*?)(\/?)>/g)) {
     const name = rawName!.replace(/^svg:/, "");
     if (close) { if (stack.length > 1) stack.pop(); continue; }
     const parent = stack[stack.length - 1]!;
     const t = attr(attrs!, "transform");
     const m = t ? mul(parent.m, parseTransform(t)) : parent.m;
-    const fill = prop(attrs!, "fill");
-    const fillNone = fill === null ? parent.fillNone : /^(?:none|transparent|#[0-9a-f]{3}0|#[0-9a-f]{6}00)$/i.test(fill);
-    const opacity = prop(attrs!, "fill-opacity"), clear = opacity === null ? parent.clear : unseen(opacity);
-    const hidden = parent.hidden || HIDDEN.has(name) || prop(attrs!, "display") === "none" || prop(attrs!, "visibility") === "hidden" || unseen(prop(attrs!, "opacity"));
+    // An element's own style comes before the style sheet, and that before its attributes.
+    const sheet = sheetOf(rules, name, attrs!), prop = (of: string) => said(attr(attrs!, "style"), of) ?? said(sheet, of) ?? attr(attrs!, of)?.trim() ?? null;
+    const own = prop("fill"), fill = own === null || own === "inherit" ? parent.fill : own;
+    const opacity = prop("fill-opacity"), clear = opacity === null ? parent.clear : unseen(opacity);
+    const hidden = parent.hidden || HIDDEN.has(name) || prop("display") === "none" || prop("visibility") === "hidden" || unseen(prop("opacity"));
     if (name === "svg" && !box) {
       const vb = attr(attrs!, "viewBox");
       const v = vb ? nums(vb) : [];
       box = v.length === 4 ? { x: v[0]!, y: v[1]!, w: v[2]!, h: v[3]! } : null;
     }
     if (SHAPES.has(name) && !hidden) {
-      if (fillNone || clear) skipped++;
-      else contours.push(...shape(name, attrs!, m));
+      if (NO_FILL.test(fill) || clear) skipped++;
+      else drawn.push({ contours: shape(name, attrs!, m), white: WHITE.test(fill) });
     } else if (!hidden && ["text", "image", "use", "line", "foreignObject"].includes(name)) skipped++;
-    if (!selfClose) stack.push({ name, m, hidden, fillNone, clear });
+    if (!selfClose) stack.push({ name, m, hidden, fill, clear });
   }
+  const first = drawn.findIndex((d) => !d.white && d.contours.length), contours = drawn.slice(Math.max(0, first)).flatMap((d) => d.contours);
   return { contours, skipped, box };
 }
 

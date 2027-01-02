@@ -99,4 +99,26 @@ describe("What an SVG shows", () => {
     expect(() => fitOutline('<rect width="12" height="1"/>', 700)).toThrow("too wide");
     expect(() => fitOutline(`<path d="M0 0${"L10 10L20 0".repeat(75000)}Z"/>`, 700)).toThrow("too many points");
   });
+
+  const H = "M20 10h15v35h30v-35h15v90h-15v-40h-30v40h-15z", alone = fitOutline(`<svg><path d="${H}"/></svg>`, 700)!.outline;
+  const fitted = (inner: string, root = "") => fitOutline(`<svg viewBox="0 0 100 110" ${root}>${inner}</svg>`, 700)!.outline;
+
+  it("leaves out a frame that the drawing's style sheet makes invisible", () => {
+    const frame = (css: string, marks: string) => fitted(`<defs><style>${css}</style></defs><path class="b" d="${H}"/><rect ${marks} width="100" height="110"/>`);
+    for (const [css, marks] of [
+      [".a{fill:none;}.b{fill:#000;}", 'class="a"'], ["/* frame */ .b, .a { stroke: red; fill : none } .b{fill:#000}", 'class="x a"'], ["<![CDATA[.a{display:none}]]>", 'class="a"'],
+      ["#f{opacity:0}", 'id="f"'], ["rect{fill:none !important}", ""], ["@media print{.b{fill:none}} .a{fill:none}", 'class="a"'], ["rect.a{fill:none}.a{fill:red}", 'class="a" fill="red"'],
+    ] as const) expect(frame(css, marks), css).toEqual(alone);
+    // Its own style comes first, and a rule for elements inside others is not one for all.
+    for (const [css, marks] of [[".a{fill:none}", 'class="a" style="fill:red"'], ["g .a{fill:none}", 'class="a"'], [".a{fill:none}", 'class="ab"']] as const) expect(frame(css, marks), css).not.toEqual(alone);
+  });
+
+  it("takes white under a drawing for its paper, and keeps white that is ink or cuts into it", () => {
+    for (const white of ["white", "#fff", "#FFFFFF", "rgb(255, 255, 255)", "rgba(255,255,255,1)"]) expect(fitted(`<rect width="100" height="110" fill="${white}"/><path d="${H}" fill="black"/>`, 'fill="none"'), white).toEqual(alone);
+    expect(fitted(`<g fill="white"><rect width="100" height="110"/></g><path d="${H}"/>`)).toEqual(alone);
+    expect(fitted(`<path d="${H}" fill="white"/>`)).toEqual(alone);
+    const ring = (inner: string) => fitted(`<rect width="90" height="90"/><rect x="20" y="20" width="50" height="50" ${inner}/>`);
+    expect(ring('fill="white"')).toEqual(ring(""));
+    expect(fitted(`<rect width="100" height="110" fill="rgba(255,255,0,1)"/><path d="${H}"/>`)).not.toEqual(alone);
+  });
 });
